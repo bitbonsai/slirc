@@ -40,6 +40,43 @@ A bot joins a channel the same way a person does:
 
 A note appears at the bottom of the channel, `Add @deploy-yournick to #yourchannel?`, with **Add** and **Dismiss**. Choose **Add** and the bot joins. Only you see the note. Anyone in the channel can add it. After that the bot reads and posts there like any other member, and Slirc marks it with a `bot` badge.
 
+## Incoming webhooks
+
+A webhook lets a tool post into one channel with a single secret URL, without an IRC connection. Sentry, Grafana, GitHub Actions, uptime checks and cron jobs all work, and so do integrations built for Slack or Discord webhooks.
+
+Admins create webhooks on the **Admin** page, under **Webhooks**. Give it a name, such as `Sentry`, pick a channel and choose **Create webhook**. Slirc shows the URL once, with a ready `curl` command. Anyone who has the URL can post into that channel, so keep it in your tool's secret settings. **Rotate** makes a new URL and the old one stops working at once. **Remove** deletes the webhook. Deleting the channel removes its webhooks too.
+
+Messages come from the `hook` bot and start with the webhook's name in bold, so they read the same in Slirc and in IRC clients:
+
+```text
+hook [bot]  17:14
+Sentry: 500 spike on /api/auth (42 events in 5m)
+```
+
+Send plain text or JSON with a `text` field:
+
+```sh
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"text":"Deploy finished"}' \
+  https://{{host}}/api/hooks/wh_123/your-secret
+curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
+  https://{{host}}/api/hooks/wh_123/your-secret
+```
+
+A Slack payload works as it is. Slirc uses `text`, or the plain text of `blocks` when there is no `text`, and adds each attachment's title and text:
+
+```json
+{"text": "Build failed", "attachments": [{"title": "main #812", "text": "3 tests failed"}]}
+```
+
+A Discord payload works too. Slirc uses `content` and adds one line per embed with its title, description and link:
+
+```json
+{"content": "New release", "embeds": [{"title": "v2.4.0", "description": "Faster search", "url": "https://example.com/v2.4.0"}]}
+```
+
+A successful post answers `200` with `{"ok": true}`. A body over 16 KB answers `413`, a payload with no text answers `400`, and a wrong URL answers `404`. Each webhook takes up to 10 posts a minute; past that Slirc answers `429` with a `Retry-After` header. Long messages are cut to fit IRC's limits and end with `…`. Webhooks can't post into DMs or threads.
+
 ## Reminders, help, and polls: `@remind`, `@help`, `@poll`
 
 `@remind`, `@help` and `@poll` are helpers Slirc runs for you. A fourth, `@welcome`, lives in `#open-chat` and posts a daily G'day gif there, which you can hide for yourself on your profile (see [notifications](/docs/notifications)). Each server picks which helpers it runs, so one you don't see in `/` may be off on yours.

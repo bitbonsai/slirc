@@ -235,6 +235,25 @@ async function botRequest(url: string, init: RequestInit, fallback: string): Pro
   return body;
 }
 
+// One incoming webhook as the Admin list shows it. Its URL holds the secret, so it comes back only
+// from create or rotate and lives in `hookUrl` until Done.
+export interface AdminWebhook { id: string; channel: string; label: string; lastUsedAt: number | null }
+const HOOK_WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Webhooks": "1" } } as const;
+
+export function cleanAdminWebhook(value: unknown): AdminWebhook | null {
+  const raw = (value ?? {}) as Raw;
+  const text = (field: unknown) => (typeof field === "string" ? field.trim() : "");
+  return text(raw.id) ? { id: text(raw.id), channel: text(raw.channel), label: text(raw.label), lastUsedAt: typeof raw.lastUsedAt === "number" ? raw.lastUsedAt : null } : null;
+}
+
+export function webhookSubtitle(hook: AdminWebhook, now = Date.now()): string {
+  return `${hook.channel} · ${hook.lastUsedAt ? `last used ${ago(new Date(hook.lastUsedAt).toISOString(), now)}` : "never used"}`;
+}
+
+export function webhookCurl(url: string): string {
+  return `curl -X POST -H 'Content-Type: application/json' -d '{"text":"Hello from Slirc"}' ${url}`;
+}
+
 export function createAdminPage(reactive: <T extends object>(value: T) => T, { core, session }: {
   core: Pick<ClientState, "authenticated" | "account"> & { calls?: CallsConfig };
   session: ClientSession;
@@ -266,7 +285,17 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     callsBusy: false,
     callsError: "",
     callsNote: "",
+    hooks: [] as AdminWebhook[],
+    hookChannels: [] as string[],
+    hooksLoaded: false,
+    hooksError: "",
+    hookLabel: "",
+    hookChannel: "",
+    hookBusy: "",
+    hookUrl: null as { label: string; channel: string; url: string; rotated: boolean } | null,
+    hookCopied: "",
   });
+  let hooksEpoch = 0;
   let botsEpoch = 0;
   let agentsEpoch = 0;
   let invoker: HTMLElement | null = null;
@@ -393,6 +422,68 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } catch (error) { botFailed(error, "Could not remove the bot."); } finally { local.botBusy = ""; }
   }
 
+  const hookFailed = (error: unknown, fallback: string) => { local.hooksError = error instanceof Error ? error.message : fallback; };
+
+  async function loadHooks(): Promise<void> {
+    const scope = session.scope();
+    if (!scope || !core.authenticated || scope.account !== core.account) return;
+    const revision = ++hooksEpoch;
+    try {
+      const body = await botRequest("/api/webhooks", { credentials: "same-origin", cache: "no-store" }, "Could not load webhooks.");
+      if (revision !== hooksEpoch || core.account !== scope.account) return;
+      local.hooks = (Array.isArray(body.webhooks) ? body.webhooks : []).map(cleanAdminWebhook).filter((hook: AdminWebhook | null): hook is AdminWebhook => hook !== null);
+      local.hookChannels = (Array.isArray(body.channels) ? body.channels : []).filter((channel: unknown): channel is string => typeof channel === "string");
+      if (!local.hookChannels.includes(local.hookChannel)) local.hookChannel = local.hookChannels[0] || "";
+      local.hooksLoaded = true; local.hooksError = "";
+    } catch (error) {
+      if (revision === hooksEpoch) hookFailed(error, "Could not load webhooks.");
+    }
+  }
+
+  async function createHook(): Promise<void> {
+    const label = local.hookLabel.trim();
+    if (!label || !local.hookChannel || local.hookBusy) return;
+    local.hookBusy = "create"; local.hooksError = "";
+    try {
+      const body = await botRequest("/api/webhooks", { ...HOOK_WRITE, method: "POST", body: JSON.stringify({ label, channel: local.hookChannel }) }, "Could not create the webhook.");
+      local.hookLabel = "";
+      local.hookUrl = { label: body.label, channel: body.channel, url: body.url, rotated: false };
+      local.hookCopied = "";
+      await loadHooks();
+    } catch (error) { hookFailed(error, "Could not create the webhook."); } finally { local.hookBusy = ""; }
+  }
+
+  async function rotateHook(hook: AdminWebhook): Promise<void> {
+    if (local.hookBusy) return;
+    local.hookBusy = `rotate:${hook.id}`; local.hooksError = "";
+    try {
+      const body = await botRequest(`/api/webhooks/${encodeURIComponent(hook.id)}/rotate`, { ...HOOK_WRITE, method: "POST" }, "Could not make a new URL.");
+      local.hookUrl = { label: hook.label, channel: hook.channel, url: body.url, rotated: true };
+      local.hookCopied = "";
+    } catch (error) { hookFailed(error, "Could not make a new URL."); } finally { local.hookBusy = ""; }
+  }
+
+  async function removeHook(hook: AdminWebhook): Promise<void> {
+    if (local.hookBusy) return;
+    local.hookBusy = `remove:${hook.id}`; local.hooksError = "";
+    try {
+      await botRequest(`/api/webhooks/${encodeURIComponent(hook.id)}`, { ...HOOK_WRITE, method: "DELETE" }, "Could not remove the webhook.").catch((error) => {
+        if (!/not found/i.test(String(error?.message))) throw error;
+      });
+      local.hooks = local.hooks.filter((item) => item.id !== hook.id);
+    } catch (error) { hookFailed(error, "Could not remove the webhook."); } finally { local.hookBusy = ""; }
+  }
+
+  async function copyHook(kind: "url" | "curl"): Promise<void> {
+    if (!local.hookUrl) return;
+    try { await navigator.clipboard.writeText(kind === "url" ? local.hookUrl.url : webhookCurl(local.hookUrl.url)); local.hookCopied = kind; } catch { /* the text stays selectable */ }
+  }
+
+  function closeHookUrl(): void {
+    local.hookUrl = null; local.hookCopied = "";
+    void Promise.resolve().then(() => document.querySelector<HTMLInputElement>("#admin-hook-label")?.focus());
+  }
+
   async function load(): Promise<void> {
     // The button is disabled while a request runs, and that request always clears `loading` below.
     if (local.loading) return;
@@ -435,6 +526,9 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     local.bots = []; local.botsLoaded = false; local.botsError = ""; local.botName = ""; local.botBusy = "";
     local.credential = null; local.copied = false; local.botRemoveTarget = null;
     local.callsBusy = false; local.callsError = ""; local.callsNote = "";
+    hooksEpoch += 1;
+    local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
+    local.hookUrl = null; local.hookCopied = "";
   }
 
   // Tab and Shift+Tab stay on the dialog's enabled controls.
@@ -480,7 +574,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } finally { local.callsBusy = false; }
   }
 
-  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); }
+  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); }
 
-  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
+  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, removeHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
 }

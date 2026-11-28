@@ -43,6 +43,7 @@ import { dms } from "./routes/dms.ts";
 import { welcome } from "./routes/welcome.ts";
 import { push } from "./routes/push.ts";
 import { projects } from "./routes/projects.ts";
+import { webhooks } from "./routes/webhooks.ts";
 import { system } from "./routes/system.ts";
 export { settleSignIns } from "./routes/auth.ts";
 export { clientVersion, buildClient, assetVersion, versionShell } from "./http/assets.ts";
@@ -168,6 +169,7 @@ app.route("/", embeds);
 app.route("/", uploads);
 app.route("/", channels);
 app.route("/", projects);
+app.route("/", webhooks);
 app.route("/", joinlinks);
 
 for (const account of allAccounts()) void cacheGravatar(account.nick);

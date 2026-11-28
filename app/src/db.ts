@@ -632,6 +632,20 @@ db.exec(`CREATE TABLE IF NOT EXISTS project_repos (
 )`);
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS project_repos_repo ON project_repos(lower(repo_owner), lower(repo_name))`);
 
+// Incoming webhooks: one secret URL per row posts into one channel. Only the SHA-256 of the secret
+// is kept; the URL is shown once on create or rotate. See webhooks.ts.
+db.exec(`CREATE TABLE IF NOT EXISTS webhooks (
+  id TEXT PRIMARY KEY,
+  channel TEXT NOT NULL,
+  label TEXT NOT NULL,
+  secret_hash TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER,
+  disabled_at INTEGER
+)`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_webhooks_channel ON webhooks(channel)`);
+
 type VapidKeys = { publicKey: string; privateKey: string };
 
 export function vapidKeys(): VapidKeys {

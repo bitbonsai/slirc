@@ -89,6 +89,27 @@ password: the password Slirc showed you
 <pre><code class="language-text">/invite @deploy-yournick
 </code></pre>
 <p>A note appears at the bottom of the channel, <code>Add @deploy-yournick to #yourchannel?</code>, with <strong>Add</strong> and <strong>Dismiss</strong>. Choose <strong>Add</strong> and the bot joins. Only you see the note. Anyone in the channel can add it. After that the bot reads and posts there like any other member, and Slirc marks it with a <code>bot</code> badge.</p>
+<h2 id="incoming-webhooks">Incoming webhooks</h2>
+<p>A webhook lets a tool post into one channel with a single secret URL, without an IRC connection. Sentry, Grafana, GitHub Actions, uptime checks and cron jobs all work, and so do integrations built for Slack or Discord webhooks.</p>
+<p>Admins create webhooks on the <strong>Admin</strong> page, under <strong>Webhooks</strong>. Give it a name, such as <code>Sentry</code>, pick a channel and choose <strong>Create webhook</strong>. Slirc shows the URL once, with a ready <code>curl</code> command. Anyone who has the URL can post into that channel, so keep it in your tool's secret settings. <strong>Rotate</strong> makes a new URL and the old one stops working at once. <strong>Remove</strong> deletes the webhook. Deleting the channel removes its webhooks too.</p>
+<p>Messages come from the <code>hook</code> bot and start with the webhook's name in bold, so they read the same in Slirc and in IRC clients:</p>
+<pre><code class="language-text">hook [bot]  17:14
+Sentry: 500 spike on /api/auth (42 events in 5m)
+</code></pre>
+<p>Send plain text or JSON with a <code>text</code> field:</p>
+<pre><code class="language-sh">curl -X POST -H 'Content-Type: application/json' \
+  -d '{&quot;text&quot;:&quot;Deploy finished&quot;}' \
+  https://chat.example.com/api/hooks/wh_123/your-secret
+curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
+  https://chat.example.com/api/hooks/wh_123/your-secret
+</code></pre>
+<p>A Slack payload works as it is. Slirc uses <code>text</code>, or the plain text of <code>blocks</code> when there is no <code>text</code>, and adds each attachment's title and text:</p>
+<pre><code class="language-json">{&quot;text&quot;: &quot;Build failed&quot;, &quot;attachments&quot;: [{&quot;title&quot;: &quot;main #812&quot;, &quot;text&quot;: &quot;3 tests failed&quot;}]}
+</code></pre>
+<p>A Discord payload works too. Slirc uses <code>content</code> and adds one line per embed with its title, description and link:</p>
+<pre><code class="language-json">{&quot;content&quot;: &quot;New release&quot;, &quot;embeds&quot;: [{&quot;title&quot;: &quot;v2.4.0&quot;, &quot;description&quot;: &quot;Faster search&quot;, &quot;url&quot;: &quot;https://example.com/v2.4.0&quot;}]}
+</code></pre>
+<p>A successful post answers <code>200</code> with <code>{&quot;ok&quot;: true}</code>. A body over 16 KB answers <code>413</code>, a payload with no text answers <code>400</code>, and a wrong URL answers <code>404</code>. Each webhook takes up to 10 posts a minute; past that Slirc answers <code>429</code> with a <code>Retry-After</code> header. Long messages are cut to fit IRC's limits and end with <code>…</code>. Webhooks can't post into DMs or threads.</p>
 <h2 id="reminders-help-and-polls-remind-help-poll">Reminders, help, and polls: <code>@remind</code>, <code>@help</code>, <code>@poll</code></h2>
 <p><code>@remind</code>, <code>@help</code> and <code>@poll</code> are helpers Slirc runs for you. A fourth, <code>@welcome</code>, lives in <code>#open-chat</code> and posts a daily G'day gif there, which you can hide for yourself on your profile (see <a href="/docs/notifications">notifications</a>). Each server picks which helpers it runs, so one you don't see in <code>/</code> may be off on yours.</p>
 <p>Just mention the helper. For <code>@help</code> and <code>@poll</code>, if the helper isn't in the channel yet, a note under your message says <code>@poll isn't in #design.</code> (or names the group) with <strong>Add</strong> and <strong>Dismiss</strong>. Choose it and the helper joins and answers the message you already sent, so you don't send it again. Only you see the note, and a helper never joins without that click. <code>/invite @poll</code> adds it ahead of time. Helpers can't join DMs with other people or threads.</p>
@@ -145,6 +166,6 @@ password: the password Slirc showed you
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=16" defer></script>
   <script src="/docs/app-back.js?v=26d58c4a" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=24c3e2d8"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=890f98b0"></script>
 </body>
 </html>
