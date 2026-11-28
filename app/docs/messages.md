@@ -21,6 +21,12 @@ Press <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>O</kbd> (<kbd>Ctrl</kbd> + <kbd>
 
 Open **New DM**, type at least two characters to search by name or nick, and choose a person to open the conversation immediately. Choosing a Contact does the same. Type or paste an email in the same field to show an invitation confirmation, then choose **Send invite**. Typing an email never sends an invitation. After a successful send, the dialog shows confirmation instead of the form; choose **Done** or **Invite someone else**. Slirc creates the private pair in the background while you type. The opened conversation is keyed to that person's account, so your draft is saved and anything you send waits locally, then goes out once the server authorizes the conversation. If starting it fails, your text stays in the conversation and **Try again** retries the same pair instead of creating a second one. Photos wait until the conversation is ready.
 
+## Calls
+
+In a DM or group DM, type `/call` or choose the phone button in the header to start a voice or video call. Add a topic if you like, as in `/call standup`. Slirc opens the call in a new browser tab and posts one line in the conversation: `Started a call:` and the room's link. Anyone in the DM joins by opening that link, and people on IRC clients get the same clickable line. The room name is random and never contains anyone's nick. Calls run on an outside site, so Slirc carries no audio or video.
+
+An admin picks the call site in **Admin > Calls**. MiroTalk P2P is the default. The other choices are Freifunk Jitsi, LiveKit Meet, Google Meet, a custom `https://` address, or Off. A custom address can include `{room}`, which Slirc replaces with a new room name for each call. When calls are off, the phone button is hidden and `/call` says so. Calls are for DMs only, so `/call` in a channel shows a short note instead.
+
 ## Typing
 
 While someone else types, their avatar appears above the composer with three dots. Only people in the current conversation show. Typing is live only. It is never saved with message history, and replaying older messages never shows it. Your own typing travels on the same IRC connection and clears when you send, pause, or leave the conversation.
@@ -109,6 +115,7 @@ Press <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>F</kbd>, or use the magnifying glass
 | `/help` | Browse the command list |
 | `/me action` | Send an action ("waves") |
 | `/msg nick text` | Open a direct message |
+| `/call [topic]` | Start a [call](#calls) in a DM or group DM |
 | `/threads [reply]` | Start a [thread](/docs/threads) from the latest message |
 | `/giphy search` | Find a GIF and send it |
 | `/whois nick` | Look up a person |

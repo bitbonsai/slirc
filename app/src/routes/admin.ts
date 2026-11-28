@@ -1,4 +1,4 @@
-import { currentUser, verifiedHuman } from "../http/session.ts";
+import { currentUser, verifiedHuman, sameOriginJson } from "../http/session.ts";
 import { accountByNick, validEmail, accountByEmail, markRemoved, rotateIrcPassword } from "../accounts.ts";
 import { db } from "../db.ts";
 import { openChannels } from "../rooms.ts";
@@ -9,6 +9,7 @@ import { listCertificates, removeCertificate } from "../irc-certificates.ts";
 import { type Binding, bindingMetadata } from "../agent-session.ts";
 import { agentRuntimeConnected } from "../agent-session-transport.ts";
 import { appError } from "../http/common.ts";
+import { saveCallSettings } from "../calls.ts";
 import { join, dirname } from "node:path";
 import { Hono } from "hono";
 
@@ -64,6 +65,18 @@ admin.delete("/api/admin/accounts/:nick", async (c) => {
     // 500, not 502: Cloudflare swaps an origin 502 for its own error page, and the dialog loses this message.
     return c.json({ error: error instanceof Error ? error.message : "Could not finish removing this person. Try again." }, 500);
   }
+});
+
+// Where /call opens a room in DMs. Admin only, and the same-origin JSON guard as the workspace icon.
+admin.put("/api/admin/calls", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "not signed in" }, currentUser(c) ? 403 : 401);
+  if (account.role !== "admin") return c.json({ error: "admin required" }, 403);
+  if (!sameOriginJson(c, "X-Slirc-Admin")) return c.json({ error: "cross-site request refused" }, 403);
+  const result = saveCallSettings(await c.req.json().catch(() => null));
+  if ("error" in result) return c.json(result, 400);
+  return c.json(result);
 });
 
 // Every agent on the instance, whoever owns it, for the admin People page.

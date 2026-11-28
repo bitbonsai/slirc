@@ -7,6 +7,8 @@ import { threadForRoot, threadSourceUrl } from "@client/threads.ts";
 import { queuedTextFor } from "@client/drafts.ts";
 import { addressIn } from "@client/links-query.ts";
 import { remindResult } from "@client/reminder-notice.ts";
+import { workspaceName } from "@client/workspace-mark.ts";
+import { startCall as callStart, type CallPlace } from "../../shared/calls.ts";
 import type { createComposerEditor } from "@client/composer-editor.ts";
 import type { createGiphyPicker } from "@client/giphy-picker.ts";
 import type { createAddPrompts } from "@client/add-prompts.ts";
@@ -25,7 +27,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "composer" | "contacts" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "calls" | "composer" | "contacts" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -169,6 +171,9 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         await send();
         return;
       }
+      case "call":
+        await startCall(input.argument);
+        return;
       case "remind":
         if (!input.argument) { hint("When should I remind you? Try /remind in 20m stretch."); return; }
         await runRemind(input.argument);
@@ -212,6 +217,29 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
 
   // Queue plain text to a captured conversation through the durable outbox. Used by the commands
   // and Giphy paths, which are not tied to the visible composer draft.
+  // 1-on-1 DMs and group DMs only; channels and threads never get a call link.
+  function callPlace(): CallPlace {
+    const item = activeConversation();
+    if (!item) return "none";
+    if (item.kind === "dm") return "dm";
+    if (item.kind === "room" && isGroupRoom(item.wireTarget)) return "group";
+    return "channel";
+  }
+
+  function canStartCall(): boolean {
+    return ui.calls.enabled && (callPlace() === "dm" || callPlace() === "group");
+  }
+
+  // /call [topic] and the DM header's phone button: open the room in a new tab and post its link.
+  async function startCall(topic = ""): Promise<void> {
+    const hex = Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const result = callStart(ui.calls, callPlace(), workspaceName(location.host), hex, topic);
+    if ("notice" in result) { hint(result.notice); return; }
+    window.open(result.url, "_blank", "noopener,noreferrer");
+    try { await queueConversationText(activeConversation()!.conversationId, result.text); }
+    catch (error) { ui.sendError = error instanceof Error ? error.message : "Could not post the call link."; }
+  }
+
   async function queueConversationText(conversationId: string, text: string, options?: { replyTo?: string; broadcast?: boolean }): Promise<void> {
     if (!rs.outbox || !rs.scope) throw new Error("Messaging is not ready yet. Reconnect and try again.");
     const queued = queuedTextFor(conversationId, rs.scope.account, { text: emojiText(text, emoji().custom), revision: randomId() }, randomId(), Date.now(), undefined, undefined, options?.replyTo, options?.broadcast);
@@ -330,5 +358,5 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     }
   }
 
-  return { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, queueConversationText, runRemind, runPollVote, messageLink, copyMessageLink };
+  return { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, canStartCall, startCall, queueConversationText, runRemind, runPollVote, messageLink, copyMessageLink };
 }

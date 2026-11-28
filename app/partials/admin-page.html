@@ -43,6 +43,23 @@
           <p class="profile-error" role="alert" x-show="branding.error && !branding.crop" x-text="branding.error"></p>
           <p class="profile-note" role="status" x-show="branding.note" x-text="branding.note"></p>
         </section>
+        <section class="irc-settings admin-calls" aria-labelledby="admin-calls-title">
+          <div class="admin-status-head"><h3 id="admin-calls-title">Calls</h3></div>
+          <p class="profile-note">Pick where /call opens a room in DMs. The call runs on that site, outside Slirc.</p>
+          <form class="admin-calls-form" x-on:submit.prevent="adminStatus.saveCalls()">
+            <fieldset class="admin-calls-options">
+              <legend class="sr-only">Provider</legend>
+              <template x-for="option in adminStatus.callProviders" :key="option.id">
+                <label class="admin-calls-option"><input type="radio" name="admin-call-provider" :value="option.id" x-model="adminStatus.callProvider" /><span class="admin-calls-copy"><span><strong x-text="option.label"></strong> <span class="admin-calls-tag" x-show="option.recommended">Recommended</span></span><small x-show="option.note" x-text="option.note"></small></span></label>
+              </template>
+            </fieldset>
+            <label class="admin-calls-url" x-show="adminStatus.callProvider === 'custom'">Custom URL<input type="text" inputmode="url" maxlength="256" placeholder="https://meet.example.com/{room}" autocomplete="off" spellcheck="false" x-model="adminStatus.callCustomUrl" /></label>
+            <p class="field-hint" x-show="adminStatus.callProvider === 'custom'">Slirc puts a new room name where {room} is. Without it, every call opens the same address.</p>
+            <p class="profile-error" role="alert" x-show="adminStatus.callsError" x-text="adminStatus.callsError"></p>
+            <p class="profile-note" role="status" x-show="adminStatus.callsNote" x-text="adminStatus.callsNote"></p>
+            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="adminStatus.callsBusy" x-text="adminStatus.callsBusy ? 'Saving…' : 'Save'">Save</button></div>
+          </form>
+        </section>
         <section class="irc-settings admin-agents">
           <div class="admin-status-head"><h3>Agents</h3></div>
           <p class="profile-note">Every member's coding agents. Removing one disconnects it and takes it out of every channel.</p>

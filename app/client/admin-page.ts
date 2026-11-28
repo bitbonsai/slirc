@@ -1,4 +1,5 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
+import { CALL_PROVIDERS, cleanCallsConfig, customCallUrlError, type CallsConfig, type CallProviderId } from "../shared/calls.ts";
 
 // Admin page: the ops-status.json a cron job on the host writes beside the database every five
 // minutes, read through GET /api/admin/status. The public instance gets the whole file; a tenant
@@ -235,7 +236,7 @@ async function botRequest(url: string, init: RequestInit, fallback: string): Pro
 }
 
 export function createAdminPage(reactive: <T extends object>(value: T) => T, { core, session }: {
-  core: Pick<ClientState, "authenticated" | "account">;
+  core: Pick<ClientState, "authenticated" | "account"> & { calls?: CallsConfig };
   session: ClientSession;
 }) {
   let epoch = 0;
@@ -259,6 +260,12 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     credential: null as BotCredential | null,
     copied: false,
     botRemoveTarget: null as AdminBot | null,
+    callProviders: CALL_PROVIDERS,
+    callProvider: "mirotalk" as CallProviderId,
+    callCustomUrl: "",
+    callsBusy: false,
+    callsError: "",
+    callsNote: "",
   });
   let botsEpoch = 0;
   let agentsEpoch = 0;
@@ -427,6 +434,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     botsEpoch += 1;
     local.bots = []; local.botsLoaded = false; local.botsError = ""; local.botName = ""; local.botBusy = "";
     local.credential = null; local.copied = false; local.botRemoveTarget = null;
+    local.callsBusy = false; local.callsError = ""; local.callsNote = "";
   }
 
   // Tab and Shift+Tab stay on the dialog's enabled controls.
@@ -441,7 +449,38 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     }
   }
 
-  function open(): void { void load(); void loadAgents(); void loadBots(); }
+  // The form starts from what /auth/me said, so it shows the provider in use.
+  function syncCalls(): void {
+    const calls = core.calls;
+    local.callProvider = calls ? calls.provider : "mirotalk";
+    local.callCustomUrl = calls?.provider === "custom" ? calls.template : "";
+    local.callsError = ""; local.callsNote = "";
+  }
 
-  return Object.assign(local, { load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
+  async function saveCalls(): Promise<void> {
+    if (local.callsBusy) return;
+    const custom = local.callProvider === "custom";
+    const error = custom ? customCallUrlError(local.callCustomUrl) : "";
+    local.callsError = error; local.callsNote = "";
+    if (error) return;
+    local.callsBusy = true;
+    try {
+      const response = await fetch("/api/admin/calls", {
+        method: "PUT", credentials: "same-origin", signal: AbortSignal.timeout(15_000),
+        headers: { "Content-Type": "application/json", "X-Slirc-Admin": "1" },
+        body: JSON.stringify({ provider: local.callProvider, customUrl: custom ? local.callCustomUrl.trim() : "" }),
+      });
+      const body = await response.json().catch(() => ({})) as { calls?: unknown; error?: unknown };
+      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not save the call settings.");
+      const calls = cleanCallsConfig(body.calls);
+      if (core.calls) Object.assign(core.calls, calls);
+      local.callsNote = calls.enabled ? `Saved. /call opens ${calls.label}.` : "Saved. Calls are off.";
+    } catch (error) {
+      local.callsError = error instanceof Error ? error.message : "Could not save the call settings.";
+    } finally { local.callsBusy = false; }
+  }
+
+  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); }
+
+  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
 }

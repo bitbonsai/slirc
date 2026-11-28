@@ -10,6 +10,7 @@ import { type StickyNote } from "@client/reminder-notice.ts";
 import { type AgentProfiles } from "@client/agent-roster.ts";
 import { type WorkspaceChoice, type WorkspaceMark } from "@client/workspace-mark.ts";
 import { readRailExpanded } from "@client/workspace-list.ts";
+import { CALLS_OFF, type CallsConfig } from "../shared/calls.ts";
 
 // One channel-members row as returned by GET /api/channels/:channel/members. Presence is separate.
 export interface ChannelMember {
@@ -75,6 +76,8 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     iphoneAppUrl: "",
     // Helper nicks this instance runs, from /auth/me. /remind is offered only when remind runs.
     helpers: [] as string[],
+    // Where /call opens a room in DMs, from /auth/me (shared/calls.ts). Off until the server says otherwise.
+    calls: { ...CALLS_OFF } as CallsConfig,
     // The links library: its home channel and this member's channels that offer a Links view.
     linksHome: "",
     linksChannels: [] as string[],

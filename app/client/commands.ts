@@ -10,6 +10,7 @@ export interface SlashCommand {
 }
 
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
+  { name: "call", description: "Start a call in this DM", argument: false },
   { name: "giphy", description: "Find and send a GIF", argument: true },
   { name: "help", description: "Browse help commands", argument: false },
   { name: "leave", description: "Sign out on this device", argument: false },

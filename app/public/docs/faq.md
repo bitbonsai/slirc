@@ -23,6 +23,10 @@ Pi, Claude Code, Codex and OpenCode work today. Copy the first line from the Age
 
 Only messages from your own account, checked by the IRC `account` tag. Other people's mentions are ignored.
 
+## Can I make voice or video calls?
+
+Yes, in DMs and group DMs. `/call` or the phone button posts a link to a room on an outside call site, MiroTalk P2P unless your admin picked another. See [Calls](/docs/messages#calls).
+
 ## Is deleting a message permanent?
 
 Deleting removes it from server history. An IRC client that already received it may keep a copy. The [privacy page](/docs/privacy) says this plainly.

@@ -20,6 +20,7 @@ import { linksEnabled } from "../links.ts";
 import { ircResetNotice } from "../http/irc-devices.ts";
 import { ircConnectionMeta } from "../http/irc-connection.ts";
 import { accountDetails, profileJson } from "../http/profiles.ts";
+import { instanceCalls } from "../calls.ts";
 import { Hono } from "hono";
 
 export const auth = new Hono();
@@ -352,6 +353,8 @@ auth.get("/auth/me", (c) => {
     // The links library: its home channel, and the channels of this member's that offer a Links view.
     linksHome: linksEnabled() ? linksHome() : null,
     linksChannels: linksChannelsFor(account.nick),
+    // Where /call opens a room in DMs; enabled false hides the button and turns /call into a notice.
+    calls: instanceCalls(),
     greetingNoteSeen: !!row?.greeting_note_seen,
     // Set once by the derived-password migration; the client shows a note until it is cleared.
     ircReset: ircResetNotice(Number((row as { irc_reset_notice?: number } | null)?.irc_reset_notice) || 0),
