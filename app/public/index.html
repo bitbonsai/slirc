@@ -2554,6 +2554,36 @@
             <p class="profile-note" x-show="adminStatus.botsLoaded && adminStatus.botsUsed >= adminStatus.botLimit" x-text="'You have ' + adminStatus.botLimit + ' bots, the limit. Remove one to add another.'"></p>
           </div>
         </section>
+        <section class="irc-settings admin-webhooks" aria-labelledby="admin-webhooks-title">
+          <div class="admin-status-head"><h3 id="admin-webhooks-title">Webhooks</h3></div>
+          <p class="profile-note">Post alerts and updates into a channel from any tool with one secret URL. Slack and Discord payloads work as they are. <a href="/docs/bots#incoming-webhooks" target="_blank" rel="noopener">Webhook guide</a></p>
+          <p class="profile-error" role="alert" x-show="adminStatus.hooksError" x-text="adminStatus.hooksError"></p>
+          <div class="irc-credential" x-show="adminStatus.hookUrl">
+            <h4>Save this URL now</h4>
+            <p x-text="(adminStatus.hookUrl?.rotated ? 'The old URL for ' + adminStatus.hookUrl?.label + ' no longer works. ' : '') + 'Anyone with it can post into ' + adminStatus.hookUrl?.channel + '. It appears once.'"></p>
+            <div class="irc-password"><code x-text="adminStatus.hookUrl?.url"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyHook('url')" x-text="adminStatus.hookCopied === 'url' ? 'Copied' : 'Copy'">Copy</button></div>
+            <div class="irc-password"><code x-text="adminStatus.hookUrl ? adminStatus.hookCurl(adminStatus.hookUrl.url) : ''"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyHook('curl')" x-text="adminStatus.hookCopied === 'curl' ? 'Copied' : 'Copy'">Copy</button></div>
+            <button type="button" class="btn-primary irc-done" x-on:click="adminStatus.closeHookUrl()">Done</button>
+          </div>
+          <div class="admin-stack" x-show="!adminStatus.hookUrl">
+            <div class="agent-list" x-show="adminStatus.hooksLoaded">
+              <p class="profile-note" x-show="!adminStatus.hooks.length">No webhooks yet.</p>
+              <template x-for="hook in adminStatus.hooks" :key="hook.id">
+                <div class="agent-row admin-bot-row">
+                  <span class="agent-copy"><strong x-text="hook.label"></strong><small x-text="adminStatus.hookSubtitle(hook)"></small></span>
+                  <button type="button" class="link-button" :disabled="!!adminStatus.hookBusy" :aria-label="'New URL for ' + hook.label" x-on:click="adminStatus.rotateHook(hook)" x-text="adminStatus.hookBusy === 'rotate:' + hook.id ? 'Rotating…' : 'Rotate'"></button>
+                  <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.hookBusy" :aria-label="'Remove ' + hook.label" x-on:click="adminStatus.removeHook(hook)" x-text="adminStatus.hookBusy === 'remove:' + hook.id ? 'Removing…' : 'Remove'"></button>
+                </div>
+              </template>
+            </div>
+            <form class="irc-device-form" x-show="adminStatus.hooksLoaded" x-on:submit.prevent="adminStatus.createHook()">
+              <label>Name<input id="admin-hook-label" type="text" maxlength="40" placeholder="Sentry" autocomplete="off" spellcheck="false" x-model="adminStatus.hookLabel" /></label>
+              <label>Channel<select x-model="adminStatus.hookChannel" :disabled="!adminStatus.hookChannels.length"><template x-for="channel in adminStatus.hookChannels" :key="channel"><option :value="channel" x-text="channel"></option></template></select></label>
+              <p class="field-hint">Messages come from the hook bot and start with this name in bold.</p>
+              <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.hookBusy || !adminStatus.hookLabel.trim() || !adminStatus.hookChannel" x-text="adminStatus.hookBusy === 'create' ? 'Creating…' : 'Create webhook'"></button></div>
+            </form>
+          </div>
+        </section>
       </section>
     </div>
     <dialog class="custom-modal" aria-labelledby="admin-icon-crop-title" tabindex="-1" x-cloak x-modal="!booting && authenticated && adminRoute && !!branding.crop" data-modal-focus=".icon-crop-zoom input" x-on:cancel.prevent="branding.cancel()">

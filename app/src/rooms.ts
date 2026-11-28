@@ -442,6 +442,8 @@ function forgetChannelRecords(channel: string): void {
   // A deleted project channel must not keep a repo bound: Ergo's room is gone, so the webhook has
   // nowhere to post and the repository could never be bound again.
   db.query("DELETE FROM project_repos WHERE channel = ?").run(channel);
+  // Incoming webhooks are bound to one channel; with the channel gone their URLs stop working.
+  db.query("DELETE FROM webhooks WHERE channel = ?").run(channel);
 }
 
 export async function deleteChannelTree(channel: string, unregister: (channel: string) => Promise<void>, clearHistory?: (channel: string) => Promise<void>): Promise<void> {
