@@ -22,6 +22,7 @@
 //                                 tags     every IRCv3 tag as received, unescaped: msgid, time, account, batch,
 //                                          +slirc/cid, +draft/reply, +draft/edit, +draft/react, +draft/unreact,
 //                                          +slirc/poll, +slirc/poll-tally, draft/multiline-concat, and any other.
+//                                 tags.batch on a stand-alone line is only the history page it arrived in; ignore it.
 //                                 A multi-line message is its BATCH line ({ batch: "<ref>" } beside the fields above) followed
 //                                 by its PRIVMSG lines in order, each with tags.batch === "<ref>". An edit is a later line
 //                                 whose tags["+draft/edit"] names the msgid it replaces. A reaction is a TAGMSG whose
@@ -187,7 +188,7 @@ export async function buildGroupExport(slug: string, options: { host: string; re
     if (!read) {
       // event-playback keeps joins and mode changes as their own commands, so they can be left out
       // by command; multiline keeps a multi-line message as one batch.
-      const oper = client = await operClient(["draft/chathistory", "batch", "message-tags", "server-time", "draft/event-playback", "draft/multiline"]);
+      const oper = client = await operClient(["draft/chathistory", "batch", "message-tags", "server-time", "account-tag", "draft/event-playback", "draft/multiline"]);
       oper.send(`MODE ${oper.nick} +B`);
       read = (channel) => readHistoryPages(oper, channel);
     }
