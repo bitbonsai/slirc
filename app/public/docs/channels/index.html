@@ -116,6 +116,7 @@
 <p>A group is one project's channels under a single header in the sidebar. The header collapses, and while it is collapsed it shows the unread count for all of its channels. Inside a group, channel names drop the group's prefix: <code>#halloy-general</code> shows as <code>general</code>. In IRC they stay ordinary channels with their full names.</p>
 <p>On the public Slirc, each group also has a page at <code>/g/&lt;short name&gt;</code> that a project can link from its README. It shows the group's name, description, repository and channels, and a read-only view of <code>#general</code>, without signing in. <strong>Join</strong> there asks the visitor to sign in and then adds the group's channels. Suspended groups have no page, and a private workspace has none at all.</p>
 <p>Groups are listed under <strong>Groups</strong> on the page that <strong>+</strong> beside <strong>Channels</strong> opens, with each group's description, repository, and number of channels and members. <strong>Join</strong> adds all of a group's channels to your sidebar at once. <strong>Leave group</strong> takes them all out again.</p>
+<p>A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub. Admins can fetch it again with <strong>Refresh icon</strong> in <strong>Admin</strong>, in <strong>Groups</strong>.</p>
 <p>A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code> link to that page on GitHub, and <code>#general</code> and <code>#feedback</code> link to the repository.</p>
 <h3 id="connecting-a-github-repository">Connecting a GitHub repository</h3>
 <p>On a Slirc that has its GitHub app set up, the same page offers <strong>Connect a GitHub repo</strong>. It gives an open-source project a group without an admin making it by hand.</p>
@@ -213,6 +214,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=5187c753"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=c40fbf09"></script>
 </body>
 </html>

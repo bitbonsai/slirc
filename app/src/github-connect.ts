@@ -104,7 +104,7 @@ export async function connectRepository(input: { code: string; verifier: string;
     if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin to create the group.` };
     createPendingGroup({
       slug, name: cleanLine(repo.name, 40) || slug, description: cleanLine(repo.description.replace(/[\x00-\x1f\x7f]+/g, " "), 200) ?? "",
-      repo: repo.fullName, iconUrl: repo.avatarUrl, intro: intro ?? "", githubId: user.id, githubLogin: user.login, createdBy: input.accountId,
+      repo: repo.fullName, iconUrl: "", intro: intro ?? "", githubId: user.id, githubLogin: user.login, createdBy: input.accountId,
     });
     return { ok: true, slug, repo: repo.fullName };
   } catch (error) {

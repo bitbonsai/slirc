@@ -30,7 +30,7 @@
           <div class="agent-list">
             <template x-for="group in channelGroups" :key="group.slug">
               <div class="agent-row channel-group-row">
-                <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="channelCreate.groupSubtitle(group)"></small><small x-show="group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="group.repo"></a></small></span>
+                <!-- include: group-icon group=group size=large --><span class="agent-copy"><strong x-text="group.name"></strong><small x-text="channelCreate.groupSubtitle(group)"></small><small x-show="group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="group.repo"></a></small></span>
                 <button type="button" class="btn-primary" x-show="!channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Join ' + group.name" x-on:click="channelCreate.joinGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Joining…' : 'Join'"></button>
                 <button type="button" class="link-button danger" x-show="channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Leave ' + group.name" x-on:click="channelCreate.leaveGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Leaving…' : 'Leave group'"></button>
               </div>

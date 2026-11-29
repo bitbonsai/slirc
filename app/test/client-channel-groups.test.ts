@@ -27,7 +27,7 @@ function sidebar(overrides: Record<string, unknown> = {}) {
 test("joined group channels sit under the group, in its order, without the prefix", () => {
   const { lists } = sidebar();
   expect(lists.channelList().map((item) => item.wireTarget)).toEqual(["#lobby"]);
-  expect(lists.groupSections()).toEqual([{ slug: "halloy", name: "Halloy", open: true, rows: [
+  expect(lists.groupSections()).toEqual([{ slug: "halloy", name: "Halloy", iconUrl: "", open: true, rows: [
     { conversationId: "id-halloy-general", wireTarget: "#halloy-general", label: "general" },
     { conversationId: "id-halloy-issues", wireTarget: "#halloy-issues", label: "issues" },
   ] }]);
@@ -124,7 +124,7 @@ test("only /g/<slug> is a group page", () => {
   expect(groupPath("/g/My-Proj/")).toBe("my-proj");
   for (const path of ["/g", "/g/", "/g/a", "/g/-ab", "/g/a/b", "/group/halloy", "/halloy"]) expect(groupPath(path)).toBe("");
   expect(cleanPeekGroup({ slug: "halloy", name: "Halloy", channels: [{ channel: "#halloy-general", name: "general" }, { nope: 1 }], preview: "#halloy-general" }))
-    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", intro: "", preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
+    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", intro: "", iconUrl: "", preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
   expect(cleanPeekGroup({ slug: "halloy" })).toBeNull();
 });
 

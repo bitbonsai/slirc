@@ -216,7 +216,7 @@ export function createClient(Alpine: any) {
     .catch(() => {});
   const { unreadCount, unreadSum, homeDot, threadsUnread, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker } = createUnread({ state: rs, ui, isGroupRoom: (...args) => isGroupRoom(...args), wireSend: (...args) => wireSend(...args), transcript: () => transcript });
   const { dmPeerIds, provisioning, peerAccountIdFor, pendingIdForNick, pendingDirectRows, contactList, isLocallyEnqueueable, ensurePendingDirect, restorePendingDirects, retryPendingDirect, provisionDirect, openDirect } = createDirectMessages({ state: rs, ui, nav, connect: (...args) => connect(...args), openNotes: (...args) => openNotes(...args), refreshDrafts: (...args) => refreshDrafts(...args) });
-  const { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, groupSections, toggleGroup, channelHeading, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom } = createSidebarLists({ state: rs, ui, pendingDirectRows, applyUnreadChrome, menus: () => menus });
+  const { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, groupSections, groupIconUrl, toggleGroup, channelHeading, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom } = createSidebarLists({ state: rs, ui, pendingDirectRows, applyUnreadChrome, menus: () => menus });
   const { refreshDrafts, updateDraftNavigation, draftWriter, draftsList, clearDraftFocus, focusLoadedDraft, openDraft, deleteDraft } = createDrafts({ state: rs, ui, nextTick: (...args) => nextTick(...args), editor: () => editor, openRoom: (...args) => openRoom(...args), openDirect: (...args) => openDirect(...args) });
   const agentDraft = createAgentDraft({ state: rs, ui, conversationIdForDm, refresh: () => connect(),
     store: () => { const target = rs.db; return target ? { get: (id) => target.drafts.get(id), put: draftWriter(target).put } : null; },
@@ -359,6 +359,7 @@ export function createClient(Alpine: any) {
     headerTooltip,
     channelHeading,
     groupSections,
+    groupIconUrl,
     toggleGroup,
     groupBadge: (rows: readonly { conversationId: string }[]) => badgeText(unreadSum(rows)),
     unreadSum,

@@ -3,7 +3,7 @@
 // this holds the forms and shows the server's answer.
 
 export interface AdminGroupChannel { channel: string; name: string; heading: string; link: string }
-export interface AdminGroup { slug: string; name: string; description: string; repo: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; channels: AdminGroupChannel[] }
+export interface AdminGroup { slug: string; name: string; description: string; repo: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; iconUrl: string; channels: AdminGroupChannel[] }
 
 const WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Admin": "1" } } as const;
 
@@ -13,7 +13,7 @@ export function cleanAdminGroup(value: unknown): AdminGroup | null {
   return {
     slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""),
     status: String(item.status ?? "active"), memberCount: Number(item.memberCount) || 0,
-    githubLogin: String(item.githubLogin ?? ""), githubId: String(item.githubId ?? ""), requestedBy: String(item.requestedBy ?? ""),
+    githubLogin: String(item.githubLogin ?? ""), githubId: String(item.githubId ?? ""), requestedBy: String(item.requestedBy ?? ""), iconUrl: String(item.iconUrl ?? ""),
     channels: item.channels.filter((channel) => typeof channel?.channel === "string")
       .map((channel) => ({ channel: channel.channel, name: String(channel.name ?? ""), heading: String(channel.heading ?? ""), link: String(channel.link ?? "") })),
   };
@@ -134,6 +134,15 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
+  // Look the project's favicon up again. The server keeps its own copy; none found is not an error.
+  function refreshIcon(group: AdminGroup): Promise<void> {
+    return run(`icon:${group.slug}`, "Could not refresh the icon.", async () => {
+      const body = await request(path(group, "/icon"), { ...WRITE, method: "POST", body: "{}" }, "Could not refresh the icon.");
+      apply(body);
+      if (body?.found === false) local.error = `No icon was found for ${group.name}. It shows the GitHub mark.`;
+    });
+  }
+
   function addChannel(group: AdminGroup): Promise<void> {
     const name = local.channelName.trim();
     if (!name) return Promise.resolve();
@@ -189,5 +198,5 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false });
   }
 
-  return Object.assign(local, { load, create, toggleEdit, saveEdit, setStatus, approve, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
+  return Object.assign(local, { load, create, toggleEdit, saveEdit, setStatus, approve, refreshIcon, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
 }
