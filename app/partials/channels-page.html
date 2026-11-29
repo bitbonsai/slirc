@@ -16,6 +16,20 @@
           <p class="profile-error" role="alert" x-show="channelCreate.channelError" x-text="channelCreate.channelError"></p>
           <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="channelCreate.channelBusy" x-text="channelCreate.channelBusy ? 'Creating…' : 'Create channel'"></button></div>
         </form>
+        <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
+          <h3 id="channel-groups-title">Groups</h3>
+          <p class="profile-note">A group is one project's channels. Joining adds them all to your sidebar.</p>
+          <p class="profile-error" role="alert" x-show="channelCreate.groupError" x-text="channelCreate.groupError"></p>
+          <div class="agent-list">
+            <template x-for="group in channelGroups" :key="group.slug">
+              <div class="agent-row channel-group-row">
+                <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="channelCreate.groupSubtitle(group)"></small><small x-show="group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="group.repo"></a></small></span>
+                <button type="button" class="btn-primary" x-show="!channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Join ' + group.name" x-on:click="channelCreate.joinGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Joining…' : 'Join'"></button>
+                <button type="button" class="link-button danger" x-show="channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Leave ' + group.name" x-on:click="channelCreate.leaveGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Leaving…' : 'Leave group'"></button>
+              </div>
+            </template>
+          </div>
+        </section>
       </section>
     </div>
   </div>

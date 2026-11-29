@@ -1,10 +1,24 @@
-import { type ClientSession, type ClientState } from "@client/client-state.ts";
+import { type ChannelGroupInfo, type ClientSession, type ClientState } from "@client/client-state.ts";
 
 // Create-channel form. The page only collects input; provisioning stays on the server
 // (`POST /api/channels` real Ergo membership + modes + metadata). After a 201 the socket is
 // revalidated so the new room joins, then the room opens through the normal authorized path.
-export function createChannelsPage(reactive: <T extends object>(value: T) => T, { core, session, connect, openRoom }: {
-  core: Pick<ClientState, "authenticated" | "account">;
+// The same page lists the channel groups: Join adds every channel of one to the sidebar (the
+// server writes the memberships, the reconnect joins them in one comma-list JOIN), and Leave group
+// parts them all.
+const GROUP_WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Groups": "1" } } as const;
+
+export function groupSubtitle(group: Pick<ChannelGroupInfo, "description" | "memberCount" | "channels">): string {
+  const size = `${group.channels.length} ${group.channels.length === 1 ? "channel" : "channels"} · ${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`;
+  return group.description ? `${group.description} · ${size}` : size;
+}
+
+export function createChannelsPage(reactive: <T extends object>(value: T) => T, { core, session, connect, openRoom, part = () => {}, browse = () => {} }: {
+  core: Pick<ClientState, "authenticated" | "account" | "channels"> & Partial<Pick<ClientState, "channelGroups">>;
+  // Opens this page, where the groups are listed.
+  browse?: () => void;
+  // Sends one PART for the channels a person just left, so this connection leaves them now.
+  part?: (channels: string[]) => void;
   session: ClientSession;
   connect: () => Promise<void>;
   openRoom: (room: string) => void;
@@ -15,6 +29,8 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     channelVisibility: "secret" as "secret" | "workspace",
     channelBusy: false,
     channelError: "",
+    groupBusy: "",
+    groupError: "",
   });
 
   function scope() {
@@ -51,7 +67,42 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     } finally { if (owner.current()) local.channelBusy = false; }
   }
 
-  function reset(): void { epoch += 1; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function groupJoined(group: ChannelGroupInfo): boolean {
+    return group.channels.some((channel) => core.channels.some((item) => item.wireTarget.toLowerCase() === channel.channel));
+  }
 
-  return Object.assign(local, { createChannel, reset, destroy: reset });
+  async function changeGroup(group: ChannelGroupInfo, join: boolean): Promise<void> {
+    const owner = scope();
+    if (!owner || local.groupBusy) return;
+    local.groupBusy = group.slug; local.groupError = "";
+    const fallback = join ? "Could not join the group." : "Could not leave the group.";
+    try {
+      const response = await fetch(`/api/groups/${encodeURIComponent(group.slug)}/${join ? "join" : "membership"}`, { ...GROUP_WRITE, method: join ? "POST" : "DELETE", body: "{}" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || fallback);
+      if (!owner.current()) return;
+      const channels = Array.isArray(result.channels) ? result.channels.filter((channel: unknown): channel is string => typeof channel === "string") : [];
+      if (!join && channels.length) part(channels);
+      // Re-read server access so the sidebar and the connection match the new memberships.
+      await connect();
+      if (join && owner.current() && channels[0]) openRoom(channels[0]);
+    } catch (error) {
+      if (owner.current()) local.groupError = error instanceof Error ? error.message : fallback;
+    } finally { if (owner.current()) local.groupBusy = ""; }
+  }
+
+  // Arriving signed in from a group's public page: open the group if this person is in it, join it
+  // when they pressed Join there before signing in, and otherwise show the list with its Join.
+  function openGroup(slug: string, join: boolean): void {
+    const group = (core.channelGroups ?? []).find((item) => item.slug === slug);
+    if (!group) return;
+    const mine = group.channels.find((channel) => core.channels.some((item) => item.wireTarget.toLowerCase() === channel.channel));
+    if (mine) openRoom(mine.channel);
+    else if (join) void changeGroup(group, true);
+    else browse();
+  }
+
+  function reset(): void { epoch += 1; local.groupBusy = ""; local.groupError = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+
+  return Object.assign(local, { createChannel, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), reset, destroy: reset });
 }

@@ -22,6 +22,16 @@ export interface ChannelMember {
   badge: string;
 }
 
+// One active channel group from /auth/me: a project's public channels under one sidebar header.
+export interface ChannelGroupInfo {
+  slug: string;
+  name: string;
+  description: string;
+  repo: string;
+  memberCount: number;
+  channels: { channel: string; name: string; heading: string; link: string }[];
+}
+
 // Shared account and conversation projection. Feature-only state belongs to its component.
 export function createClientState(isDesktop: boolean, coarse: boolean) {
   return {
@@ -92,6 +102,8 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // Signed-out preview of #open-chat on the public playground (peek.ts). Set only
     // once the server returned messages; peekSignIn shows the sign-in card over it.
     peekRoom: "",
+    // The channel group whose public page (/g/<slug>) is being read signed out.
+    peekGroup: null as { slug: string; name: string; description: string; repo: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] } | null,
     peekSignIn: false,
     // A signed-out /open-chat read in flight: the sign-in card waits for it instead of flashing.
     peekPending: false,
@@ -125,6 +137,9 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     channelOrder: [] as string[],
     mutedRooms: [] as string[],
     channelDetails: [] as { channel: string; owner: string; visibility: string; topic: string; isGroup?: boolean; archived?: boolean }[],
+    channelGroups: [] as ChannelGroupInfo[],
+    // Slugs of the channel groups this device has collapsed in the sidebar.
+    collapsedGroups: [] as string[],
     drafts: [] as (Draft & { label: string })[],
     reactions: {} as ReactionMap,
     // Unread rows per conversation id, from the unread projection. Absent means zero.

@@ -1,0 +1,297 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { sameOriginJson, verifiedHuman, currentUser } from "../http/session.ts";
+import { appError } from "../http/common.ts";
+import { createLimiter, peerKey } from "../request-security.ts";
+import { slircMode } from "../config.ts";
+import { buildGroupExport } from "../group-export.ts";
+import { instanceHost } from "../agent-connect.ts";
+import { db } from "../db.ts";
+import { ircChannelExists } from "../accounts.ts";
+import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChannel } from "../rooms.ts";
+import { createChannel, setChannelTopic } from "../grants.ts";
+import { channelsChanged } from "../live.ts";
+import { opAdmins } from "../admin-ops.ts";
+import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
+import {
+  DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink, cleanRepo,
+  createGroup, deleteGroup, groupChannelName, groupMemberCount, groupOfChannel, groupPreviewChannel, headingTopic, removeGroupChannel,
+  setGroupChannelHeading, updateGroup, validGroupSlug, type ChannelGroup,
+} from "../channel-groups.ts";
+
+export const groups = new Hono();
+
+// Managing groups is admin-only. Writes need same Origin, JSON and the X-Slirc-Admin header, so a
+// forged form cannot make or change one.
+function admin(c: any, write: boolean): Response | null {
+  c.header("Cache-Control", "no-store");
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "not signed in" }, currentUser(c) ? 403 : 401);
+  if (account.role !== "admin") return c.json({ error: "admin required" }, 403);
+  if (write && !sameOriginJson(c, "X-Slirc-Admin")) return c.json({ error: "same-origin request required" }, 403);
+  return null;
+}
+
+class GroupError extends Error {
+  constructor(message: string, readonly status: 400 | 409) { super(message); }
+}
+
+const withCount = (group: ChannelGroup) => ({ ...group, memberCount: groupMemberCount(group.slug) });
+
+// The heading doubles as the IRC topic. The app shows the heading from its own rows, so a topic
+// Ergo refuses is logged and the request still succeeds.
+async function applyTopics(slug: string, only?: string): Promise<void> {
+  for (const channel of channelGroup(slug)?.channels ?? []) {
+    if (only && channel.channel !== only) continue;
+    const topic = headingTopic(channel);
+    if ((channelInfo(channel.channel)?.topic ?? "") === topic) continue;
+    try {
+      await setChannelTopic(channel.channel, topic);
+      db.query("UPDATE channels SET topic = ? WHERE channel = ?").run(topic, channel.channel);
+    } catch (error) {
+      console.error(`group topic failed for ${channel.channel}:`, error);
+    }
+  }
+}
+
+// Put #<slug>-<name> into the group, creating it as a public channel when it does not exist yet.
+// An existing channel is taken only when it is already public: a private channel, DM or thread
+// never becomes part of a group.
+async function addChannel(group: ChannelGroup, name: unknown, owner: string): Promise<string> {
+  const channel = groupChannelName(group.slug, name);
+  if (!channel) throw new GroupError("Use letters, numbers, dashes, or underscores. The full channel name can be up to 32 characters.", 400);
+  if (group.channels.length >= GROUP_CHANNEL_LIMIT) throw new GroupError(`A group can have up to ${GROUP_CHANNEL_LIMIT} channels.`, 409);
+  if (groupOfChannel(channel)) throw new GroupError("That channel is already in a group.", 409);
+  if (isOpenChannel(channel)) throw new GroupError("That channel can't be added to a group.", 400);
+  const info = channelInfo(channel);
+  if (info) {
+    const isThread = !!db.query("SELECT 1 FROM threads WHERE channel = ?").get(channel);
+    if (info.visibility !== "workspace" || info.isGroup || isThread) throw new GroupError("Only public channels can be in a group.", 400);
+  } else {
+    if (await ircChannelExists(channel)) throw new GroupError("That channel name is taken.", 409);
+    await createChannel(channel, owner, "workspace");
+    db.transaction(() => {
+      db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, ?, 'workspace', ?)").run(channel, owner, Date.now());
+      db.query("INSERT INTO channel_members (channel, nick) VALUES (?, ?) ON CONFLICT DO NOTHING").run(channel, owner);
+    })();
+    channelsChanged(channel, [owner], true);
+    void opAdmins(channel);
+  }
+  addGroupChannel(group.slug, channel);
+  return channel;
+}
+
+const failed = (c: any, error: unknown, fallback: string) =>
+  error instanceof GroupError ? c.json({ error: error.message }, error.status) : appError(c, error, fallback);
+
+groups.get("/api/admin/groups", (c) => {
+  const refused = admin(c, false);
+  if (refused) return refused;
+  return c.json({ groups: channelGroups().map(withCount), channelLimit: GROUP_CHANNEL_LIMIT });
+});
+
+groups.post("/api/admin/groups", bodyLimit({ maxSize: 8_192 }), async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const account = verifiedHuman(c)!;
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const slug = validGroupSlug(body.slug);
+  if (!slug) return c.json({ error: "Use 2 to 16 lowercase letters, numbers, or dashes for the short name." }, 400);
+  const name = cleanLine(body.name, 40);
+  if (!name) return c.json({ error: "Give the group a name of up to 40 characters." }, 400);
+  const description = cleanLine(body.description ?? "", 200);
+  if (description === null) return c.json({ error: "Keep the description to one line of up to 200 characters." }, 400);
+  const repo = cleanRepo(body.repo);
+  if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
+  if (channelGroup(slug)) return c.json({ error: "That short name is taken." }, 409);
+  createGroup({ slug, name, description, repo, createdBy: account.id });
+  try {
+    for (const channel of DEFAULT_GROUP_CHANNELS) await addChannel(channelGroup(slug)!, channel, account.nick);
+    await applyTopics(slug);
+    return c.json({ group: withCount(channelGroup(slug)!) }, 201);
+  } catch (error) {
+    // The group stays with the channels made so far; the admin adds the rest from its row.
+    return failed(c, error, "Could not create every channel. Add the missing ones to the group.");
+  }
+});
+
+groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const patch: Parameters<typeof updateGroup>[1] = {};
+  if (body.name !== undefined) {
+    const name = cleanLine(body.name, 40);
+    if (!name) return c.json({ error: "Give the group a name of up to 40 characters." }, 400);
+    patch.name = name;
+  }
+  if (body.description !== undefined) {
+    const description = cleanLine(body.description, 200);
+    if (description === null) return c.json({ error: "Keep the description to one line of up to 200 characters." }, 400);
+    patch.description = description;
+  }
+  if (body.repo !== undefined) {
+    const repo = cleanRepo(body.repo);
+    if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
+    patch.repo = repo;
+  }
+  if (body.status !== undefined) {
+    if (body.status !== "active" && body.status !== "suspended") return c.json({ error: "Status must be active or suspended." }, 400);
+    patch.status = body.status;
+  }
+  updateGroup(group.slug, patch);
+  // Default headings name the repository, so a new one changes the topics too.
+  if (patch.repo !== undefined && patch.repo !== group.repo) await applyTopics(group.slug);
+  return c.json({ group: withCount(channelGroup(group.slug)!) });
+});
+
+groups.delete("/api/admin/groups/:slug", (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  if (!channelGroup(c.req.param("slug"))) return c.json({ error: "group not found" }, 404);
+  deleteGroup(c.req.param("slug"));
+  return c.body(null, 204);
+});
+
+// Export one group as a zip (group-export.ts). Admin only. It is a plain GET so the browser
+// downloads it as a file, which is why a request another site started is refused here: an export
+// reads every channel and no other page should be able to set one off. One runs at a time.
+let exporting = false;
+
+groups.get("/api/admin/groups/:slug/export", async (c) => {
+  const refused = admin(c, false);
+  if (refused) return refused;
+  if (["cross-site", "same-site"].includes(c.req.header("Sec-Fetch-Site") || "")) return c.json({ error: "same-origin request required" }, 403);
+  const slug = c.req.param("slug");
+  if (!channelGroup(slug)) return c.json({ error: "group not found" }, 404);
+  if (exporting) return c.json({ error: "Another export is running. Try again when it finishes." }, 409);
+  exporting = true;
+  try {
+    const built = await buildExport(slug, { host: instanceHost() });
+    const file = Bun.file(built.path);
+    const reader = file.stream().getReader();
+    // The temporary file goes as soon as the download ends or is abandoned.
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const { done, value } = await reader.read();
+        if (done) { controller.close(); await built.cleanup(); } else controller.enqueue(value);
+      },
+      async cancel() { await reader.cancel().catch(() => {}); await built.cleanup(); },
+    });
+    return new Response(body, { headers: {
+      "Content-Type": "application/zip", "Content-Length": String(file.size), "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="${built.filename}"`, "X-Content-Type-Options": "nosniff",
+    } });
+  } catch (error) {
+    return appError(c, error, "Could not export the group.");
+  } finally {
+    exporting = false;
+  }
+});
+
+// Tests swap the builder to export without Ergo.
+let buildExport: typeof buildGroupExport = buildGroupExport;
+export function setGroupExportBuilder(builder: typeof buildGroupExport | null): void { buildExport = builder ?? buildGroupExport; }
+
+groups.post("/api/admin/groups/:slug/channels", bodyLimit({ maxSize: 4_096 }), async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  try {
+    const channel = await addChannel(group, body.name, verifiedHuman(c)!.nick);
+    await applyTopics(group.slug, channel);
+    return c.json({ group: withCount(channelGroup(group.slug)!) }, 201);
+  } catch (error) {
+    return failed(c, error, "Could not add the channel.");
+  }
+});
+
+// The channel's heading and link. Both empty goes back to the default for that channel name.
+groups.patch("/api/admin/groups/:slug/channels/:channel", bodyLimit({ maxSize: 4_096 }), async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const group = channelGroup(c.req.param("slug"));
+  const channel = `#${c.req.param("channel").replace(/^#+/, "").toLowerCase()}`;
+  if (!group || !group.channels.some((item) => item.channel === channel)) return c.json({ error: "channel not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const heading = cleanLine(body.heading ?? "", 140);
+  if (heading === null) return c.json({ error: "Keep the heading to one line of up to 140 characters." }, 400);
+  const link = cleanLink(body.link);
+  if (link === null) return c.json({ error: "Use a link that starts with https://." }, 400);
+  setGroupChannelHeading(group.slug, channel, heading, link);
+  await applyTopics(group.slug, channel);
+  return c.json({ group: withCount(channelGroup(group.slug)!) });
+});
+
+// Takes the channel out of the group. The channel itself stays.
+groups.delete("/api/admin/groups/:slug/channels/:channel", (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const channel = `#${c.req.param("channel").replace(/^#+/, "").toLowerCase()}`;
+  if (!removeGroupChannel(c.req.param("slug"), channel)) return c.json({ error: "channel not found" }, 404);
+  return c.json({ group: withCount(channelGroup(c.req.param("slug"))!) });
+});
+
+// What the group's public page (/g/<slug>) shows a signed-out visitor: the group, its channels
+// with their headings, and which channel the page may preview. Only active groups on the public
+// playground answer; a private workspace has no signed-out pages. Member counts and nicks stay out.
+const publicLimit = createLimiter({ limit: 120, windowMs: 10 * 60_000 });
+
+export function publicGroup(slug: string) {
+  if (slircMode() !== "public_playground") return null;
+  const group = channelGroup(slug);
+  if (!group || group.status !== "active") return null;
+  return {
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo,
+    channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
+    preview: groupPreviewChannel(group.slug),
+  };
+}
+
+groups.get("/api/groups/:slug/public", (c) => {
+  c.header("Cache-Control", "no-store");
+  if (!publicLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
+  const group = publicGroup(c.req.param("slug").toLowerCase());
+  return group ? c.json({ group }) : c.json({ error: "group not found" }, 404);
+});
+
+// Join every channel of an active group. Each one goes through the same check as joining a single
+// public channel, so an archived channel is skipped and agents are refused.
+groups.post("/api/groups/:slug/join", (c) => {
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
+  if (!sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
+  const group = channelGroup(c.req.param("slug"));
+  if (!group || group.status !== "active") return c.json({ error: "group not found" }, 404);
+  const joined = group.channels.map((item) => item.channel).filter((channel) => joinWorkspaceChannel(account.nick, channel));
+  for (const channel of joined) channelsChanged(channel, [account.nick], true);
+  return c.json({ slug: group.slug, channels: joined });
+});
+
+// Leave every channel of the group this person is in, the way leaving each one would.
+groups.delete("/api/groups/:slug/membership", async (c) => {
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
+  if (!sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  const left: string[] = [];
+  try {
+    for (const { channel } of group.channels) {
+      const info = channelInfo(channel);
+      if (!info || !isMember(account.nick, channel)) continue;
+      await removeFromThreads(account.nick, channel, "Left the channel", info.owner === account.nick);
+      if (!leaveChannel(account.nick, channel)) continue;
+      channelsChanged(channel, [account.nick], false);
+      await removeOwnerAgentsFromChannel(account.nick, channel);
+      left.push(channel);
+    }
+    return c.json({ slug: group.slug, channels: left });
+  } catch (error) {
+    return appError(c, error, "Could not leave the group.", { channels: left });
+  }
+});

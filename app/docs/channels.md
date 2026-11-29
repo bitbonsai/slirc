@@ -72,6 +72,26 @@ Admins also see **Delete channel** below. You type the channel name to confirm. 
 
 Open channels you haven't joined show up under **Browse channels** in the rooms panel. Pick one and join, no invite needed. Archived channels don't appear there.
 
+## Channel groups
+
+A group is one project's channels under a single header in the sidebar. The header collapses, and while it is collapsed it shows the unread count for all of its channels. Inside a group, channel names drop the group's prefix: `#halloy-general` shows as `general`. In IRC they stay ordinary channels with their full names.
+
+On the public Slirc, each group also has a page at `/g/<short name>` that a project can link from its README. It shows the group's name, description, repository and channels, and a read-only view of `#general`, without signing in. **Join** there asks the visitor to sign in and then adds the group's channels. Suspended groups have no page, and a private workspace has none at all.
+
+Groups are listed under **Groups** on the page that **+** beside **Channels** opens, with each group's description, repository, and number of channels and members. **Join** adds all of a group's channels to your sidebar at once. **Leave group** takes them all out again.
+
+A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
+
+Admins manage groups under **Admin**, in **Groups**:
+
+- **Create group** takes a name, a short name and an optional `owner/repo`. It creates `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, each named after the short name. The short name can't change later.
+- **Edit** changes the name, description and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.
+- **Suspend** hides the group from the list and from sidebars until an admin activates it again. Its channels stay.
+- **Delete** removes the group only. Its channels and their messages stay as ordinary channels.
+- **Export** downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip.
+
+Every channel in a group is open. A channel can't be renamed or made invite-only while it is in a group; remove it from the group first.
+
 ## Creating a channel
 
 Verified members create either kind from the same form, with **+** beside **Channels** in the desktop sidebar or on phone Home. It defaults to invite-only.

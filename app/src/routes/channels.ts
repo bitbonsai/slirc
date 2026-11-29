@@ -20,6 +20,7 @@ import { createLimiter } from "../request-security.ts";
 import { bodyLimit } from "hono/body-limit";
 import { editableBot, validEditText, editBotMessage, BotEditError } from "../bot-edit.ts";
 import { replyThreadsFor } from "../reply-threads.ts";
+import { groupOfChannel } from "../channel-groups.ts";
 import { Hono } from "hono";
 
 export const channels = new Hono();
@@ -81,6 +82,10 @@ channels.patch("/api/channels/:channel", async (c) => {
   const isThread = !!db.query("SELECT 1 FROM threads WHERE channel = ?").get(channel);
   if (["open", "secret", "archive", "unarchive"].includes(action) && (info.visibility === "direct" || isThread)) {
     return c.json({ error: info.visibility === "direct" ? "a DM cannot change visibility" : "a thread follows its channel" }, 403);
+  }
+  // A group holds public channels named after it, so neither can change while the channel is in one.
+  if ((action === "secret" || action === "rename") && manages && groupOfChannel(channel)) {
+    return c.json({ error: "This channel is in a group. Remove it from the group first." }, 409);
   }
   try {
     if (action === "rename" && manages) {

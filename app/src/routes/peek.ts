@@ -16,9 +16,15 @@ const peekLimit = createLimiter({ limit: 120, windowMs: 10 * 60_000 });
 
 const peek = createPeek();
 
-// Folded nicks of the authors in the last peek answer: a signed-out visitor may load their avatars
-// and nobody else's, so /avatars never becomes a directory of the instance.
-export let peekAuthors = new Set<string>();
+// Folded nicks of the authors in each room's last peek answer: a signed-out visitor may load their
+// avatars and nobody else's, so /avatars never becomes a directory of the instance. A room that
+// stops being peekable (a suspended group) stops counting at once.
+const peekAuthors = new Map<string, Set<string>>();
+export function isPeekAuthor(nick: string): boolean {
+  const folded = nick.toLowerCase();
+  for (const [channel, authors] of peekAuthors) if (authors.has(folded) && peekable(channel)) return true;
+  return false;
+}
 
 const PEEK_URL = /https?:\/\/[^\s<>"]+/g;
 
@@ -62,7 +68,7 @@ peekRoutes.get("/api/peek/:channel", async (c) => {
   if (!peekLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
   try {
     const messages = (await peek(channel)) ?? [];
-    peekAuthors = new Set(messages.map((message) => message.nick.toLowerCase()));
+    peekAuthors.set(channel, new Set(messages.map((message) => message.nick.toLowerCase())));
     return c.json({ channel, messages, ...peekExtras(channel, messages) });
   } catch (error) {
     console.error(`peek failed for ${channel}:`, error instanceof Error ? error.message : error);

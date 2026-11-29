@@ -35,3 +35,13 @@ test("peek is not found for every channel, signed in or not", async () => {
   }
   expect(readerOpened).toBe(false);
 });
+
+test("a channel group has no public page or preview on a private workspace", async () => {
+  db.query("INSERT INTO channel_groups (slug, name, status, created_by, created_at) VALUES ('halloy', 'Halloy', 'active', 'x', 1)").run();
+  db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#halloy-general', 'bitbonsai', 'workspace', 1)").run();
+  db.query("INSERT INTO channel_group_members (group_slug, channel) VALUES ('halloy', '#halloy-general')").run();
+  expect((await app.request("/g/halloy")).status).toBe(404);
+  expect((await app.request("/api/groups/halloy/public")).status).toBe(404);
+  expect((await app.request("/api/peek/halloy-general")).status).toBe(404);
+  expect(readerOpened).toBe(false);
+});

@@ -1,0 +1,3 @@
+<p x-show="peekGroup.description" x-text="peekGroup.description"></p>
+<p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
+<ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>

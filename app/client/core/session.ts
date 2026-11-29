@@ -46,7 +46,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -94,7 +94,7 @@ export interface SessionDeps {
   restoreMediaDraft: (id: string) => Promise<void>;
   startSender: () => void;
   resetReconnectBackoff: () => void;
-  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; greetingNote: ReturnType<typeof createGreetingNote>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
+  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; greetingNote: ReturnType<typeof createGreetingNote>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
 }
 
 export function createSession(deps: SessionDeps) {
@@ -312,6 +312,7 @@ export function createSession(deps: SessionDeps) {
     nav.refreshConversationId();
     ui.threads = access.threads;
     ui.channelDetails = Array.isArray((me as any).channelDetails) ? (me as any).channelDetails : [];
+    ui.channelGroups = Array.isArray((me as any).channelGroups) ? (me as any).channelGroups.filter((group: any) => typeof group?.slug === "string" && Array.isArray(group.channels)) : [];
     // Boot-time visibility from the authoritative configured list, before any room is selected.
     const openChannelList = (Array.isArray((me as any).openChannels) ? (me as any).openChannels : [])
       .filter((channel: unknown): channel is string => typeof channel === "string" && channel.startsWith("#"));
@@ -341,6 +342,9 @@ export function createSession(deps: SessionDeps) {
     if (nav.$state.get().screen.kind === "irc") controllers().irc.open();
     if (nav.$state.get().screen.kind === "agents") controllers().agents.open();
     if (nav.$state.get().screen.kind === "admin") controllers().adminStatus.open();
+    // A group's public page (/g/<slug>) hands over here once this browser is signed in.
+    const groupLanding = controllers().peek.takeGroupLanding();
+    if (groupLanding) controllers().channelCreate.openGroup(groupLanding.slug, groupLanding.join);
     if (nav.$state.get().screen.kind === "invitations") controllers().invitationsPage.open();
     if (nav.$state.get().screen.kind === "invitations" && ui.isFounder) controllers().admissionFounder.open();
     rs.sync?.recover(rs.authorized);

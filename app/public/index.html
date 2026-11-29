@@ -235,6 +235,7 @@
       <button type="button" :class="library.on && 'on'" :aria-pressed="library.on ? 'true' : 'false'" x-on:click="library.show('links')">Links</button>
       <button type="button" :class="!library.on && 'on'" :aria-pressed="library.on ? 'false' : 'true'" x-on:click="library.show('messages')">Messages</button>
     </div>
+    <a class="header-icon channel-heading-link" x-show="channelHeading().link" :href="channelHeading().link || null" target="_blank" rel="noopener noreferrer" :aria-label="'Open ' + channelHeading().label" :data-tooltip="channelHeading().label" x-tooltip><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('external-link')"></span></a>
     <button type="button" class="call-pill" x-show="callPanel.pill()" aria-label="Back to the call" x-on:click="callPanel.show()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('headphones')"></span><span>In call</span></button>
     <button type="button" class="header-icon call-start" x-show="canStartCall()" aria-label="Start a call" aria-haspopup="dialog" :aria-expanded="callPanel.ask ? 'true' : 'false'" data-tooltip="Start a call" x-tooltip x-on:click.stop="callPanel.askStart($el)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('headphones')"></span></button>
     <button type="button" class="header-icon channel-search-toggle" x-show="canSearchChannel()" aria-label="Search messages" data-tooltip="Search messages" x-tooltip x-on:click="openChannelSearch()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('search')"></span></button>
@@ -257,7 +258,7 @@
       </div>
       <div class="section-head"><button class="section-title" type="button" :class="!channelsOpen && 'collapsed'" :aria-expanded="channelsOpen" x-on:click="channelsOpen = !channelsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Channels</span></button><button class="section-add" type="button" aria-label="Create a channel" data-tooltip="Create a channel" x-tooltip x-on:click="openChannels()"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div>
       <div id="channel-list" x-show="channelsOpen" :class="channelDrag.draggingId && 'is-dragging'"><template x-for="item in channelList()" :key="item.conversationId"><div class="channel-item" :data-channel-id="item.conversationId"><div class="channel-row" :class="channelDrag.draggingId === item.conversationId && 'is-dragging'" x-on:pointerdown="channelDrag.pointerDown($event, item.conversationId)"><button class="room" :class="channelClass(item)" type="button" x-on:click="if (!channelDrag.consumeClick()) openRoom(item.wireTarget)" x-on:keydown="channelDrag.keydown($event, item.conversationId)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.wireTarget.replace(/^#/, '')"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></div></template></div>
-      
+      <template x-for="group in groupSections()" :key="'group-' + group.slug"><div class="channel-group"><button class="section-title" type="button" :class="!group.open && 'collapsed'" :aria-expanded="group.open" x-on:click="toggleGroup(group.slug)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span x-text="group.name"></span><span class="unread-badge" x-show="!group.open && unreadSum(group.rows)" x-text="groupBadge(group.rows)" :aria-label="unreadSum(group.rows) + ' unread'"></span></button><div x-show="group.open"><template x-for="item in group.rows" :key="item.conversationId"><div class="channel-row"><button class="room" :class="channelClass(item)" type="button" x-on:click="openRoom(item.wireTarget)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.label"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></template></div></div></template>
       <div x-show="replyThreads.items.length">
         <button class="section-title" type="button" :class="!replyThreads.listOpen && 'collapsed'" :aria-expanded="replyThreads.listOpen" x-on:click="replyThreads.toggle()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Threads</span><span class="unread-badge" x-show="!replyThreads.listOpen && replyThreads.unreadTotal()" x-text="replyThreads.badge(replyThreads.unreadTotal())" :aria-label="replyThreads.unreadTotal() + ' unread'"></span></button>
         <div x-show="replyThreads.listOpen"><template x-for="thread in replyThreads.visible().shown" :key="'reply-thread-' + thread.rootId"><div class="channel-row"><button class="room thread-room" :class="replyThreads.isActive(thread) && 'active'" type="button" :aria-label="threadLabel(thread)" x-on:click="replyThreads.open(thread)"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span><span><span class="thread-name" x-text="thread.title"></span><small x-text="thread.label"></small></span><span class="unread-badge" x-show="thread.unread" x-text="replyThreads.badge(thread.unread)"></span></button></div></template><div class="channel-row nested-thread" x-show="replyThreads.visible().more > 0 || replyThreads.collapsible()"><button class="room thread-room thread-more" type="button" x-on:click="replyThreads.toggleExpanded()"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span class="thread-name" x-text="replyThreads.expanded ? 'Show fewer' : replyThreads.visible().more + ' more'"></span></button></div></div>
@@ -1324,6 +1325,37 @@
           </div>
         </template>
       </div>
+      <template x-for="group in groupSections()" :key="'mobile-group-' + group.slug">
+        <div>
+          <button
+            type="button"
+            class="mobile-section-label mobile-section-toggle"
+            :class="!group.open && 'collapsed'"
+            :aria-expanded="group.open"
+            x-on:click="toggleGroup(group.slug)"
+          >
+            <span x-text="group.name"></span>
+            <span
+              class="unread-badge"
+              x-show="!group.open && unreadSum(group.rows)"
+              x-text="groupBadge(group.rows)"
+              :aria-label="unreadSum(group.rows) + ' unread'"
+            ></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <div class="mobile-group" x-show="group.open">
+            <template x-for="item in group.rows" :key="item.conversationId">
+              <button type="button" class="mobile-row" x-on:click="openRoom(item.wireTarget)">
+                <span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span>
+                <span class="mobile-row-main">
+                  <strong x-text="item.label"></strong>
+                </span>
+                <span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+      </template>
       <button
         type="button"
         class="mobile-section-label mobile-section-toggle"
@@ -1841,6 +1873,20 @@
           <p class="profile-error" role="alert" x-show="channelCreate.channelError" x-text="channelCreate.channelError"></p>
           <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="channelCreate.channelBusy" x-text="channelCreate.channelBusy ? 'Creating…' : 'Create channel'"></button></div>
         </form>
+        <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
+          <h3 id="channel-groups-title">Groups</h3>
+          <p class="profile-note">A group is one project's channels. Joining adds them all to your sidebar.</p>
+          <p class="profile-error" role="alert" x-show="channelCreate.groupError" x-text="channelCreate.groupError"></p>
+          <div class="agent-list">
+            <template x-for="group in channelGroups" :key="group.slug">
+              <div class="agent-row channel-group-row">
+                <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="channelCreate.groupSubtitle(group)"></small><small x-show="group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="group.repo"></a></small></span>
+                <button type="button" class="btn-primary" x-show="!channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Join ' + group.name" x-on:click="channelCreate.joinGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Joining…' : 'Join'"></button>
+                <button type="button" class="link-button danger" x-show="channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Leave ' + group.name" x-on:click="channelCreate.leaveGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Leaving…' : 'Leave group'"></button>
+              </div>
+            </template>
+          </div>
+        </section>
       </section>
     </div>
   </div>
@@ -2664,6 +2710,65 @@
             <p class="profile-note" x-show="adminStatus.botsLoaded && adminStatus.botsUsed >= adminStatus.botLimit" x-text="'You have ' + adminStatus.botLimit + ' bots, the limit. Remove one to add another.'"></p>
           </div>
         </section>
+        <section class="irc-settings admin-groups" id="admin-groups" aria-labelledby="admin-groups-title">
+          <div class="admin-status-head"><h3 id="admin-groups-title">Groups</h3></div>
+          <p class="profile-note">A group puts one project's channels under a single sidebar header. Its channels are public and start with the group's short name, like #halloy-general. <a href="/docs/channels#channel-groups" target="_blank" rel="noopener">Group guide</a></p>
+          <p class="profile-error" role="alert" x-show="adminStatus.groups.error && !adminStatus.groups.removeTarget" x-text="adminStatus.groups.error"></p>
+          <div class="admin-stack">
+            <div class="agent-list" x-show="adminStatus.groups.loaded">
+              <p class="profile-note" x-show="!adminStatus.groups.list.length">No groups yet.</p>
+              <template x-for="group in adminStatus.groups.list" :key="group.slug">
+                <div class="admin-stack admin-group">
+                  <div class="agent-row admin-bot-row">
+                    <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small></span>
+                    <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-expanded="adminStatus.groups.editing === group.slug ? 'true' : 'false'" :aria-label="(adminStatus.groups.editing === group.slug ? 'Close ' : 'Edit ') + group.name" x-on:click="adminStatus.groups.toggleEdit(group)" x-text="adminStatus.groups.editing === group.slug ? 'Close' : 'Edit'"></button>
+                    <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-label="(group.status === 'active' ? 'Suspend ' : 'Activate ') + group.name" x-on:click="adminStatus.groups.setStatus(group)" x-text="group.status === 'active' ? 'Suspend' : 'Activate'"></button>
+                    <a class="link-button admin-group-export" target="_blank" rel="noopener" :href="'/api/admin/groups/' + encodeURIComponent(group.slug) + '/export'" :aria-label="'Export ' + group.name">Export</a>
+                    <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.groups.busy" :aria-label="'Delete ' + group.name" x-on:click="adminStatus.groups.askRemove(group, $el)">Delete</button>
+                  </div>
+                  <template x-if="adminStatus.groups.editing === group.slug">
+                    <div class="admin-stack admin-group-edit">
+                      <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveEdit(group)">
+                        <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
+                        <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description" /></label>
+                        <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
+                        <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
+                      </form>
+                      <template x-for="channel in group.channels" :key="channel.channel">
+                        <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveHeading(group, channel)">
+                          <h4 x-text="channel.channel"></h4>
+                          <template x-if="adminStatus.groups.drafts[channel.channel]">
+                            <div class="admin-stack">
+                              <label>Heading<input type="text" maxlength="140" autocomplete="off" x-model="adminStatus.groups.drafts[channel.channel].heading" /></label>
+                              <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
+                            </div>
+                          </template>
+                          <p class="field-hint">One line under the channel name, also set as the IRC topic. Leave both empty for the default.</p>
+                          <div class="profile-actions"><button type="button" class="link-button danger" :disabled="!!adminStatus.groups.busy" :aria-label="'Remove ' + channel.channel + ' from ' + group.name" x-on:click="adminStatus.groups.removeChannel(group, channel)">Remove from group</button><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.headingChanged(channel)" x-text="adminStatus.groups.busy === 'heading:' + channel.channel ? 'Saving…' : 'Save'"></button></div>
+                        </form>
+                      </template>
+                      <form class="irc-device-form" x-show="group.channels.length < adminStatus.groups.channelLimit" x-on:submit.prevent="adminStatus.groups.addChannel(group)">
+                        <label>Add a channel<input type="text" maxlength="30" placeholder="dev" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.channelName" /></label>
+                        <p class="field-hint" x-text="'Becomes #' + group.slug + '-' + (adminStatus.groups.channelName.trim().replace(/^#+/, '').toLowerCase() || 'dev') + '. A new name is created as a public channel.'"></p>
+                        <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.channelName.trim()" x-text="adminStatus.groups.busy === 'add:' + group.slug ? 'Adding…' : 'Add channel'"></button></div>
+                      </form>
+                      <p class="profile-note" x-show="group.channels.length >= adminStatus.groups.channelLimit" x-text="'This group has ' + adminStatus.groups.channelLimit + ' channels, the limit.'"></p>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+            <form class="irc-device-form" x-show="adminStatus.groups.loaded" x-on:submit.prevent="adminStatus.groups.create()">
+              <label>Name<input type="text" maxlength="40" placeholder="Halloy" autocomplete="off" x-model="adminStatus.groups.name" /></label>
+              <label>Short name<input type="text" maxlength="16" placeholder="halloy" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.slug" /></label>
+              <p class="field-hint">Channel names start with it. It can't change later.</p>
+              <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.description" /></label>
+              <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
+              <p class="field-hint">Optional. The group starts with #general, #feedback, #issues, #prs and #discussions, and a repository gives each a heading that links to GitHub.</p>
+              <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.name.trim() || !adminStatus.groups.slug.trim()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
+            </form>
+          </div>
+        </section>
       </section>
       <nav class="admin-toc" aria-label="Admin sections" x-show="isDesktop">
         <a href="#admin-status" x-show="adminStatus.view || adminStatus.error" :class="{ active: activeSection === 'admin-status' }" x-on:click.prevent="jump('admin-status')">Status</a>
@@ -2672,6 +2777,7 @@
         <a href="#admin-agents" :class="{ active: activeSection === 'admin-agents' }" x-on:click.prevent="jump('admin-agents')">Agents</a>
         <a href="#admin-webhooks" :class="{ active: activeSection === 'admin-webhooks' }" x-on:click.prevent="jump('admin-webhooks')">Webhooks</a>
         <a href="#admin-bots" :class="{ active: activeSection === 'admin-bots' }" x-on:click.prevent="jump('admin-bots')">Bots</a>
+        <a href="#admin-groups" :class="{ active: activeSection === 'admin-groups' }" x-on:click.prevent="jump('admin-groups')">Groups</a>
       </nav>
     </div>
     <dialog class="custom-modal" aria-labelledby="admin-icon-crop-title" tabindex="-1" x-cloak x-modal="!booting && authenticated && adminRoute && !!branding.crop" data-modal-focus=".icon-crop-zoom input" x-on:cancel.prevent="branding.cancel()">
@@ -2686,6 +2792,9 @@
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-bot-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.botRemoveTarget" x-on:cancel.prevent="if (!adminStatus.botBusy) adminStatus.closeRemoveBot()">
       <section class="notice-card"><h2 id="admin-bot-remove-title">Remove <span x-text="adminStatus.botRemoveTarget?.nick"></span>?</h2><p>Its IRC account stops working and it leaves every channel. Scripts using it lose access. You can create a new bot later.</p><p class="profile-error" role="alert" x-show="adminStatus.botsError" x-text="adminStatus.botsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.closeRemoveBot()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.confirmRemoveBot()" x-text="adminStatus.botBusy ? 'Removing…' : 'Remove'"></button></div></section>
+    </dialog>
+    <dialog class="custom-modal" aria-labelledby="admin-group-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.groups.removeTarget" x-on:cancel.prevent="if (!adminStatus.groups.busy) adminStatus.groups.closeRemove()">
+      <section class="notice-card"><h2 id="admin-group-remove-title">Delete <span x-text="adminStatus.groups.removeTarget?.name"></span>?</h2><p>The group leaves everyone's sidebar. Its channels and their messages stay as ordinary channels.</p><p class="profile-error" role="alert" x-show="adminStatus.groups.error" x-text="adminStatus.groups.error"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.closeRemove()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.confirmRemove()" x-text="adminStatus.groups.busy ? 'Deleting…' : 'Delete'"></button></div></section>
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-hook-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.hookRemoveTarget" x-on:cancel.prevent="if (!adminStatus.hookBusy) adminStatus.closeRemoveHook()">
       <section class="notice-card"><h2 id="admin-hook-remove-title">Remove <span x-text="adminStatus.hookRemoveTarget?.label"></span>?</h2><p>Its secret URL stops working, so whatever posts with it loses access. The channel stays. You can create a new webhook later.</p><p class="profile-error" role="alert" x-show="adminStatus.hooksError" x-text="adminStatus.hooksError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.closeRemoveHook()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.confirmRemoveHook()" x-text="adminStatus.hookBusy ? 'Removing…' : 'Remove'"></button></div></section>
@@ -2971,9 +3080,15 @@
   <div x-data="openPeek" class="peek-shell" x-cloak x-show="peekRoom && !booting && !authenticated">
     <aside class="rooms peek-rooms" aria-label="Channels" x-show="isDesktop && roomsOpen">
       <div class="rooms-sheet">
-        <div class="section-head"><span class="section-title peek-section-title"><span>Channels</span></span></div>
-        <div class="channel-row"><button class="room active" type="button" data-peek-ok aria-current="page"><span class="room-mark channel open" aria-hidden="true"><span class="channel-hash">#</span></span><span class="room-name" x-text="peekRoom.replace(/^#/, '')"></span></button></div>
-        <p class="peek-more">Sign in to see other channels, DMs and threads.</p>
+        <div class="section-head"><span class="section-title peek-section-title"><span x-text="peekGroup ? peekGroup.name : 'Channels'">Channels</span></span></div>
+        <div class="channel-row"><button class="room active" type="button" data-peek-ok aria-current="page"><span class="room-mark channel open" aria-hidden="true"><span class="channel-hash">#</span></span><span class="room-name" x-text="peekGroup && peekRoom.startsWith('#' + peekGroup.slug + '-') ? peekRoom.slice(peekGroup.slug.length + 2) : peekRoom.replace(/^#/, '')"></span></button></div>
+        <p class="peek-more" x-show="!peekGroup">Sign in to see other channels, DMs and threads.</p>
+        <template x-if="peekGroup"><div class="peek-group-info">
+<p x-show="peekGroup.description" x-text="peekGroup.description"></p>
+<p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
+<ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>
+          <p>Join to read and post in every channel.</p>
+        </div></template>
       </div>
       <div class="panel-footer">
         <div class="profile-card">
@@ -2985,9 +3100,15 @@
         </div>
       </div>
     </aside>
+    <template x-if="peekGroup"><details class="peek-group-info peek-group-strip" x-show="!isDesktop && mobileNav === null">
+      <summary x-text="'About ' + peekGroup.name"></summary>
+<p x-show="peekGroup.description" x-text="peekGroup.description"></p>
+<p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
+<ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>
+    </details></template>
     <div class="archived-channel peek-bar" x-show="isDesktop || mobileNav === null" x-on:click="signIn()">
       <input class="peek-input" type="text" readonly :placeholder="'Message ' + peekRoom" :aria-label="'Message ' + peekRoom + '. Sign in to post.'" x-on:focus="signIn()" x-on:keydown="if ($event.key.length === 1 || $event.key === 'Enter') { $event.preventDefault(); signIn() }" />
-      <button type="button" class="btn-primary" x-on:click.stop="signIn()">Sign in to post</button>
+      <button type="button" class="btn-primary" x-on:click.stop="signIn()" x-text="peekGroup ? 'Join ' + peekGroup.name : 'Sign in to post'">Sign in to post</button>
     </div>
   </div>
   <div x-data="signIn" class="custom-modal auth-modal" x-cloak x-show="(booting || !authenticated || phase === 'denied') && !joinRoute && (!admissionRoute || admissionSignIn) && (booting || authenticated || !(peekRoom || peekPending) || peekSignIn)" x-on:keydown.escape.window="if (peekSignIn && !authenticated) peekSignIn = false">

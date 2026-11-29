@@ -444,6 +444,8 @@ function forgetChannelRecords(channel: string): void {
   db.query("DELETE FROM project_repos WHERE channel = ?").run(channel);
   // Incoming webhooks are bound to one channel; with the channel gone their URLs stop working.
   db.query("DELETE FROM webhooks WHERE channel = ?").run(channel);
+  // A deleted channel leaves its group; the group itself stays.
+  db.query("DELETE FROM channel_group_members WHERE channel = ?").run(channel);
 }
 
 export async function deleteChannelTree(channel: string, unregister: (channel: string) => Promise<void>, clearHistory?: (channel: string) => Promise<void>): Promise<void> {

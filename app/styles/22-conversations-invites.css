@@ -195,4 +195,10 @@
 .admission-card .link-button { min-height: 2.75rem; padding-inline: .5rem; }
 @media (max-width: 30rem) { .admission-actions { display: grid; } .admission-actions button { width: 100%; } }
 .admission-dismiss { justify-self: start; }
-
+/* Channel groups on the Channels page, and their editor in Admin. */
+.channel-groups { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
+.channel-groups h3, .channel-groups > p, .admin-group .irc-device-form h4 { margin: 0; }
+.channel-group-row { align-items: center; }
+.channel-group-row small a { color: var(--brand); }
+.admin-group-edit { padding-left: var(--space-3); border-left: 2px solid var(--line); }
+.admin-group-export { text-decoration: none; }
