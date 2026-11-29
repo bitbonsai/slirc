@@ -226,6 +226,11 @@ test("the section menu watches every section and marks the one on screen", () =>
     expect(admin.activeSection).toBe("admin-agents");
     expect(scrolled.at(-1)?.id).toBe("admin-agents");
 
+    // The smooth scroll a click starts passes other sections; the clicked one keeps the highlight.
+    admin.jump("admin-webhooks");
+    observers[0]!.fire([{ isIntersecting: true, target: { id: "admin-bots" }, boundingClientRect: { top: 120 } }]);
+    expect(admin.activeSection).toBe("admin-webhooks");
+
     admin.destroy();
     expect(observers[0]!.disconnected).toBe(true);
     expect(admin.activeSection).toBe("admin-status");

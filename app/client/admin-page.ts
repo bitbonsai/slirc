@@ -330,17 +330,40 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     const targets = SECTION_IDS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
     if (!targets.length) return;
     sectionWatcher = new IntersectionObserver((entries) => {
+      if (jumping) return;
       const first = entries
         .filter((entry) => entry.isIntersecting)
         .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
       if (first) local.activeSection = first.target.id;
     }, { rootMargin: "-20% 0px -70% 0px" });
     for (const target of targets) sectionWatcher.observe(target);
+    // The last sections are too short to reach the band above, so at the bottom of the page the
+    // last one on screen is the current one.
+    if (!bottomWatched && typeof document.addEventListener === "function") {
+      bottomWatched = true;
+      document.addEventListener("scroll", (event) => {
+        const box = event.target instanceof Element ? event.target : document.scrollingElement;
+        if (jumping || !box || !sectionWatcher || box.scrollTop + box.clientHeight < box.scrollHeight - 4) return;
+        const shown = targets.filter((el) => el.getClientRects().length && box.contains(el));
+        if (shown.length) local.activeSection = shown[shown.length - 1].id;
+      }, { capture: true, passive: true });
+    }
   }
+
+  // A click on the menu wins: the smooth scroll it starts must not hand the highlight back to the
+  // section it passes on the way.
+  let jumping = false;
+  let bottomWatched = false;
+  let jumpTimer: ReturnType<typeof setTimeout> | null = null;
+  function endJump(): void { jumping = false; if (jumpTimer) clearTimeout(jumpTimer); jumpTimer = null; }
 
   function jump(id: string): void {
     local.activeSection = id;
     if (typeof document === "undefined") return;
+    jumping = true;
+    if (jumpTimer) clearTimeout(jumpTimer);
+    jumpTimer = setTimeout(endJump, 1_200);
+    if (typeof document.addEventListener === "function") document.addEventListener("scrollend", endJump, { capture: true, once: true });
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
@@ -654,7 +677,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hooksEpoch += 1;
     local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
     local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null; local.hookGroups = []; stopHookPoll();
-    sectionWatcher?.disconnect(); sectionWatcher = null; local.activeSection = "admin-status";
+    sectionWatcher?.disconnect(); sectionWatcher = null; local.activeSection = "admin-status"; endJump();
   }
 
   // Tab and Shift+Tab stay on the dialog's enabled controls.
