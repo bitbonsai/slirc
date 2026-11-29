@@ -94,7 +94,7 @@
     border-left: 1px solid var(--line);
     font-size: var(--text-sm);
   }
-  .admin-toc a { display: block; padding: .28rem .55rem; border-radius: var(--radius-md); color: var(--muted); }
+  .admin-toc a { display: block; padding: .28rem .55rem; border-radius: var(--radius-md); color: var(--muted); text-decoration: none; }
   .admin-toc a:hover { color: var(--text); text-decoration: none; }
   .admin-toc a.active { color: var(--brand); background: var(--active-fill); }
 }
