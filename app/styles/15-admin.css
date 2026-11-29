@@ -75,5 +75,10 @@
 .admin-calls-tag { padding: .1rem .4rem; border-radius: var(--radius-pill); background: var(--active-fill); color: var(--brand); font-size: var(--text-xs); font-weight: 600; }
 .admin-calls-url { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .admin-calls-url + .field-hint, .admin-calls-form .profile-error, .admin-calls-form .profile-note { margin: 0; }
-/* Webhook URLs and curl lines scroll inside the box instead of pushing Copy off a phone screen. */
-.admin-webhooks .irc-password code { min-width: 0; overflow-x: auto; white-space: nowrap; }
+/* Webhook URL reveal: one scrollable single-line bar, curl tucked into a disclosure. */
+.admin-hook-reveal p a { color: var(--brand); }
+.admin-hook-url { margin: 0; }
+.admin-hook-url code { flex: 1; min-width: 0; font-size: var(--text-sm); }
+.admin-hook-curl { display: flex; flex-direction: column; gap: var(--space-2); }
+.admin-hook-curl summary { color: var(--muted); font-size: var(--text-sm); cursor: pointer; width: fit-content; }
+.admin-hook-curl summary:hover { color: var(--text); }
