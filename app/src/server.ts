@@ -23,6 +23,7 @@ import { buildClient, buildVideoEncode, versionShell, assetCacheControl } from "
 import { publicRoomPaths } from "./http/public-rooms.ts";
 import { ircConnectionMeta } from "./http/irc-connection.ts";
 import { pairing } from "./routes/pairing.ts";
+import { safety } from "./routes/safety.ts";
 import { agents } from "./routes/agents.ts";
 import { links } from "./routes/links.ts";
 import { admin } from "./routes/admin.ts";
@@ -159,6 +160,7 @@ app.route("/", admin);
 app.route("/", reminders);
 app.route("/", polls);
 app.route("/", dms);
+app.route("/", safety);
 app.route("/", notes);
 app.route("/", auth);
 app.route("/", invitations);

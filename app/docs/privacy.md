@@ -47,6 +47,16 @@ Saving an image as custom emoji makes the cropped emoji public across this Slirc
 
 Deleting a message is separate. It removes that message from server history. IRC clients that already received it may keep their own copy. That's the nature of an open protocol, and no product setting can undo it.
 
+## Report and block
+
+Every message has **Report** in its menu, and every profile card has **Report** and **Block**. Reports go to the workspace admins. A block hides that person's messages and DM from you and stops them starting a DM with you. The [terms of use](/docs/terms) say how both work.
+
+Slirc keeps a record of each report on the workspace: who reported whom, the message and where it was, the reason and the time. Admins use it to act on the report.
+
+## Contact
+
+If this workspace lists a contact address, it is at the bottom of your **Profile**. Write there with questions about privacy or safety, or ask a workspace admin.
+
 ## Be careful with keys
 
 - **Email invitations** are personal. They expire after seven days, can be cancelled, and only the verified account for the invited email address can accept one.

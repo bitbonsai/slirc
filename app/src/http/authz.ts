@@ -2,6 +2,7 @@ import { type Account, accountByNick } from "../accounts.ts";
 import { channelInfo, isOpenChannel, isMember, discoverableHuman, asciiFold } from "../rooms.ts";
 import { agentSessionCapabilities } from "./agent-support.ts";
 import { db } from "../db.ts";
+import { eitherBlocked } from "../safety.ts";
 
 // Who may add whom to a channel. The POST below enforces it and the lookup reports it, so the
 // inline Add prompt never offers a click the server would refuse. A person must be discoverable to
@@ -11,6 +12,8 @@ export function memberAddDenial(nick: string, channel: string, target: Account |
   if ((!channelInfo(channel) && !isOpenChannel(channel)) || /^#(t-|dm-)/.test(channel)) return { error: "channel not found", status: 404 };
   if (!isMember(nick, channel) && !isOpenChannel(channel)) return { error: "channel membership required", status: 403 };
   if (!target || (target.kind === "human" && target.nick.toLowerCase() !== nick.toLowerCase() && !discoverableHuman(nick, target.id))) return { error: "person not found", status: 404 };
+  // Adding someone to a group DM is starting one with them; a block stops it either way.
+  if (target.kind === "human" && channelInfo(channel)?.isGroup && eitherBlocked(nick, target.nick)) return { error: "You can't add this person.", status: 403 };
   if (target.kind === "agent") {
     if (!agentSessionCapabilities.enabled) return { error: agentSessionCapabilities.reason, status: 403 };
     // Open and workspace channels accept an agent only as an owner-only attachment; the attach

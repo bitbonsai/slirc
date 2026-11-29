@@ -16,7 +16,10 @@ import {
   untrackSocket,
   webircLine,
   type RelaySocketData,
+  screenLines,
+  REFUSED_TEXT,
 } from "../src/relay.ts";
+import { blockedWords, hasBlockedWord } from "../src/word-filter.ts";
 
 // serveStatic resolves "./public" from the cwd; `bun test app` from the repo root would otherwise 404.
 process.chdir(new URL("..", import.meta.url).pathname);
@@ -368,4 +371,36 @@ describe("/auth/me", () => {
     expect(body).not.toHaveProperty("ircPassword");
     expect(JSON.stringify(body)).not.toContain("owner-pass");
   });
+});
+
+
+test("the word filter holds back a refused line and answers with FAIL for its cid", () => {
+  const data = {};
+  const blocked = (text: string) => /\bbadword\b/i.test(text);
+  const ok = screenLines(["@+slirc/cid=a1 PRIVMSG #room :hello", "PING x"], data, blocked);
+  expect(ok).toEqual({ forward: ["@+slirc/cid=a1 PRIVMSG #room :hello", "PING x"], replies: [] });
+  const refused = screenLines(["@+slirc/cid=a2 PRIVMSG #room :a BadWord here"], data, blocked);
+  expect(refused.forward).toEqual([]);
+  expect(refused.replies).toEqual([`FAIL PRIVMSG CONTENT_REFUSED #room a2 :${REFUSED_TEXT}`]);
+});
+
+test("the word filter sends a multiline batch whole or not at all, across frames", () => {
+  const data = {};
+  const blocked = (text: string) => /\bbadword\b/i.test(text);
+  const open = screenLines(["@+slirc/cid=b1 BATCH +ml1 draft/multiline #room", "@batch=ml1 PRIVMSG #room :fine"], data, blocked);
+  expect(open).toEqual({ forward: [], replies: [] });
+  const bad = screenLines(["@batch=ml1 PRIVMSG #room :badword", "BATCH -ml1"], data, blocked);
+  expect(bad.forward).toEqual([]);
+  expect(bad.replies).toEqual([`FAIL PRIVMSG CONTENT_REFUSED #room b1 :${REFUSED_TEXT}`]);
+  const good = screenLines(["@+slirc/cid=b2 BATCH +ml2 draft/multiline #room", "@batch=ml2 PRIVMSG #room :one", "@batch=ml2 PRIVMSG #room :two", "BATCH -ml2"], data, blocked);
+  expect(good.forward.length).toBe(4);
+  expect(good.replies).toEqual([]);
+});
+
+test("the default word list matches whole words and plurals only", () => {
+  expect(hasBlockedWord("you spic")).toBe(true);
+  expect(hasBlockedWord("KIKES!")).toBe(true);
+  expect(hasBlockedWord("spice it up")).toBe(false);
+  expect(blockedWords({ SLIRC_BLOCKED_WORDS: "" })).toEqual([]);
+  expect(blockedWords({ SLIRC_BLOCKED_WORDS: " Foo, bar " })).toEqual(["foo", "bar"]);
 });

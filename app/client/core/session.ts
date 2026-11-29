@@ -15,6 +15,7 @@ import { LINK_MISSING } from "@client/core/routing.ts";
 import { mergeAgents } from "@client/agent-roster.ts";
 import { cachedEmbeds } from "@client/embed-cache.ts";
 import type { createTranscript } from "@client/transcript.ts";
+import type { createSafety } from "@client/safety.ts";
 import type { createDevicePairing } from "@client/device-pairing.ts";
 import type { createProfilePage } from "@client/profile-page.ts";
 import type { createConnectionNotice } from "@client/connection-notice.ts";
@@ -93,7 +94,7 @@ export interface SessionDeps {
   restoreMediaDraft: (id: string) => Promise<void>;
   startSender: () => void;
   resetReconnectBackoff: () => void;
-  controllers: () => { transcript: ReturnType<typeof createTranscript>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; greetingNote: ReturnType<typeof createGreetingNote>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
+  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; greetingNote: ReturnType<typeof createGreetingNote>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
 }
 
 export function createSession(deps: SessionDeps) {
@@ -266,6 +267,7 @@ export function createSession(deps: SessionDeps) {
     ui.greeting = (me as any).greeting !== false;
     ui.helpers = Array.isArray((me as any).helpers) ? (me as any).helpers.filter((nick: unknown): nick is string => typeof nick === "string") : [];
     ui.calls = cleanCallsConfig((me as any).calls);
+    controllers().safety.apply(me as any);
     ui.linksHome = typeof (me as any).linksHome === "string" ? (me as any).linksHome.toLowerCase() : "";
     ui.linksChannels = Array.isArray((me as any).linksChannels) ? (me as any).linksChannels.filter((name: unknown): name is string => typeof name === "string").map((name: string) => name.toLowerCase()) : [];
     controllers().library.sync();

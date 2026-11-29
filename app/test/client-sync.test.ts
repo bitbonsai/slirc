@@ -1102,3 +1102,15 @@ test("a refresh page asked behind a link lookup still gets its own answer", asyn
   expect((await db.messages.where("conversationId").equals(cid).toArray()).map((row) => row.serverId).sort()).toEqual(["new-1", "new-2", "old-1"]);
   expect((await db.progress.get(cid))?.serverId).toBe("new-2");
 });
+
+
+test("FAIL PRIVMSG CONTENT_REFUSED reaches onSendRefused with the cid and reason", async () => {
+  const db = open("sync-send-refused");
+  const refused: Array<[string, string]> = [];
+  const { engine } = harness(db, { hooks: { onSendRefused: (cid: string, reason: string) => refused.push([cid, reason]) } });
+  engine.push(WELCOME);
+  engine.push("FAIL PRIVMSG CONTENT_REFUSED #room op-1 :That message has a word this workspace doesn't allow.\r\n");
+  engine.push("FAIL PRIVMSG CONTENT_REFUSED #room * :no cid\r\n");
+  await engine.whenIdle();
+  expect(refused).toEqual([["op-1", "That message has a word this workspace doesn't allow."]]);
+});

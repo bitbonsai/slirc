@@ -99,6 +99,9 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       onRedactRefused: (msgid: string, reason: string) => {
         void rs.outbox?.rejectRedact(msgid, reason).catch(() => {});
       },
+      onSendRefused: (cid: string, reason: string) => {
+        void rs.outbox?.rejectText(cid, reason).catch(() => {});
+      },
       onKicked: (conversation: AuthorizedConversation) => {
         if (rs.stopped || conversation.kind !== "thread") return;
         const thread = ui.threads.find((item: ThreadGrant) => item.conversationId === conversation.conversationId);

@@ -122,3 +122,9 @@ export function apnsConfig(env: NodeJS.ProcessEnv = process.env): ApnsConfig | n
 export function contactHelpers(): string[] {
   return enabledHelpers().filter((nick) => nick === "help" || nick === "remind");
 }
+
+// Where people can write about this workspace. Unset hides the contact line.
+export function contactEmail(env: NodeJS.ProcessEnv = process.env): string | null {
+  const value = env.SLIRC_CONTACT_EMAIL?.trim() || "";
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(value) ? value : null;
+}

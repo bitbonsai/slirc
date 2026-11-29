@@ -1,4 +1,5 @@
 import { createLimiter } from "../request-security.ts";
+import { eitherBlocked } from "../safety.ts";
 import { rankMatches } from "../../shared/match.ts";
 import { invitationCsrf, hash, completeFirstVerification, startSession, devLinks, appOrigin, verifiedHuman, admissionCsrf, currentUser, userAgentDetails, sessionCookie, acctCookie } from "../http/session.ts";
 import { emailInviteByToken, normalizeEmail, emailInviteAllowance, beginConversationOperation, completeConversationOperation, pendingEmailInvite, reserveEmailInvites, emailInviteLimit, listEmailInvites, settleEmailInvite, createEmailInvite, recordEmailInviteDelivery, inviteById, acceptEmailInviteById, claimEmailInviteResend, finishEmailInviteResend, cancelEmailInvite } from "../email-invites.ts";
@@ -398,6 +399,8 @@ invitations.post("/api/conversations", async (c) => {
   }
   const recipients = [...unique.values()];
   if (!recipients.length) return c.json({ error: "at least one other person required" }, 400);
+  // No new DM or group DM with someone who blocked the sender, or whom the sender blocked.
+  if ((!channel || channelInfo(channel)?.isGroup) && recipients.some((person) => person.account && eitherBlocked(sender.nick, person.account.nick))) return c.json({ error: "You can't message this person." }, 403);
   const canonicalBody = JSON.stringify({ recipients: body.recipients, destination: dest || null });
   const operation = beginConversationOperation(sender.id, key, hash(canonicalBody));
   if (operation.status === "conflict") return c.json({ error: "idempotency key reused with different payload" }, 409);

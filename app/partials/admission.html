@@ -50,6 +50,7 @@
                   </label>
                   <button type="submit" class="btn-primary" :disabled="admission.busy || (!admission.attempted && !admission.name.trim())" x-text="admission.busy ? 'Joining…' : (admission.attempted ? 'Retry joining' : 'Join Slirc')"></button>
                 </form>
+                <p class="field-hint terms-note">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
                 <p class="profile-error" role="alert" x-show="admission.error && !admission.storageError && !admission.claimMismatch" x-text="admission.error"></p>
                 <p class="profile-error" role="alert" x-show="admission.claimMismatch" x-text="admission.error"></p>
               </div>

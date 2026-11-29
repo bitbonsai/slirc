@@ -46,6 +46,7 @@ export function registerComponents(Alpine: any, client: ReturnType<typeof create
   Alpine.data("channelSettings", () => client.channelPrefs);
   Alpine.data("directDelete", () => client.directDelete);
   Alpine.data("peopleCard", () => client.people);
+  Alpine.data("reportDialog", () => client.safety);
   Alpine.data("mediaView", () => client.mediaView);
   Alpine.data("messageActions", () => client.actions);
   Alpine.data("composerEditor", () => client.editor);

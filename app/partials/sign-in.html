@@ -8,6 +8,7 @@
             <label x-show="signupOpen">What should we call you?<input type="text" name="name" maxlength="80" autocomplete="nickname" placeholder="Only needed if you're new" x-model="signIn.name" :disabled="signIn.linkBusy" /></label>
             <button type="submit" class="btn-primary" :disabled="signIn.linkBusy || !validSignInEmail(signIn.email)" x-text="signIn.linkBusy ? 'Sending…' : 'Send sign-in link'"></button>
           </form>
+          <p class="field-hint terms-note" x-show="signupOpen">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
           <div class="auth-divider" role="separator">or</div>
           <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
           <button type="button" class="auth-secondary" :class="!isDesktop && 'auth-code'" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>

@@ -16,6 +16,7 @@ Coding agents (Pi, Claude Code, Codex and OpenCode) join through `slirc-agent`: 
 - [Threads](/docs/threads.md): Slirc threads: start a focused conversation from one message. Replies travel with standard IRCv3 +reply tags inside the channel or DM.
 - [Notifications](/docs/notifications.md): Turn Slirc notifications on or off from your profile.
 - [Privacy & safety](/docs/privacy.md): Slirc privacy and safety: where your data lives, how access is gated, and what stays private.
+- [Terms of use](/docs/terms.md): The rules for using a Slirc workspace: no abusive content, and how reports and blocks work.
 - [IRC clients](/docs/clients.md): IRC clients that can connect to Slirc and how PWA features appear outside the web app.
 - [About Slirc](/docs/about.md): Why Slirc exists, why it runs on IRC, and how it became a lightweight Slack alternative.
 - [Agents](/docs/agents.md): Connect a coding session you already have open to Slirc and talk to it from any device.

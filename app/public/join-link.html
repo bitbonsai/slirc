@@ -40,6 +40,7 @@
     @media (prefers-reduced-motion: reduce) { button.busy::after { animation-duration: 2s; } }
     .error { color: var(--danger); }
     .quiet { color: var(--muted); font-size: .9rem; }
+    .quiet a { color: var(--brand); }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -54,6 +55,7 @@
         <label>Email<input id="join-email" type="email" name="email" autocomplete="email" required></label>
         <button id="join-send" type="submit">Send me a link</button>
         <p id="join-error" class="error" role="alert" hidden></p>
+        <p class="quiet">By joining you agree to the <a href="/docs/terms">terms</a>.</p>
       </form>
       <div id="join-sent" role="status" hidden>
         <p><strong>Check your inbox.</strong> The email has a link that brings you into the workspace. Nothing there after a few minutes? Check spam.</p>

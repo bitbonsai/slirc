@@ -84,6 +84,7 @@ export interface Outbox {
   // Any tab may enqueue a redact; the lock owner transmits it.
   enqueueRedact(operation: Operation): Promise<{ operationId: string }>;
   rejectRedact(redactId: string, reason: string): Promise<void>;
+  rejectText(operationId: string, reason: string): Promise<void>;
   // Sync: readiness may have changed (recovery landed, room joined). Re-reads the database.
   notifyReady(): Promise<void>;
   // Sync: the current connection dropped. Turns in-flight `sending` into `uncertain`.
@@ -171,6 +172,12 @@ export function createOutbox({
   async function rejectRedact(redactId: string, reason: string): Promise<void> {
     const pending = await db.operations.filter((op) => op.kind === "redact" && op.redactId === redactId && op.state === "sending").toArray();
     for (const operation of pending) await transition(operation.id, "rejected", reason);
+  }
+
+  // The server refused a text it got (the word filter). The id is the +slirc/cid it carried.
+  async function rejectText(operationId: string, reason: string): Promise<void> {
+    const operation = await db.operations.get(operationId);
+    if (operation && operation.kind !== "redact" && operation.state === "sending") await transition(operationId, "rejected", reason);
   }
 
   // Persisted `sending` means the previous sender may have written to the wire without an echo.
@@ -389,6 +396,7 @@ export function createOutbox({
     enqueueTexts,
     enqueueRedact,
     rejectRedact,
+    rejectText,
     notifyReady,
     onDisconnected,
     resendUncertain,

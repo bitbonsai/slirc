@@ -58,9 +58,15 @@
         <p>Remove <strong x-text="people.removeName()"></strong>? They leave every channel, thread and DM here, and can't sign in again with this email. Their messages stay.</p>
         <p class="profile-error" x-show="people.removeError" x-text="people.removeError"></p>
       </div>
+      <div class="whois-safety" x-show="people.whoisNick && !people.isMe(people.whoisNick) && !people.removeConfirm">
+        <button type="button" class="link-button" x-show="people.whoisInfo()?.profile?.kind === 'human'" :disabled="safety.blockBusy" x-on:click="safety.isBlocked(people.whoisNick) ? safety.unblock(people.whoisNick) : safety.block(people.whoisNick)" x-text="safety.isBlocked(people.whoisNick) ? 'Unblock' : 'Block'"></button>
+        <button type="button" class="link-button" x-on:click="const nick = people.whoisInfo()?.profile?.account || people.whoisNick, name = people.removeName(); people.closeWhois(); safety.openReport(nick, name)">Report</button>
+        <p class="profile-note" role="status" x-show="safety.isBlocked(people.whoisNick)">You won't see their messages or DMs, and they can't start a DM with you.</p>
+        <p class="profile-error" role="alert" x-show="safety.blockError" x-text="safety.blockError"></p>
+      </div>
       <div class="pair-actions" x-show="!people.removeConfirm">
         <button type="button" class="btn-secondary" x-show="people.canRemove()" x-on:click="people.removeConfirm = true; $nextTick(() => $refs.removeCancel.focus())">Remove member</button>
-        <button type="button" class="btn-primary" x-show="people.whoisNick && !people.isMe(people.whoisNick)" x-on:click="people.messageMention(people.whoisNick)">Message</button>
+        <button type="button" class="btn-primary" x-show="people.whoisNick && !people.isMe(people.whoisNick) && !safety.isBlocked(people.whoisNick)" x-on:click="people.messageMention(people.whoisNick)">Message</button>
       </div>
       <div class="pair-actions" x-show="people.removeConfirm">
         <button type="button" class="btn-secondary" x-ref="removeCancel" :disabled="people.removeBusy" x-on:click="people.removeConfirm = false; people.removeError = ''">Cancel</button>

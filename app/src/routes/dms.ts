@@ -5,6 +5,7 @@ import { accountByNick } from "../accounts.ts";
 import { discoverableHuman, reopenDirectConversation, directConversation, closeDirectConversation, sharedContacts } from "../rooms.ts";
 import { openDirectConversation } from "../direct.ts";
 import { appError } from "../http/common.ts";
+import { hasBlocked } from "../safety.ts";
 import { Hono } from "hono";
 
 export const dms = new Hono();
@@ -24,6 +25,9 @@ dms.post("/api/dms/:nick", async (c) => {
   } else if (otherAccount?.kind === "agent") {
     if (!otherAccount.owner || otherAccount.owner.toLowerCase() !== nick.toLowerCase()) return c.json({ error: "contact not found" }, 404);
   }
+  // A block stops new DMs both ways. The blocked person hears only that they can't message.
+  if (hasBlocked(other, nick)) return c.json({ error: "You can't message this person." }, 403);
+  if (hasBlocked(nick, other)) return c.json({ error: "You blocked this person. Unblock them to send a message." }, 403);
   try {
     const direct = await openDirectConversation(nick, other);
     reopenDirectConversation(accountByNick(nick)!.id, direct.channel);

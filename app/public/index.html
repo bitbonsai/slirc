@@ -430,7 +430,10 @@
               </div>
             </section>
           </template>
-          <template x-if="!agentOffline(message) && !polls.card(message) && !jobCards.card(message)">
+          <template x-if="safety.hides(message)">
+            <div class="msg blocked-message" :data-message-id="message.id"><span class="blocked-message-note">Message from a blocked person</span><button type="button" class="link-button" x-on:click.stop="safety.reveal(message)">Show</button></div>
+          </template>
+          <template x-if="!agentOffline(message) && !polls.card(message) && !jobCards.card(message) && !safety.hides(message)">
           <div class="msg" :class="transcript.messageClass(message, index)" tabindex="-1" :data-message-id="message.id" x-on:keydown="actions.messageKeydown($event, message)" x-on:click="if (!getSelection()?.toString() && !$event.target.closest('button, a')) $event.currentTarget.focus()" x-on:touchstart.passive="actions.pressStart($event, message)" x-on:touchmove.passive="actions.pressMove($event)" x-on:touchend="actions.pressEnd($event)" x-on:touchcancel="actions.pressCancel()" x-on:contextmenu="actions.pressContextMenu($event, message)">
             <button x-show="message.state === 'confirmed' && message.serverId" type="button" class="message-more" :style="actions.popupAnchorStyles(message.id, 'more')" aria-label="More message actions" x-tooltip :aria-expanded="actions.actionMessageId === message.id" x-on:click.stop="actions.toggleThreadMenu(message)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
@@ -444,6 +447,7 @@
   <button type="button" x-show="!activeThread && !notesOpen && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
   <button type="button" x-show="!notesOpen" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
   <button type="button" x-show="!notesOpen" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
+  <button type="button" x-show="!notesOpen && safety.canReport(message)" x-on:click="actions.closeMessageMenu(false); safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
   <button type="button" class="danger" x-show="canDelete(message)" x-on:click="actions.requestDelete(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('trash')"></span>Delete</button>
 </div>
 <div class="remind-presets" x-show="actions.remindOpen && !actions.remindForm" role="group" aria-label="Remind me">
@@ -1731,6 +1735,15 @@
           <p class="field-hint">Each new member who verifies while this is on gets a private message from you. If you're offline, it waits until you next sign in.</p>
           <p class="profile-note" role="status" x-show="profile.welcome.state.note" x-text="profile.welcome.state.note"></p>
         </section>
+        <section class="profile-welcome safety-settings">
+          <h3>Blocked people</h3>
+          <p>You don't see their messages or DMs, and they can't start a DM with you. Block or report someone from their profile card.</p>
+          <p class="profile-note" x-show="!safety.blocked.length">You haven't blocked anyone.</p>
+          <div class="session-list" x-show="safety.blocked.length"><template x-for="nick in safety.blocked" :key="nick"><div class="session-row"><span><strong x-text="authorName(nick)"></strong><small x-text="'@' + nick"></small></span><button type="button" class="link-button" :disabled="safety.blockBusy" :aria-label="'Unblock ' + nick" x-on:click="safety.unblock(nick)">Unblock</button></div></template></div>
+          <p class="profile-error" role="alert" x-show="safety.blockError" x-text="safety.blockError"></p>
+          <p class="safety-links"><a href="/docs/terms" target="_blank" rel="noopener">Terms of use</a> · <a href="/docs/privacy" target="_blank" rel="noopener">Privacy &amp; safety</a></p>
+          <p x-show="safety.contactEmail">Questions or a problem? Write to <a :href="'mailto:' + safety.contactEmail" x-text="safety.contactEmail"></a>.</p>
+        </section>
         <p class="profile-note" role="status" x-show="profile.profileNote" x-text="profile.profileNote"></p>
         <div class="more-card profile-account-rows" x-show="!isDesktop">
           <a class="mobile-row" href="/settings" x-on:click.prevent="openSettings()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span class="mobile-row-main"><strong>Devices</strong></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></a>
@@ -2189,6 +2202,7 @@
                 <label>Display name<input x-ref="inviteName" type="text" maxlength="80" autocomplete="nickname" required x-model="invitationAccept.name" :disabled="invitationAccept.signupBusy" x-effect="!authenticated && invitationAccept.isEmailInvite() && !invitationAccept.signupSent && !booting && (!document.activeElement || document.activeElement === document.body) && $nextTick(() => $refs.inviteName?.focus())" /></label>
                 <button type="submit" class="btn-primary" :class="invitationAccept.working() && 'busy'" :aria-busy="invitationAccept.working() ? 'true' : 'false'" :disabled="invitationAccept.working() || !invitationAccept.name.trim()" x-text="invitationAccept.working() ? 'Joining…' : 'Join'"></button>
               </form>
+              <p class="field-hint terms-note">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
             </div>
 
             <div x-show="invitationAccept.signupSent">
@@ -2294,6 +2308,7 @@
                   </label>
                   <button type="submit" class="btn-primary" :disabled="admission.busy || (!admission.attempted && !admission.name.trim())" x-text="admission.busy ? 'Joining…' : (admission.attempted ? 'Retry joining' : 'Join Slirc')"></button>
                 </form>
+                <p class="field-hint terms-note">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
                 <p class="profile-error" role="alert" x-show="admission.error && !admission.storageError && !admission.claimMismatch" x-text="admission.error"></p>
                 <p class="profile-error" role="alert" x-show="admission.claimMismatch" x-text="admission.error"></p>
               </div>
@@ -2727,6 +2742,7 @@
   <button type="button" x-show="!activeThread && !notesOpen && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
   <button type="button" x-show="!notesOpen" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
   <button type="button" x-show="!notesOpen" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
+  <button type="button" x-show="!notesOpen && safety.canReport(message)" x-on:click="actions.closeMessageMenu(false); safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
   <button type="button" class="danger" x-show="canDelete(message)" x-on:click="actions.requestDelete(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('trash')"></span>Delete</button>
 </div>
 <div class="remind-presets" x-show="actions.remindOpen && !actions.remindForm" role="group" aria-label="Remind me">
@@ -2849,11 +2865,13 @@
       </div>
       <p class="reply-thread-empty" x-show="!activeReplyThreadReplies().length">No replies yet. Replies stay in this thread.</p>
       <template x-for="message in activeReplyThreadReplies()" :key="message.id">
-        <div class="reply-row" :class="messageView.isPending(message) && 'pending'">
-          <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
-          <div class="reply-main">
-            <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
-            <div class="reply-body"><template x-for="(segment, n) in textSegments(messageText(message))" :key="n"
+        <div class="reply-entry">
+          <div class="reply-row blocked-message" x-show="safety.hides(message)"><span class="blocked-message-note">Message from a blocked person</span><button type="button" class="link-button" x-on:click="safety.reveal(message)">Show</button></div>
+          <div class="reply-row" x-show="!safety.hides(message)" :class="messageView.isPending(message) && 'pending'">
+            <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
+            <div class="reply-main">
+              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
+              <div class="reply-body"><template x-for="(segment, n) in textSegments(messageText(message))" :key="n"
   ><span
     ><a x-show="segment.href" class="message-link" :href="segment.href" :data-tooltip="segment.href" x-tooltip target="_blank" rel="noopener noreferrer" x-on:click="if (segment.route) { $event.preventDefault(); openMessageLink(segment.href) } else if (mediaView.openLinkMedia(segment.href)) $event.preventDefault()" x-on:contextmenu="if (!segment.route) { $event.preventDefault(); links.openLinkPopup($el, message, segment) }" x-on:touchstart.passive="if (!segment.route) { $event.stopPropagation(); actions.pressStart($event, message, () => links.openLinkPopup($el, message, segment)) }" x-text="segment.text"></a><strong x-show="segment.format === 'strong'" x-text="segment.text"></strong><em x-show="segment.format === 'em'" x-text="segment.text"></em><code x-show="segment.format === 'code'" x-text="segment.text"></code><pre x-show="segment.format === 'fence'" class="fence" x-html="fenceHtml(segment)"></pre><span class="mention" :class="mentionAgent(segment.nick) && 'agent-mention'" x-show="segment.nick" role="button" tabindex="0" :aria-label="mentionAgent(segment.nick) ? mentionAgent(segment.nick).name + ', @' + segment.nick : null" :data-tooltip="mentionAgent(segment.nick) ? '@' + segment.nick : null" x-tooltip x-on:click.stop="people.openWhois(segment.nick)" x-on:keydown.enter.prevent="people.openWhois(segment.nick)" x-on:keydown.space.prevent="people.openWhois(segment.nick)"><template x-if="mentionAgent(segment.nick)"><img class="agent-mention-mark" :src="mentionAgent(segment.nick).icon" alt="" /></template><span x-text="mentionAgent(segment.nick)?.name ?? segment.text"></span></span><template x-if="segment.emojiUrl"><img class="custom-emoji" :src="segment.emojiUrl" :alt="segment.text" :data-tooltip="segment.text" x-tooltip /></template><blockquote x-show="segment.quote" x-text="segment.text"></blockquote><span x-show="!segment.href && !segment.nick && !segment.format && !segment.emojiUrl && !segment.quote && !segment.marker" x-text="segment.text"></span><template x-if="segment.marker"
       ><span class="list-item"
@@ -2869,7 +2887,8 @@
     ></template
   ></span
 ></template></div>
-            <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
+              <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
+            </div>
           </div>
         </div>
       </template>
@@ -2959,6 +2978,7 @@
             <label x-show="signupOpen">What should we call you?<input type="text" name="name" maxlength="80" autocomplete="nickname" placeholder="Only needed if you're new" x-model="signIn.name" :disabled="signIn.linkBusy" /></label>
             <button type="submit" class="btn-primary" :disabled="signIn.linkBusy || !validSignInEmail(signIn.email)" x-text="signIn.linkBusy ? 'Sending…' : 'Send sign-in link'"></button>
           </form>
+          <p class="field-hint terms-note" x-show="signupOpen">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
           <div class="auth-divider" role="separator">or</div>
           <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
           <button type="button" class="auth-secondary" :class="!isDesktop && 'auth-code'" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
@@ -3077,6 +3097,7 @@
           <button type="button" x-show="!activeThread" x-on:click="actions.fromSheet(openThreadForMessage)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
           <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
           <button type="button" x-show="!notesOpen" x-on:click="actions.fromSheet(copyMessageLink)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
+          <button type="button" x-show="!notesOpen && safety.canReport(actions.actionMessage())" x-on:click="actions.fromSheet((message) => safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message))"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
           <button type="button" class="danger" x-show="canDelete(actions.actionMessage())" x-on:click="actions.fromSheet(actions.requestDelete)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('trash')"></span>Delete</button>
         </div>
         <div class="sheet-actions remind-presets" x-show="actions.remindOpen && !actions.remindForm" role="group" aria-label="Remind me">
@@ -3233,13 +3254,39 @@
         <p>Remove <strong x-text="people.removeName()"></strong>? They leave every channel, thread and DM here, and can't sign in again with this email. Their messages stay.</p>
         <p class="profile-error" x-show="people.removeError" x-text="people.removeError"></p>
       </div>
+      <div class="whois-safety" x-show="people.whoisNick && !people.isMe(people.whoisNick) && !people.removeConfirm">
+        <button type="button" class="link-button" x-show="people.whoisInfo()?.profile?.kind === 'human'" :disabled="safety.blockBusy" x-on:click="safety.isBlocked(people.whoisNick) ? safety.unblock(people.whoisNick) : safety.block(people.whoisNick)" x-text="safety.isBlocked(people.whoisNick) ? 'Unblock' : 'Block'"></button>
+        <button type="button" class="link-button" x-on:click="const nick = people.whoisInfo()?.profile?.account || people.whoisNick, name = people.removeName(); people.closeWhois(); safety.openReport(nick, name)">Report</button>
+        <p class="profile-note" role="status" x-show="safety.isBlocked(people.whoisNick)">You won't see their messages or DMs, and they can't start a DM with you.</p>
+        <p class="profile-error" role="alert" x-show="safety.blockError" x-text="safety.blockError"></p>
+      </div>
       <div class="pair-actions" x-show="!people.removeConfirm">
         <button type="button" class="btn-secondary" x-show="people.canRemove()" x-on:click="people.removeConfirm = true; $nextTick(() => $refs.removeCancel.focus())">Remove member</button>
-        <button type="button" class="btn-primary" x-show="people.whoisNick && !people.isMe(people.whoisNick)" x-on:click="people.messageMention(people.whoisNick)">Message</button>
+        <button type="button" class="btn-primary" x-show="people.whoisNick && !people.isMe(people.whoisNick) && !safety.isBlocked(people.whoisNick)" x-on:click="people.messageMention(people.whoisNick)">Message</button>
       </div>
       <div class="pair-actions" x-show="people.removeConfirm">
         <button type="button" class="btn-secondary" x-ref="removeCancel" :disabled="people.removeBusy" x-on:click="people.removeConfirm = false; people.removeError = ''">Cancel</button>
         <button type="button" class="btn-danger" :disabled="people.removeBusy" x-on:click="people.removeMember()" x-text="people.removeBusy ? 'Removing…' : 'Remove ' + people.removeName()"></button>
+      </div>
+    </section>
+  </dialog>
+  <dialog x-data="reportDialog" id="report-dialog" class="custom-modal" x-cloak x-modal="!!report" data-modal-focus="textarea, .btn-primary" x-on:cancel.prevent="closeReport()" x-on:click="if ($event.target === $el) closeReport()">
+    <section class="notice-card report-card" role="dialog" aria-labelledby="report-title">
+      <form x-show="report && !reportSent" novalidate x-on:submit.prevent="sendReport()">
+        <h2 id="report-title" x-text="'Report ' + (report?.name || '')"></h2>
+        <p x-text="report?.message ? 'The admins of this workspace get this message and your reason.' : 'The admins of this workspace get your report.'"></p>
+        <blockquote class="report-excerpt" x-show="report?.message?.text" x-text="report?.message?.text"></blockquote>
+        <label class="report-reason">What's wrong? (optional)<textarea rows="3" maxlength="500" x-model="reason" :disabled="reportBusy"></textarea></label>
+        <p class="profile-error" role="alert" x-show="reportError" x-text="reportError"></p>
+        <div class="pair-actions">
+          <button type="button" class="btn-secondary" :disabled="reportBusy" x-on:click="closeReport()">Cancel</button>
+          <button type="submit" class="btn-primary" :disabled="reportBusy" x-text="reportBusy ? 'Sending…' : 'Send report'"></button>
+        </div>
+      </form>
+      <div x-show="report && reportSent">
+        <h2>Report sent</h2>
+        <p role="status">Thanks. An admin will look at this.</p>
+        <div class="pair-actions"><button type="button" class="btn-primary" x-on:click="closeReport()">Done</button></div>
       </div>
     </section>
   </dialog>
