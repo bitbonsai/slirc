@@ -46,7 +46,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -312,6 +312,7 @@ export function createSession(deps: SessionDeps) {
     nav.refreshConversationId();
     ui.threads = access.threads;
     ui.channelDetails = Array.isArray((me as any).channelDetails) ? (me as any).channelDetails : [];
+    ui.githubConnect = (me as any).githubConnect === true;
     ui.channelGroups = Array.isArray((me as any).channelGroups) ? (me as any).channelGroups.filter((group: any) => typeof group?.slug === "string" && Array.isArray(group.channels)) : [];
     // Boot-time visibility from the authoritative configured list, before any room is selected.
     const openChannelList = (Array.isArray((me as any).openChannels) ? (me as any).openChannels : [])

@@ -15,7 +15,7 @@ import { opAdmins } from "../admin-ops.ts";
 import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import {
   DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink, cleanRepo,
-  createGroup, deleteGroup, groupChannelName, groupMemberCount, groupOfChannel, groupPreviewChannel, headingTopic, removeGroupChannel,
+  createGroup, deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, removeGroupChannel,
   setGroupChannelHeading, updateGroup, validGroupSlug, type ChannelGroup,
 } from "../channel-groups.ts";
 
@@ -37,6 +37,14 @@ class GroupError extends Error {
 }
 
 const withCount = (group: ChannelGroup) => ({ ...group, memberCount: groupMemberCount(group.slug) });
+
+// For admins: the group with the GitHub account that proved it administers the repository, and the
+// member who connected it. An export of the group goes to that GitHub account and nobody else.
+function forAdmin(group: ChannelGroup) {
+  const origin = groupOrigin(group.slug);
+  const requester = origin.createdBy ? (db.query("SELECT nick FROM accounts WHERE account_id = ?").get(origin.createdBy) as { nick: string } | null)?.nick ?? "" : "";
+  return { ...withCount(group), githubId: origin.githubId, githubLogin: origin.githubLogin, requestedBy: origin.githubId ? requester : "" };
+}
 
 // The heading doubles as the IRC topic. The app shows the heading from its own rows, so a topic
 // Ergo refuses is logged and the request still succeeds.
@@ -87,7 +95,7 @@ const failed = (c: any, error: unknown, fallback: string) =>
 groups.get("/api/admin/groups", (c) => {
   const refused = admin(c, false);
   if (refused) return refused;
-  return c.json({ groups: channelGroups().map(withCount), channelLimit: GROUP_CHANNEL_LIMIT });
+  return c.json({ groups: channelGroups().map(forAdmin), channelLimit: GROUP_CHANNEL_LIMIT });
 });
 
 groups.post("/api/admin/groups", bodyLimit({ maxSize: 8_192 }), async (c) => {
@@ -108,7 +116,7 @@ groups.post("/api/admin/groups", bodyLimit({ maxSize: 8_192 }), async (c) => {
   try {
     for (const channel of DEFAULT_GROUP_CHANNELS) await addChannel(channelGroup(slug)!, channel, account.nick);
     await applyTopics(slug);
-    return c.json({ group: withCount(channelGroup(slug)!) }, 201);
+    return c.json({ group: forAdmin(channelGroup(slug)!) }, 201);
   } catch (error) {
     // The group stays with the channels made so far; the admin adds the rest from its row.
     return failed(c, error, "Could not create every channel. Add the missing ones to the group.");
@@ -139,20 +147,57 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
   }
   if (body.status !== undefined) {
     if (body.status !== "active" && body.status !== "suspended") return c.json({ error: "Status must be active or suspended." }, 400);
+    // A group still waiting for review has no channels; only Approve makes it active.
+    if (group.status === "pending") return c.json({ error: "Approve or reject this group first." }, 409);
     patch.status = body.status;
   }
   updateGroup(group.slug, patch);
+  // Suspending can also bar the repository and its GitHub account from connecting again.
+  if (patch.status === "suspended" && body.block === true) blockGroupOrigin(group.slug);
   // Default headings name the repository, so a new one changes the topics too.
   if (patch.repo !== undefined && patch.repo !== group.repo) await applyTopics(group.slug);
-  return c.json({ group: withCount(channelGroup(group.slug)!) });
+  return c.json({ group: forAdmin(channelGroup(group.slug)!) });
 });
 
-groups.delete("/api/admin/groups/:slug", (c) => {
+// Deleting also rejects a pending group. With { block: true } the repository and the GitHub
+// account that connected it cannot connect again.
+groups.delete("/api/admin/groups/:slug", async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
   if (!channelGroup(c.req.param("slug"))) return c.json({ error: "group not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  if (body.block === true) blockGroupOrigin(c.req.param("slug"));
   deleteGroup(c.req.param("slug"));
   return c.body(null, 204);
+});
+
+// Approve a group a member connected from GitHub: its five channels are created now, owned by
+// that member, and the group goes live. Until here it held no channels at all.
+groups.post("/api/admin/groups/:slug/approve", async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  if (group.status !== "pending") return c.json({ error: "This group is not waiting for approval." }, 409);
+  const { createdBy } = groupOrigin(group.slug);
+  const owner = (db.query("SELECT nick FROM accounts WHERE account_id = ? AND kind = 'human' AND removed_at IS NULL").get(createdBy) as { nick: string } | null)?.nick;
+  if (!owner) return c.json({ error: "The member who connected this group is gone. Reject it." }, 409);
+  try {
+    for (const name of DEFAULT_GROUP_CHANNELS) {
+      const current = channelGroup(group.slug)!;
+      if (current.channels.some((item) => item.name === name)) continue;
+      // Never adopt a channel someone made in the meantime under the group's name.
+      const channel = groupChannelName(group.slug, name)!;
+      if (channelInfo(channel)) throw new GroupError(`${channel} already exists, so this group can't be approved. Reject it.`, 409);
+      await addChannel(current, name, owner);
+    }
+    updateGroup(group.slug, { status: "active" });
+    await applyTopics(group.slug);
+    return c.json({ group: forAdmin(channelGroup(group.slug)!) });
+  } catch (error) {
+    // The group stays pending with the channels made so far; approving again finishes it.
+    return failed(c, error, "Could not create every channel. Approve again to finish.");
+  }
 });
 
 // Export one group as a zip (group-export.ts). Admin only. It is a plain GET so the browser
@@ -204,7 +249,7 @@ groups.post("/api/admin/groups/:slug/channels", bodyLimit({ maxSize: 4_096 }), a
   try {
     const channel = await addChannel(group, body.name, verifiedHuman(c)!.nick);
     await applyTopics(group.slug, channel);
-    return c.json({ group: withCount(channelGroup(group.slug)!) }, 201);
+    return c.json({ group: forAdmin(channelGroup(group.slug)!) }, 201);
   } catch (error) {
     return failed(c, error, "Could not add the channel.");
   }
@@ -224,7 +269,7 @@ groups.patch("/api/admin/groups/:slug/channels/:channel", bodyLimit({ maxSize: 4
   if (link === null) return c.json({ error: "Use a link that starts with https://." }, 400);
   setGroupChannelHeading(group.slug, channel, heading, link);
   await applyTopics(group.slug, channel);
-  return c.json({ group: withCount(channelGroup(group.slug)!) });
+  return c.json({ group: forAdmin(channelGroup(group.slug)!) });
 });
 
 // Takes the channel out of the group. The channel itself stays.
@@ -233,7 +278,7 @@ groups.delete("/api/admin/groups/:slug/channels/:channel", (c) => {
   if (refused) return refused;
   const channel = `#${c.req.param("channel").replace(/^#+/, "").toLowerCase()}`;
   if (!removeGroupChannel(c.req.param("slug"), channel)) return c.json({ error: "channel not found" }, 404);
-  return c.json({ group: withCount(channelGroup(c.req.param("slug"))!) });
+  return c.json({ group: forAdmin(channelGroup(c.req.param("slug"))!) });
 });
 
 // What the group's public page (/g/<slug>) shows a signed-out visitor: the group, its channels
@@ -246,7 +291,7 @@ export function publicGroup(slug: string) {
   const group = channelGroup(slug);
   if (!group || group.status !== "active") return null;
   return {
-    slug: group.slug, name: group.name, description: group.description, repo: group.repo,
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro,
     channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
     preview: groupPreviewChannel(group.slug),
   };

@@ -10,6 +10,8 @@ import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
 import { appError, pairingIp } from "../http/common.ts";
 import { postNote } from "../update-notes.ts";
+import { githubWebhookSecret } from "../github-app.ts";
+import { groupByRepo } from "../channel-groups.ts";
 import { Hono } from "hono";
 
 export const projects = new Hono();
@@ -119,6 +121,43 @@ projects.post("/api/webhooks/github/:owner/:repo", async (c) => {
   try {
     await postNote(binding.channel, message);
     return c.json({ posted: true, channel: binding.channel }, 202);
+  } catch (error) {
+    if (deliveryKey) seenGithubDeliveries.delete(deliveryKey);
+    return appError(c, error, "Could not post the GitHub update.");
+  }
+});
+
+// The GitHub App's webhook: one URL for every repository a group was connected for, signed with
+// the App's own secret. Off (404) until GITHUB_APP_WEBHOOK_SECRET is set. Each event goes to its
+// channel in the repository's group: issues, pull requests and discussions to theirs, releases to
+// #general. A repository without an active group, or a group without that channel, is ignored.
+const APP_EVENT_CHANNEL: Record<string, string> = { issues: "issues", pull_request: "prs", discussion: "discussions", release: "general" };
+
+projects.use("/api/github/app-webhook", bodyLimit({ maxSize: 2 * 1024 * 1024 }));
+
+projects.post("/api/github/app-webhook", async (c) => {
+  const secret = githubWebhookSecret();
+  if (!secret) return c.json({ error: "not found" }, 404);
+  if (!githubWebhookIpLimit.check(pairingIp(c))) return c.json({ error: "Too many webhook deliveries." }, 429);
+  const rawBytes = Buffer.from(await c.req.arrayBuffer());
+  if (!verifyGithubSignature(secret, rawBytes, c.req.header("X-Hub-Signature-256") || "")) return c.json({ error: "invalid signature" }, 401);
+  let payload: any = null;
+  try { payload = JSON.parse(rawBytes.toString("utf8")); } catch {}
+  const event = c.req.header("X-GitHub-Event") || "";
+  const repo = parseRepo(payload?.repository?.full_name);
+  const group = repo ? groupByRepo(repoLabel(repo)) : null;
+  const name = Object.hasOwn(APP_EVENT_CHANNEL, event) ? APP_EVENT_CHANNEL[event] : "";
+  const channel = group?.status === "active" && name ? group.channels.find((item) => item.name === name)?.channel : undefined;
+  if (!repo || !group || !channel) return c.json({ ignored: true }, 202);
+  if (!githubWebhookRepoLimit.check(group.repo.toLowerCase())) return c.json({ error: "Too many webhook deliveries." }, 429);
+  const deliveryId = (c.req.header("X-GitHub-Delivery") || "").trim();
+  const deliveryKey = deliveryId ? `app:${deliveryId}` : "";
+  if (deliveryKey && !claimGithubDelivery(deliveryKey)) return c.json({ duplicate: true }, 200);
+  const message = formatGithubEvent(event, payload, group.repo);
+  if (!message) return c.json({ ignored: true }, 202);
+  try {
+    await postNote(channel, message);
+    return c.json({ posted: true, channel }, 202);
   } catch (error) {
     if (deliveryKey) seenGithubDeliveries.delete(deliveryKey);
     return appError(c, error, "Could not post the GitHub update.");

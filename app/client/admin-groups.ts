@@ -3,7 +3,7 @@
 // this holds the forms and shows the server's answer.
 
 export interface AdminGroupChannel { channel: string; name: string; heading: string; link: string }
-export interface AdminGroup { slug: string; name: string; description: string; repo: string; status: string; memberCount: number; channels: AdminGroupChannel[] }
+export interface AdminGroup { slug: string; name: string; description: string; repo: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; channels: AdminGroupChannel[] }
 
 const WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Admin": "1" } } as const;
 
@@ -13,6 +13,7 @@ export function cleanAdminGroup(value: unknown): AdminGroup | null {
   return {
     slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""),
     status: String(item.status ?? "active"), memberCount: Number(item.memberCount) || 0,
+    githubLogin: String(item.githubLogin ?? ""), githubId: String(item.githubId ?? ""), requestedBy: String(item.requestedBy ?? ""),
     channels: item.channels.filter((channel) => typeof channel?.channel === "string")
       .map((channel) => ({ channel: channel.channel, name: String(channel.name ?? ""), heading: String(channel.heading ?? ""), link: String(channel.link ?? "") })),
   };
@@ -21,7 +22,13 @@ export function cleanAdminGroup(value: unknown): AdminGroup | null {
 export function adminGroupSubtitle(group: AdminGroup): string {
   const channels = `${group.channels.length} ${group.channels.length === 1 ? "channel" : "channels"}`;
   const members = `${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`;
-  return [group.status === "active" ? "" : group.status === "suspended" ? "Suspended" : "Pending", group.repo, channels, members].filter(Boolean).join(" · ");
+  return [group.status === "active" ? "" : group.status === "suspended" ? "Suspended" : "Waiting for approval", group.repo, group.status === "pending" ? "" : channels, group.status === "pending" ? "" : members].filter(Boolean).join(" · ");
+}
+
+// Who proved they administer the repository on GitHub. An export of the group goes to them only.
+export function adminGroupOrigin(group: AdminGroup): string {
+  if (!group.githubId) return "";
+  return `Connected by ${group.githubLogin || "a GitHub account"} on GitHub (id ${group.githubId})${group.requestedBy ? `, as ${group.requestedBy} here` : ""}`;
 }
 
 export function createAdminGroups(reactive: <T extends object>(value: T) => T, { request, refresh }: {
@@ -44,6 +51,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     drafts: {} as Record<string, { heading: string; link: string }>,
     channelName: "",
     removeTarget: null as AdminGroup | null,
+    // Delete or reject and also bar the repository and its GitHub account from connecting again.
+    removeBlock: false,
   });
 
   const failed = (error: unknown, fallback: string) => { local.error = error instanceof Error ? error.message : fallback; };
@@ -119,6 +128,12 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
+  function approve(group: AdminGroup): Promise<void> {
+    return run(`approve:${group.slug}`, "Could not approve the group.", async () => {
+      apply(await request(path(group, "/approve"), { ...WRITE, method: "POST", body: "{}" }, "Could not approve the group."));
+    });
+  }
+
   function addChannel(group: AdminGroup): Promise<void> {
     const name = local.channelName.trim();
     if (!name) return Promise.resolve();
@@ -149,7 +164,7 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
   }
 
   function askRemove(group: AdminGroup, button: HTMLElement): void {
-    invoker = button; local.error = ""; local.removeTarget = group;
+    invoker = button; local.error = ""; local.removeBlock = false; local.removeTarget = group;
   }
 
   function closeRemove(): void {
@@ -161,7 +176,7 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     const target = local.removeTarget;
     if (!target) return Promise.resolve();
     return run(`delete:${target.slug}`, "Could not delete the group.", async () => {
-      await request(path(target), { ...WRITE, method: "DELETE" }, "Could not delete the group.");
+      await request(path(target), { ...WRITE, method: "DELETE", body: JSON.stringify({ block: local.removeBlock }) }, "Could not delete the group.");
       local.list = local.list.filter((item) => item.slug !== target.slug);
       if (local.editing === target.slug) local.editing = "";
       closeRemove();
@@ -171,8 +186,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
 
   function reset(): void {
     epoch += 1; loads += 1; invoker = null;
-    Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", editing: "", drafts: {}, channelName: "", removeTarget: null });
+    Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false });
   }
 
-  return Object.assign(local, { load, create, toggleEdit, saveEdit, setStatus, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, reset });
+  return Object.assign(local, { load, create, toggleEdit, saveEdit, setStatus, approve, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
 }

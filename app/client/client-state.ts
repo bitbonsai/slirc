@@ -103,7 +103,7 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // once the server returned messages; peekSignIn shows the sign-in card over it.
     peekRoom: "",
     // The channel group whose public page (/g/<slug>) is being read signed out.
-    peekGroup: null as { slug: string; name: string; description: string; repo: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] } | null,
+    peekGroup: null as { slug: string; name: string; description: string; repo: string; intro: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] } | null,
     peekSignIn: false,
     // A signed-out /open-chat read in flight: the sign-in card waits for it instead of flashing.
     peekPending: false,
@@ -138,6 +138,8 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     mutedRooms: [] as string[],
     channelDetails: [] as { channel: string; owner: string; visibility: string; topic: string; isGroup?: boolean; archived?: boolean }[],
     channelGroups: [] as ChannelGroupInfo[],
+    // This instance has the GitHub App set up, so a member can connect a repository for a group.
+    githubConnect: false,
     // Slugs of the channel groups this device has collapsed in the sidebar.
     collapsedGroups: [] as string[],
     drafts: [] as (Draft & { label: string })[],

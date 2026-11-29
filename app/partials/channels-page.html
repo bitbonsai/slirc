@@ -16,6 +16,13 @@
           <p class="profile-error" role="alert" x-show="channelCreate.channelError" x-text="channelCreate.channelError"></p>
           <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="channelCreate.channelBusy" x-text="channelCreate.channelBusy ? 'Creating…' : 'Create channel'"></button></div>
         </form>
+        <section class="channel-groups" aria-labelledby="channel-connect-title" x-show="githubConnect" x-effect="if (authenticated && channelsRoute && githubConnect) channelCreate.loadConnectResult()">
+          <h3 id="channel-connect-title">Connect a GitHub repo</h3>
+          <p class="profile-note">Give an open-source project its own group of channels. You install the Slirc app on one public repository you administer, and an admin here approves the group. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
+          <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
+          <p class="profile-note" role="status" x-show="channelCreate.connectNote" x-text="channelCreate.connectNote"></p>
+          <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
+        </section>
         <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
           <h3 id="channel-groups-title">Groups</h3>
           <p class="profile-note">A group is one project's channels. Joining adds them all to your sidebar.</p>
