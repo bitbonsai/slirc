@@ -11,6 +11,7 @@ const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({
   ...grants,
   allowChannelAccess: async (channel: string, nick: string) => { allowed.push(`${channel} ${nick}`); },
+  grantChannelAccess: async (channel: string, nick: string) => { allowed.push(`grant ${channel} ${nick}`); },
 }));
 const notes = await import("../src/update-notes.ts");
 mock.module("../src/update-notes.ts", () => ({
@@ -143,6 +144,42 @@ describe("management routes", () => {
     expect((await app.request(`/api/webhooks/${created.id}`, { method: "DELETE", headers: write() })).status).toBe(204);
     expect((await ingest(pathOf(url), JSON.stringify({ text: "gone" }))).status).toBe(404);
     expect((await app.request(`/api/webhooks/${created.id}`, { method: "DELETE", headers: write() })).status).toBe(404);
+  });
+});
+
+describe("opening a webhook's channel", () => {
+  const open = (channel: string, headers: Record<string, string> = write()) => app.request("/api/webhooks/open", { method: "POST", headers, body: JSON.stringify({ channel }) });
+  const member = (channel: string) => !!db.query("SELECT 1 FROM channel_members WHERE channel = ? AND nick = 'bitbonsai'").get(channel);
+
+  test("the list says which channels the admin is in", async () => {
+    seed("#mine");
+    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#mine', 'bitbonsai')").run();
+    const body = await (await app.request("/api/webhooks", { headers: { Cookie: "slirc_session=admin-session" } })).json() as { channels: string[]; joined: string[] };
+    expect(body.channels).toEqual(expect.arrayContaining(["#mine", "#ops"]));
+    expect(body.joined).toContain("#mine");
+    expect(body.joined).not.toContain("#ops");
+  });
+
+  test("an admin not in the channel joins it; a secret one gets the grant first", async () => {
+    const workspace = await open("#ops");
+    expect(workspace.status).toBe(200);
+    expect(await workspace.json()).toEqual({ channel: "#ops", joined: true });
+    expect(member("#ops")).toBe(true);
+    expect(await (await open("#ops")).json()).toEqual({ channel: "#ops", joined: false });
+    seed("#hidden", "secret");
+    expect(await (await open("#hidden")).json()).toEqual({ channel: "#hidden", joined: true });
+    expect(allowed).toEqual(["grant #hidden bitbonsai"]);
+    expect(member("#hidden")).toBe(true);
+  });
+
+  test("members, missing CSRF, DMs and unknown channels are refused", async () => {
+    seed("#dm-ada-bitbonsai", "direct");
+    expect((await open("#ops", write("member-session"))).status).toBe(403);
+    const { "X-Slirc-Webhooks": _, ...noHeader } = write();
+    expect((await open("#ops", noHeader)).status).toBe(403);
+    expect((await open("#dm-ada-bitbonsai")).status).toBe(404);
+    expect((await open("#nowhere")).status).toBe(404);
+    expect(member("#ops")).toBe(false);
   });
 });
 

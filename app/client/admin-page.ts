@@ -254,9 +254,20 @@ export function webhookCurl(url: string): string {
   return `curl -X POST -H 'Content-Type: application/json' -d '{"text":"Hello from Slirc"}' ${url}`;
 }
 
-export function createAdminPage(reactive: <T extends object>(value: T) => T, { core, session }: {
+// The picker puts the admin's own channels first, so a new webhook lands where they will see it.
+export function webhookChannelGroups(channels: string[], joined: string[]): { label: string; channels: string[] }[] {
+  const mine = new Set(joined);
+  return [
+    { label: "Your channels", channels: channels.filter((channel) => mine.has(channel)) },
+    { label: "Other channels", channels: channels.filter((channel) => !mine.has(channel)) },
+  ].filter((group) => group.channels.length);
+}
+
+export function createAdminPage(reactive: <T extends object>(value: T) => T, { core, session, connect, openRoom }: {
   core: Pick<ClientState, "authenticated" | "account"> & { calls?: CallsConfig };
   session: ClientSession;
+  connect?: () => Promise<void>;
+  openRoom?: (room: string) => void;
 }) {
   let epoch = 0;
   const local = reactive({
@@ -292,6 +303,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hooks: [] as AdminWebhook[],
     activeSection: "admin-status" as string,
     hookChannels: [] as string[],
+    hookGroups: [] as { label: string; channels: string[] }[],
     hooksLoaded: false,
     hooksError: "",
     hookLabel: "",
@@ -502,7 +514,9 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
       if (revision !== hooksEpoch || core.account !== scope.account) return;
       local.hooks = (Array.isArray(body.webhooks) ? body.webhooks : []).map(cleanAdminWebhook).filter((hook: AdminWebhook | null): hook is AdminWebhook => hook !== null);
       local.hookChannels = (Array.isArray(body.channels) ? body.channels : []).filter((channel: unknown): channel is string => typeof channel === "string");
-      if (!local.hookChannels.includes(local.hookChannel)) local.hookChannel = local.hookChannels[0] || "";
+      const joined = (Array.isArray(body.joined) ? body.joined : []).filter((channel: unknown): channel is string => typeof channel === "string");
+      local.hookGroups = webhookChannelGroups(local.hookChannels, joined);
+      if (!local.hookChannels.includes(local.hookChannel)) local.hookChannel = local.hookGroups[0]?.channels[0] || "";
       local.hooksLoaded = true; local.hooksError = "";
     } catch (error) {
       if (revision === hooksEpoch) hookFailed(error, "Could not load webhooks.");
@@ -517,7 +531,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
       const body = await botRequest("/api/webhooks", { ...HOOK_WRITE, method: "POST", body: JSON.stringify({ label, channel: local.hookChannel }) }, "Could not create the webhook.");
       local.hookLabel = "";
       local.hookUrl = { label: body.label, channel: body.channel, url: body.url, rotated: false };
-      local.hookCopied = "";
+      local.hookCopied = ""; watchHookUse();
       await loadHooks();
     } catch (error) { hookFailed(error, "Could not create the webhook."); } finally { local.hookBusy = ""; }
   }
@@ -528,7 +542,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     try {
       const body = await botRequest(`/api/webhooks/${encodeURIComponent(hook.id)}/rotate`, { ...HOOK_WRITE, method: "POST" }, "Could not make a new URL.");
       local.hookUrl = { label: hook.label, channel: hook.channel, url: body.url, rotated: true };
-      local.hookCopied = "";
+      local.hookCopied = ""; watchHookUse();
     } catch (error) { hookFailed(error, "Could not make a new URL."); } finally { local.hookBusy = ""; }
   }
 
@@ -560,8 +574,37 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     try { await navigator.clipboard.writeText(kind === "url" ? local.hookUrl.url : webhookCurl(local.hookUrl.url)); local.hookCopied = kind; } catch { /* the text stays selectable */ }
   }
 
+  // While the URL is on screen the admin is likely testing it, so "never used" turns over by itself.
+  let hookPoll: ReturnType<typeof setInterval> | null = null;
+  function watchHookUse(): void {
+    if (hookPoll) clearInterval(hookPoll);
+    hookPoll = setInterval(() => { if (local.hookUrl) void loadHooks(); else stopHookPoll(); }, 4_000);
+  }
+  function stopHookPoll(): void { if (hookPoll) clearInterval(hookPoll); hookPoll = null; }
+
+  // Back on the tab after posting from a terminal: refresh the rows if the list is on screen.
+  let focusWatched = false;
+  function watchFocus(): void {
+    if (focusWatched || typeof window === "undefined") return;
+    focusWatched = true;
+    window.addEventListener("focus", () => {
+      if (local.hooksLoaded && document.getElementById("admin-webhooks")?.getClientRects().length) void loadHooks();
+    });
+  }
+
+  // Joins the channel first when the admin is not in it, then shows it with the hook's messages.
+  async function openHookChannel(channel: string): Promise<void> {
+    if (!channel || local.hookBusy) return;
+    local.hookBusy = `open:${channel}`; local.hooksError = "";
+    try {
+      const body = await botRequest("/api/webhooks/open", { ...HOOK_WRITE, method: "POST", body: JSON.stringify({ channel }) }, "Could not open the channel.");
+      if (body.joined) await connect?.();
+      openRoom?.(channel);
+    } catch (error) { hookFailed(error, "Could not open the channel."); } finally { local.hookBusy = ""; }
+  }
+
   function closeHookUrl(): void {
-    local.hookUrl = null; local.hookCopied = "";
+    local.hookUrl = null; local.hookCopied = ""; stopHookPoll();
     void Promise.resolve().then(() => document.querySelector<HTMLInputElement>("#admin-hook-label")?.focus());
   }
 
@@ -610,7 +653,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     local.callsBusy = false; local.callsError = ""; local.callsNote = "";
     hooksEpoch += 1;
     local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
-    local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null;
+    local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null; local.hookGroups = []; stopHookPoll();
     sectionWatcher?.disconnect(); sectionWatcher = null; local.activeSection = "admin-status";
   }
 
@@ -657,7 +700,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } finally { local.callsBusy = false; }
   }
 
-  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); watchSections(); }
+  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); watchSections(); watchFocus(); }
 
-  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
+  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
 }

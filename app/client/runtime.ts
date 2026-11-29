@@ -479,7 +479,7 @@ export function createClient(Alpine: any) {
   const agents = createAgentsPage(Alpine.reactive, { core: ui, session, openDm: (nick) => { void openDirect(nick); },
     onRows: (rows) => { ui.agentProfiles = mergeAgents(ui.agentProfiles, rows, { owner: String(ui.account ?? ""), allAgents: true }); },
     onRemoved: (nick) => { ui.agentProfiles = forgetAgent(ui.agentProfiles, nick); leaveRemovedAgent(nick); void connect(); } });
-  const adminStatus = createAdminPage(Alpine.reactive, { core: ui, session });
+  const adminStatus = createAdminPage(Alpine.reactive, { core: ui, session, connect, openRoom });
   const branding = createWorkspaceIcon(Alpine.reactive, { core: ui, session });
   // A fired reminder in the remind DM raises a sticky toast unless that DM is on screen.
   const connectionNotice = createConnectionNotice({

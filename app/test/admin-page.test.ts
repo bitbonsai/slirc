@@ -1,6 +1,6 @@
 // Admin page Refresh: it always reloads or says why it can't, and never stays on "Refreshing…".
 import { afterEach, expect, test } from "bun:test";
-import { createAdminPage } from "@client/admin-page.ts";
+import { createAdminPage, webhookChannelGroups } from "@client/admin-page.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -244,4 +244,38 @@ test("the section menu is a link per section and follows the Branding rule", asy
   expect(html).toContain('class="admin-toc"');
   expect(html).toContain('x-show="!workspace.logo" :class="{ active: activeSection === \'admin-branding\' }"');
   for (const label of ["Status", "Branding", "Calls", "Agents", "Bots", "Webhooks"]) expect(html).toContain(`>${label}</a>`);
+});
+
+// The picker leads with the admin's own channels, and Open joins then shows the channel.
+test("webhook channels group the admin's own first and default to one of them", async () => {
+  expect(webhookChannelGroups(["#alerts", "#ops", "#zoo"], ["#zoo"])).toEqual([
+    { label: "Your channels", channels: ["#zoo"] },
+    { label: "Other channels", channels: ["#alerts", "#ops"] },
+  ]);
+  expect(webhookChannelGroups(["#ops"], [])).toEqual([{ label: "Other channels", channels: ["#ops"] }]);
+  globalThis.fetch = (async () => Response.json({ webhooks: [], channels: ["#alerts", "#zoo"], joined: ["#zoo"] })) as unknown as typeof fetch;
+  const { admin } = page();
+  await admin.loadHooks();
+  expect(admin.hookChannel).toBe("#zoo");
+});
+
+test("Open on a webhook joins when needed, reconnects, then opens the room", async () => {
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    calls.push(`${init.method || "GET"} ${String(input)} ${init.body || ""}`);
+    return Response.json({ channel: "#alerts", joined: true });
+  }) as unknown as typeof fetch;
+  const core = { authenticated: true, account: "ada" };
+  const session = { scope: () => ({ account: "ada" }), key: () => "ada", stopped: () => false, signingOut: () => false } as any;
+  const admin = createAdminPage((value) => value, { core, session, connect: async () => { calls.push("connect"); }, openRoom: (room) => { calls.push(`open ${room}`); } });
+  await admin.openHookChannel("#alerts");
+  expect(calls).toEqual(['POST /api/webhooks/open {"channel":"#alerts"}', "connect", "open #alerts"]);
+  expect(admin.hookBusy).toBe("");
+});
+
+test("webhook rows and the URL reveal offer Open, and the picker has groups", async () => {
+  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  expect(html).toContain("adminStatus.openHookChannel(hook.channel)");
+  expect(html).toContain("adminStatus.openHookChannel(adminStatus.hookUrl?.channel || '')");
+  expect(html).toContain('<optgroup :label="group.label">');
 });

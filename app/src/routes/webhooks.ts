@@ -3,8 +3,10 @@ import { bodyLimit } from "hono/body-limit";
 import { sameOriginJson, verifiedHuman, appOrigin } from "../http/session.ts";
 import { appError, pairingIp } from "../http/common.ts";
 import { createLimiter } from "../request-security.ts";
-import { channelInfo } from "../rooms.ts";
-import { allowChannelAccess } from "../grants.ts";
+import { db } from "../db.ts";
+import { channelInfo, isMember, joinWorkspaceChannel } from "../rooms.ts";
+import { allowChannelAccess, grantChannelAccess } from "../grants.ts";
+import { channelsChanged } from "../live.ts";
 import { postNote } from "../update-notes.ts";
 import { HOOK_NICK } from "../../shared/service-bots.ts";
 import {
@@ -30,7 +32,31 @@ const hookUrl = (c: any, id: string, secret: string) => `${appOrigin(c.req.heade
 webhooks.get("/api/webhooks", (c) => {
   const refused = admin(c, false);
   if (refused) return refused;
-  return c.json({ webhooks: listWebhooks(), channels: webhookChannels() });
+  const nick = verifiedHuman(c)!.nick;
+  const channels = webhookChannels();
+  return c.json({ webhooks: listWebhooks(), channels, joined: channels.filter((channel) => isMember(nick, channel)) });
+});
+
+// Open a webhook's channel: an admin not in it joins first, the same way anyone joins a workspace
+// channel. A secret channel gets the +I grant and invite that adding a member uses.
+webhooks.post("/api/webhooks/open", bodyLimit({ maxSize: 4_096 }), async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const body = await c.req.json().catch(() => null) as { channel?: unknown } | null;
+  const channel = webhookTarget(body?.channel);
+  if (!channel) return c.json({ error: "channel not found" }, 404);
+  const nick = verifiedHuman(c)!.nick;
+  if (isMember(nick, channel)) return c.json({ channel, joined: false });
+  try {
+    if (channelInfo(channel)?.visibility === "secret") {
+      await grantChannelAccess(channel, nick);
+      db.query("INSERT INTO channel_members (channel, nick) VALUES (?, ?) ON CONFLICT DO NOTHING").run(channel, nick);
+    } else if (!joinWorkspaceChannel(nick, channel)) return c.json({ error: "channel is unavailable" }, 404);
+  } catch (error) {
+    return appError(c, error, "Could not join the channel.");
+  }
+  channelsChanged(channel, [nick], true);
+  return c.json({ channel, joined: true });
 });
 
 webhooks.post("/api/webhooks", bodyLimit({ maxSize: 4_096 }), async (c) => {

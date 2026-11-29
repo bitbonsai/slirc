@@ -2590,7 +2590,7 @@
               <summary><span class="admin-hook-chev" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span>Test in terminal (curl)</summary>
               <div class="agent-pair admin-hook-url"><code x-text="adminStatus.hookUrl ? adminStatus.hookCurl(adminStatus.hookUrl.url) : ''"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyHook('curl')" x-text="adminStatus.hookCopied === 'curl' ? 'Copied' : 'Copy'">Copy</button></div>
             </details>
-            <div class="profile-actions"><button type="button" class="btn-primary" x-on:click="adminStatus.closeHookUrl()">Done</button></div>
+            <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.openHookChannel(adminStatus.hookUrl?.channel || '')" x-text="'Open ' + (adminStatus.hookUrl?.channel || '')">Open channel</button><button type="button" class="btn-primary" x-on:click="adminStatus.closeHookUrl()">Done</button></div>
           </div>
           <div class="admin-stack" x-show="!adminStatus.hookUrl">
             <div class="agent-list" x-show="adminStatus.hooksLoaded">
@@ -2598,6 +2598,7 @@
               <template x-for="hook in adminStatus.hooks" :key="hook.id">
                 <div class="agent-row admin-bot-row">
                   <span class="agent-copy"><strong x-text="hook.label"></strong><small x-text="adminStatus.hookSubtitle(hook)"></small></span>
+                  <button type="button" class="link-button" :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.openHookChannel(hook.channel)" x-text="'Open ' + hook.channel">Open</button>
                   <button type="button" class="link-button" :disabled="!!adminStatus.hookBusy" :aria-label="'New URL for ' + hook.label" x-on:click="adminStatus.rotateHook(hook)" x-text="adminStatus.hookBusy === 'rotate:' + hook.id ? 'Rotating…' : 'Rotate'"></button>
                   <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.hookBusy" :aria-label="'Remove ' + hook.label" x-on:click="adminStatus.askRemoveHook(hook, $el)" x-text="adminStatus.hookBusy === 'remove:' + hook.id ? 'Removing…' : 'Remove'"></button>
                 </div>
@@ -2605,7 +2606,7 @@
             </div>
             <form class="irc-device-form" x-show="adminStatus.hooksLoaded" x-on:submit.prevent="adminStatus.createHook()">
               <label>Name<input id="admin-hook-label" type="text" maxlength="40" placeholder="Sentry" autocomplete="off" spellcheck="false" x-model="adminStatus.hookLabel" /></label>
-              <label>Channel<select x-model="adminStatus.hookChannel" :disabled="!adminStatus.hookChannels.length"><template x-for="channel in adminStatus.hookChannels" :key="channel"><option :value="channel" x-text="channel"></option></template></select></label>
+              <label>Channel<select x-model="adminStatus.hookChannel" :disabled="!adminStatus.hookChannels.length"><template x-for="group in adminStatus.hookGroups" :key="group.label"><optgroup :label="group.label"><template x-for="channel in group.channels" :key="channel"><option :value="channel" x-text="channel"></option></template></optgroup></template></select></label>
               <p class="field-hint">Messages come from the hook bot and start with this name in bold.</p>
               <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.hookBusy || !adminStatus.hookLabel.trim() || !adminStatus.hookChannel" x-text="adminStatus.hookBusy === 'create' ? 'Creating…' : 'Create webhook'"></button></div>
             </form>
