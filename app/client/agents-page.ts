@@ -418,9 +418,9 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     return row.name || row.sessionName || row.nick;
   }
 
-  // `repo · model`; without either, the nick under a display name, else the machine.
+  // `repo · model`, else the machine. The nick sits next to a display name in the title.
   function agentSubtitle(row: AgentRow): string {
-    return repoModel(row) || (agentTitle(row) !== row.nick ? row.nick : row.machine);
+    return repoModel(row) || row.machine;
   }
 
   // Live `agent-updated`: patch a listed row in place; an agent this page has not listed yet reloads it.

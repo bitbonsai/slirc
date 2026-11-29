@@ -97,7 +97,7 @@ test("Agents page rows use the display name and repo · model instead of harness
   await page.load();
   expect(page.rows.map((row) => [page.agentTitle(row), page.agentSubtitle(row)])).toEqual([
     ["slirc fixes", "slirc · opus-5.5"],
-    ["docs", "pi-b002"],
+    ["docs", "pi"],
     ["sa-9f2c", "laptop"],
   ]);
   expect(learned).toHaveLength(1);

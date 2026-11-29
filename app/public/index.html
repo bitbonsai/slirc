@@ -2382,7 +2382,7 @@
                   <button type="button" class="agent-open" x-show="agents.renameTarget?.nick !== row.nick" x-on:click="agents.openAgent(row)">
                     <span class="agent-avatar" :data-state="agents.status(row).key" aria-hidden="true"><img :src="avatarUrl(row.nick, undefined, row.harness)" alt="" /></span>
                     <span class="agent-copy">
-                      <strong x-text="agents.agentTitle(row)"></strong>
+                      <strong><span x-text="agents.agentTitle(row)"></span><span class="agent-nick" x-show="agents.agentTitle(row) !== row.nick" x-text="row.nick"></span></strong>
                       <small><span class="agent-status" :data-state="agents.status(row).key" x-text="agents.status(row).label"></span><span class="agent-sub" x-show="agents.agentSubtitle(row)" x-text="agents.agentSubtitle(row)"></span></small>
                     </span>
                   </button>
