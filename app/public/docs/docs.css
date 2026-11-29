@@ -132,6 +132,9 @@ a:hover { text-decoration: underline; text-underline-offset: .22rem; }
   height: var(--topbar-h);
   padding-top: 0;
 }
+/* Inside the Mac desktop app, match the 52 pt titlebar and leave room for the window controls. */
+html.mac-shell { --topbar-h: 3.25rem; }
+html.mac-shell .topbar, html.mac-shell .app-back { padding-left: 5.125rem; }
 .menu-toggle {
   display: none;
 }
