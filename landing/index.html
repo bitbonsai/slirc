@@ -145,6 +145,8 @@
     .hero-stage::after { content: ""; position: absolute; inset: auto 0 0; height: 8rem; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
     .hero-stage .frame--desktop { aspect-ratio: 16 / 10.5; box-shadow: 0 2rem 6rem #0009; }
     .hero-stage .frame--phone { box-shadow: 0 2rem 6rem #0009; }
+    /* On a phone the hero shows the phone frame alone, so it sits in the middle. */
+    @media (max-width: 759px) { .hero-stage { justify-items: center; } }
 
     /* Chapters */
     .chapter { padding: clamp(5rem, 12vw, 10rem) 0 0; }
