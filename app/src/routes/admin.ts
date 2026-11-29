@@ -94,6 +94,23 @@ admin.get("/api/admin/agents", (c) => {
   }));
 });
 
+// Empty the whole list in one request. Ergo removal is slow per agent, so it runs one at a time and
+// answers with how many went when one fails, which the page shows beside the error.
+admin.delete("/api/admin/agents", async (c) => {
+  const admin = verifiedHuman(c);
+  if (!admin) return c.json({ error: "not signed in" }, 401);
+  if (admin.role !== "admin") return c.json({ error: "admin required" }, 403);
+  if (!sameOriginJson(c, "X-Slirc-Admin")) return c.json({ error: "cross-site request refused" }, 403);
+  const agents = db.query("SELECT nick FROM accounts WHERE kind = 'agent' ORDER BY nick COLLATE NOCASE").all() as { nick: string }[];
+  let removed = 0;
+  try {
+    for (const agent of agents) { await removeAgent(agent.nick); removed += 1; }
+    return c.json({ removed });
+  } catch (error) {
+    return appError(c, error, "Could not remove every agent.", { removed });
+  }
+});
+
 admin.delete("/api/admin/agents/:nick", async (c) => {
   const admin = verifiedHuman(c);
   if (!admin) return c.json({ error: "not signed in" }, 401);
