@@ -309,6 +309,41 @@ test("Calls marks the saved provider Active in the picker, not beside the headin
   expect(html).not.toContain("'Active: '");
 });
 
+test("a group row keeps Edit and puts the rest in one menu, with an icon upload", async () => {
+  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  const menu = html.slice(html.indexOf('<details class="row-menu"'), html.indexOf("</details>", html.indexOf('<details class="row-menu"')));
+  for (const item of ["Upload icon", "Remove icon", "'Suspend' : 'Activate'", ">Export</a>", ">Delete</button>"]) expect(menu).toContain(item);
+  expect(menu).toContain('accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"');
+  expect(menu).toContain("adminStatus.groups.uploadIcon(group, $event)");
+  expect(html).not.toContain("Refresh icon");
+});
+
+test("Upload icon sends the file once and refuses a wrong type or an oversized file before sending", async () => {
+  const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
+  const sent: { url: string; method: string; body: any }[] = [];
+  const request = async (url: string, init: RequestInit) => {
+    if (init.method) sent.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : null });
+    return init.method ? { group: { ...halloy, iconUploaded: init.method === "POST" } } : { groups: [halloy] };
+  };
+  const groups = createAdminGroups((value) => value, { request, refresh() {} });
+  await groups.load();
+  const pick = (file: File) => ({ target: { files: [file], value: "x" } }) as unknown as Event;
+
+  await groups.uploadIcon(groups.list[0]!, pick(new File(["<svg/>"], "mark.svg", { type: "image/svg+xml" })));
+  expect(sent).toEqual([{ url: "/api/admin/groups/halloy/icon", method: "POST", body: { mime: "image/svg+xml", data: btoa("<svg/>") } }]);
+  expect(groups.list[0]!.iconUploaded).toBe(true);
+
+  await groups.uploadIcon(groups.list[0]!, pick(new File(["x"], "notes.txt", { type: "text/plain" })));
+  expect(groups.error).toBe("Use an SVG, PNG, JPEG or WebP image.");
+  await groups.uploadIcon(groups.list[0]!, pick(new File([new Uint8Array(1024 * 1024 + 1)], "big.png", { type: "image/png" })));
+  expect(groups.error).toBe("The icon must be under 1 MB.");
+  expect(sent).toHaveLength(1);
+
+  await groups.removeIcon(groups.list[0]!);
+  expect(sent.at(-1)).toEqual({ url: "/api/admin/groups/halloy/icon", method: "DELETE", body: null });
+  expect(groups.list[0]!.iconUploaded).toBe(false);
+});
+
 // The picker leads with the admin's own channels, and Open joins then shows the channel.
 test("webhook channels group the admin's own first and default to one of them", async () => {
   expect(webhookChannelGroups(["#alerts", "#ops", "#zoo"], ["#zoo"])).toEqual([

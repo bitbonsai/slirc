@@ -6,8 +6,14 @@
 // are read through the same guarded fetch link previews use (safe-fetch.ts): public addresses
 // only, every redirect checked. Only https is used. The bytes must really be a PNG, JPEG, WebP or
 // an ICO holding a PNG, at most 100 KB; whatever passes is decoded and written again as a small
-// WebP, so nothing of the original file is ever served. SVG is left out: it can carry script.
-// Any failure means no icon, never an error for whoever made the group.
+// WebP, so nothing of the original file is ever served. A fetched SVG is left out: it can carry
+// script. Any failure means no icon, never an error for whoever made the group.
+//
+// An admin can upload an icon instead (Admin, Groups). A PNG, JPEG or WebP goes through the same
+// decode and rewrite. An uploaded SVG is kept as it is, so it is refused when it holds script,
+// event handlers, embedded pages or anything loaded from outside the file, and it is only ever
+// served with a sandbox policy and shown through <img>, where a browser runs no script. An
+// uploaded icon stays until an admin removes it: the favicon lookup never replaces it.
 
 import { db } from "./db.ts";
 import { IMAGE_LIMITS, withDecodeTurn } from "./photo.ts";
@@ -16,6 +22,8 @@ import { repoHomepage, type GithubFetch } from "./github-app.ts";
 
 export const ICON_MAX_BYTES = 100 * 1024;
 export const ICON_SIZE = 64;
+export const UPLOAD_MAX_BYTES = 1024 * 1024;
+export const SVG_MAX_BYTES = 100 * 1024;
 const PAGE_MAX_BYTES = 512 * 1024;
 const MAX_CANDIDATES = 5;
 
@@ -68,8 +76,8 @@ export function pngFromIco(bytes: Uint8Array): Uint8Array | null {
 }
 
 // Fetched bytes to the small WebP that is stored, or null when they are not a usable image.
-export async function iconRendition(bytes: Uint8Array): Promise<Uint8Array | null> {
-  if (!bytes.length || bytes.length > ICON_MAX_BYTES) return null;
+export async function iconRendition(bytes: Uint8Array, maxBytes = ICON_MAX_BYTES): Promise<Uint8Array | null> {
+  if (!bytes.length || bytes.length > maxBytes) return null;
   const kind = sniffIcon(bytes);
   const source = kind === "ico" ? pngFromIco(bytes) : kind ? bytes : null;
   if (!source) return null;
@@ -131,9 +139,50 @@ export async function fetchFavicon(homepage: string, fetcher: IconFetcher = fetc
   return null;
 }
 
-export function storedGroupIcon(slug: string): { data: Uint8Array; version: number } | null {
-  const row = db.query("SELECT data, created_at FROM uploads WHERE channel = ? AND kind = 'group-icon'").get(scope(slug)) as { data: Uint8Array; created_at: number } | null;
-  return row ? { data: row.data, version: row.created_at } : null;
+// An uploaded SVG as it may be stored, or null. The checks are a second guard; the sandbox policy
+// it is served with and the <img> it is shown in are the first.
+export function cleanSvg(bytes: Uint8Array): Uint8Array | null {
+  if (!bytes.length || bytes.length > SVG_MAX_BYTES) return null;
+  let text: string;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return null; }
+  // Past a byte order mark, the XML declaration, a plain doctype and comments, the file opens with <svg.
+  const start = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).replace(/^\s*<\?xml[^>]*\?>/i, "").replace(/^\s*<!DOCTYPE[^>[]*>/i, "").replace(/^(\s*<!--[\s\S]*?-->)+/, "").trimStart();
+  if (!/^<svg[\s>]/i.test(start)) return null;
+  // No entities, script, event handlers, embedded pages or stylesheets from elsewhere.
+  if (/<!ENTITY|<!DOCTYPE[^>]*\[|<script|<foreignObject|<iframe|<embed|<object|<\?xml-stylesheet|@import|javascript:|[\s"'\/]on[a-z]+\s*=/i.test(text)) return null;
+  // References stay inside the file: a fragment, or a small picture carried as data.
+  for (const [, target] of text.matchAll(/(?:href|src)\s*=\s*["']?\s*([^"'\s>]*)/gi)) if (!/^(#|data:image\/(png|jpeg|webp);base64,)/i.test(target ?? "")) return null;
+  for (const [, target] of text.matchAll(/url\(\s*["']?\s*([^"')\s]*)/gi)) if (!(target ?? "").startsWith("#")) return null;
+  return bytes;
+}
+
+// What an admin uploaded as the icon to store, or null when it is not a usable image.
+export async function uploadedIcon(mime: string, bytes: Uint8Array): Promise<{ mime: string; data: Uint8Array } | null> {
+  if (/^image\/svg\+xml$/i.test(mime)) {
+    const svg = cleanSvg(bytes);
+    return svg ? { mime: "image/svg+xml", data: svg } : null;
+  }
+  const webp = await iconRendition(bytes, UPLOAD_MAX_BYTES);
+  return webp ? { mime: "image/webp", data: webp } : null;
+}
+
+// `by` is the admin who uploaded it, and empty for a favicon this server fetched.
+function storeGroupIcon(slug: string, icon: { mime: string; data: Uint8Array }, by: string, version: number): void {
+  db.transaction(() => {
+    db.query("DELETE FROM uploads WHERE channel = ?").run(scope(slug));
+    db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES (?, ?, ?, 'group-icon', ?, ?, ?)").run(`group-icon-${slug}`, by, scope(slug), icon.mime, icon.data, version);
+    // The address is this instance's own; the version makes a new icon show at once.
+    db.query("UPDATE channel_groups SET icon_url = ? WHERE slug = ?").run(`/api/groups/${slug}/icon?v=${version}`, slug);
+  })();
+}
+
+export function storeUploadedGroupIcon(slug: string, icon: { mime: string; data: Uint8Array }, by: string, now = Date.now()): void {
+  storeGroupIcon(slug, icon, by, now);
+}
+
+export function storedGroupIcon(slug: string): { data: Uint8Array; mime: string; version: number; uploaded: boolean } | null {
+  const row = db.query("SELECT data, mime, nick, created_at FROM uploads WHERE channel = ? AND kind = 'group-icon'").get(scope(slug)) as { data: Uint8Array; mime: string; nick: string; created_at: number } | null;
+  return row ? { data: row.data, mime: row.mime === "image/svg+xml" ? row.mime : "image/webp", version: row.created_at, uploaded: !!row.nick } : null;
 }
 
 export function forgetGroupIcon(slug: string): void {
@@ -143,23 +192,21 @@ export function forgetGroupIcon(slug: string): void {
 
 // Looks the group's icon up again and stores it, or clears it when there is none. Resolves true
 // when the group has an icon afterwards. It never throws: no icon is an ordinary outcome.
+// An icon an admin uploaded is left alone.
 export async function refreshGroupIcon(slug: string, options: { github?: GithubFetch; fetcher?: IconFetcher; now?: number } = {}): Promise<boolean> {
   try {
     const row = db.query("SELECT repo_full_name FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string } | null;
     if (!row) return false;
+    if (storedGroupIcon(slug)?.uploaded) return true;
     const homepage = row.repo_full_name ? await repoHomepage(row.repo_full_name, options.github) : null;
     const icon = homepage ? await fetchFavicon(homepage, options.fetcher) : null;
     // The group can be gone, or point at another repository, by the time the fetch is back.
     const current = db.query("SELECT repo_full_name FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string } | null;
     if (!current || current.repo_full_name !== row.repo_full_name) return false;
+    // An admin can have uploaded one while the fetch was out.
+    if (storedGroupIcon(slug)?.uploaded) return true;
     if (!icon) { forgetGroupIcon(slug); return false; }
-    const version = options.now ?? Date.now();
-    db.transaction(() => {
-      db.query("DELETE FROM uploads WHERE channel = ?").run(scope(slug));
-      db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES (?, '', ?, 'group-icon', 'image/webp', ?, ?)").run(`group-icon-${slug}`, scope(slug), icon, version);
-      // The address is this instance's own; the version makes a new icon show at once.
-      db.query("UPDATE channel_groups SET icon_url = ? WHERE slug = ?").run(`/api/groups/${slug}/icon?v=${version}`, slug);
-    })();
+    storeGroupIcon(slug, { mime: "image/webp", data: icon }, "", options.now ?? Date.now());
     return true;
   } catch (error) {
     console.error(`group icon for ${slug} failed:`, error instanceof Error ? error.message : error);
