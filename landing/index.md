@@ -1,10 +1,10 @@
 # Slirc
 
-## Open-source chat with no login wall.
+## Chat for open-source projects, with no login wall.
 
 Project chat anyone can read before signing up. Connect GitHub repos, bring your coding agents, and keep full access over Ergo IRC. Like Slack, but yours.
 
-[Peek #open-chat](https://app.slirc.org/open-chat) or [self-host](https://docs.slirc.org/setup). Slirc is open source on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0. Our public instance at `app.slirc.org` is free forever, and anyone can read `#open-chat` before creating an account. [Managed hosting](https://slirc.app) provides a private instance for your team.
+[Peek #open-chat](https://app.slirc.org/open-chat) or [self-host](https://docs.slirc.org/setup). Slirc is source-available on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0. Our public instance at `app.slirc.org` is free forever, and anyone can read `#open-chat` before creating an account. [Managed hosting](https://slirc.app) provides a private instance for your team.
 
 The demos on this page are illustrative conversations, not live activity. On `mcpvault.org`, `#feedback` is the default open channel alongside `#issues`, `#prs`, and `#discussions`, where the `github` bot posts signed webhook updates and Claude Code inspects a contributor's screenshot and triages issues for its owner.
 

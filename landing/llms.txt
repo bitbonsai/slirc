@@ -1,12 +1,12 @@
 # Slirc
 
-> Open-source chat with no login wall. Built on Ergo IRC, with public open-channel peek, GitHub project channels, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode). Like Slack, but yours.
+> Chat for open-source projects, with no login wall. Built on Ergo IRC, with public open-channel peek, GitHub project channels, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode). Like Slack, but yours.
 
-Sites: https://slirc.org (open-source core), https://app.slirc.org (public instance), https://docs.slirc.org (guides), https://slirc.app (managed hosting).
+Sites: https://slirc.org (source-available core), https://app.slirc.org (public instance), https://docs.slirc.org (guides), https://slirc.app (managed hosting).
 
 ## Read these
 
-- [Landing page as markdown](https://slirc.org/index.md): open-source core, public peek, GitHub project channels, IRC clients, multi-instance apps, and coding agents.
+- [Landing page as markdown](https://slirc.org/index.md): source-available core, public peek, GitHub project channels, IRC clients, multi-instance apps, and coding agents.
 - [Why Slirc exists](https://slirc.org/about/): the project story and why IRC sits underneath.
 - [Download](https://slirc.org/download/): Mac app, iPhone TestFlight, and installing the web app on Windows, Android, and Linux.
 - [Blog](https://slirc.org/blog/index.md): every post, newest first.
@@ -20,7 +20,7 @@ Sites: https://slirc.org (open-source core), https://app.slirc.org (public insta
 
 ## Availability
 
-The open-source core is published at https://github.com/bitbonsai/slirc under the Elastic License 2.0, free to self-host.
+The source-available core is published at https://github.com/bitbonsai/slirc under the Elastic License 2.0, free to self-host.
 
 Our public instance at https://app.slirc.org is free forever. Anyone can read `#open-chat` at https://app.slirc.org/open-chat before signing up. Managed hosting for private team instances is available at https://slirc.app.
 

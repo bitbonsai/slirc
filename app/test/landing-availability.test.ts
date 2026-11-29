@@ -20,7 +20,7 @@ test("landing removes obsolete agent commands and labels the dated blog instruct
   expect(read("blog/i-gave-my-coding-agent-an-irc-account/index.md")).toContain("not current setup instructions");
 });
 
-test("landing describes the open-source core under Elastic License 2.0", () => {
+test("landing describes the source-available core under Elastic License 2.0", () => {
   for (const file of ["index.html", "index.md", "llms.txt"]) {
     const text = read(file);
     expect(text, file).toContain("Elastic License 2.0");
