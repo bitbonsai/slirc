@@ -2739,7 +2739,7 @@
                       <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveEdit(group)">
                         <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
                         <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description" /></label>
-                        <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
+                        <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
                         <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
                       </form>
                       <template x-for="channel in group.channels" :key="channel.channel">
@@ -2771,7 +2771,7 @@
               <label>Short name<input type="text" maxlength="16" placeholder="halloy" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.slug" /></label>
               <p class="field-hint">Channel names start with it. It can't change later.</p>
               <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.description" /></label>
-              <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
+              <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
               <p class="field-hint">Optional. The group starts with #general, #feedback, #issues, #prs and #discussions, and a repository gives each a heading that links to GitHub.</p>
               <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.name.trim() || !adminStatus.groups.slug.trim()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
             </form>

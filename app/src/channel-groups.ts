@@ -4,7 +4,7 @@
 // public (workspace) channels named #<slug>-<name>.
 
 import { db } from "./db.ts";
-import { parseRepo, repoLabel } from "./github-projects.ts";
+import { parseRepoInput, repoLabel } from "./github-projects.ts";
 
 export const GROUP_CHANNEL_LIMIT = 8;
 export const DEFAULT_GROUP_CHANNELS = ["general", "feedback", "issues", "prs", "discussions"];
@@ -37,10 +37,10 @@ export function cleanLine(value: unknown, max: number): string | null {
   return text.length <= max ? text : null;
 }
 
-// "" clears the repository; anything else must be owner/repo.
+// "" clears the repository; anything else must be owner/repo or the repository's GitHub address.
 export function cleanRepo(value: unknown): string | null {
   if (value === "" || value === undefined || value === null) return "";
-  const repo = parseRepo(value);
+  const repo = parseRepoInput(value);
   return repo ? repoLabel(repo) : null;
 }
 

@@ -1,7 +1,7 @@
 import { createLimiter } from "../request-security.ts";
 import { bodyLimit } from "hono/body-limit";
 import { sameOriginJson, verifiedHuman, currentUser, appOrigin } from "../http/session.ts";
-import { parseRepo, projectBinding, channelCandidates, bindProject, repoLabel, projectBindings, verifyGithubSignature, formatGithubEvent } from "../github-projects.ts";
+import { parseRepo, parseRepoInput, projectBinding, channelCandidates, bindProject, repoLabel, projectBindings, verifyGithubSignature, formatGithubEvent } from "../github-projects.ts";
 import { isOpenChannel, channelInfo, memberChannels, openChannels } from "../rooms.ts";
 import { ircChannelExists } from "../accounts.ts";
 import { createChannel } from "../grants.ts";
@@ -27,7 +27,7 @@ projects.post("/api/projects", bodyLimit({ maxSize: 8_192 }), async (c) => {
   if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
   if (!projectCreateLimit.check(account.id)) return c.json({ error: "Too many project bindings. Try again in a minute." }, 429);
   const body = await c.req.json().catch(() => ({}));
-  const repo = parseRepo(body.repo);
+  const repo = parseRepoInput(body.repo);
   if (!repo) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
   if (projectBinding(repo)) return c.json({ error: "That repository already has a channel." }, 409);
 
