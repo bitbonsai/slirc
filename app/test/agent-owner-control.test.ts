@@ -94,6 +94,23 @@ test("admins list every agent with its owner and channels, and can remove any of
   expect((await app.request("/api/admin/agents/pi-ada", { method: "DELETE", headers: admin })).status).toBe(404);
 });
 
+test("an admin removes every agent in one request, and only from the page itself", async () => {
+  db.query("INSERT INTO accounts (nick, email, kind, owner, verified_at, created_at) VALUES ('pi-ben', 'pi-ben@agents.invalid', 'agent', 'ada', 1, 1)").run();
+  const bulk = (headers: Record<string, string>) => app.request("/api/admin/agents", { method: "DELETE", headers });
+  const write = { ...admin, Origin: "https://app.example.test", "X-Slirc-Admin": "1" };
+  expect((await bulk(ada)).status).toBe(403);
+  // A cross-site form cannot send the header, and one from another origin is refused.
+  expect((await bulk({ ...admin, Origin: "https://app.example.test" })).status).toBe(403);
+  expect((await bulk({ ...admin, Origin: "https://evil.test", "X-Slirc-Admin": "1" })).status).toBe(403);
+  expect(calls.removed).toEqual([]);
+
+  const response = await bulk(write);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ removed: 2 });
+  expect(calls.removed.sort()).toEqual(["pi-ada", "pi-ben"]);
+  expect(await (await app.request("/api/admin/agents", { headers: admin })).json()).toEqual([]);
+});
+
 test("when the owner leaves a channel, their agent leaves it and its threads", async () => {
   expect((await app.request("/api/channels/vault/membership", { method: "DELETE", headers: ada })).status).toBe(204);
   expect(members("#vault")).toEqual(["bitbonsai"]);

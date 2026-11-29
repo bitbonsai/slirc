@@ -269,6 +269,10 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     agentsError: "",
     removeTarget: null as AdminAgent | null,
     removing: false,
+    // Collapsed by default: a workspace with many agents would otherwise push Bots off the screen.
+    agentsOpen: false,
+    removeAllOpen: false,
+    removingAll: false,
     bots: [] as AdminBot[],
     botsLoaded: false,
     botsError: "",
@@ -341,6 +345,42 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
       local.agentsError = error instanceof Error ? error.message : "Could not remove agent.";
     } finally {
       local.removing = false;
+    }
+  }
+
+  function toggleAgents(): void {
+    local.agentsOpen = !local.agentsOpen;
+  }
+
+  function askRemoveAllAgents(button: HTMLElement): void {
+    invoker = button; local.agentsError = ""; local.removeAllOpen = true;
+  }
+
+  function closeRemoveAllAgents(): void {
+    local.removeAllOpen = false;
+    void Promise.resolve().then(() => { if (invoker?.isConnected) invoker.focus(); invoker = null; });
+  }
+
+  // One request for the whole list: the server removes each agent in turn and stops at the first
+  // failure, so the agents before it are gone and the error says which one stopped it.
+  async function confirmRemoveAllAgents(): Promise<void> {
+    if (local.removingAll) return;
+    local.removingAll = true; local.agentsError = "";
+    try {
+      const response = await fetch("/api/admin/agents", {
+        method: "DELETE", credentials: "same-origin", signal: AbortSignal.timeout(120_000),
+        headers: { "Content-Type": "application/json", "X-Slirc-Admin": "1" },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: unknown };
+        throw new Error(typeof body.error === "string" ? body.error : "Could not remove every agent.");
+      }
+      local.agents = [];
+      closeRemoveAllAgents();
+    } catch (error) {
+      local.agentsError = error instanceof Error ? error.message : "Could not remove every agent.";
+    } finally {
+      local.removingAll = false;
     }
   }
 
@@ -522,6 +562,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     local.loading = false; local.loaded = false; local.error = ""; local.view = null;
     agentsEpoch += 1; invoker = null;
     local.agents = []; local.agentsLoaded = false; local.agentsError = ""; local.removeTarget = null; local.removing = false;
+    local.agentsOpen = false; local.removeAllOpen = false; local.removingAll = false;
     botsEpoch += 1;
     local.bots = []; local.botsLoaded = false; local.botsError = ""; local.botName = ""; local.botBusy = "";
     local.credential = null; local.copied = false; local.botRemoveTarget = null;
@@ -576,5 +617,5 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
 
   function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); }
 
-  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, removeHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
+  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, removeHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
 }
