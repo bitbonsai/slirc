@@ -1,7 +1,7 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 import { editPairCode, isPairCodeComplete, normalizePairCode, pairDeliveryUrl, pairDigitInput, pairRequestUrl } from "@client/pairing.ts";
 
-export function createDevicePairing(reactive: <T extends object>(value: T) => T, { core, nextTick, session, suspended, viewEpoch, email: readEmail, onDirect = () => {}, onChannels = () => {}, onAgentPresence = () => {}, onAgentUpdated = () => {}, onAgentRemoved = () => {}, onAgentPending = () => {}, onAgentConnectRequest = () => {}, onAgentRequests = () => {}, onOfferRedeemed = () => {}, onNotes = () => {}, onReplyThreads = () => {}, onPoll = () => {}, onNotify = () => {}, onStreamReady = () => {} }: {
+export function createDevicePairing(reactive: <T extends object>(value: T) => T, { core, nextTick, session, suspended, viewEpoch, email: readEmail, onDirect = () => {}, onChannels = () => {}, onAgentPresence = () => {}, onAgentUpdated = () => {}, onAgentRemoved = () => {}, onAgentPending = () => {}, onAgentConnectRequest = () => {}, onAgentRequests = () => {}, onOfferRedeemed = () => {}, onNotes = () => {}, onReplyThreads = () => {}, onPoll = () => {}, onNotify = () => {}, onStreamReady = () => {}, onAgentDraft = () => {} }: {
   core: Pick<ClientState, "authenticated">;
   nextTick: (callback?: () => void) => Promise<void>;
   session: ClientSession;
@@ -33,6 +33,8 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
   onNotify?: (data: unknown) => void;
   // The stream (re)connected; anything it carries may have changed while it was down.
   onStreamReady?: () => void;
+  // And a draft one of this owner's agents left in the owner's DM with `nick`, never sent.
+  onAgentDraft?: (data: { agent: string; nick: string; text: string }) => void;
 }) {
   let pairEvents: EventSource | null = null;
   let pairEventScope = "";
@@ -287,6 +289,13 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
       pairEvents.addEventListener("agent-connect-request", (event) => {
         if (pairEventScope !== key || session.stopped() || !core.authenticated) return;
         try { onAgentConnectRequest(JSON.parse((event as MessageEvent).data)); } catch {}
+      });
+      pairEvents.addEventListener("agent-draft", (event) => {
+        if (pairEventScope !== key || session.stopped() || !core.authenticated) return;
+        try {
+          const data = JSON.parse((event as MessageEvent).data);
+          if (typeof data?.agent === "string" && typeof data.nick === "string" && typeof data.text === "string" && data.text.trim()) onAgentDraft(data);
+        } catch {}
       });
       pairEvents.addEventListener("agent-pending", () => {
         if (pairEventScope !== key || session.stopped() || !core.authenticated) return;

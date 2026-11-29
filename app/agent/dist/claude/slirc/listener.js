@@ -513,6 +513,13 @@ class SessionClient {
     const dm = await requestJson(`${this.state.origin}${API}/owner-dms/${encodeURIComponent(args.nick)}?${query}`, this.state.secret, this.state.lease);
     return dm && typeof dm === "object" ? { ...dm, guidance: OWNER_DMS_GUIDANCE } : dm;
   }
+  async ownerDmDraft(args) {
+    if (this.retired || !this.state.lease)
+      throw new Error(`Slirc is not attached to this ${this.adapter.noun}`);
+    if (!args.nick || !args.text)
+      throw new Error("nick and text are required");
+    return requestJson(`${this.state.origin}${API}/owner-dms/${encodeURIComponent(args.nick)}/draft`, this.state.secret, this.state.lease, { text: args.text });
+  }
   notify(message, level = "info") {
     if (!this.retired)
       this.adapter.notify(message, level);
@@ -1302,6 +1309,7 @@ Slirc delivery receipt: ${receipt}`, receipt });
     "/delete": async (args) => ({ text: await live().remove(String(args.requestId), String(args.messageId)) }),
     "/history": async (args) => ({ text: JSON.stringify(await live().history(args)) }),
     "/owner-dms": async (args) => ({ text: JSON.stringify(await live().ownerDms(args)) }),
+    "/owner-dm-draft": async (args) => ({ text: JSON.stringify(await live().ownerDmDraft({ nick: String(args.nick ?? ""), text: String(args.text ?? "") })) }),
     "/started": async (args) => {
       const id = receipts.get(String(args.receipt));
       if (!id || !client?.active)

@@ -464,6 +464,13 @@ export class SessionClient {
     return dm && typeof dm === "object" ? { ...dm, guidance: OWNER_DMS_GUIDANCE } : dm;
   }
 
+  // A draft in the owner's DM with nick, for the owner to edit and send. It never sends.
+  async ownerDmDraft(args: { nick?: string; text?: string }): Promise<unknown> {
+    if (this.retired || !this.state.lease) throw new Error(`Slirc is not attached to this ${this.adapter.noun}`);
+    if (!args.nick || !args.text) throw new Error("nick and text are required");
+    return requestJson(`${this.state.origin}${API}/owner-dms/${encodeURIComponent(args.nick)}/draft`, this.state.secret, this.state.lease, { text: args.text });
+  }
+
   notify(message: string, level: "info" | "warning" | "error" = "info"): void {
     if (!this.retired) this.adapter.notify(message, level);
   }

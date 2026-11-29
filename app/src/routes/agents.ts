@@ -7,13 +7,13 @@ import { pairingIp, text, appError } from "../http/common.ts";
 import { publish } from "../live.ts";
 import { appOrigin, currentUser, sameOriginJson, verifiedHuman } from "../http/session.ts";
 import { db } from "../db.ts";
-import { connectAgentTransport, agentRuntimeConnected, introduceAgent, sendPendingReview, syncAgentPresence, readRoomHistory, subscribeAgent, offeredRequests, acceptRequest, acceptRefusal, startRequest, replyToRequest, sendToRequest, deleteOwnMessage, failRequest, wakeAgent, forwardToAgent } from "../agent-session-transport.ts";
+import { connectAgentTransport, agentRuntimeConnected, introduceAgent, sendPendingReview, syncAgentPresence, readRoomHistory, subscribeAgent, offeredRequests, acceptRequest, acceptRefusal, startRequest, replyToRequest, sendToRequest, deleteOwnMessage, failRequest, wakeAgent, forwardToAgent, MAX_REPLY_BYTES } from "../agent-session-transport.ts";
 import { streamSSE } from "hono/streaming";
 import { accountByNick, ergo } from "../accounts.ts";
 import { memberChannels, agentCanReadChannel } from "../rooms.ts";
 import { type ContentfulStatusCode } from "hono/utils/http-status";
 import { Hono } from "hono";
-import { ownerDmBinding, ownerDms, readOwnerDm, setOwnerDmAccess } from "../owner-dms.ts";
+import { draftOwnerDm, ownerDmBinding, ownerDms, readOwnerDm, setOwnerDmAccess } from "../owner-dms.ts";
 
 export const agents = new Hono();
 
@@ -236,6 +236,25 @@ agents.get("/api/agent/session/owner-dms/:nick", async (c) => {
   if (messages === "unavailable") return c.json({ error: "Slirc couldn't read that DM just now. Try again." }, 503);
   if (!messages) return ownerDmBinding(binding.id) ? c.json({ error: `Your owner has no DM with ${nick}.` }, 404) : ownerDmsOff(c);
   return c.json({ nick, messages });
+});
+
+// A draft in the owner's DM with :nick, for the owner to edit and send. Same gates as reading; it
+// never posts to IRC, only tells the owner's own tabs to fill that DM's composer.
+agents.post("/api/agent/session/owner-dms/:nick/draft", async (c) => {
+  const binding = bindingForRequest(c);
+  const lease = binding && leaseForRequest(c, binding);
+  if (!binding || !lease) return c.json({ error: "session lease required" }, 401);
+  if (!ownerDmBinding(binding.id)) return ownerDmsOff(c);
+  const nick = c.req.param("nick");
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(nick)) return c.json({ error: "invalid nick" }, 400);
+  const body = await c.req.json().catch(() => null);
+  const text = typeof body?.text === "string" ? body.text.replace(/\r\n?/g, "\n").trim() : "";
+  if (!text) return c.json({ error: "text is required" }, 400);
+  if (/[\x00-\x09\x0b-\x1f\x7f]/.test(text)) return c.json({ error: "text has control characters" }, 400);
+  if (text.split("\n").length > 30 || Buffer.byteLength(text, "utf8") > MAX_REPLY_BYTES) return c.json({ error: `draft is too long: at most 30 lines and ${MAX_REPLY_BYTES} bytes` }, 413);
+  const drafted = draftOwnerDm(binding.id, nick, text);
+  if (!drafted) return ownerDmBinding(binding.id) ? c.json({ error: `Your owner has no DM with ${nick}.` }, 404) : ownerDmsOff(c);
+  return c.json({ nick: drafted.nick, drafted: true });
 });
 
 agents.get("/api/agent/session/events", (c) => {
