@@ -139,6 +139,7 @@ export function createSession(deps: SessionDeps) {
     rs.outbox?.stop();
     rs.projection?.dispose();
     rs.unreadProjection?.dispose(); rs.unreadProjection = null; cancelMarkRead();
+    controllers().replyThreads.forget();
     const dead = rs.db;
     rs.db = null;
     rs.sync = null;
@@ -404,6 +405,8 @@ export function createSession(deps: SessionDeps) {
       const muted = localStorage.getItem(`slirc2-muted:${access.scope.accountId}`);
       ui.mutedRooms = muted === null ? ["#open-chat", "#help"] : starredIdsFromStorage(muted);
     } catch { ui.starred = []; ui.channelOrder = []; ui.mutedRooms = ["#open-chat", "#help"]; }
+    // Last known Threads rows paint with the channels; load() reconciles them with the server.
+    controllers().replyThreads.restore();
     void refreshDrafts(accountDb);
     rs.sync = createSyncEngine({ db: accountDb, send: wireSend, nick: access.scope.account, hooks: hooks() });
     rs.projection = createConversationProjection(accountDb);

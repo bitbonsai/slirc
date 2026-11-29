@@ -21,7 +21,12 @@ const root = (serverId: string, text: string): Message => ({
 });
 const row = (rootId: string, lastAt: string, others: string[], channel = "#general") => ({ rootId, channel, replies: others.length + 1, lastAt, lastBy: "bob", others });
 
-function list(db: InstanceType<typeof ClientDatabase>, rows: unknown[], extra: { openRoot?: () => string; known?: (channel: string) => boolean } = {}) {
+function memoryStorage() {
+  const store = new Map<string, string>();
+  return { store, getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } };
+}
+
+function list(db: InstanceType<typeof ClientDatabase>, rows: unknown[], extra: { openRoot?: () => string; known?: (channel: string) => boolean; storage?: ReturnType<typeof memoryStorage> } = {}) {
   const shown: unknown[] = [];
   const state = createReplyThreadList((value) => value, {
     db: () => db,
@@ -29,6 +34,7 @@ function list(db: InstanceType<typeof ClientDatabase>, rows: unknown[], extra: {
     openRootId: extra.openRoot ?? (() => ""),
     show: (item) => { shown.push(item); },
     fetcher: (async () => new Response(JSON.stringify({ threads: rows }))) as unknown as typeof fetch,
+    storage: extra.storage ?? null,
   });
   return { state, shown };
 }
@@ -116,4 +122,40 @@ test("reset empties the group", async () => {
   expect(state.items).toHaveLength(1);
   state.reset();
   expect(state.items).toHaveLength(0);
+});
+
+
+test("a reload paints the last rows before the server answers, then the live list replaces them", async () => {
+  const storage = memoryStorage();
+  const db = open("cache");
+  await db.messages.put(root("r1", "Kept"));
+  await db.messages.put(root("r2", "Removed later"));
+  const first = list(db, [row("r1", "2026-11-24T11:00:00.000Z", []), row("r2", "2026-11-24T10:00:00.000Z", [])], { storage });
+  await first.state.load();
+
+  // Next boot: rows are there synchronously, with no fetch yet.
+  const boot = list(db, [row("r3", "2026-11-24T12:00:00.000Z", []), row("r1", "2026-11-24T11:00:00.000Z", [])], { storage });
+  boot.state.restore();
+  expect(boot.state.items.map((item) => [item.rootId, item.title])).toEqual([["r1", "Kept"], ["r2", "Removed later"]]);
+  await boot.state.load();
+  expect(boot.state.items.map((item) => item.rootId)).toEqual(["r3", "r1"]);
+
+  // A failed answer keeps what is shown; the cache holds the reconciled list.
+  const offline = createReplyThreadList((value) => value, {
+    db: () => db, conversationFor: (channel) => ({ conversationId: ROOM, label: channel }), openRootId: () => "", show: () => {},
+    fetcher: (async () => new Response("", { status: 503 })) as unknown as typeof fetch, storage,
+  });
+  offline.restore();
+  await offline.load();
+  expect(offline.items.map((item) => item.rootId)).toEqual(["r3", "r1"]);
+
+  // Another account on this device sees none of it; sign-out drops it.
+  const other = list(open("cache-other"), [], { storage });
+  other.state.restore();
+  expect(other.state.items).toHaveLength(0);
+  boot.state.forget();
+  const afterSignOut = list(db, [], { storage });
+  afterSignOut.state.restore();
+  expect(afterSignOut.state.items).toHaveLength(0);
+  expect(storage.store.size).toBe(0);
 });
