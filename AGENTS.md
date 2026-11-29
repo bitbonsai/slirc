@@ -95,7 +95,7 @@ The daily agent implements small tasks directly. Delegation is optional, not a r
 - When browser testing is authorized, verify actual visible controls after boot, not just state or template strings. Check the requested interaction and relevant keyboard, cancel/error, permission and persistence cases. Use a named local browser session; do not share an active session with another worker.
 - Headless width emulation is not a real phone check. Report device checks honestly. Do not claim a performance win without before/after measurements.
 - Review the scoped diff for accidental complexity and unrelated edits. Test failure is not acceptance; neither is an unverified worker claim.
-- After cached asset changes, run `bun run version` **in `app/`** and retain generated changes. Never hand-edit asset hashes. The client bundle has its own `/api/version` hash.
+- After cached asset changes, run `bun run assemble` **in `app/`** and keep the generated changes. Don't commit `bun run version` output: it writes `?v=` hashes into `app/public/index.html`, which `test/assemble-html.test.ts` rejects. Never hand-edit asset hashes. The client bundle has its own `/api/version` hash.
 - When described behavior changes, update `app/docs/*.md`, run `cd app && bun run docs`, and include generated `app/public/docs/` output. Caddy's docs copy updates from the checkout; the app's image copy updates only through `just deploy`. New guide pages also need build navigation and docs-test entries.
 - Edit first; in a subsequent command verify the diff, then stage/commit. Do not combine file writes with staging/shipping. Never stage secrets or runtime data.
 
