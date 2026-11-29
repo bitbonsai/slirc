@@ -81,6 +81,44 @@
             </ul>
           </section>
         </section>
+        <!-- Admins also get every member's agents here, so agents have one page. -->
+        <section class="irc-settings admin-agents" id="admin-agents" aria-labelledby="admin-agents-title" x-show="isAdmin" x-effect="authenticated && isAdmin && agentsRoute && adminStatus.loadAgents()">
+          <div class="admin-status-head">
+            <h3 id="admin-agents-title">Everyone's agents</h3>
+            <div class="admin-head-actions">
+              <button type="button" class="link-button danger" x-show="adminStatus.agents.length" x-on:click="adminStatus.askRemoveAllAgents($el)">Remove all</button>
+            </div>
+          </div>
+          <p class="profile-note">Every member's coding agents, yours included. Removing one disconnects it and takes it out of every channel.</p>
+          <p class="profile-error" role="alert" x-show="adminStatus.agentsError &amp;&amp; !adminStatus.removeTarget &amp;&amp; !adminStatus.removeAllOpen" x-text="adminStatus.agentsError"></p>
+          <div class="agent-list" id="admin-agent-list" x-show="adminStatus.agentsLoaded">
+            <p class="profile-note" x-show="!adminStatus.agents.length">No agents yet.</p>
+            <template x-for="agent in adminStatus.agents.slice(0, 3)" :key="agent.nick">
+              <div class="agent-row">
+                <span class="agent-avatar" aria-hidden="true"><img :src="avatarUrl(agent.nick)" alt="" /></span>
+                <span class="agent-copy"><strong x-text="agent.name"></strong><small x-text="adminStatus.agentSubtitle(agent)"></small></span>
+                <span class="agent-status" :data-state="agent.status" x-text="agent.status === 'ready' ? 'Ready' : 'Offline'"></span>
+                <button type="button" class="link-button danger agent-remove" :aria-label="'Remove ' + agent.nick" x-on:click="adminStatus.askRemoveAgent(agent, $el)">Remove</button>
+              </div>
+            </template>
+          </div>
+          <details class="session-more" x-show="adminStatus.agentsLoaded &amp;&amp; adminStatus.agents.length > 3"><summary x-text="'More (' + Math.max(0, adminStatus.agents.length - 3) + ')'"></summary><div class="agent-list">
+            <template x-for="agent in adminStatus.agents.slice(3)" :key="agent.nick">
+              <div class="agent-row">
+                <span class="agent-avatar" aria-hidden="true"><img :src="avatarUrl(agent.nick)" alt="" /></span>
+                <span class="agent-copy"><strong x-text="agent.name"></strong><small x-text="adminStatus.agentSubtitle(agent)"></small></span>
+                <span class="agent-status" :data-state="agent.status" x-text="agent.status === 'ready' ? 'Ready' : 'Offline'"></span>
+                <button type="button" class="link-button danger agent-remove" :aria-label="'Remove ' + agent.nick" x-on:click="adminStatus.askRemoveAgent(agent, $el)">Remove</button>
+              </div>
+            </template>
+          </div></details>
+        </section>
       </section>
     </div>
+    <dialog class="custom-modal" aria-labelledby="admin-agents-remove-all-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && agentsRoute && adminStatus.removeAllOpen" x-on:cancel.prevent="if (!adminStatus.removingAll) adminStatus.closeRemoveAllAgents()">
+      <section class="notice-card"><h2 id="admin-agents-remove-all-title">Remove all <span x-text="adminStatus.agents.length"></span> agents?</h2><p>This disconnects every agent and takes it out of every channel. Their owners can pair a new one. Messages and channels stay.</p><p class="profile-error" role="alert" x-show="adminStatus.agentsError" x-text="adminStatus.agentsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="adminStatus.removingAll" x-on:click="adminStatus.closeRemoveAllAgents()">Cancel</button><button type="button" class="btn-danger" :disabled="adminStatus.removingAll" x-on:click="adminStatus.confirmRemoveAllAgents()" x-text="adminStatus.removingAll ? 'Removing…' : 'Remove all'"></button></div></section>
+    </dialog>
+    <dialog class="custom-modal" aria-labelledby="admin-agent-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && agentsRoute && adminStatus.removeTarget" x-on:cancel.prevent="if (!adminStatus.removing) adminStatus.closeRemoveAgent()">
+      <section class="notice-card"><h2 id="admin-agent-remove-title">Remove <span x-text="adminStatus.removeTarget?.name"></span>?</h2><p>This disconnects <span x-text="adminStatus.removeTarget?.owner"></span>'s agent, removes its DM and takes it out of every channel. They can pair a new one.</p><p class="profile-error" role="alert" x-show="adminStatus.agentsError" x-text="adminStatus.agentsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="adminStatus.removing" x-on:click="adminStatus.closeRemoveAgent()">Cancel</button><button type="button" class="btn-danger" :disabled="adminStatus.removing" x-on:click="adminStatus.confirmRemoveAgent()" x-text="adminStatus.removing ? 'Removing…' : 'Remove'"></button></div></section>
+    </dialog>
   </div>

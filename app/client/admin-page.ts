@@ -265,7 +265,7 @@ export function webhookChannelGroups(channels: string[], joined: string[]): { la
 }
 
 export function createAdminPage(reactive: <T extends object>(value: T) => T, { core, session, connect, openRoom }: {
-  core: Pick<ClientState, "authenticated" | "account"> & { calls?: CallsConfig };
+  core: Pick<ClientState, "authenticated" | "account"> & { calls?: CallsConfig; isDesktop?: boolean };
   session: ClientSession;
   connect?: () => Promise<void>;
   openRoom?: (room: string) => void;
@@ -304,7 +304,8 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     callsError: "",
     callsNote: "",
     hooks: [] as AdminWebhook[],
-    activeSection: "admin-status" as string,
+    // The admin page on screen: general, groups, bots or status. Empty is the phone's list of pages.
+    page: "" as string,
     hookChannels: [] as string[],
     hookGroups: [] as { label: string; channels: string[] }[],
     hooksLoaded: false,
@@ -322,57 +323,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   let botsEpoch = 0;
   let agentsEpoch = 0;
   let invoker: HTMLElement | null = null;
-  // Which section the right-hand menu marks as current, and the observer that keeps it honest.
-  let sectionWatcher: IntersectionObserver | null = null;
-  const SECTION_IDS = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots", "admin-groups"];
-
-  // Sections are in the document whether or not they are shown, so watch them on open and let a
-  // hidden one (Branding, once an icon is set) simply never intersect.
-  function watchSections(): void {
-    sectionWatcher?.disconnect();
-    sectionWatcher = null;
-    if (typeof IntersectionObserver === "undefined" || typeof document === "undefined") return;
-    const targets = SECTION_IDS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
-    if (!targets.length) return;
-    sectionWatcher = new IntersectionObserver((entries) => {
-      if (jumping) return;
-      const first = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (first) local.activeSection = first.target.id;
-    }, { rootMargin: "-20% 0px -70% 0px" });
-    for (const target of targets) sectionWatcher.observe(target);
-    // The last sections are too short to reach the band above, so at the bottom of the page the
-    // last one on screen is the current one.
-    if (!bottomWatched && typeof document.addEventListener === "function") {
-      bottomWatched = true;
-      document.addEventListener("scroll", (event) => {
-        const box = event.target instanceof Element ? event.target : document.scrollingElement;
-        if (jumping || !box || !sectionWatcher || box.scrollTop + box.clientHeight < box.scrollHeight - 4) return;
-        const shown = targets.filter((el) => el.getClientRects().length && box.contains(el));
-        if (shown.length) local.activeSection = shown[shown.length - 1].id;
-      }, { capture: true, passive: true });
-    }
-  }
-
-  // A click on the menu wins: the smooth scroll it starts must not hand the highlight back to the
-  // section it passes on the way.
-  let jumping = false;
-  let bottomWatched = false;
-  let jumpTimer: ReturnType<typeof setTimeout> | null = null;
-  function endJump(): void { jumping = false; if (jumpTimer) clearTimeout(jumpTimer); jumpTimer = null; }
-
-  function jump(id: string): void {
-    local.activeSection = id;
-    if (typeof document === "undefined") return;
-    jumping = true;
-    if (jumpTimer) clearTimeout(jumpTimer);
-    jumpTimer = setTimeout(endJump, 1_200);
-    if (typeof document.addEventListener === "function") document.addEventListener("scrollend", endJump, { capture: true, once: true });
-    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }
-
   async function loadAgents(): Promise<void> {
     const scope = session.scope();
     if (!scope || !core.authenticated || scope.account !== core.account) return;
@@ -683,7 +633,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
     local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null; local.hookGroups = []; stopHookPoll();
     groups.reset();
-    sectionWatcher?.disconnect(); sectionWatcher = null; local.activeSection = "admin-status"; endJump();
+    local.page = "";
   }
 
   // Tab and Shift+Tab stay on the dialog's enabled controls.
@@ -744,7 +694,28 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } finally { local.callsBusy = false; }
   }
 
-  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); void groups.load(); watchSections(); watchFocus(); }
+  const PAGE_TITLES: Record<string, string> = { general: "General", groups: "Groups", bots: "Bots & webhooks", status: "Status" };
+  function pageTitle(): string { return PAGE_TITLES[local.page] ?? "Admin"; }
 
-  return Object.assign(local, { groups, saveCalls, callsDirty, savedCallLabel, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
+  // One line under each row of the phone's list, from what has loaded so far.
+  function pageSummary(page: string): string {
+    const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+    if (page === "general") return core.calls?.enabled ? `Calls: ${core.calls.label}` : core.calls ? "Calls are off" : "";
+    if (page === "groups") {
+      if (!groups.loaded) return "";
+      const waiting = groups.list.filter((group) => group.status === "pending").length;
+      return waiting ? `${waiting} waiting for approval` : groups.list.length ? count(groups.list.length, "group") : "No groups yet";
+    }
+    if (page === "bots") return local.botsLoaded && local.hooksLoaded ? `${count(local.bots.length, "bot")}, ${count(local.hooks.length, "webhook")}` : "";
+    if (page === "status") return local.error ? "Could not load" : local.view?.updated.text ?? "";
+    return "";
+  }
+
+  // Everyone's agents load from the Agents page, where that list lives.
+  function open(): void {
+    if (!local.page && core.isDesktop) local.page = "general";
+    syncCalls(); void load(); void loadBots(); void loadHooks(); void groups.load(); watchFocus();
+  }
+
+  return Object.assign(local, { groups, pageTitle, pageSummary, saveCalls, callsDirty, savedCallLabel, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
 }

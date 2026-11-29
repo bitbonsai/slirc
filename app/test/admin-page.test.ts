@@ -112,7 +112,7 @@ test("a failed Remove all keeps the list, the dialog and the error", async () =>
 });
 
 test("the Agents section offers Remove all", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  const html = await Bun.file(new URL("../partials/agents-page.html", import.meta.url)).text();
   expect(html).toContain("adminStatus.askRemoveAllAgents($el)");
   expect(html).toContain('aria-labelledby="admin-agents-remove-all-title"');
 });
@@ -182,71 +182,57 @@ test("the webhook Remove dialog is a native dialog that traps Tab and asks first
   expect(html).not.toContain('x-on:click="adminStatus.removeHook(');
 });
 
-// The right-hand section menu: one link per section, the section it is over marked current, and no
-// observer left behind when the page goes away.
-const sectionIds = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots", "admin-groups"];
+// Admin shows one page at a time: desktop opens on General, a phone on the list of pages.
+test("desktop opens on General, a phone on the list, and reset clears the page", () => {
+  answer({ status: null });
+  const session = { scope: () => ({ account: "ada" }), key: () => "ada", stopped: () => false, signingOut: () => false } as any;
+  const desktop = createAdminPage((value) => value, { core: { authenticated: true, account: "ada", isDesktop: true }, session });
+  desktop.open();
+  expect(desktop.page).toBe("general");
+  expect(desktop.pageTitle()).toBe("General");
 
-function fakeDom() {
-  const watched: string[] = [];
-  const scrolled: { id: string; behavior: string }[] = [];
-  const element = (id: string) => ({ id, scrollIntoView: (options: ScrollIntoViewOptions) => scrolled.push({ id, behavior: String(options.behavior) }) }) as any;
-  const observers: { watched: string[]; disconnected: boolean; fire: (entries: any[]) => void }[] = [];
-  (globalThis as any).document = { getElementById: (id: string) => element(id) };
-  (globalThis as any).IntersectionObserver = class {
-    record: { watched: string[]; disconnected: boolean; fire: (entries: any[]) => void };
-    constructor(callback: (entries: any[]) => void) {
-      this.record = { watched, disconnected: false, fire: callback };
-      observers.push(this.record);
-    }
-    observe(target: { id: string }) { this.record.watched.push(target.id); }
-    disconnect() { this.record.disconnected = true; }
-  };
-  return { observers, scrolled };
-}
+  desktop.page = "bots";
+  desktop.open(); // a reconnect reopens the page without moving the admin off it
+  expect(desktop.page).toBe("bots");
+  expect(desktop.pageTitle()).toBe("Bots & webhooks");
+  desktop.reset();
+  expect(desktop.page).toBe("");
 
-test("the section menu watches every section and marks the one on screen", () => {
-  const { observers, scrolled } = fakeDom();
-  try {
-    answer({ status: null });
-    const { admin } = page();
-    admin.open();
-    expect(observers.length).toBe(1);
-    expect(observers[0]!.watched).toEqual(sectionIds);
-
-    observers[0]!.fire([
-      { isIntersecting: false, target: { id: "admin-status" }, boundingClientRect: { top: -400 } },
-      { isIntersecting: true, target: { id: "admin-bots" }, boundingClientRect: { top: 120 } },
-      { isIntersecting: true, target: { id: "admin-webhooks" }, boundingClientRect: { top: 600 } },
-    ]);
-    expect(admin.activeSection).toBe("admin-bots");
-
-    admin.jump("admin-agents");
-    expect(admin.activeSection).toBe("admin-agents");
-    expect(scrolled.at(-1)?.id).toBe("admin-agents");
-
-    // The smooth scroll a click starts passes other sections; the clicked one keeps the highlight.
-    admin.jump("admin-webhooks");
-    observers[0]!.fire([{ isIntersecting: true, target: { id: "admin-bots" }, boundingClientRect: { top: 120 } }]);
-    expect(admin.activeSection).toBe("admin-webhooks");
-
-    admin.destroy();
-    expect(observers[0]!.disconnected).toBe(true);
-    expect(admin.activeSection).toBe("admin-status");
-  } finally {
-    delete (globalThis as any).document;
-    delete (globalThis as any).IntersectionObserver;
-  }
+  const { admin: phone } = page();
+  phone.open();
+  expect(phone.page).toBe("");
+  expect(phone.pageTitle()).toBe("Admin");
 });
 
-test("the section menu is a link per section and follows the Branding rule", async () => {
+test("the phone list says what each page holds once it has loaded", async () => {
+  const { admin } = page();
+  expect(admin.pageSummary("bots")).toBe("");
+  admin.botsLoaded = true; admin.hooksLoaded = true;
+  admin.bots = [{ nick: "deploy", lastSeen: null }];
+  expect(admin.pageSummary("bots")).toBe("1 bot, 0 webhooks");
+  admin.groups.loaded = true;
+  expect(admin.pageSummary("groups")).toBe("No groups yet");
+  admin.groups.list = [{ status: "pending" }, { status: "active" }] as any;
+  expect(admin.pageSummary("groups")).toBe("1 waiting for approval");
+});
+
+test("every section belongs to one page, and the menu and the phone list reach each page", async () => {
   const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  for (const id of sectionIds) {
-    expect(html).toContain(`href="#${id}"`);
-    expect(html).toContain(`id="${id}"`);
+  const pages: Record<string, string> = { "admin-status": "status", "admin-branding": "general", "admin-calls": "general", "admin-webhooks": "bots", "admin-bots": "bots", "admin-groups": "groups" };
+  for (const [id, name] of Object.entries(pages)) expect(html).toMatch(new RegExp(`id="${id}"[^>]*x-show="page === '${name}'`));
+  for (const name of new Set(Object.values(pages))) {
+    expect(html).toContain(`:class="{ active: page === '${name}' }"`);
+    expect(html).toContain(`x-on:click="page = '${name}'"><span class="mobile-row-main">`);
   }
-  expect(html).toContain('class="admin-toc"');
-  expect(html).toContain('x-show="!workspace.logo" :class="{ active: activeSection === \'admin-branding\' }"');
-  for (const label of ["Status", "Branding", "Calls", "Agents", "Bots", "Webhooks"]) expect(html).toContain(`>${label}</a>`);
+  expect(html).toContain("x-show=\"page === 'general' && !workspace.logo\"");
+  expect(html).not.toContain("admin-agents");
+});
+
+test("everyone's agents sit on the Agents page, for admins only", async () => {
+  const html = await Bun.file(new URL("../partials/agents-page.html", import.meta.url)).text();
+  expect(html).toContain('id="admin-agents" aria-labelledby="admin-agents-title" x-show="isAdmin"');
+  expect(html).toContain("adminStatus.loadAgents()");
+  expect(html).toContain('aria-labelledby="admin-agent-remove-title"');
 });
 
 // The picker leads with the admin's own channels, and Open joins then shows the channel.
