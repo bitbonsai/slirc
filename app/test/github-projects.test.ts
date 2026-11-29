@@ -94,6 +94,13 @@ describe("repo parsing and channel names", () => {
     expect(projects.parseRepo("acme/..")).toBeNull();
     expect(projects.parseRepo("ac me/rocket")).toBeNull();
     expect(projects.parseRepo(42)).toBeNull();
+    // A pasted address is accepted where a person types the repository.
+    expect(projects.parseRepoInput("https://github.com/acme/rocket")).toEqual({ owner: "acme", name: "rocket" });
+    expect(projects.parseRepoInput("github.com/acme/rocket.git/")).toEqual({ owner: "acme", name: "rocket" });
+    expect(projects.parseRepoInput("acme/rocket")).toEqual({ owner: "acme", name: "rocket" });
+    expect(projects.parseRepoInput("https://github.com/acme/rocket/issues")).toBeNull();
+    expect(projects.parseRepoInput("https://evil.example/acme/rocket")).toBeNull();
+    expect(projects.parseRepo("https://github.com/acme/rocket")).toBeNull();
   });
 
   test("prefers #repo and falls back to #owner-repo, rejecting reserved prefixes", () => {

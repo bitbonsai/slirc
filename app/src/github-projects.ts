@@ -33,6 +33,13 @@ export function parseRepo(value: unknown): ProjectRepo | null {
   return { owner: match[1], name: match[2] };
 }
 
+// What a person types or pastes: owner/repo, or the repository's GitHub address.
+export function parseRepoInput(value: unknown): ProjectRepo | null {
+  if (typeof value !== "string") return null;
+  const pasted = value.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s?#]+\/[^/\s?#]+?)(?:\.git)?\/?$/i);
+  return parseRepo(pasted ? pasted[1] : value);
+}
+
 export function repoLabel(repo: ProjectRepo): string {
   return `${repo.owner}/${repo.name}`;
 }
