@@ -141,7 +141,18 @@ function chars(text: string, limit: number) {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
+// Numerics Ergo answers a refused JOIN with. A DM's channel_members rows land before Ergo creates
+// the room, so the 5 s sync can JOIN too early (403, or 473 before the relay's +I). Forgetting the
+// channel lets the next sync try again; remembering it kept the relay out of that DM for good, and
+// "Can read my DMs" then got FAIL INVALID_TARGET for it.
+const JOIN_REFUSED = new Set(["403", "405", "471", "473", "474", "475", "477", "489"]);
+export function forgetRefusedJoin(m: ParsedMessage, channels: Set<string>): boolean {
+  if (!JOIN_REFUSED.has(m.command)) return false;
+  return channels.delete((m.params[1] || "").toLowerCase());
+}
+
 async function handle(m: ParsedMessage, channels: Set<string>) {
+  if (forgetRefusedJoin(m, channels)) return;
   if (m.command === "BATCH") {
     const id = m.params[0]?.slice(1);
     if (m.params[0]?.startsWith("+") && m.params[1] === "draft/multiline") {

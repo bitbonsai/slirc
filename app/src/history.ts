@@ -90,8 +90,9 @@ export async function pageHistory(client: IrcClient, channel: string, before: st
   return (await pageHistoryResult(client, channel, before, pageSize, timeoutMs)).items;
 }
 
-// The same page, with `complete` false when the timeout cut it short, for callers that must tell a
-// short page from a slow one. `nested` also keeps the lines inside batches opened in the page (a
+// The same page, with `complete` false when the timeout cut it short or Ergo refused it with FAIL
+// (INVALID_TARGET when this connection is not in the channel), for callers that must tell a short
+// page from a missing one. `nested` also keeps the lines inside batches opened in the page (a
 // draft/multiline message), which arrive tagged with the inner batch instead of the page's.
 export async function pageHistoryResult(client: IrcClient, channel: string, before: string, pageSize: number, timeoutMs: number, nested = false): Promise<{ items: ParsedMessage[]; complete: boolean }> {
   return new Promise((resolve) => {
@@ -108,6 +109,12 @@ export async function pageHistoryResult(client: IrcClient, channel: string, befo
     const timer = setTimeout(() => finish(false), timeoutMs);
     client.waitFor((m) => {
       if (settled) return true;
+      // A refusal names the channel (INVALID_TARGET) or no target at all (MESSAGE_ERROR, INVALID_PARAMS).
+      if (m.command === "FAIL" && m.params[0] === "CHATHISTORY" && !batchId
+        && m.params.slice(2).every((param) => !param.startsWith("#") || param.toLowerCase() === channel.toLowerCase())) {
+        finish(false);
+        return true;
+      }
       if (m.command === "BATCH") {
         const ref = m.params[0] || "";
         if (ref.startsWith("+") && m.params[1] === "chathistory" && m.params[2] === channel) { batchId = ref.slice(1); return false; }
