@@ -141,7 +141,7 @@
               <!-- include: message-menu -->
             </div>
             <span class="time" x-text="formatTime(message.time)"></span>
-            <span class="nick"><span x-text="message.authorNick"></span></span>
+            <span class="nick"><span x-text="authorName(message.authorNick)" :title="authorName(message.authorNick) !== message.authorNick ? message.authorNick : null"></span></span>
             <button type="button" class="message-avatar avatar-status-host" :data-status="channel === '#help' ? '' : avatarStatus(message.authorNick)" :aria-label="message.authorNick + (channel === '#help' ? '' : ' · ' + avatarStatusLabel(message.authorNick))" x-tooltip x-on:touchstart.stop="actions.pressStart($event, message, () => people.openWhois(message.authorNick))" x-on:click.stop="people.openWhois(message.authorNick)">
               <img loading="lazy" width="24" height="24" :src="avatarUrl(message.authorNick)" alt="" x-on:load="$el.hidden = false" x-on:error="$el.hidden = true" />
               <span aria-hidden="true" :style="messageView.avatarStyle(message.authorAccount || message.authorNick)" x-text="messageView.initial(message.authorNick)"></span>

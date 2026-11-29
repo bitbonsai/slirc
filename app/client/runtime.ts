@@ -314,6 +314,8 @@ export function createClient(Alpine: any) {
     isGiphyUrl,
     avatarUrl: (nick: string) => personAvatarUrl(nick),
     mentionAgent: (nick: string) => agentMention(ui.agentProfiles, nick),
+    // Agents show the name the sidebar uses; people keep their nick.
+    authorName: (nick: string) => agentLabel(ui.agentProfiles, nick),
     agentAttached: (nick: string) => presence.agents[foldIdentifier(nick || "")] === true,
     avatarStatus: (nick: string) => presence.status(nick, foldIdentifier(nick || "") === foldIdentifier(ui.account) ? profile.profileSaved.availability : undefined, foldIdentifier(nick || "") === foldIdentifier(ui.account) ? profile.profileForm.badge : undefined),
     avatarStatusLabel: (nick: string) => presence.label(nick, foldIdentifier(nick || "") === foldIdentifier(ui.account) ? profile.profileSaved.availability : undefined, foldIdentifier(nick || "") === foldIdentifier(ui.account) ? profile.profileForm.badge : undefined),

@@ -21,7 +21,7 @@
           <div class="reply-row">
             <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
             <div class="reply-main">
-              <div class="reply-meta"><strong x-text="message.authorNick"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time></div>
+              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time></div>
               <div class="reply-body"><!-- include: message-text --></div>
               <template x-if="!isDesktop"><div class="reply-root-media"><!-- include: message-media --></div></template>
             </div>
@@ -36,7 +36,7 @@
         <div class="reply-row" :class="messageView.isPending(message) && 'pending'">
           <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
           <div class="reply-main">
-            <div class="reply-meta"><strong x-text="message.authorNick"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
+            <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
             <div class="reply-body"><!-- include: message-text --></div>
             <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
           </div>
