@@ -416,6 +416,7 @@ header > .members-toggle.active { color: var(--brand); }
 header > .channel-heading-link { border-radius: var(--radius-md); color: var(--muted); }
 header > .channel-heading-link .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-heading-link .menu-icon svg { width: 1.15rem; height: 1.15rem; }
+header > .channel-heading-link .github-mark { width: 1.15rem; height: 1.15rem; fill: currentColor; stroke: none; }
 header > .channel-heading-link:hover, header > .channel-heading-link:focus-visible { color: var(--text); }
 header > .channel-search-toggle .menu-icon, header > .call-start .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-search-toggle .menu-icon svg, header > .call-start .menu-icon svg { width: 1.15rem; height: 1.15rem; }
