@@ -3,6 +3,7 @@
 // comes from this device's history, and the read position sits in the same readMarkers table the
 // channel unread counts use, under a `reply:<root id>` key.
 import type { ClientDatabase } from "./db.ts";
+import { scopeKey } from "./model.ts";
 import { badgeText } from "./store.ts";
 
 export interface ReplyThreadRow { rootId: string; channel: string; replies: number; lastAt: string; lastBy: string; others: string[] }
@@ -63,7 +64,14 @@ export function createReplyThreadList(reactive: <T extends object>(value: T) => 
   /** The preview title for a link, when one has been fetched. */
   linkTitle?: (url: string) => string | undefined;
   fetcher?: typeof fetch;
+  /** Where the last built rows are kept per workspace and account, so a reload paints them with the channels. */
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 }) {
+  const storage = () => { try { return deps.storage === undefined ? globalThis.localStorage ?? null : deps.storage; } catch { return null; } };
+  const cacheKey = (db: ClientDatabase) => `slirc2-reply-threads:${scopeKey(db.scope)}`;
+  const remember = (db: ClientDatabase, items: ReplyThreadItem[]) => {
+    try { if (items.length) storage()?.setItem(cacheKey(db), JSON.stringify(items)); else storage()?.removeItem(cacheKey(db)); } catch { /* the next boot waits for the server */ }
+  };
   let epoch = 0;
   let rows: ReplyThreadRow[] = [];
   const state = reactive({
@@ -78,6 +86,20 @@ export function createReplyThreadList(reactive: <T extends object>(value: T) => 
     toggle(): void { state.listOpen = !state.listOpen; },
     toggleExpanded(): void { state.expanded = !state.expanded; },
     reset(): void { epoch += 1; rows = []; state.items = []; state.expanded = false; },
+    /** Paint the rows this device last built for the open account, before the server answers. load() then replaces them. */
+    restore(): void {
+      const db = deps.db();
+      if (!db || state.items.length) return;
+      try {
+        const cached = JSON.parse(storage()?.getItem(cacheKey(db)) ?? "[]");
+        if (Array.isArray(cached)) state.items = cached.filter(validItem);
+      } catch { /* a bad entry is replaced by the next load */ }
+    },
+    /** Sign-out: drop the open account's cached rows with the rest of its local data. */
+    forget(): void {
+      const db = deps.db();
+      if (db) try { storage()?.removeItem(cacheKey(db)); } catch { /* storage unavailable */ }
+    },
     /** The newest server answer wins; a stale one from before a sign-out or account switch is dropped. */
     async load(): Promise<void> {
       const mine = ++epoch;
@@ -112,7 +134,7 @@ export function createReplyThreadList(reactive: <T extends object>(value: T) => 
         if (open) await db.advanceReadMarker(replyThreadMarkerId(row.rootId), row.lastAt);
         items.push(item(row, conversation, replyThreadTitle(root?.text, deps.linkTitle), open ? 0 : replyThreadUnread(row.others, marker?.time ?? seed)));
       }
-      if (mine === epoch && deps.db() === db) state.items = items;
+      if (mine === epoch && deps.db() === db) { state.items = items; remember(db, items); }
     },
     async open(entry: ReplyThreadItem): Promise<void> {
       deps.show(entry);
@@ -125,6 +147,11 @@ export function createReplyThreadList(reactive: <T extends object>(value: T) => 
 
 function item(row: ReplyThreadRow, conversation: ReplyThreadConversation, title: string, unread: number): ReplyThreadItem {
   return { rootId: row.rootId, channel: row.channel, title, label: conversation.label, unread, lastAt: row.lastAt, nick: conversation.nick };
+}
+
+function validItem(value: any): value is ReplyThreadItem {
+  return !!value && typeof value.rootId === "string" && typeof value.channel === "string" && typeof value.title === "string"
+    && typeof value.label === "string" && typeof value.unread === "number" && typeof value.lastAt === "string";
 }
 
 function validRow(value: any): value is ReplyThreadRow {
