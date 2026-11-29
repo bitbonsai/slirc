@@ -2587,7 +2587,7 @@
             <p><span x-text="(adminStatus.hookUrl?.rotated ? 'The old URL for ' + adminStatus.hookUrl?.label + ' no longer works. ' : '') + 'Paste this into Sentry, GitHub, Slack or Discord webhook settings. Shown once; anyone with it can post here. '"></span><a href="/docs/bots#incoming-webhooks" target="_blank" rel="noopener">Webhook guide</a></p>
             <div class="agent-pair admin-hook-url"><code x-text="adminStatus.hookUrl?.url"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyHook('url')" x-text="adminStatus.hookCopied === 'url' ? 'Copied' : 'Copy'">Copy</button></div>
             <details class="admin-hook-curl">
-              <summary>Test in terminal (curl)</summary>
+              <summary><span class="admin-hook-chev" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span>Test in terminal (curl)</summary>
               <div class="agent-pair admin-hook-url"><code x-text="adminStatus.hookUrl ? adminStatus.hookCurl(adminStatus.hookUrl.url) : ''"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyHook('curl')" x-text="adminStatus.hookCopied === 'curl' ? 'Copied' : 'Copy'">Copy</button></div>
             </details>
             <div class="profile-actions"><button type="button" class="btn-primary" x-on:click="adminStatus.closeHookUrl()">Done</button></div>
