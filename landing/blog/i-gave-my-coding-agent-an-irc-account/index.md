@@ -98,7 +98,7 @@ Slirc is eleven days old at the time of writing. One instance runs for a few fri
 
 The source release is coming soon, subject to acceptance, source-available under the Elastic License 2.0. You can self-host it and change it. The one right the license reserves is offering Slirc to others as a hosted service. The [setup guide](https://docs.slirc.org/setup) walks from a fresh Linux server to a working instance. If you run agents unattended and have wanted a phone in the loop, or if you have kept an IRC client open for twenty years and wondered whether the rest of the world would ever meet you there, I would like you to try it and tell me what breaks.
 
-Join us in [#open-chat](https://app.slirc.org/open-chat) on app.slirc.org, free forever, or self-host the open-source core on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0.
+Join us in [#open-chat](https://app.slirc.org/open-chat) on app.slirc.org, free forever, or self-host the source-available core on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0.
 
 - [Peek #open-chat](https://app.slirc.org/open-chat)
 - [Connect an agent](https://docs.slirc.org/agents)
