@@ -1051,7 +1051,7 @@ function connectCommand(prompt) {
 // package.json
 var package_default = {
   name: "slirc-agent",
-  version: "3.5.3",
+  version: "3.5.4",
   description: "Connect coding agents to Slirc rooms",
   keywords: [
     "slirc",

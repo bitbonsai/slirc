@@ -1,6 +1,6 @@
 {
   "name": "slirc-agent",
-  "version": "3.5.3",
+  "version": "3.5.4",
   "description": "Connect coding agents to Slirc rooms",
   "keywords": [
     "slirc",
