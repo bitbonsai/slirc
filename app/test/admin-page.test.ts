@@ -183,3 +183,65 @@ test("the webhook Remove dialog is a native dialog that traps Tab and asks first
   expect(html).toContain('x-on:keydown="adminStatus.dialogKeydown($event)"');
   expect(html).not.toContain('x-on:click="adminStatus.removeHook(');
 });
+
+// The right-hand section menu: one link per section, the section it is over marked current, and no
+// observer left behind when the page goes away.
+const sectionIds = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-bots", "admin-webhooks"];
+
+function fakeDom() {
+  const watched: string[] = [];
+  const scrolled: { id: string; behavior: string }[] = [];
+  const element = (id: string) => ({ id, scrollIntoView: (options: ScrollIntoViewOptions) => scrolled.push({ id, behavior: String(options.behavior) }) }) as any;
+  const observers: { watched: string[]; disconnected: boolean; fire: (entries: any[]) => void }[] = [];
+  (globalThis as any).document = { getElementById: (id: string) => element(id) };
+  (globalThis as any).IntersectionObserver = class {
+    record: { watched: string[]; disconnected: boolean; fire: (entries: any[]) => void };
+    constructor(callback: (entries: any[]) => void) {
+      this.record = { watched, disconnected: false, fire: callback };
+      observers.push(this.record);
+    }
+    observe(target: { id: string }) { this.record.watched.push(target.id); }
+    disconnect() { this.record.disconnected = true; }
+  };
+  return { observers, scrolled };
+}
+
+test("the section menu watches every section and marks the one on screen", () => {
+  const { observers, scrolled } = fakeDom();
+  try {
+    answer({ status: null });
+    const { admin } = page();
+    admin.open();
+    expect(observers.length).toBe(1);
+    expect(observers[0]!.watched).toEqual(sectionIds);
+
+    observers[0]!.fire([
+      { isIntersecting: false, target: { id: "admin-status" }, boundingClientRect: { top: -400 } },
+      { isIntersecting: true, target: { id: "admin-bots" }, boundingClientRect: { top: 120 } },
+      { isIntersecting: true, target: { id: "admin-webhooks" }, boundingClientRect: { top: 600 } },
+    ]);
+    expect(admin.activeSection).toBe("admin-bots");
+
+    admin.jump("admin-agents");
+    expect(admin.activeSection).toBe("admin-agents");
+    expect(scrolled.at(-1)?.id).toBe("admin-agents");
+
+    admin.destroy();
+    expect(observers[0]!.disconnected).toBe(true);
+    expect(admin.activeSection).toBe("admin-status");
+  } finally {
+    delete (globalThis as any).document;
+    delete (globalThis as any).IntersectionObserver;
+  }
+});
+
+test("the section menu is a link per section and follows the Branding rule", async () => {
+  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  for (const id of sectionIds) {
+    expect(html).toContain(`href="#${id}"`);
+    expect(html).toContain(`id="${id}"`);
+  }
+  expect(html).toContain('class="admin-toc"');
+  expect(html).toContain('x-show="!workspace.logo" :class="{ active: activeSection === \'admin-branding\' }"');
+  for (const label of ["Status", "Branding", "Calls", "Agents", "Bots", "Webhooks"]) expect(html).toContain(`>${label}</a>`);
+});

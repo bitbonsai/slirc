@@ -290,6 +290,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     callsError: "",
     callsNote: "",
     hooks: [] as AdminWebhook[],
+    activeSection: "admin-status" as string,
     hookChannels: [] as string[],
     hooksLoaded: false,
     hooksError: "",
@@ -304,6 +305,33 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   let botsEpoch = 0;
   let agentsEpoch = 0;
   let invoker: HTMLElement | null = null;
+  // Which section the right-hand menu marks as current, and the observer that keeps it honest.
+  let sectionWatcher: IntersectionObserver | null = null;
+  const SECTION_IDS = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-bots", "admin-webhooks"];
+
+  // Sections are in the document whether or not they are shown, so watch them on open and let a
+  // hidden one (Branding, once an icon is set) simply never intersect.
+  function watchSections(): void {
+    sectionWatcher?.disconnect();
+    sectionWatcher = null;
+    if (typeof IntersectionObserver === "undefined" || typeof document === "undefined") return;
+    const targets = SECTION_IDS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
+    if (!targets.length) return;
+    sectionWatcher = new IntersectionObserver((entries) => {
+      const first = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (first) local.activeSection = first.target.id;
+    }, { rootMargin: "-20% 0px -70% 0px" });
+    for (const target of targets) sectionWatcher.observe(target);
+  }
+
+  function jump(id: string): void {
+    local.activeSection = id;
+    if (typeof document === "undefined") return;
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
 
   async function loadAgents(): Promise<void> {
     const scope = session.scope();
@@ -583,6 +611,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hooksEpoch += 1;
     local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
     local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null;
+    sectionWatcher?.disconnect(); sectionWatcher = null; local.activeSection = "admin-status";
   }
 
   // Tab and Shift+Tab stay on the dialog's enabled controls.
@@ -628,7 +657,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } finally { local.callsBusy = false; }
   }
 
-  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); }
+  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); watchSections(); }
 
-  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
+  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
 }
