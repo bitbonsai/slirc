@@ -1634,11 +1634,13 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .agent-status[data-state="unverified"]::before { background: transparent; border: 1px solid var(--muted); }
 .agent-row > .link-button { align-self: center; flex-shrink: 0; }
 /* Admin page: ops status as plain label/value lists and tables of numbers. */
-/* Admin page rhythm, one scale for every section: --space-6 between sections, --space-5 between the
+/* Admin page rhythm, one scale for every section: 3.5rem between sections (no dividers), --space-5 between the
    parts of Status, --space-2 from a heading to what follows it, --space-4 between the blocks under a
    section heading (text, list, table, form) and --space-3 inside a Status part. */
 .admin-page .profile-screen-card > .irc-settings, .admin-stack { display: flex; flex-direction: column; gap: var(--space-4); }
-.admin-page .profile-screen-card > .irc-settings + .irc-settings { margin-top: var(--space-6); }
+.admin-page .profile-screen-card > .irc-settings + .irc-settings { margin-top: 3.5rem; }
+/* Anchors from the section menu land below the header instead of under it. */
+.admin-page .irc-settings { scroll-margin-top: var(--space-5); }
 .admin-page .irc-settings h3 { margin: 0; }
 .admin-page .admin-status-head { margin-bottom: calc(var(--space-2) - var(--space-4)); }
 /* Devices and IRC clients follow the same scale: --space-6 between sections, --space-2 from a heading to
@@ -1710,6 +1712,27 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .admin-calls-tag { padding: .1rem .4rem; border-radius: var(--radius-pill); background: var(--active-fill); color: var(--brand); font-size: var(--text-xs); font-weight: 600; }
 .admin-calls-url { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .admin-calls-url + .field-hint, .admin-calls-form .profile-error, .admin-calls-form .profile-note { margin: 0; }
+/* Section menu: the docs table of contents, beside the card on a wide desktop only. Hidden on
+   phones and narrow windows, where the card is the whole width. */
+.admin-toc { display: none; }
+@media (min-width: 1120px) {
+  .admin-page .profile-page-body { display: grid; grid-template-columns: minmax(0, 1fr) 12rem; align-items: start; gap: 2.5rem; }
+  .admin-toc {
+    display: block;
+    position: sticky;
+    top: calc(var(--header-h) + 2rem);
+    align-self: start;
+    max-height: calc(100dvh - var(--header-h) - 4rem);
+    overflow-y: auto;
+    margin-top: 1.25rem;
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--line);
+    font-size: var(--text-sm);
+  }
+  .admin-toc a { display: block; padding: .28rem .55rem; border-radius: var(--radius-md); color: var(--muted); }
+  .admin-toc a:hover { color: var(--text); text-decoration: none; }
+  .admin-toc a.active { color: var(--brand); background: var(--active-fill); }
+}
 /* Webhook URL reveal: one scrollable single-line bar, curl tucked into a disclosure with a Lucide chevron. */
 .admin-hook-reveal p a { color: var(--brand); }
 .admin-hook-url { min-width: 0; max-width: 100%; margin: 0; }
