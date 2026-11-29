@@ -300,6 +300,15 @@ test("the Groups list has New group and no form, and each form sits under a back
   expect(html).not.toContain("toggleEdit");
 });
 
+// The saved call provider carries an Active tag inside the picker, and the tag goes while another is picked.
+test("Calls marks the saved provider Active in the picker, not beside the heading", async () => {
+  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  expect(html).toContain('x-show="adminStatus.callProvider === adminStatus.savedCallProvider && adminStatus.savedCallLabel()"');
+  expect(html).toContain('<span class="admin-calls-tag">Active</span>');
+  expect(html).toContain('aria-describedby="admin-calls-active"');
+  expect(html).not.toContain("'Active: '");
+});
+
 // The picker leads with the admin's own channels, and Open joins then shows the channel.
 test("webhook channels group the admin's own first and default to one of them", async () => {
   expect(webhookChannelGroups(["#alerts", "#ops", "#zoo"], ["#zoo"])).toEqual([
