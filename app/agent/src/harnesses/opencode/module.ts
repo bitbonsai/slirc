@@ -1,11 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { harnessInfo } from "../../../../shared/harnesses.ts";
 import type { Env, Harness } from "../types.ts";
-import { onPath } from "../pi/module.ts";
+import { onPath, probe, run, withReads } from "../run.ts";
 import { unsupported } from "./shared.ts";
 
 // OpenCode 2 loads Slirc as a local plugin folder, <config>/opencode/plugins/slirc/, which it
@@ -32,8 +31,7 @@ const manifest = (folder: string): { name?: string; version?: string } | undefin
 // `opencode --version` prints "opencode v2.3.2".
 function version(env: Env): string | undefined {
   if (!onPath(env, "opencode")) return undefined;
-  const result = spawnSync("opencode", ["--version"], { env, encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] });
-  return result.status === 0 ? result.stdout.trim().match(/v?(\d+\.\d+\.\d+\S*)/)?.[1] : undefined;
+  return probe("opencode", env, ["--version"], { timeout: 30_000 })?.trim().match(/v?(\d+\.\d+\.\d+\S*)/)?.[1];
 }
 
 // slirc-agent 2.x wrote index.js and tui.js to the same folder, with no package.json. It is ours
@@ -97,8 +95,8 @@ const opencode: Harness = {
       // reloaded. Reload also starts the service when none runs, as opening OpenCode would.
       doing: "reload OpenCode so it loads the plugin",
       apply: () => {
-        const result = spawnSync("opencode", ["reload"], { env, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"] });
-        if (result.status !== 0) throw new Error("opencode reload failed. Quit OpenCode and start it again, then type /slirc in a session.");
+        try { run("opencode", env, ["reload"], { timeout: 60_000 }); }
+        catch { throw new Error("opencode reload failed. Quit OpenCode and start it again, then type /slirc in a session."); }
       },
     }];
   },
@@ -114,4 +112,4 @@ const opencode: Harness = {
   },
 };
 
-export default opencode;
+export default withReads(opencode);

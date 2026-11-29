@@ -1,11 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { harnessInfo } from "../../../../shared/harnesses.ts";
 import type { Env, Harness, Step } from "../types.ts";
-import { onPath } from "../pi/module.ts";
+import { onPath, probe as ask, run as runCli, withReads } from "../run.ts";
 import { compareVersions } from "../../version.ts";
 
 // Claude Code loads Slirc as a plugin with a hooks module (a mod) and a listener child. The npm
@@ -34,14 +33,8 @@ const configDir = (env: Env) => env.CLAUDE_CONFIG_DIR || join(home(env), ".claud
 // The folder whose Claude Code sessions get Slirc: where slirc-agent runs.
 const folder = (env: Env) => { const path = env.SLIRC_FOLDER || process.cwd(); try { return realpathSync(path); } catch { return path; } };
 
-function run(env: Env, args: string[]): string {
-  const result = spawnSync("claude", args, { env, cwd: folder(env), encoding: "utf8", timeout: 120_000, stdio: ["ignore", "pipe", "pipe"] });
-  if (result.status === 0) return result.stdout;
-  const detail = `${result.stderr ?? ""}\n${result.stdout ?? ""}`.split("\n").map((line) => line.trim()).filter(Boolean).at(-1) ?? result.error?.message;
-  throw new Error(`claude ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
-}
-
-const probe = (env: Env, args: string[]) => { try { return run(env, args); } catch { return undefined; } };
+const run = (env: Env, args: string[]) => runCli("claude", env, args, { cwd: folder(env) });
+const probe = (env: Env, args: string[]) => ask("claude", env, args, { cwd: folder(env) });
 
 type Listed = { id: string; version?: string; enabled?: boolean; scope?: string; projectPath?: string };
 function entries(env: Env): Listed[] {
@@ -177,4 +170,4 @@ const claude: Harness = {
   },
 };
 
-export default claude;
+export default withReads(claude);

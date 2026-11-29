@@ -1,11 +1,10 @@
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { harnessInfo } from "../../../../shared/harnesses.ts";
 import type { Env, Harness, Step } from "../types.ts";
-import { onPath } from "../pi/module.ts";
+import { onPath, probe as ask, run as runCli, withReads } from "../run.ts";
 import { codexVersion, unsupported, validId } from "./shared.ts";
 
 // Codex loads Slirc as a plugin from a local marketplace: hooks (pairing, turn start and end, the
@@ -30,13 +29,8 @@ const home = (env: Env) => env.HOME || homedir();
 const target = (env: Env) => join(env.XDG_DATA_HOME || join(home(env), ".local", "share"), "slirc-agent", "codex");
 const pluginDir = (env: Env) => join(target(env), "slirc");
 
-function run(env: Env, args: string[]): string {
-  const result = spawnSync("codex", args, { env, encoding: "utf8", timeout: 120_000, stdio: ["ignore", "pipe", "pipe"] });
-  if (result.status === 0) return result.stdout;
-  const detail = `${result.stderr ?? ""}\n${result.stdout ?? ""}`.split("\n").map((line) => line.trim()).filter(Boolean).at(-1) ?? result.error?.message;
-  throw new Error(`codex ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
-}
-const probe = (env: Env, args: string[]) => { try { return run(env, args); } catch { return undefined; } };
+const run = (env: Env, args: string[]) => runCli("codex", env, args);
+const probe = (env: Env, args: string[]) => ask("codex", env, args);
 const json = (text: string | undefined) => { try { return JSON.parse(text ?? ""); } catch { return undefined; } };
 
 type Listed = { pluginId: string; version?: string; installed?: boolean; enabled?: boolean };
@@ -136,4 +130,4 @@ const codex: Harness = {
   },
 };
 
-export default codex;
+export default withReads(codex);

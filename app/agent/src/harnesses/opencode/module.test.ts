@@ -1,28 +1,18 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import opencode, { pluginFolder } from "./module.ts";
 import { unsupported } from "./shared.ts";
+import { fakeOpencode } from "../../../test/support/fake-opencode.ts";
 
-// A stand-in `opencode` on a fake PATH and config home. Only `--version` is ever called.
-const roots: string[] = [];
+// A stand-in `opencode` on a fake PATH and config home.
+const made: ReturnType<typeof fakeOpencode>[] = [];
 function fake(version = "2.3.2") {
-  const root = mkdtempSync(join(tmpdir(), "slirc-fake-opencode-"));
-  roots.push(root);
-  const bin = join(root, "bin");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "opencode"), `#!/bin/sh\necho "$*" >> "${root}/calls.log"\n[ "$1" = "--version" ] && echo "opencode v${version}"\n[ "$1" = "reload" ] && echo "Configuration reloaded"\nexit 0\n`);
-  chmodSync(join(bin, "opencode"), 0o755);
-  const source = join(root, "built");
-  mkdirSync(source, { recursive: true });
-  writeFileSync(join(source, "package.json"), JSON.stringify({ name: "slirc-agent-opencode", version: "3.1.2" }));
-  writeFileSync(join(source, "index.js"), "export default {}\n");
-  writeFileSync(join(source, "tui.js"), "export default {}\n");
-  const env = { PATH: [bin, "/usr/bin", "/bin"].join(":"), HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "config"), SLIRC_OPENCODE_SOURCE: source };
-  return { root, env, source, folder: pluginFolder(env), calls: () => (existsSync(join(root, "calls.log")) ? readFileSync(join(root, "calls.log"), "utf8") : "").split("\n").filter(Boolean) };
+  const one = fakeOpencode(version);
+  made.push(one);
+  return { ...one, folder: pluginFolder(one.env) };
 }
-afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+afterEach(() => { for (const one of made.splice(0)) one.done(); });
 
 const apply = (steps: { apply(): void }[]) => steps.forEach((step) => step.apply());
 
@@ -46,8 +36,8 @@ test("install copies the plugin folder and reloads OpenCode once, and a second i
 });
 
 test("a failed reload says what to do next", () => {
-  const { env, root } = fake();
-  writeFileSync(join(root, "bin", "opencode"), `#!/bin/sh\n[ "$1" = "--version" ] && echo "opencode v2.3.2" && exit 0\nexit 1\n`);
+  const { env, failReload } = fake();
+  failReload();
   expect(() => apply(opencode.install(env, "3.1.2"))).toThrow("Quit OpenCode and start it again");
 });
 

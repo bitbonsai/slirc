@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { harnessInfo } from "../../../../shared/harnesses.ts";
 import type { Env, Harness } from "../types.ts";
+import { onPath, probe as ask, run as runCli, withReads } from "../run.ts";
 
 // Pi loads Slirc as a Pi package: `pi install npm:slirc-agent` adds it to Pi's settings, and the
 // package's `pi.extensions` entry (./extension.ts, built to dist/pi-extension.js) runs inside every
@@ -13,21 +13,10 @@ const NPM_SOURCE = "npm:slirc-agent";
 const source = (env: Env) => env.SLIRC_PI_SOURCE || NPM_SOURCE;
 const agentDir = (env: Env) => env.PI_CODING_AGENT_DIR || join(env.HOME || homedir(), ".pi", "agent");
 
-export function onPath(env: Env, bin: string): boolean {
-  return (env.PATH ?? "").split(delimiter).some((dir) => {
-    try { return dir !== "" && statSync(join(dir, bin)).isFile(); } catch { return false; }
-  });
-}
-
-function run(env: Env, args: string[]): string {
-  const result = spawnSync("pi", args, { env, encoding: "utf8", timeout: 300_000, stdio: ["ignore", "pipe", "pipe"] });
-  if (result.status === 0) return result.stdout;
-  const lines = `${result.stderr ?? ""}\n${result.stdout ?? ""}`.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("Warning:"));
-  const detail = lines.find((line) => /error/i.test(line)) ?? lines.at(-1) ?? result.error?.message;
-  throw new Error(`pi ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
-}
-
-const probe = (env: Env, args: string[]) => { try { return run(env, args); } catch { return undefined; } };
+// npm prints warnings around the error; name the error line.
+const piOptions = { timeout: 300_000, detail: (lines: string[]) => { const kept = lines.filter((line) => !line.startsWith("Warning:")); return kept.find((line) => /error/i.test(line)) ?? kept.at(-1); } };
+const run = (env: Env, args: string[]) => runCli("pi", env, args, piOptions);
+const probe = (env: Env, args: string[]) => ask("pi", env, args, piOptions);
 
 // Right after a release npm can answer ETARGET for the new version for a little while. Tests
 // shorten the wait.
@@ -113,4 +102,4 @@ const pi: Harness = {
   },
 };
 
-export default pi;
+export default withReads(pi);

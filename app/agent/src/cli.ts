@@ -3,6 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { helpFor, parseArgs, type Command } from "./args.ts";
 import { LEGACY, legacyUsage, runLegacy } from "./legacy.ts";
 import { harnesses, type Harness } from "./harnesses/index.ts";
+import { once } from "./harnesses/run.ts";
 import type { Env } from "./harnesses/types.ts";
 import { writeArm } from "./arm.ts";
 import { compareVersions, VERSION } from "./version.ts";
@@ -68,9 +69,12 @@ async function pick(found: Harness[], io: Io): Promise<Harness> {
 
 // Brings the adapter to this version. Returns what changed, or false for nothing.
 function setUp(harness: Harness, env: Env, io: Io, dryRun: boolean): false | "installed" | "updated" {
-  const status = harness.status(env, VERSION);
+  // One set of reads for both: install asks the same questions status just asked.
+  const { status, steps } = once(() => {
+    const status = harness.status(env, VERSION);
+    return { status, steps: status.state === "conflict" ? [] : harness.install(env, VERSION) };
+  });
   if (status.state === "conflict") throw new CliError(status.detail ?? `Something is in the way of the Slirc extension for ${harness.name}.`);
-  const steps = harness.install(env, VERSION);
   if (!steps.length) { io.out(`${harness.name}: Slirc extension ${status.version ?? VERSION} is set up.`); return false; }
   io.out(status.state === "missing"
     ? `${harness.name}: adding the Slirc extension.`

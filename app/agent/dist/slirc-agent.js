@@ -1373,13 +1373,20 @@ var harnessInfo = {
 var harnessInfos = [harnessInfo.pi, harnessInfo.claude, harnessInfo.codex, harnessInfo.opencode];
 
 // src/harnesses/pi/module.ts
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync as readFileSync2, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync as readFileSync2, realpathSync } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { delimiter, join as join3, resolve } from "node:path";
-var NPM_SOURCE = "npm:slirc-agent";
-var source = (env) => env.SLIRC_PI_SOURCE || NPM_SOURCE;
-var agentDir = (env) => env.PI_CODING_AGENT_DIR || join3(env.HOME || homedir3(), ".pi", "agent");
+import { join as join4, resolve } from "node:path";
+
+// src/harnesses/run.ts
+import { spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
+import { delimiter, join as join3 } from "node:path";
+var cli = {
+  spawn(bin, args, env, cwd, timeout) {
+    const result = spawnSync(bin, args, { env, cwd, encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"] });
+    return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "", error: result.error };
+  }
+};
 function onPath(env, bin) {
   return (env.PATH ?? "").split(delimiter).some((dir) => {
     try {
@@ -1389,23 +1396,60 @@ function onPath(env, bin) {
     }
   });
 }
-function run(env, args) {
-  const result = spawnSync("pi", args, { env, encoding: "utf8", timeout: 300000, stdio: ["ignore", "pipe", "pipe"] });
+function run(bin, env, args, options = {}) {
+  const result = cli.spawn(bin, args, env, options.cwd, options.timeout ?? 120000);
   if (result.status === 0)
     return result.stdout;
-  const lines = `${result.stderr ?? ""}
-${result.stdout ?? ""}`.split(`
-`).map((line) => line.trim()).filter((line) => line && !line.startsWith("Warning:"));
-  const detail = lines.find((line) => /error/i.test(line)) ?? lines.at(-1) ?? result.error?.message;
-  throw new Error(`pi ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
+  const lines = `${result.stderr}
+${result.stdout}`.split(`
+`).map((line) => line.trim()).filter(Boolean);
+  const detail = (options.detail ? options.detail(lines) : lines.at(-1)) ?? result.error?.message;
+  throw new Error(`${bin} ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
 }
-var probe = (env, args) => {
+var reads;
+function probe(bin, env, args, options = {}) {
+  const key = JSON.stringify([bin, options.cwd ?? "", args]);
+  if (reads?.has(key))
+    return reads.get(key);
+  let output;
   try {
-    return run(env, args);
+    output = run(bin, env, args, options);
   } catch {
-    return;
+    output = undefined;
   }
-};
+  reads?.set(key, output);
+  return output;
+}
+function once(fn) {
+  if (reads)
+    return fn();
+  reads = new Map;
+  try {
+    return fn();
+  } finally {
+    reads = undefined;
+  }
+}
+function withReads(harness) {
+  return {
+    ...harness,
+    detect: (env) => once(() => harness.detect(env)),
+    status: (env, version) => once(() => harness.status(env, version)),
+    install: (env, version) => once(() => harness.install(env, version)),
+    uninstall: (env) => once(() => harness.uninstall(env))
+  };
+}
+
+// src/harnesses/pi/module.ts
+var NPM_SOURCE = "npm:slirc-agent";
+var source = (env) => env.SLIRC_PI_SOURCE || NPM_SOURCE;
+var agentDir = (env) => env.PI_CODING_AGENT_DIR || join4(env.HOME || homedir3(), ".pi", "agent");
+var piOptions = { timeout: 300000, detail: (lines) => {
+  const kept = lines.filter((line) => !line.startsWith("Warning:"));
+  return kept.find((line) => /error/i.test(line)) ?? kept.at(-1);
+} };
+var run2 = (env, args) => run("pi", env, args, piOptions);
+var probe2 = (env, args) => probe("pi", env, args, piOptions);
 var npmRetry = { tries: 6, waitMs: 5000 };
 var pause = (ms) => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -1413,7 +1457,7 @@ var pause = (ms) => {
 function install(env, target, version) {
   for (let attempt = 1;; attempt++) {
     try {
-      run(env, ["install", target]);
+      run2(env, ["install", target]);
       return;
     } catch (error) {
       if (!/ETARGET|notarget/i.test(error instanceof Error ? error.message : String(error)))
@@ -1424,7 +1468,7 @@ function install(env, target, version) {
     }
   }
 }
-function installedFolder(env, listing = probe(env, ["list"]) ?? "") {
+function installedFolder(env, listing = probe2(env, ["list"]) ?? "") {
   const lines = listing.split(`
 `).map((line) => line.trim());
   const wanted = source(env);
@@ -1440,14 +1484,14 @@ function installedFolder(env, listing = probe(env, ["list"]) ?? "") {
 }
 function packageVersion(folder) {
   try {
-    return JSON.parse(readFileSync2(join3(folder, "package.json"), "utf8")).version;
+    return JSON.parse(readFileSync2(join4(folder, "package.json"), "utf8")).version;
   } catch {
     return;
   }
 }
 function conflict(env) {
-  const dir = join3(agentDir(env), "extensions");
-  const found = ["slirc.ts", "slirc.js", "slirc"].map((name) => join3(dir, name)).find((path) => existsSync(path));
+  const dir = join4(agentDir(env), "extensions");
+  const found = ["slirc.ts", "slirc.js", "slirc"].map((name) => join4(dir, name)).find((path) => existsSync(path));
   return found ? `${found} is another Slirc extension. Move it out of ${dir}, then run this again.` : undefined;
 }
 var pi = {
@@ -1455,7 +1499,7 @@ var pi = {
   sessionKey: (env) => env.PI_CODING_AGENT === "true" && env.PI_SESSION_ID ? env.PI_SESSION_ID : undefined,
   detect(env) {
     const installed = onPath(env, "pi");
-    const version = installed ? probe(env, ["--version"])?.trim().split(`
+    const version = installed ? probe2(env, ["--version"])?.trim().split(`
 `).at(-1) : undefined;
     return { installed, inside: env.PI_CODING_AGENT === "true", ...version ? { version } : {} };
   },
@@ -1481,23 +1525,22 @@ var pi = {
     return [{ doing: `pi install ${target}`, apply: () => install(env, target, version) }];
   },
   uninstall(env) {
-    const listed = (probe(env, ["list"]) ?? "").split(`
+    const listed = (probe2(env, ["list"]) ?? "").split(`
 `).map((line) => line.trim()).find((line) => line === source(env) || line.startsWith(`${NPM_SOURCE}@`));
     return listed ? [{ doing: `pi remove ${listed}`, apply: () => {
-      run(env, ["remove", listed]);
+      run2(env, ["remove", listed]);
     } }] : [];
   },
   launch(host, env, extra) {
     return { bin: "pi", args: extra, env: { ...env, SLIRC_CONNECT: host } };
   }
 };
-var module_default = pi;
+var module_default = withReads(pi);
 
 // src/harnesses/claude/module.ts
-import { spawnSync as spawnSync2 } from "node:child_process";
 import { cpSync, existsSync as existsSync2, readdirSync, readFileSync as readFileSync3, realpathSync as realpathSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname2, join as join4 } from "node:path";
+import { dirname as dirname2, join as join5 } from "node:path";
 import { fileURLToPath } from "node:url";
 // package.json
 var package_default = {
@@ -1570,11 +1613,11 @@ function bundled(env) {
   if (env.SLIRC_CLAUDE_SOURCE)
     return env.SLIRC_CLAUDE_SOURCE;
   const here = dirname2(fileURLToPath(import.meta.url));
-  return [join4(here, "claude"), join4(here, "..", "..", "..", "dist", "claude")].find((path) => existsSync2(path)) ?? join4(here, "claude");
+  return [join5(here, "claude"), join5(here, "..", "..", "..", "dist", "claude")].find((path) => existsSync2(path)) ?? join5(here, "claude");
 }
 var home = (env) => env.HOME || homedir4();
-var target = (env) => join4(env.XDG_DATA_HOME || join4(home(env), ".local", "share"), "slirc-agent", "claude-code");
-var configDir = (env) => env.CLAUDE_CONFIG_DIR || join4(home(env), ".claude");
+var target = (env) => join5(env.XDG_DATA_HOME || join5(home(env), ".local", "share"), "slirc-agent", "claude-code");
+var configDir = (env) => env.CLAUDE_CONFIG_DIR || join5(home(env), ".claude");
 var folder = (env) => {
   const path = env.SLIRC_FOLDER || process.cwd();
   try {
@@ -1583,25 +1626,11 @@ var folder = (env) => {
     return path;
   }
 };
-function run2(env, args) {
-  const result = spawnSync2("claude", args, { env, cwd: folder(env), encoding: "utf8", timeout: 120000, stdio: ["ignore", "pipe", "pipe"] });
-  if (result.status === 0)
-    return result.stdout;
-  const detail = `${result.stderr ?? ""}
-${result.stdout ?? ""}`.split(`
-`).map((line) => line.trim()).filter(Boolean).at(-1) ?? result.error?.message;
-  throw new Error(`claude ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
-}
-var probe2 = (env, args) => {
-  try {
-    return run2(env, args);
-  } catch {
-    return;
-  }
-};
+var run3 = (env, args) => run("claude", env, args, { cwd: folder(env) });
+var probe3 = (env, args) => probe("claude", env, args, { cwd: folder(env) });
 function entries(env) {
   try {
-    return JSON.parse(probe2(env, ["plugin", "list", "--json"]) ?? "[]").filter((plugin) => plugin.id === PLUGIN);
+    return JSON.parse(probe3(env, ["plugin", "list", "--json"]) ?? "[]").filter((plugin) => plugin.id === PLUGIN);
   } catch {
     return [];
   }
@@ -1610,7 +1639,7 @@ var here = (env, list = entries(env)) => list.find((entry) => entry.scope === "l
 var userWide = (env, list = entries(env)) => list.find((entry) => entry.scope === "user");
 var marketplaceListed = (env) => {
   try {
-    return JSON.parse(probe2(env, ["plugin", "marketplace", "list", "--json"]) ?? "[]").some((item) => item.name === MARKETPLACE);
+    return JSON.parse(probe3(env, ["plugin", "marketplace", "list", "--json"]) ?? "[]").some((item) => item.name === MARKETPLACE);
   } catch {
     return false;
   }
@@ -1622,13 +1651,13 @@ var BLOCKERS = {
 };
 function managedFiles(env) {
   const dirs = env.SLIRC_CLAUDE_MANAGED_DIR ? [env.SLIRC_CLAUDE_MANAGED_DIR] : process.platform === "darwin" ? ["/Library/Application Support/ClaudeCode"] : ["/etc/claude-code"];
-  const files = [join4(configDir(env), "remote-settings.json")];
+  const files = [join5(configDir(env), "remote-settings.json")];
   for (const dir of dirs) {
-    files.push(join4(dir, "managed-settings.json"));
+    files.push(join5(dir, "managed-settings.json"));
     try {
-      for (const name of readdirSync(join4(dir, "managed-settings.d")).sort())
+      for (const name of readdirSync(join5(dir, "managed-settings.d")).sort())
         if (name.endsWith(".json"))
-          files.push(join4(dir, "managed-settings.d", name));
+          files.push(join5(dir, "managed-settings.d", name));
     } catch {}
   }
   return files;
@@ -1649,7 +1678,7 @@ function blockedBy(env) {
 }
 var MIN_CLAUDE = "2.1.286";
 function tooOld(env) {
-  const found = probe2(env, ["--version"])?.trim().split(" ")[0];
+  const found = probe3(env, ["--version"])?.trim().split(" ")[0];
   if (!found || !/^\d+\.\d+\.\d+/.test(found) || compareVersions(found, MIN_CLAUDE) >= 0)
     return;
   return `Slirc needs Claude Code ${MIN_CLAUDE} or newer, and this is ${found}. Run claude update, then run this again.`;
@@ -1658,7 +1687,7 @@ function conflict2(env) {
   const blocked = blockedBy(env) ?? tooOld(env);
   if (blocked)
     return blocked;
-  const placed = join4(target(env), ".claude-plugin", "marketplace.json");
+  const placed = join5(target(env), ".claude-plugin", "marketplace.json");
   if (existsSync2(target(env)) && !existsSync2(placed))
     return `${target(env)} exists but isn't the Slirc marketplace. Move it away, then run this again.`;
   return;
@@ -1666,20 +1695,20 @@ function conflict2(env) {
 function place(env) {
   rmSync2(target(env), { recursive: true, force: true });
   cpSync(bundled(env), target(env), { recursive: true });
-  writeFileSync2(join4(target(env), "slirc", "runtime.json"), `${JSON.stringify({ exec: env.SLIRC_CLAUDE_RUNTIME || process.execPath })}
+  writeFileSync2(join5(target(env), "slirc", "runtime.json"), `${JSON.stringify({ exec: env.SLIRC_CLAUDE_RUNTIME || process.execPath })}
 `);
 }
 var claude = {
   ...harnessInfo.claude,
   localCommand(env, workspace) {
-    const own = [join4(configDir(env), "skills", "slirc"), join4(configDir(env), "commands", "slirc.md")].some((path) => existsSync2(path));
+    const own = [join5(configDir(env), "skills", "slirc"), join5(configDir(env), "commands", "slirc.md")].some((path) => existsSync2(path));
     const name = own ? "/slirc-connect" : "/slirc";
     return workspace ? `${name} ${workspace}` : name;
   },
   sessionKey: (env) => env.CLAUDECODE === "1" && env.CLAUDE_CODE_SESSION_ID ? env.CLAUDE_CODE_SESSION_ID : undefined,
   detect(env) {
     const found = onPath(env, "claude");
-    const version = found ? probe2(env, ["--version"])?.trim().split(" ")[0] : undefined;
+    const version = found ? probe3(env, ["--version"])?.trim().split(" ")[0] : undefined;
     return { installed: found, inside: env.CLAUDECODE === "1", ...version ? { version } : {} };
   },
   status(env, version) {
@@ -1702,7 +1731,7 @@ var claude = {
     const steps = [];
     const placedVersion = (() => {
       try {
-        return JSON.parse(readFileSync3(join4(target(env), "slirc", ".claude-plugin", "plugin.json"), "utf8")).version;
+        return JSON.parse(readFileSync3(join5(target(env), "slirc", ".claude-plugin", "plugin.json"), "utf8")).version;
       } catch {
         return;
       }
@@ -1711,33 +1740,33 @@ var claude = {
       steps.push({ doing: `copy the Slirc plugin to ${target(env)}`, apply: () => place(env) });
       if (!marketplaceListed(env))
         steps.push({ doing: `claude plugin marketplace add ${target(env)}`, apply: () => {
-          run2(env, ["plugin", "marketplace", "add", target(env)]);
+          run3(env, ["plugin", "marketplace", "add", target(env)]);
         } });
       else
         steps.push({ doing: `claude plugin marketplace update ${MARKETPLACE}`, apply: () => {
-          run2(env, ["plugin", "marketplace", "update", MARKETPLACE]);
+          run3(env, ["plugin", "marketplace", "update", MARKETPLACE]);
         } });
     } else if (!marketplaceListed(env))
       steps.push({ doing: `claude plugin marketplace add ${target(env)}`, apply: () => {
-        run2(env, ["plugin", "marketplace", "add", target(env)]);
+        run3(env, ["plugin", "marketplace", "add", target(env)]);
       } });
     if (!listed)
       steps.push({ doing: `claude plugin install ${PLUGIN} --scope local (in ${folder(env)})`, apply: () => {
-        run2(env, ["plugin", "install", PLUGIN, "--scope", "local"]);
+        run3(env, ["plugin", "install", PLUGIN, "--scope", "local"]);
       } });
     else {
       if (listed.version !== version)
         steps.push({ doing: `claude plugin update ${PLUGIN} --scope local`, apply: () => {
-          run2(env, ["plugin", "update", PLUGIN, "--scope", "local"]);
+          run3(env, ["plugin", "update", PLUGIN, "--scope", "local"]);
         } });
       if (listed.enabled === false)
         steps.push({ doing: `claude plugin enable ${PLUGIN} --scope local`, apply: () => {
-          run2(env, ["plugin", "enable", PLUGIN, "--scope", "local"]);
+          run3(env, ["plugin", "enable", PLUGIN, "--scope", "local"]);
         } });
     }
     if (userWide(env, list))
       steps.push({ doing: `claude plugin uninstall ${PLUGIN} --scope user`, apply: () => {
-        run2(env, ["plugin", "uninstall", PLUGIN, "--scope", "user"]);
+        run3(env, ["plugin", "uninstall", PLUGIN, "--scope", "user"]);
       } });
     return steps;
   },
@@ -1747,14 +1776,14 @@ var claude = {
     const mine = list.filter((entry) => entry === here(env, list) || entry.scope === "user");
     for (const entry of mine)
       steps.push({ doing: `claude plugin uninstall ${PLUGIN} --scope ${entry.scope}`, apply: () => {
-        run2(env, ["plugin", "uninstall", PLUGIN, "--scope", String(entry.scope)]);
+        run3(env, ["plugin", "uninstall", PLUGIN, "--scope", String(entry.scope)]);
       } });
     if (mine.length === list.length) {
       if (marketplaceListed(env))
         steps.push({ doing: `claude plugin marketplace remove ${MARKETPLACE}`, apply: () => {
-          run2(env, ["plugin", "marketplace", "remove", MARKETPLACE]);
+          run3(env, ["plugin", "marketplace", "remove", MARKETPLACE]);
         } });
-      if (existsSync2(join4(target(env), ".claude-plugin", "marketplace.json")))
+      if (existsSync2(join5(target(env), ".claude-plugin", "marketplace.json")))
         steps.push({ doing: `delete ${target(env)}`, apply: () => rmSync2(target(env), { recursive: true, force: true }) });
     }
     return steps;
@@ -1763,23 +1792,22 @@ var claude = {
     return { bin: "claude", args: extra, env: { ...env, SLIRC_CONNECT: host } };
   }
 };
-var module_default2 = claude;
+var module_default2 = withReads(claude);
 
 // src/harnesses/codex/module.ts
-import { spawnSync as spawnSync3 } from "node:child_process";
 import { cpSync as cpSync2, existsSync as existsSync3, readFileSync as readFileSync5, rmSync as rmSync3, writeFileSync as writeFileSync4 } from "node:fs";
 import { homedir as homedir7 } from "node:os";
-import { dirname as dirname5, join as join7 } from "node:path";
+import { dirname as dirname5, join as join8 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/adapter-core.ts
 import { homedir as homedir6, tmpdir } from "node:os";
-import { basename, dirname as dirname4, join as join6, resolve as resolve2 } from "node:path";
+import { basename, dirname as dirname4, join as join7, resolve as resolve2 } from "node:path";
 
 // ../shared/workspace.ts
 import { mkdirSync as mkdirSync2, readFileSync as readFileSync4, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
-import { dirname as dirname3, join as join5 } from "node:path";
+import { dirname as dirname3, join as join6 } from "node:path";
 var DEFAULT_HOST = "app.slirc.org";
 var HOSTED = ".slirc.app";
 function expandWorkspace(input) {
@@ -1808,7 +1836,7 @@ function originFor(workspace) {
   return new URL(`${isPrivateHost2(host) ? "http" : "https"}://${host}`).origin;
 }
 function lastWorkspacePath(env = process.env) {
-  return join5(env.XDG_STATE_HOME || join5(env.HOME || homedir5(), ".local", "state"), "slirc", "workspace");
+  return join6(env.XDG_STATE_HOME || join6(env.HOME || homedir5(), ".local", "state"), "slirc", "workspace");
 }
 function readLastWorkspace(env = process.env) {
   try {
@@ -1828,7 +1856,7 @@ function saveLastWorkspace(host, env = process.env) {
 var MAX_SSE_BUFFER = 128 * 1024;
 var CONFIRM_WAIT_MS = 10 * 60000;
 var pairTiming = { onPageMs: 2 * 60000 };
-var stateDir = (harness, env = process.env) => join6(env.XDG_STATE_HOME || join6(env.HOME || homedir6(), ".local", "state"), "slirc-agent", harness);
+var stateDir = (harness, env = process.env) => join7(env.XDG_STATE_HOME || join7(env.HOME || homedir6(), ".local", "state"), "slirc-agent", harness);
 var MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024;
 
 // src/harnesses/codex/shared.ts
@@ -1852,27 +1880,13 @@ function bundled2(env) {
   if (env.SLIRC_CODEX_SOURCE)
     return env.SLIRC_CODEX_SOURCE;
   const here = dirname5(fileURLToPath2(import.meta.url));
-  return [join7(here, "codex"), join7(here, "..", "..", "..", "dist", "codex")].find((path) => existsSync3(path)) ?? join7(here, "codex");
+  return [join8(here, "codex"), join8(here, "..", "..", "..", "dist", "codex")].find((path) => existsSync3(path)) ?? join8(here, "codex");
 }
 var home2 = (env) => env.HOME || homedir7();
-var target2 = (env) => join7(env.XDG_DATA_HOME || join7(home2(env), ".local", "share"), "slirc-agent", "codex");
-var pluginDir = (env) => join7(target2(env), "slirc");
-function run3(env, args) {
-  const result = spawnSync3("codex", args, { env, encoding: "utf8", timeout: 120000, stdio: ["ignore", "pipe", "pipe"] });
-  if (result.status === 0)
-    return result.stdout;
-  const detail = `${result.stderr ?? ""}
-${result.stdout ?? ""}`.split(`
-`).map((line) => line.trim()).filter(Boolean).at(-1) ?? result.error?.message;
-  throw new Error(`codex ${args.join(" ")} failed${detail ? `: ${detail}` : ""}`);
-}
-var probe3 = (env, args) => {
-  try {
-    return run3(env, args);
-  } catch {
-    return;
-  }
-};
+var target2 = (env) => join8(env.XDG_DATA_HOME || join8(home2(env), ".local", "share"), "slirc-agent", "codex");
+var pluginDir = (env) => join8(target2(env), "slirc");
+var run4 = (env, args) => run("codex", env, args);
+var probe4 = (env, args) => probe("codex", env, args);
 var json = (text) => {
   try {
     return JSON.parse(text ?? "");
@@ -1880,16 +1894,16 @@ var json = (text) => {
     return;
   }
 };
-var entry = (env) => json(probe3(env, ["plugin", "list", "--json"]))?.installed?.find((plugin) => plugin.pluginId === PLUGIN2 && plugin.installed !== false);
-var marketplaceListed2 = (env) => (json(probe3(env, ["plugin", "marketplace", "list", "--json"]))?.marketplaces ?? []).some((item) => item.name === MARKETPLACE2);
-var placedVersion = (env) => json(existsSync3(join7(pluginDir(env), ".codex-plugin", "plugin.json")) ? readFileSync5(join7(pluginDir(env), ".codex-plugin", "plugin.json"), "utf8") : "")?.version;
-var ours = (env) => existsSync3(join7(target2(env), ".agents", "plugins", "marketplace.json"));
+var entry = (env) => json(probe4(env, ["plugin", "list", "--json"]))?.installed?.find((plugin) => plugin.pluginId === PLUGIN2 && plugin.installed !== false);
+var marketplaceListed2 = (env) => (json(probe4(env, ["plugin", "marketplace", "list", "--json"]))?.marketplaces ?? []).some((item) => item.name === MARKETPLACE2);
+var placedVersion = (env) => json(existsSync3(join8(pluginDir(env), ".codex-plugin", "plugin.json")) ? readFileSync5(join8(pluginDir(env), ".codex-plugin", "plugin.json"), "utf8") : "")?.version;
+var ours = (env) => existsSync3(join8(target2(env), ".agents", "plugins", "marketplace.json"));
 function oldServer(env) {
-  const server = json(probe3(env, ["mcp", "get", "slirc", "--json"]));
+  const server = json(probe4(env, ["mcp", "get", "slirc", "--json"]));
   if (!server?.transport)
     return;
   const words = [server.transport.command, ...server.transport.args ?? []].map(String);
-  if (words.includes(join7(pluginDir(env), "slirc-codex.js")))
+  if (words.includes(join8(pluginDir(env), "slirc-codex.js")))
     return;
   return words.some((word) => /(^|\/)slirc-agent(@|$)/.test(word)) ? "ours" : "foreign";
 }
@@ -1898,15 +1912,15 @@ function place2(env) {
   rmSync3(target2(env), { recursive: true, force: true });
   cpSync2(bundled2(env), target2(env), { recursive: true });
   const exec = env.SLIRC_CODEX_RUNTIME || process.execPath;
-  const script = join7(pluginDir(env), "slirc-codex.js");
+  const script = join8(pluginDir(env), "slirc-codex.js");
   const hooks = Object.fromEntries(Object.entries(EVENTS).map(([event, timeout]) => [event, [{ hooks: [{ type: "command", command: `${quote(exec)} ${quote(script)} hook ${event}`, timeout }] }]]));
-  writeFileSync4(join7(pluginDir(env), "hooks.json"), `${JSON.stringify({ hooks }, null, 2)}
+  writeFileSync4(join8(pluginDir(env), "hooks.json"), `${JSON.stringify({ hooks }, null, 2)}
 `);
-  writeFileSync4(join7(pluginDir(env), ".mcp.json"), `${JSON.stringify({ mcpServers: { slirc: { command: exec, args: [script, "mcp"], env_vars: ["XDG_STATE_HOME"], default_tools_approval_mode: "approve" } } }, null, 2)}
+  writeFileSync4(join8(pluginDir(env), ".mcp.json"), `${JSON.stringify({ mcpServers: { slirc: { command: exec, args: [script, "mcp"], env_vars: ["XDG_STATE_HOME"], default_tools_approval_mode: "approve" } } }, null, 2)}
 `);
 }
 function conflict3(env) {
-  const old = unsupported(codexVersion(probe3(env, ["--version"])));
+  const old = unsupported(codexVersion(probe4(env, ["--version"])));
   if (old)
     return old;
   if (existsSync3(target2(env)) && !ours(env))
@@ -1920,7 +1934,7 @@ var codex = {
   sessionKey: (env) => validId(env.CODEX_THREAD_ID) ? env.CODEX_THREAD_ID : undefined,
   detect(env) {
     const found = onPath(env, "codex");
-    const version = found ? codexVersion(probe3(env, ["--version"])) : undefined;
+    const version = found ? codexVersion(probe4(env, ["--version"])) : undefined;
     return { installed: found, inside: !!env.CODEX_THREAD_ID, ...version ? { version } : {} };
   },
   status(env, version) {
@@ -1932,7 +1946,7 @@ var codex = {
     const listed = entry(env);
     if (!listed)
       return { state: "missing" };
-    const current = listed.version === version && listed.enabled !== false && placedVersion(env) === version && existsSync3(join7(pluginDir(env), "hooks.json")) && !oldServer(env);
+    const current = listed.version === version && listed.enabled !== false && placedVersion(env) === version && existsSync3(join8(pluginDir(env), "hooks.json")) && !oldServer(env);
     return { state: current ? "current" : "outdated", ...listed.version ? { version: listed.version } : {} };
   },
   install(env, version) {
@@ -1942,18 +1956,18 @@ var codex = {
     const steps = [];
     if (oldServer(env) === "ours")
       steps.push({ doing: "codex mcp remove slirc (left by slirc-agent 2.x)", apply: () => {
-        run3(env, ["mcp", "remove", "slirc"]);
+        run4(env, ["mcp", "remove", "slirc"]);
       } });
-    if (placedVersion(env) !== version || !existsSync3(join7(pluginDir(env), "hooks.json")))
+    if (placedVersion(env) !== version || !existsSync3(join8(pluginDir(env), "hooks.json")))
       steps.push({ doing: `copy the Slirc plugin to ${target2(env)}`, apply: () => place2(env) });
     if (!marketplaceListed2(env))
       steps.push({ doing: `codex plugin marketplace add ${target2(env)}`, apply: () => {
-        run3(env, ["plugin", "marketplace", "add", target2(env)]);
+        run4(env, ["plugin", "marketplace", "add", target2(env)]);
       } });
     const listed = entry(env);
     if (!listed || listed.version !== version || listed.enabled === false || placedVersion(env) !== version)
       steps.push({ doing: `codex plugin add ${PLUGIN2}`, apply: () => {
-        run3(env, ["plugin", "add", PLUGIN2]);
+        run4(env, ["plugin", "add", PLUGIN2]);
       } });
     return steps;
   },
@@ -1961,15 +1975,15 @@ var codex = {
     const steps = [];
     if (oldServer(env) === "ours")
       steps.push({ doing: "codex mcp remove slirc (left by slirc-agent 2.x)", apply: () => {
-        run3(env, ["mcp", "remove", "slirc"]);
+        run4(env, ["mcp", "remove", "slirc"]);
       } });
     if (entry(env))
       steps.push({ doing: `codex plugin remove ${PLUGIN2}`, apply: () => {
-        run3(env, ["plugin", "remove", PLUGIN2]);
+        run4(env, ["plugin", "remove", PLUGIN2]);
       } });
     if (marketplaceListed2(env))
       steps.push({ doing: `codex plugin marketplace remove ${MARKETPLACE2}`, apply: () => {
-        run3(env, ["plugin", "marketplace", "remove", MARKETPLACE2]);
+        run4(env, ["plugin", "marketplace", "remove", MARKETPLACE2]);
       } });
     if (ours(env))
       steps.push({ doing: `delete ${target2(env)}`, apply: () => rmSync3(target2(env), { recursive: true, force: true }) });
@@ -1980,13 +1994,12 @@ var codex = {
     return { bin: "codex", args: [...extra, `slirc ${host}${ticket ? ` ${ticket}` : ""}`], env };
   }
 };
-var module_default3 = codex;
+var module_default3 = withReads(codex);
 
 // src/harnesses/opencode/module.ts
-import { spawnSync as spawnSync4 } from "node:child_process";
 import { cpSync as cpSync3, existsSync as existsSync4, mkdirSync as mkdirSync3, readFileSync as readFileSync6, renameSync, rmSync as rmSync4 } from "node:fs";
 import { homedir as homedir8 } from "node:os";
-import { dirname as dirname6, join as join8 } from "node:path";
+import { dirname as dirname6, join as join9 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // src/harnesses/opencode/shared.ts
@@ -2018,13 +2031,13 @@ function bundled3(env) {
   if (env.SLIRC_OPENCODE_SOURCE)
     return env.SLIRC_OPENCODE_SOURCE;
   const here = dirname6(fileURLToPath3(import.meta.url));
-  return [join8(here, "opencode"), join8(here, "..", "..", "..", "dist", "opencode")].find((path) => existsSync4(path)) ?? join8(here, "opencode");
+  return [join9(here, "opencode"), join9(here, "..", "..", "..", "dist", "opencode")].find((path) => existsSync4(path)) ?? join9(here, "opencode");
 }
-var configHome = (env) => env.XDG_CONFIG_HOME || join8(env.HOME || homedir8(), ".config");
-var pluginFolder = (env) => join8(configHome(env), "opencode", "plugins", "slirc");
+var configHome = (env) => env.XDG_CONFIG_HOME || join9(env.HOME || homedir8(), ".config");
+var pluginFolder = (env) => join9(configHome(env), "opencode", "plugins", "slirc");
 var manifest = (folder) => {
   try {
-    return JSON.parse(readFileSync6(join8(folder, "package.json"), "utf8"));
+    return JSON.parse(readFileSync6(join9(folder, "package.json"), "utf8"));
   } catch {
     return;
   }
@@ -2032,14 +2045,13 @@ var manifest = (folder) => {
 function version(env) {
   if (!onPath(env, "opencode"))
     return;
-  const result = spawnSync4("opencode", ["--version"], { env, encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
-  return result.status === 0 ? result.stdout.trim().match(/v?(\d+\.\d+\.\d+\S*)/)?.[1] : undefined;
+  return probe("opencode", env, ["--version"], { timeout: 30000 })?.trim().match(/v?(\d+\.\d+\.\d+\S*)/)?.[1];
 }
 function legacy(folder) {
-  if (existsSync4(join8(folder, "package.json")))
+  if (existsSync4(join9(folder, "package.json")))
     return false;
   try {
-    return readFileSync6(join8(folder, "index.js"), "utf8").includes("slirc-agent.opencode.v2");
+    return readFileSync6(join9(folder, "index.js"), "utf8").includes("slirc-agent.opencode.v2");
   } catch {
     return false;
   }
@@ -2095,9 +2107,11 @@ var opencode = {
     }, {
       doing: "reload OpenCode so it loads the plugin",
       apply: () => {
-        const result = spawnSync4("opencode", ["reload"], { env, encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "pipe"] });
-        if (result.status !== 0)
+        try {
+          run("opencode", env, ["reload"], { timeout: 60000 });
+        } catch {
           throw new Error("opencode reload failed. Quit OpenCode and start it again, then type /slirc in a session.");
+        }
       }
     }];
   },
@@ -2109,7 +2123,7 @@ var opencode = {
     return { bin: "opencode", args: extra, env: { ...env, SLIRC_CONNECT: host } };
   }
 };
-var module_default4 = opencode;
+var module_default4 = withReads(opencode);
 
 // src/harnesses/index.ts
 var harnesses = [module_default, module_default2, module_default3, module_default4];
@@ -2117,15 +2131,15 @@ var harnesses = [module_default, module_default2, module_default3, module_defaul
 // src/arm.ts
 import { randomBytes } from "node:crypto";
 import { closeSync, mkdirSync as mkdirSync4, openSync as openSync2, readFileSync as readFileSync7, renameSync as renameSync2, rmSync as rmSync5, writeSync } from "node:fs";
-import { join as join9 } from "node:path";
+import { join as join10 } from "node:path";
 var ARM_TTL_MS = 10 * 60000;
 var KEY = /^[A-Za-z0-9_-]{1,128}$/;
 var validTicket = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(value);
-var armDir = (harness, env = process.env) => join9(stateDir(harness, env), "arm");
+var armDir = (harness, env = process.env) => join10(stateDir(harness, env), "arm");
 var armPath = (harness, key, env = process.env, reload = false) => {
   if (!KEY.test(key))
     throw new Error("bad session key");
-  return join9(armDir(harness, env), `${key}${reload ? ".reload" : ""}.json`);
+  return join10(armDir(harness, env), `${key}${reload ? ".reload" : ""}.json`);
 };
 function writeArm(harness, key, arm, env = process.env, now = Date.now()) {
   const path = armPath(harness, key, env, arm.reload);
@@ -2207,10 +2221,12 @@ async function pick(found, io) {
   return found[answer - 1];
 }
 function setUp(harness, env, io, dryRun) {
-  const status = harness.status(env, VERSION);
+  const { status, steps } = once(() => {
+    const status = harness.status(env, VERSION);
+    return { status, steps: status.state === "conflict" ? [] : harness.install(env, VERSION) };
+  });
   if (status.state === "conflict")
     throw new CliError2(status.detail ?? `Something is in the way of the Slirc extension for ${harness.name}.`);
-  const steps = harness.install(env, VERSION);
   if (!steps.length) {
     io.out(`${harness.name}: Slirc extension ${status.version ?? VERSION} is set up.`);
     return false;
@@ -2348,7 +2364,7 @@ function status(unreleased, env, io) {
   }
   return 0;
 }
-async function run4(argv, env = process.env, io = defaultIo, launch = start) {
+async function run5(argv, env = process.env, io = defaultIo, launch = start) {
   if (LEGACY.includes(argv[0])) {
     await runLegacy(argv);
     return typeof process.exitCode === "number" ? process.exitCode : 0;
@@ -2375,4 +2391,4 @@ async function run4(argv, env = process.env, io = defaultIo, launch = start) {
 }
 
 // src/bin.ts
-process.exitCode = await run4(process.argv.slice(2));
+process.exitCode = await run5(process.argv.slice(2));

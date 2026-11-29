@@ -40,6 +40,12 @@ test("install adds the plugin from a local marketplace, and a second run changes
   expect(codex.install(fake.env, VERSION)).toEqual([]);
 });
 
+test("planning an install asks Codex each question once", () => {
+  fake = fakeCodex();
+  codex.install(fake.env, VERSION);
+  expect(fake.calls()).toEqual(["--version", "mcp get slirc --json", "plugin list --json", "plugin marketplace list --json"]);
+});
+
 test("an update copies the new version and adds it again over the old one", () => {
   fake = fakeCodex();
   apply(fake.env);

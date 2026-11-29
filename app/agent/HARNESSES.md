@@ -53,7 +53,7 @@ Rules every module keeps:
 - `detect` and `status` read local state only. They never call the network or write files.
 - Each step's `doing` is the exact command or file change, because the CLI prints it before running it.
 - Steps are safe to repeat. A second `install` right after the first returns no steps.
-- Touch only what the module created. Use the harness's own CLI when it has one (`pi install`, `pi remove`).
+- Touch only what the module created. Use the harness's own CLI when it has one (`pi install`, `pi remove`), through `run` and `probe` in `src/harnesses/run.ts`. Export the module wrapped in `withReads`, so each `probe` asks the CLI once per detect, status, install or uninstall.
 - Every error says what to do next.
 - Nothing names a package, repo or marketplace that isn't published.
 
@@ -91,7 +91,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { harnessInfo } from "../../../../shared/harnesses.ts";
 import type { Harness } from "../types.ts";
-import { onPath } from "../pi/module.ts";
+import { onPath, withReads } from "../run.ts";
 import plugin from "../../../dist/echo-plugin.js" with { type: "text" };
 
 const file = (env: Record<string, string | undefined>) => join(env.HOME || homedir(), ".echo", "plugins", "slirc.js");
@@ -114,7 +114,7 @@ const echo: Harness = {
   launch: (host, env, extra) => ({ bin: "echo-agent", args: extra, env: { ...env, SLIRC_CONNECT: host } }),
 };
 
-export default echo;
+export default withReads(echo);
 ```
 
 Then add it to the registry, and nowhere else. The registry has two halves: the data the server reads, and the module the CLI runs.
@@ -147,7 +147,7 @@ Its tools call `client.reply(requestId, text)`, `client.fail(requestId, reason)`
 
 Three layers, all run by `bun run test` from the repository root.
 
-1. **Module tests** next to the module, `src/harnesses/<id>/module.test.ts`. Run setup against a fake harness CLI on a fake `PATH` and `HOME`, never the real one. `test/support/fake-pi.ts` is the pattern: a shell script that records every call and keeps its state in a temp folder. Cover detect inside and outside, install from nothing, a second install doing nothing, an update from an older version, uninstall touching only your files, and a conflict with its message.
+1. **Module tests** next to the module, `src/harnesses/<id>/module.test.ts`. Run setup against a fake harness CLI on a fake `PATH` and `HOME`, never the real one. `test/support/fake-pi.ts` is the pattern: a handler that records every call and keeps its state in a temp folder, registered with `fakeBin` from `test/support/fake-bin.ts`. Module code in the test reaches it without a new process; the built CLI and shells find it on `PATH`. Cover detect inside and outside, install from nothing, a second install doing nothing, an update from an older version, uninstall touching only your files, and a conflict with its message.
 2. **The contract test**, `test/harness-contract.test.ts`, runs over every registered module. You get it for free once the module is in the registry.
    Cover `sessionKey`, and the runtime's pickup of an arm file: it pairs after a matching prompt and refuses after any other (`test/arm.test.ts` does this for Pi, `test/claude-listener.test.ts` for Claude Code).
 3. **The real-agent proof.** Model it on `app/test/agent-session-pi-proof.test.ts`: the real harness binary, the real app with SQLite, a local fake model and an IRC protocol peer. It must show that `slirc-agent <workspace>` sets up the harness and starts it, that the link appears, that Allow binds that session only, that a DM from the owner gets one reply posted through `slirc_reply`, and that local turns post nothing. Skip it when the binary is missing, and fail when a `SLIRC_REQUIRE_<ID>=true` variable is set, as `test:agent-e2e` does for Pi.
