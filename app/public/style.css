@@ -1641,7 +1641,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .admin-page .profile-screen-card > .irc-settings + .irc-settings { margin-top: 3.5rem; }
 /* Anchors from the section menu land below the header instead of under it. */
 .admin-page .irc-settings { scroll-margin-top: var(--space-5); }
-.admin-page .irc-settings h3 { margin: 0; }
+.admin-page .irc-settings h3 { margin: 0; font: 700 var(--text-xl)/1.25 var(--ui); }
 .admin-page .admin-status-head { margin-bottom: calc(var(--space-2) - var(--space-4)); }
 /* Devices and IRC clients follow the same scale: --space-6 between sections, --space-2 from a heading to
    its text and --space-4 between the blocks under it (text, form, list, buttons). */
