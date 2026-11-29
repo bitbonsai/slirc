@@ -72,9 +72,6 @@ export const ownerDmPeer = (binding: Binding, peer: string): string | null =>
 const ownerDmChannel = (binding: Binding, peer: string): string | null =>
   ownerDmRows(binding).find((dm) => dm.nick.toLowerCase() === peer.toLowerCase())?.channel ?? null;
 
-// Recent messages, oldest first, from the owner's DM with `peer`. `before` is `*`, `msgid=…` or
-// `timestamp=…`. Null when access is gone or the DM isn't the owner's; "unavailable" when Ergo
-// didn't answer in full.
 // A draft for the owner to review in their DM with `peer`. It is never posted: it only goes to the
 // owner's own signed-in tabs, which put it in that DM's composer. Null when access is gone or the
 // DM isn't the owner's.
@@ -86,6 +83,9 @@ export function draftOwnerDm(bindingId: string, peer: string, text: string): { n
   return { nick };
 }
 
+// Recent messages, oldest first, from the owner's DM with `peer`. `before` is `*`, `msgid=…` or
+// `timestamp=…`. Null when access is gone or the DM isn't the owner's; "unavailable" when Ergo
+// didn't answer in full.
 export async function readOwnerDm(bindingId: string, peer: string, before: string, limit: number): Promise<OwnerDmMessage[] | null | "unavailable"> {
   const binding = ownerDmBinding(bindingId);
   const channel = binding && ownerDmChannel(binding, peer);
