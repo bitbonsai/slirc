@@ -182,3 +182,37 @@ test("turning it off revokes access at once, even mid-read", async () => {
   expect((await asAgent("/owner-dms")).status).toBe(403);
   expect((await asAgent("/owner-dms/ada")).status).toBe(403);
 });
+
+test("a draft goes only to the owner's own tabs, never to IRC, behind the same gates", async () => {
+  const { subscribe } = await import("../src/live.ts");
+  const seen: { who: string; event: string; data: any }[] = [];
+  const stops = [owner.nick, "ada", "ben", bit.binding.nick].map((who) => subscribe(who, (event, data) => { if (event === "agent-draft") seen.push({ who, event, data }); }));
+  const draft = (nick: string, text: unknown, agent = bit, leaseId = lease) => app.request(`/api/agent/session/owner-dms/${encodeURIComponent(nick)}/draft`, {
+    method: "POST", body: JSON.stringify({ text }),
+    headers: { Authorization: `Bearer ${agent.secret}`, "X-Slirc-Agent-Lease": leaseId, "Content-Type": "application/json" },
+  });
+  const sentBefore = conns.reduce((sum, conn) => sum + conn.sent.length, 0);
+  // Off (the previous test turned it off): refused.
+  expect((await draft("ada", "hi ada")).status).toBe(403);
+  expect((await toggle(bit.binding.nick, true)).status).toBe(200);
+  expect((await draft("ada", "hi ada", bit, "wrong-lease")).status).toBe(401);
+  // Not one of the owner's DMs.
+  expect((await draft("eve", "hi eve")).status).toBe(404);
+  expect((await draft("ben", "hi ben")).status).toBe(404);
+  // Empty, too many bytes, too many lines.
+  expect((await draft("ada", "   ")).status).toBe(400);
+  expect((await draft("ada", "x".repeat(4_001))).status).toBe(413);
+  expect((await draft("ada", Array(31).fill("line").join("\n"))).status).toBe(413);
+  expect(seen).toEqual([]);
+  const ok = await draft("ADA", "Hey ada, is the migration done?\nNo rush.");
+  expect(ok.status).toBe(200);
+  expect(await ok.json()).toEqual({ nick: "ada", drafted: true });
+  expect(seen).toEqual([{ who: owner.nick, event: "agent-draft", data: { agent: bit.binding.nick, nick: "ada", text: "Hey ada, is the migration done?\nNo rush." } }]);
+  // Nothing went to IRC on any connection.
+  expect(conns.reduce((sum, conn) => sum + conn.sent.length, 0)).toBe(sentBefore);
+  // Turned off again: refused at once.
+  expect((await toggle(bit.binding.nick, false)).status).toBe(200);
+  expect((await draft("ada", "again")).status).toBe(403);
+  expect(seen.length).toBe(1);
+  for (const stop of stops) stop();
+});

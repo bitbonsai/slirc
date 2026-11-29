@@ -137,7 +137,7 @@ test("no tool can start pairing; /slirc needs a workspace the first time; /slirc
     const tools = new Map<string, any>();
     const commands = new Map<string, any>();
     slirc({ registerCommand: (name: string, options: any) => commands.set(name, options), registerTool: (options: any) => tools.set(options.name, options), on() {}, sendUserMessage() {} } as any);
-    expect([...tools.keys()].sort()).toEqual(["slirc_delete", "slirc_fail", "slirc_history", "slirc_owner_dms", "slirc_reply", "slirc_send"]);
+    expect([...tools.keys()].sort()).toEqual(["slirc_delete", "slirc_fail", "slirc_history", "slirc_owner_dm_draft", "slirc_owner_dms", "slirc_reply", "slirc_send"]);
     const notices: string[] = [];
     const ctx = { sessionManager: { getSessionId: () => "s", getSessionFile: () => join(state, "s.jsonl") }, ui: { notify: (text: string) => notices.push(text) } };
     { const command = commands.get("slirc"); await command.handler("", ctx); await command.settled; }
@@ -255,6 +255,11 @@ test("adapter reports session name, repo folder and model on connect and attach,
     const dm = await tools.get("slirc_owner_dms").execute("call-o2", { nick: "ada", limit: 30, before: "m2" }, undefined, undefined, ctx);
     expect(JSON.parse(dm.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms/ada", query: "?limit=30&before=m2", lease: "lease-1", guidance: OWNER_DMS_GUIDANCE });
     expect(OWNER_DMS_GUIDANCE).toContain("markdown links");
+    // slirc_owner_dm_draft posts the draft to the owner's DM route, lease-bound; the server never sends it.
+    const draft = await tools.get("slirc_owner_dm_draft").execute("call-dd", { nick: "ada", text: "Is the migration done?" }, undefined, undefined, ctx);
+    expect(JSON.parse(draft.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms/ada/draft", query: "", lease: "lease-1" });
+    expect(bodies.find((item) => item.path.endsWith("/ada/draft"))!.body).toEqual({ text: "Is the migration done?" });
+    expect(tools.get("slirc_owner_dm_draft").description).toContain("it never sends");
     // slirc_send and slirc_delete go to the request's own routes; the server picks the room.
     expect((await tools.get("slirc_send").execute("call-s", { requestId: "req-9", text: "part 2" }, undefined, undefined, ctx)).content[0].text).toContain("m-9");
     expect((await tools.get("slirc_delete").execute("call-d", { requestId: "req-9", messageId: "m-9" }, undefined, undefined, ctx)).content[0].text).toBe("Deleted.");

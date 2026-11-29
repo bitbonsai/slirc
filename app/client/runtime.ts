@@ -102,6 +102,7 @@ import { createReplyThreadActions } from "@client/features/reply-thread-actions.
 import { createSearch } from "@client/features/search.ts";
 import { createMediaUpload } from "@client/features/media-upload.ts";
 import { createDrafts } from "@client/features/drafts.ts";
+import { createAgentDraft } from "@client/features/agent-draft.ts";
 import { createSidebarLists } from "@client/features/sidebar-lists.ts";
 import { createDirectMessages } from "@client/features/direct-messages.ts";
 import { createUnread } from "@client/features/unread.ts";
@@ -199,6 +200,10 @@ export function createClient(Alpine: any) {
   const { dmPeerIds, provisioning, peerAccountIdFor, pendingIdForNick, pendingDirectRows, contactList, isLocallyEnqueueable, ensurePendingDirect, restorePendingDirects, retryPendingDirect, provisionDirect, openDirect } = createDirectMessages({ state: rs, ui, nav, connect: (...args) => connect(...args), openNotes: (...args) => openNotes(...args), refreshDrafts: (...args) => refreshDrafts(...args) });
   const { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom } = createSidebarLists({ state: rs, ui, pendingDirectRows, applyUnreadChrome, menus: () => menus });
   const { refreshDrafts, updateDraftNavigation, draftWriter, draftsList, clearDraftFocus, focusLoadedDraft, openDraft, deleteDraft } = createDrafts({ state: rs, ui, nextTick: (...args) => nextTick(...args), editor: () => editor, openRoom: (...args) => openRoom(...args), openDirect: (...args) => openDirect(...args) });
+  const agentDraft = createAgentDraft({ state: rs, ui, conversationIdForDm, refresh: () => connect(),
+    store: () => { const target = rs.db; return target ? { get: (id) => target.drafts.get(id), put: draftWriter(target).put } : null; },
+    onScreen: (id) => id === rs.roomId && conversationOnScreen(), label: (nick) => agentLabel(ui.agentProfiles, nick),
+    hint: (text) => hint(text), resizeComposer: () => editor.resizeComposer(), openDraft: (id) => openDraft(id) });
   const { mediaSender, revokeMedia, pickMedia, removeMedia, cancelCompress, pasteMedia, onDragOver, onDragLeave, onDrop, restoreMediaDraft, sendMedia } = createMediaUpload({ state: rs, ui, emoji: () => emoji, editor: () => editor, transcript: () => transcript, refreshDrafts: (...args) => refreshDrafts(...args) });
   const { openJump, canSearchChannel, openChannelSearch, recallSent } = createSearch({ state: rs, ui, isDesktop, openPopup: (...args) => openPopup(...args), notes, library: () => library, polls: () => polls, isGroupRoom: (...args) => isGroupRoom(...args), isOpenRoom: (...args) => isOpenRoom(...args), unreadCount: (...args) => unreadCount(...args), roomLabelFor: (...args) => roomLabelFor(...args), conversationIdForDm: (...args) => conversationIdForDm(...args), contactList: (...args) => contactList(...args), activeChannelArchived: (...args) => activeChannelArchived(...args), offlineFolded: (...args) => offlineFolded(...args), replaceComposerText: (...args) => replaceComposerText(...args) });
   const { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, abandonPendingThread } = createReplyThreadActions({ state: rs, ui, nextTick: (...args) => nextTick(...args), actions: () => actions, members: () => members, replyThreads: () => replyThreads, transcript: () => transcript, emoji: () => emoji, editor: () => editor, openDirect: (...args) => openDirect(...args), openRoom: (...args) => openRoom(...args), queueConversationText: (...args) => queueConversationText(...args) });
@@ -323,8 +328,8 @@ export function createClient(Alpine: any) {
     openDirect,
     contactList,
     retryPendingDirect,
-    openSticky: (id: string) => ircResetOpen(id) || autoRefresh.open(id) || reminderNotice.open(id),
-    dismissSticky: (id: string) => ircResetDismiss(id) || autoRefresh.dismiss(id) || reminderNotice.dismiss(id),
+    openSticky: (id: string) => agentDraft.open(id) || ircResetOpen(id) || autoRefresh.open(id) || reminderNotice.open(id),
+    dismissSticky: (id: string) => agentDraft.dismiss(id) || ircResetDismiss(id) || autoRefresh.dismiss(id) || reminderNotice.dismiss(id),
     dismissAllStickies: () => reminderNotice.dismissAll(),
     starredItems,
     channelList,
@@ -372,6 +377,7 @@ export function createClient(Alpine: any) {
     onPoll: (id) => polls.changed(id),
     onNotify: (data) => { showShellNotification(data, window as never); },
     onStreamReady: () => { polls.refreshAll(); void replyThreads.load(); },
+    onAgentDraft: (data) => { void agentDraft.receive(data); },
     onDirect: (channel) => { if (!rs.authorized.some((item) => item.kind === "dm" && foldIdentifier(item.wireTarget) === foldIdentifier(channel))) void connect(); },
     // Another device (or person) changed this account's channels. Wait out a refresh already under
     // way, which may have read /auth/me before the change, then refresh only if the list disagrees.

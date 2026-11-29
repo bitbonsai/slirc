@@ -16,6 +16,7 @@ import { authorizedBindingById, type Binding } from "./agent-session.ts";
 import { directConversations } from "./rooms.ts";
 import { peekMessages } from "./peek.ts";
 import { relayPassword } from "./slirc-bot.ts";
+import { publish } from "./live.ts";
 
 export const OWNER_DM_LIMIT = 100;
 const PAGE_TIMEOUT_MS = 5_000;
@@ -64,12 +65,27 @@ const ownerDmRows = (binding: Binding) => directConversations(binding.owner_nick
 // Listed by the other person's nick; the agent never learns or names a channel.
 export const ownerDms = (binding: Binding): { nick: string }[] => ownerDmRows(binding).map((dm) => ({ nick: dm.nick }));
 
+// The other person's nick as the owner's DM list has it, or null when the owner has no DM with them.
+export const ownerDmPeer = (binding: Binding, peer: string): string | null =>
+  ownerDmRows(binding).find((dm) => dm.nick.toLowerCase() === peer.toLowerCase())?.nick ?? null;
+
 const ownerDmChannel = (binding: Binding, peer: string): string | null =>
   ownerDmRows(binding).find((dm) => dm.nick.toLowerCase() === peer.toLowerCase())?.channel ?? null;
 
 // Recent messages, oldest first, from the owner's DM with `peer`. `before` is `*`, `msgid=…` or
 // `timestamp=…`. Null when access is gone or the DM isn't the owner's; "unavailable" when Ergo
 // didn't answer in full.
+// A draft for the owner to review in their DM with `peer`. It is never posted: it only goes to the
+// owner's own signed-in tabs, which put it in that DM's composer. Null when access is gone or the
+// DM isn't the owner's.
+export function draftOwnerDm(bindingId: string, peer: string, text: string): { nick: string } | null {
+  const binding = ownerDmBinding(bindingId);
+  const nick = binding && ownerDmPeer(binding, peer);
+  if (!binding || !nick) return null;
+  publish(binding.owner_nick, "agent-draft", { agent: binding.nick, nick, text });
+  return { nick };
+}
+
 export async function readOwnerDm(bindingId: string, peer: string, before: string, limit: number): Promise<OwnerDmMessage[] | null | "unavailable"> {
   const binding = ownerDmBinding(bindingId);
   const channel = binding && ownerDmChannel(binding, peer);
