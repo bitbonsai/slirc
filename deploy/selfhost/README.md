@@ -57,6 +57,8 @@ slirc auto-update [on|off|status]
 slirc backup [dest]             # consistent SQLite tar.gz backup (excludes irc-key)
 slirc env [--compose]           # edit app.env (or .env with --compose) and recreate
 slirc login-link [nick]         # mint a one-time 15-minute sign-in link on the server
+slirc export-group <slug> [--out path]
+                                     # write a group export zip without a browser session
 slirc import-group <zip> [--keep-names] [--owner nick]
                                      # load a group export from another Slirc (stops Ergo briefly)
 slirc sync-certs [--quiet]      # copy Caddy's Let's Encrypt cert into Ergo and SIGHUP
@@ -86,6 +88,10 @@ Disable anytime with `slirc auto-update off` (or `--no-auto-update` at install t
    - `ergo/*` -> `/var/lib/slirc/ergo/`
 4. Remove any stale `chat.sqlite-wal`, `chat.sqlite-shm`, or `ergo_history.db-wal` files before starting.
 5. Start the stack: `docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d`, then check `slirc status`.
+
+## Exporting a group
+
+`slirc export-group <slug> [--out path]` builds the same zip as **Export** under Admin > Groups by running `bun scripts/export-group.ts <slug> --out <path>` in the app container, then moves it to the host. Without `--out` it goes to `/var/lib/slirc/backups/`. The file is mode `0600`, and an existing file is never replaced.
 
 ## Importing a group export
 

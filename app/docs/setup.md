@@ -79,6 +79,7 @@ slirc auto-update status    # inspect or toggle nightly automatic updates
 slirc backup [dest]         # create a consistent tar.gz backup (excludes irc-key)
 slirc env [--compose]       # edit app.env (or .env with --compose) and recreate
 slirc login-link [nick]     # mint a one-time 15-minute sign-in link on the server
+slirc export-group <slug>   # write a group export zip (same as Admin, Groups, Export)
 slirc import-group <zip>    # load a group export from another Slirc (stops Ergo briefly)
 slirc sync-certs            # sync Caddy's TLS cert to Ergo (for public :6697)
 slirc uninstall             # stop and remove Slirc (asks before deleting data)
@@ -89,6 +90,21 @@ slirc uninstall             # stop and remove Slirc (asks before deleting data)
 To restore a backup on a new server, place your saved `irc-key` at `/var/lib/slirc-keys/irc-key` (mode `0600`), stop the stack, extract `config/*` to `/opt/slirc/`, `app/*` to `/var/lib/slirc/app/`, and `ergo/*` to `/var/lib/slirc/ergo/`, remove any leftover `-wal`/`-shm` files, and start the stack again with `docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d`.
 
 If you enabled direct IRC TLS on port `6697`, the installer sets `SLIRC_IRC_HOST` in `app.env` so the in-app **IRC clients** tab fills in your server address, and adds `/etc/cron.daily/slirc-sync-certs` so renewed Let's Encrypt certificates reload into Ergo via `SIGHUP` without dropping connections. To turn `:6697` on later, set `ERGO_TLS_BIND=0.0.0.0` via `slirc env --compose`, uncomment `SLIRC_IRC_HOST` via `slirc env`, and run `slirc sync-certs`.
+
+### Exporting a group from the command line
+
+`slirc export-group <slug>` writes the same zip as **Export** under **Admin**, in **Groups**, without a browser. The slug is the group's short name.
+
+```bash
+slirc export-group halloy                        # into /var/lib/slirc/backups/
+slirc export-group halloy --out /root/halloy.zip
+```
+
+The file is readable by its owner only, and the command never replaces a file that already exists. It prints the number of messages in each channel. On the manual setup, run it in the app container, where the path is inside the container:
+
+```bash
+bun scripts/export-group.ts <slug> --out <path>
+```
 
 ### Importing a group export
 

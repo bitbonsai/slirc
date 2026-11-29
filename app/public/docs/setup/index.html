@@ -129,6 +129,7 @@ slirc auto-update status    # inspect or toggle nightly automatic updates
 slirc backup [dest]         # create a consistent tar.gz backup (excludes irc-key)
 slirc env [--compose]       # edit app.env (or .env with --compose) and recreate
 slirc login-link [nick]     # mint a one-time 15-minute sign-in link on the server
+slirc export-group &lt;slug&gt;   # write a group export zip (same as Admin, Groups, Export)
 slirc import-group &lt;zip&gt;    # load a group export from another Slirc (stops Ergo briefly)
 slirc sync-certs            # sync Caddy's TLS cert to Ergo (for public :6697)
 slirc uninstall             # stop and remove Slirc (asks before deleting data)
@@ -136,6 +137,14 @@ slirc uninstall             # stop and remove Slirc (asks before deleting data)
 <p><code>slirc backup</code> takes transactionally consistent SQLite snapshots (<code>chat.sqlite</code> and <code>ergo_history.db</code>), verifies them with <code>PRAGMA integrity_check</code>, includes <code>ircd.db</code>, avatars, and config, and leaves <code>/var/lib/slirc-keys/irc-key</code> out of the archive. Copy archives off the server on a schedule.</p>
 <p>To restore a backup on a new server, place your saved <code>irc-key</code> at <code>/var/lib/slirc-keys/irc-key</code> (mode <code>0600</code>), stop the stack, extract <code>config/*</code> to <code>/opt/slirc/</code>, <code>app/*</code> to <code>/var/lib/slirc/app/</code>, and <code>ergo/*</code> to <code>/var/lib/slirc/ergo/</code>, remove any leftover <code>-wal</code>/<code>-shm</code> files, and start the stack again with <code>docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d</code>.</p>
 <p>If you enabled direct IRC TLS on port <code>6697</code>, the installer sets <code>SLIRC_IRC_HOST</code> in <code>app.env</code> so the in-app <strong>IRC clients</strong> tab fills in your server address, and adds <code>/etc/cron.daily/slirc-sync-certs</code> so renewed Let's Encrypt certificates reload into Ergo via <code>SIGHUP</code> without dropping connections. To turn <code>:6697</code> on later, set <code>ERGO_TLS_BIND=0.0.0.0</code> via <code>slirc env --compose</code>, uncomment <code>SLIRC_IRC_HOST</code> via <code>slirc env</code>, and run <code>slirc sync-certs</code>.</p>
+<h3 id="exporting-a-group-from-the-command-line">Exporting a group from the command line</h3>
+<p><code>slirc export-group &lt;slug&gt;</code> writes the same zip as <strong>Export</strong> under <strong>Admin</strong>, in <strong>Groups</strong>, without a browser. The slug is the group's short name.</p>
+<pre><code class="language-bash">slirc export-group halloy                        # into /var/lib/slirc/backups/
+slirc export-group halloy --out /root/halloy.zip
+</code></pre>
+<p>The file is readable by its owner only, and the command never replaces a file that already exists. It prints the number of messages in each channel. On the manual setup, run it in the app container, where the path is inside the container:</p>
+<pre><code class="language-bash">bun scripts/export-group.ts &lt;slug&gt; --out &lt;path&gt;
+</code></pre>
 <h3 id="importing-a-group-export">Importing a group export</h3>
 <p>A project that had a channel group on another Slirc can bring it to its own server. An admin there makes the zip with <strong>Export</strong> under <strong>Admin</strong>, in <strong>Groups</strong> (see <a href="/docs/channels#channel-groups">channel groups</a>). On your server, run:</p>
 <pre><code class="language-bash">slirc backup
@@ -303,6 +312,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=3f08524c"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=5187c753"></script>
 </body>
 </html>

@@ -92,6 +92,8 @@ Commands:
   backup [dest]             Create a consistent tar.gz backup (excludes irc-key)
   env [--compose]           Edit app.env (or .env with --compose) and recreate
   login-link [nick]         Mint a one-time 15-minute sign-in link on this server
+  export-group <slug> [--out path]
+                            Write a group export zip without a browser session
   import-group <zip> [--keep-names] [--owner nick]
                             Load a group export from another Slirc (stops Ergo briefly)
   sync-certs [--quiet]      Copy Caddy's TLS cert to Ergo and reload with SIGHUP
@@ -526,6 +528,41 @@ cmd_login_link() {
   printf '\nOne-time sign-in link for %s (valid for 15 minutes). Do not share it.\n' "$nick" >&2
 }
 
+# Build a group export, the same zip as Admin > Groups > Export, and leave it on the host. The app
+# container builds it into its data volume; it is then moved to the destination, owner-only.
+cmd_export_group() {
+  require_install
+  load_dot_env
+  local slug="" out=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --out) out="${2:?--out requires a path}"; shift ;;
+      -*) die "Unknown option: $1" ;;
+      *) [[ -z "$slug" ]] || die "Usage: slirc export-group <slug> [--out path]"; slug="$1" ;;
+    esac
+    shift
+  done
+  [[ "$slug" =~ ^[a-z][a-z0-9-]{0,14}[a-z0-9]$ ]] || die "Usage: slirc export-group <slug> [--out path]"
+  umask 077
+  if [[ -z "$out" ]]; then
+    mkdir -p "$SLIRC_DATA_DIR/backups"
+    out="$SLIRC_DATA_DIR/backups/$slug-export-$(date -u +%Y%m%dT%H%M%SZ).zip"
+  fi
+  [[ ! -e "$out" ]] || die "$out already exists. Choose another path or remove it first."
+  [[ -d "$(dirname "$out")" ]] || die "Missing directory: $(dirname "$out")"
+
+  local name="$slug-$$.zip"
+  local staged="$SLIRC_DATA_DIR/app/export/$name"
+  docker exec slirc mkdir -p /data/export
+  trap 'rm -f "$staged"; rmdir "$SLIRC_DATA_DIR/app/export" 2>/dev/null || true' EXIT
+  docker exec slirc bun scripts/export-group.ts "$slug" --out "/data/export/$name" || die "No export was written."
+  # -n: never over a file that appeared meanwhile.
+  mv -n "$staged" "$out"
+  [[ ! -e "$staged" ]] || die "$out already exists. Choose another path or remove it first."
+  chmod 600 "$out"
+  printf 'Export written to %s\n' "$out"
+}
+
 # Load a group export (Admin > Groups > Export on another Slirc). Channels, uploads and threads go
 # in while everything runs; the messages are written into Ergo's history database, which is only
 # safe while Ergo is stopped, so this stops Ergo for that step and starts it again.
@@ -694,6 +731,7 @@ case "$subcmd" in
   backup) cmd_backup "$@" ;;
   env) cmd_env "$@" ;;
   login-link) cmd_login_link "$@" ;;
+  export-group) cmd_export_group "$@" ;;
   import-group) cmd_import_group "$@" ;;
   sync-certs) cmd_sync_certs "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
