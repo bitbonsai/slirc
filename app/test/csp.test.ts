@@ -19,6 +19,13 @@ test("the policy allows only this origin's scripts, plus the eval Alpine needs",
   expect(policy).toContain("https://www.youtube-nocookie.com");
 });
 
+test("frames allow the call providers the call panel opens, and no others", () => {
+  const frames = contentSecurityPolicy().split("; ").find((part) => part.startsWith("frame-src "))!.split(" ");
+  expect(frames).toContain("https://p2p.mirotalk.com");
+  expect(frames).toContain("https://meet.livekit.io");
+  for (const refused of ["https://meet.ffmuc.net", "https://meet.google.com"]) expect(frames).not.toContain(refused);
+});
+
 test("HTML pages carry the policy; untrusted media keeps its own sandbox policy", async () => {
   for (const path of ["/", "/welcome", "/j/missing-token", "/docs", "/docs/messages", "/open-chat"]) {
     const response = await app.request(path);

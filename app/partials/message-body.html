@@ -10,7 +10,21 @@
       x-text="'Also replied to ' + (replyThreadBroadcastParent(message)?.authorNick || '') + '\'s thread'"
     ></span
   ></button
-  ><span class="message-copy"
+  ><template x-if="callCard(messageText(message))"
+    ><span class="call-card"
+      ><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('headphones')"
+      ></span
+      ><span class="call-card-text"
+        ><strong x-text="authorName(message.authorNick) + ' started a call'"
+        ></strong
+        ><small x-show="callCard(messageText(message)).topic" x-text="callCard(messageText(message)).topic"
+        ></small
+      ></span
+      ><button type="button" class="btn-primary call-join" x-on:click.stop="callPanel.open(callCard(messageText(message)).url)"
+      >Join</button
+    ></span
+  ></template
+  ><span class="message-copy" x-show="!callCard(messageText(message))"
     ><span class="body-seg"
     ><!-- include: message-text --></span
     ><span class="message-edited" x-show="message.editedAt"

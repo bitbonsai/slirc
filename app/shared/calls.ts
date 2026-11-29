@@ -8,18 +8,41 @@ export interface CallProviderPreset {
   /** "" for custom (the admin's URL) and off. */
   template: string;
   recommended?: boolean;
+  /** The provider lets other sites frame it, so the call opens in Slirc's call panel. */
+  framable?: boolean;
 }
 
 export type CallProviderId = "mirotalk" | "jitsi-ffmuc" | "livekit" | "google-meet" | "custom" | "off";
 
 export const CALL_PROVIDERS: readonly CallProviderPreset[] = [
-  { id: "mirotalk", label: "MiroTalk P2P", note: "Peer-to-peer, open source, no login", template: "https://p2p.mirotalk.com/join/{room}", recommended: true },
+  { id: "mirotalk", label: "MiroTalk P2P", note: "Peer-to-peer, open source, no login", template: "https://p2p.mirotalk.com/join/{room}", recommended: true, framable: true },
   { id: "jitsi-ffmuc", label: "Freifunk Jitsi", note: "EU community Jitsi, no login", template: "https://meet.ffmuc.net/{room}" },
-  { id: "livekit", label: "LiveKit Meet", note: "Open source WebRTC", template: "https://meet.livekit.io/rooms/{room}" },
+  { id: "livekit", label: "LiveKit Meet", note: "Open source WebRTC", template: "https://meet.livekit.io/rooms/{room}", framable: true },
   { id: "google-meet", label: "Google Meet", note: "Opens a new Meet room", template: "https://meet.google.com/new" },
   { id: "custom", label: "Custom URL", note: "", template: "" },
   { id: "off", label: "Off", note: "", template: "" },
 ];
+
+// Checked from response headers: MiroTalk sends X-Frame-Options ALLOWALL and LiveKit Meet sends
+// nothing. Freifunk Jitsi limits frame-ancestors to its own hosts and Google Meet sends SAMEORIGIN, so
+// those, and custom URLs, open in a new tab. The CSP's frame-src and the Mac app's camera and mic
+// permission read this list.
+export const FRAMABLE_CALL_ORIGINS: readonly string[] = CALL_PROVIDERS.filter((item) => item.framable).map((item) => new URL(item.template).origin);
+
+// True when a call link opens in the call panel, false when it opens in a new tab. Decided by the
+// link's origin, so a link posted before the admin switched providers still opens the right way.
+export function callOpensInPanel(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password && FRAMABLE_CALL_ORIGINS.includes(parsed.origin);
+  } catch { return false; }
+}
+
+// The posted line from callMessage, read back so the transcript can show it as a call card.
+export function parseCallMessage(text: string): { topic: string; url: string } | null {
+  const match = /^Started a call(?: \((.{1,100})\))?: (https:\/\/\S+)$/.exec(text.trim());
+  return match ? { topic: match[1] ?? "", url: match[2] } : null;
+}
 
 export interface CallSettings { provider: CallProviderId; customUrl: string }
 export interface CallsConfig { enabled: boolean; provider: CallProviderId; label: string; template: string }
