@@ -178,7 +178,8 @@ html.mac-shell .topbar, html.mac-shell .app-back { padding-left: 5.625rem; }
 .brand { display: flex; align-items: center; gap: .65rem; color: var(--text); }
 .brand:hover { text-decoration: none; }
 .brand img { width: 1.7rem; height: 1.7rem; object-fit: contain; }
-.brand img.brand-lockup { width: auto; height: 1.25rem; }
+/* The lockup's letters sit low in its box (the l's ascender fills the top), so lift it to centre the wordmark on the bar. */
+.brand img.brand-lockup { width: auto; height: 1.25rem; transform: translateY(-.15rem); }
 .brand .wordmark { font-weight: 700; letter-spacing: -.01em; }
 .brand .tag {
   margin-left: .35rem;
@@ -337,7 +338,8 @@ html.mac-shell .topbar, html.mac-shell .app-back { padding-left: 5.625rem; }
   }
   .topbar .docs-search {
     position: absolute;
-    top: calc(env(safe-area-inset-top, 0px) + (var(--topbar-h) - 2.25rem) / 2);
+    top: calc(env(safe-area-inset-top, 0px) + var(--topbar-h) / 2);
+    transform: translateY(-50%);
     left: calc((100% - var(--layout-w)) / 2 + var(--col-left));
     right: calc((100% - var(--layout-w)) / 2 + var(--col-right));
   }
