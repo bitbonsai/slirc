@@ -3,13 +3,15 @@ import { placePopup, visualViewportRect } from "@client/popups.ts";
 import { normalizeProfileBadge, profileBadgeOptions } from "../shared/profile-badges.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
-export function createProfilePage(reactive: <T extends object>(value: T) => T, { core, nextTick, session, welcome, setName }: {
+export function createProfilePage(reactive: <T extends object>(value: T) => T, { core, nextTick, session, welcome, setName, accountDeleted }: {
   core: Pick<ClientState, 'account' | 'authenticated'>;
   nextTick: (callback?: () => void) => Promise<void>;
   session: ClientSession;
   // Founder-only welcome control. Rendered from its own reactive state; a non-founder never sees it.
   welcome: { state: { available: boolean; enabled: boolean; busy: boolean; note: string; pending: number }; load(): Promise<void>; setEnabled(enabled: boolean): Promise<void>; reset(): void };
   setName: (name: string) => void;
+  // Runs the signed-out flow once the server has deleted the account.
+  accountDeleted: () => Promise<void>;
 }) {
   let profileRevision = 0;
   let avatarEpoch = 0;
@@ -28,6 +30,9 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     avatarError: "",
     avatarNote: "",
     avatarVersion: Date.now(),
+    deleteOpen: false,
+    deleteBusy: false,
+    deleteError: "",
   });
 
   function applyProfile(profile: unknown): void {
@@ -117,6 +122,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     local.avatarError = "";
     local.avatarNote = "";
     local.avatarVersion = Date.now();
+    local.deleteOpen = false; local.deleteBusy = false; local.deleteError = "";
   }
 
   async function uploadAvatar(event: Event): Promise<void> {
@@ -149,6 +155,36 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
       if (current()) local.avatarError = error instanceof Error ? error.message : "Could not upload photo. Try again.";
     } finally {
       if (epoch === avatarEpoch) local.avatarBusy = false;
+    }
+  }
+
+  function askDelete(): void {
+    local.deleteOpen = true; local.deleteError = "";
+    void nextTick(() => document.getElementById("profile-delete-cancel")?.focus());
+  }
+
+  function cancelDelete(): void {
+    if (local.deleteBusy) return;
+    local.deleteOpen = false; local.deleteError = "";
+    void nextTick(() => document.getElementById("profile-delete-open")?.focus());
+  }
+
+  async function deleteAccount(): Promise<void> {
+    if (local.deleteBusy || !core.authenticated) return;
+    local.deleteBusy = true; local.deleteError = "";
+    try {
+      const response = await fetch("/api/me", {
+        method: "DELETE", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Slirc-Account": "1" },
+        body: "{}",
+      });
+      if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error || `Could not delete your account (${response.status}).`);
+      local.deleteOpen = false;
+      await accountDeleted();
+    } catch (error) {
+      local.deleteError = error instanceof Error ? error.message : "Could not delete your account. Try again.";
+    } finally {
+      local.deleteBusy = false;
     }
   }
 
@@ -193,6 +229,9 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     uploadAvatar,
     profileDirty,
     saveProfile,
+    askDelete,
+    cancelDelete,
+    deleteAccount,
     badgeOptions: profileBadgeOptions,
     badgeOption: () => profileBadgeOptions.find((option) => option.value === local.profileForm.badge) || profileBadgeOptions[0],
     chooseBadge,

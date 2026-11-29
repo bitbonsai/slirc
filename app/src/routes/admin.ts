@@ -1,11 +1,8 @@
 import { currentUser, verifiedHuman, sameOriginJson } from "../http/session.ts";
-import { accountByNick, validEmail, accountByEmail, markRemoved, rotateIrcPassword } from "../accounts.ts";
+import { accountByNick, validEmail, accountByEmail, markRemoved } from "../accounts.ts";
 import { db } from "../db.ts";
-import { openChannels } from "../rooms.ts";
-import { removeAgentsOwnedBy, removeAgent } from "../http/agent-support.ts";
-import { removeMemberFromIrc } from "../grants.ts";
-import { serializeIrcDeviceChange } from "../http/irc-devices.ts";
-import { listCertificates, removeCertificate } from "../irc-certificates.ts";
+import { removeAgent } from "../http/agent-support.ts";
+import { removePersonFromIrc } from "../account-removal.ts";
 import { type Binding, bindingMetadata } from "../agent-session.ts";
 import { agentRuntimeConnected } from "../agent-session-transport.ts";
 import { appError } from "../http/common.ts";
@@ -49,17 +46,9 @@ admin.delete("/api/admin/accounts/:nick", async (c) => {
   // Admins can't remove each other, so the last admin always stays too.
   if (target.role === "admin") return c.json({ error: "You can't remove another admin." }, 403);
   const targetAccountId = accountByNick(target.nick)?.id;
-  const channels = [...new Set([...openChannels, ...markRemoved(target.nick)])];
+  const channels = markRemoved(target.nick);
   try {
-    await removeAgentsOwnedBy(target.nick, targetAccountId);
-    await removeMemberFromIrc(target.nick, channels);
-    // Password and certificates go too, so no IRC client can log in as them again.
-    await serializeIrcDeviceChange(async () => {
-      const password = await rotateIrcPassword(target.nick);
-      for (const fingerprint of await listCertificates(target.nick, password)) await removeCertificate(target.nick, password, fingerprint);
-      db.query("DELETE FROM irc_devices WHERE account = ? COLLATE NOCASE").run(target.nick);
-      db.query("DELETE FROM irc_certificates WHERE account = ? COLLATE NOCASE").run(target.nick);
-    });
+    await removePersonFromIrc(target.nick, targetAccountId, channels);
     return c.body(null, 204);
   } catch (error) {
     // 500, not 502: Cloudflare swaps an origin 502 for its own error page, and the dialog loses this message.

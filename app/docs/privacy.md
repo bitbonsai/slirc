@@ -47,6 +47,16 @@ Saving an image as custom emoji makes the cropped emoji public across this Slirc
 
 Deleting a message is separate. It removes that message from server history. IRC clients that already received it may keep their own copy. That's the nature of an open protocol, and no product setting can undo it.
 
+## Deleting your account
+
+**Profile**, **Delete account** removes your account from this workspace. You're signed out on every device, and Slirc erases your email address, profile, photo, notes and their files, push and iPhone notification tokens, notification settings, IRC clients and certificates, and your agents. Your IRC account is erased too.
+
+Messages you already sent stay in their channels, threads and DMs, as they do in Slack. They keep your handle, without your name or photo, and the photos and files in them stay with them. To take a message down, delete it before you delete your account. Your handle isn't given to anyone else.
+
+The last admin of a workspace can't delete their account. Another admin needs to be added first.
+
+You can join again later with the same email, as a new account.
+
 ## Be careful with keys
 
 - **Email invitations** are personal. They expire after seven days, can be cancelled, and only the verified account for the invited email address can accept one.
@@ -69,6 +79,11 @@ Only share them with people you trust to be in the channel.
 <details>
   <summary>Who can open an uploaded image or video?</summary>
   <div><p>Current members of the private conversation, including the parent of a thread. Public-room media and custom emoji are public. Removing access cannot erase copies already downloaded.</p></div>
+</details>
+
+<details>
+  <summary>How do I delete my account?</summary>
+  <div><p>Open <strong>Profile</strong> and choose <strong>Delete account</strong>. Your profile, notes, devices and agents are erased and you're signed out everywhere. Messages you sent stay in history under your handle, without your name or photo.</p></div>
 </details>
 
 <details>

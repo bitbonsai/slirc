@@ -99,13 +99,16 @@ export interface SessionDeps {
 export function createSession(deps: SessionDeps) {
   const { state: rs, ui, instance, nav, dmPeerIds, provisioning, closeSocket, cancelMarkRead, clearDraftFocus, resetAccountUi, setBooting, applyChrome, preopenSocket, dropEarlySocket, releaseBoot, scheduleReconnect, signedInHint, resetForAccountChange, refreshWorkspaceChoices, showIrcResetNotes, clearRoomMembers, ensurePendingDirect, peerAccountIdFor, ownDm, dmPeerNick, pendingIdForNick, hint, selectConversation, linkThread, loadRoomMembers, activeConversation, openSocket, whenPainted, revealShell, provisionDirect, revokeMedia, resetPainted, restorePendingDirects, refreshDrafts, wireSend, hooks, notesRows, paintNow, applyUnreadChrome, scheduleMarkRead, draftWriter, restoreMediaDraft, startSender, resetReconnectBackoff, controllers } = deps;
 
-  async function logout(): Promise<void> {
+  // After DELETE /api/me the server has already ended every session and the local copy belongs to
+  // no account, so { deleted: true } skips the draft check and the sign-out request.
+  async function logout(options?: { deleted?: boolean }): Promise<void> {
     if (rs.signingOut) return;
     rs.signingOut = true;
+    const deleted = options?.deleted === true;
     let pending = 0;
     let drafts = 0;
     try {
-      if (rs.db) [pending, drafts] = await Promise.all([
+      if (rs.db && !deleted) [pending, drafts] = await Promise.all([
         rs.db.operations.filter((operation) => operation.state !== "confirmed").count(),
         rs.db.drafts.filter((draft) => !!draft.text.trim()).count(),
       ]);
@@ -115,14 +118,14 @@ export function createSession(deps: SessionDeps) {
       if (!rs.socket || rs.socket.readyState === WebSocket.CLOSED) void connect();
       return;
     }
-    if (requiresLogoutConfirmation(drafts, pending, String(ui.composer || ""), rs.composerTextByConversation.values()) && !window.confirm("Sign out and remove drafts from every room and unconfirmed messages? Messages may not have reached the server.")) {
+    if (!deleted && requiresLogoutConfirmation(drafts, pending, String(ui.composer || ""), rs.composerTextByConversation.values()) && !window.confirm("Sign out and remove drafts from every room and unconfirmed messages? Messages may not have reached the server.")) {
       rs.signingOut = false;
       if (!rs.socket || rs.socket.readyState === WebSocket.CLOSED) void connect();
       return;
     }
     try {
-      const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
-      if (!response.ok) throw new Error(`Sign-out failed (${response.status})`);
+      const response = deleted ? null : await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
+      if (response && !response.ok) throw new Error(`Sign-out failed (${response.status})`);
     } catch {
       ui.error = "Could not sign out. Your messages and draft are still here. Try again when connected.";
       rs.signingOut = false;

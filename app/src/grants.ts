@@ -633,15 +633,15 @@ export async function kickChannelMember(channel: string, nick: string, reason: s
 // then try to suspend the Ergo account. Suspension disconnects every session, always-on included,
 // and refuses new logins; it needs the `ban` oper capability, so an oper class without it only gets
 // the kicks (the caller also rotates the password and drops certificates). NS SUSPEND DEL undoes it.
-export async function removeMemberFromIrc(nick: string, channels: string[]): Promise<{ suspended: boolean }> {
+export async function removeMemberFromIrc(nick: string, channels: string[], reason = "Removed by an admin"): Promise<{ suspended: boolean }> {
   return withOper(async (client, join) => {
     for (const channel of channels) {
       join(channel);
-      client.send(`KICK ${channel} ${nick} :Removed by an admin`);
+      client.send(`KICK ${channel} ${nick} :${reason}`);
       client.send(`SAMODE ${channel} -I ${nick}`);
     }
     try {
-      await serviceCommand(client, "NickServ", `SUSPEND ADD ${nick} Removed by an admin`, /successfully suspended/i);
+      await serviceCommand(client, "NickServ", `SUSPEND ADD ${nick} ${reason}`, /successfully suspended/i);
       return { suspended: true };
     } catch (error) {
       console.error(`suspend ${nick}:`, error instanceof Error ? error.message : error);
