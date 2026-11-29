@@ -27,7 +27,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "calls" | "composer" | "contacts" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "calls" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -227,6 +227,9 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
   }
 
   function canStartCall(): boolean {
+    // The open conversation lives in plain state; reading the reactive id makes the header button
+    // update when the person switches conversations.
+    void ui.currentConversationId;
     return ui.calls.enabled && (callPlace() === "dm" || callPlace() === "group");
   }
 
