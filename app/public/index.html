@@ -2514,7 +2514,8 @@
           <a href="/clients" :class="ircRoute && 'active'" :aria-current="ircRoute ? 'page' : null" x-on:click.prevent="openIrc()">IRC</a>
           <a href="/admin" x-show="isAdmin" :class="adminRoute && 'active'" :aria-current="adminRoute ? 'page' : null" x-on:click.prevent="openAdmin()">Admin</a>
         </nav>
-        <section class="irc-settings admin-status" id="admin-status" aria-labelledby="admin-status-title">
+        <!-- Hosted instances get a status file from a cron job on the host (slirc-app ops/status); without one the section stays hidden. -->
+        <section class="irc-settings admin-status" id="admin-status" aria-labelledby="admin-status-title" x-show="adminStatus.view || adminStatus.error">
           <div class="admin-status-head">
             <h3 id="admin-status-title">Status</h3>
             <button type="button" class="link-button admin-refresh" :disabled="adminStatus.loading" :aria-busy="adminStatus.loading ? 'true' : 'false'" x-on:click="adminStatus.load()"><span class="spinner" aria-hidden="true" x-show="adminStatus.loading"></span><span x-text="adminStatus.loading ? 'Refreshing…' : 'Refresh'">Refresh</span></button>
@@ -2663,7 +2664,7 @@
         </section>
       </section>
       <nav class="admin-toc" aria-label="Admin sections" x-show="isDesktop">
-        <a href="#admin-status" :class="{ active: activeSection === 'admin-status' }" x-on:click.prevent="jump('admin-status')">Status</a>
+        <a href="#admin-status" x-show="adminStatus.view || adminStatus.error" :class="{ active: activeSection === 'admin-status' }" x-on:click.prevent="jump('admin-status')">Status</a>
         <a href="#admin-branding" x-show="!workspace.logo" :class="{ active: activeSection === 'admin-branding' }" x-on:click.prevent="jump('admin-branding')">Branding</a>
         <a href="#admin-calls" :class="{ active: activeSection === 'admin-calls' }" x-on:click.prevent="jump('admin-calls')">Calls</a>
         <a href="#admin-agents" :class="{ active: activeSection === 'admin-agents' }" x-on:click.prevent="jump('admin-agents')">Agents</a>
