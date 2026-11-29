@@ -115,11 +115,12 @@ export function callMessage(url: string, topic = ""): string {
   return clean ? `Started a call (${clean}): ${url}` : `Started a call: ${url}`;
 }
 
-export type CallPlace = "dm" | "group" | "channel" | "none";
+export type CallPlace = "dm" | "group" | "channel" | "agent" | "none";
 
 // What /call and the header button do: a notice to show, or the link to open and the line to post.
 export function startCall(calls: CallsConfig, place: CallPlace, workspace: string, hex: string, topic = ""): { notice: string } | { url: string; text: string } {
   if (!calls.enabled) return { notice: "Calls are turned off for this instance." };
+  if (place === "agent") return { notice: "Agents can't take calls." };
   if (place !== "dm" && place !== "group") return { notice: "Calls are only available in DMs." };
   const url = callUrl(calls.template, callRoom(workspace, hex));
   return { url, text: callMessage(url, topic) };

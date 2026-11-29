@@ -38,6 +38,8 @@ export interface CallPanelDeps {
   headerButton: () => HTMLElement | undefined;
   /** Focuses the popover's confirm button once it renders. */
   focusConfirm: () => void;
+  /** False where a framed call can't get the camera and mic (Mac app builds before 1.0.14). */
+  canFrame?: () => boolean;
 }
 
 export function createCallPanel(reactive: Reactive, deps: CallPanelDeps) {
@@ -65,7 +67,10 @@ export function createCallPanel(reactive: Reactive, deps: CallPanelDeps) {
 
     // Opens a call link: Join on a call card, or the link of a call just started.
     open(url: string, name = deps.title()): void {
-      const action = callOpenAction(url, panel.active);
+      // Join on a card stops its click, so the popover's click-outside never sees it.
+      if (panel.ask) panel.cancel(false);
+      const framed = deps.canFrame?.() ?? true;
+      const action = framed ? callOpenAction(url, panel.active) : "tab";
       const place = () => { panel.active = { url, name, shownFor: deps.conversationId() }; };
       if (action === "tab") deps.openTab(url);
       else if (action === "show") panel.show();

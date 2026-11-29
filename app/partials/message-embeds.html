@@ -1,4 +1,4 @@
-<template x-for="(card, n) in messageView.previewCards(message)" :key="'og-' + n"
+<template x-for="(card, n) in (callCard(messageText(message)) ? [] : messageView.previewCards(message))" :key="'og-' + n"
   ><details
     class="image-preview embed-card"
     :open="!mediaView.isMediaCollapsed(message)"

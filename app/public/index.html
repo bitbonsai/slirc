@@ -586,7 +586,7 @@
       x-text="media.url"
     ></a
   ></span
-></template><template x-for="(card, n) in messageView.previewCards(message)" :key="'og-' + n"
+></template><template x-for="(card, n) in (callCard(messageText(message)) ? [] : messageView.previewCards(message))" :key="'og-' + n"
   ><details
     class="image-preview embed-card"
     :open="!mediaView.isMediaCollapsed(message)"

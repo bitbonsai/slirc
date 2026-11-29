@@ -1,4 +1,5 @@
 import { emojiText } from "@client/emoji.ts";
+import { isAgentNick } from "@client/agent-roster.ts";
 import { conversationId, foldIdentifier, type Message } from "@client/model.ts";
 import { kickNotice, parseKick, slashCommand, slashSelection, type SlashCommand, unknownCommandMessage } from "@client/commands.ts";
 import { randomId } from "@client/protocol.ts";
@@ -27,7 +28,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "calls" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -224,7 +225,10 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
   function callPlace(): CallPlace {
     const item = activeConversation();
     if (!item) return "none";
-    if (item.kind === "dm") return "dm";
+    if (item.kind === "dm") {
+      const peer = (ui.directs as { channel?: string; nick?: string }[]).find((entry) => foldIdentifier(entry.channel ?? "") === foldIdentifier(item.wireTarget))?.nick;
+      return peer && isAgentNick(ui.agentProfiles, peer) ? "agent" : "dm";
+    }
     if (item.kind === "room" && isGroupRoom(item.wireTarget)) return "group";
     return "channel";
   }

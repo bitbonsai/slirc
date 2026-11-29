@@ -548,6 +548,8 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     // screen, the sign-in screen included, and doesn't depend on the page's markup.
     private static let chromeScript = """
     document.documentElement.classList.add('mac-shell');
+    // Builds that can grant camera and mic to a call frame (webView(_:requestMediaCapturePermissionFor:)).
+    window.SlircMacMedia = true;
     (() => {
       const supports = CSS.supports.bind(CSS);
       CSS.supports = (...args) => args.join(' ').includes('anchor') ? false : supports(...args);

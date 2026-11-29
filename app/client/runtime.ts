@@ -581,6 +581,7 @@ export function createClient(Alpine: any) {
     place: placeMenuUnder,
     headerButton: () => document.querySelector<HTMLElement>(".call-start") ?? undefined,
     focusConfirm: () => document.querySelector<HTMLElement>(".call-confirm [data-confirm]")?.focus(),
+    canFrame: () => !inMacApp() || (window as { SlircMacMedia?: boolean }).SlircMacMedia === true,
   });
   const mediaView = createMediaView(Alpine.reactive, { core: ui, nextTick, openPopup, session, origin: instance,
     autoCollapsed: (message) => collapsesOlderGiphy({ channel: String(ui.channel ?? ""), coarse: COARSE, open: isOpenRoom(String(ui.channel ?? "")), direct: !!ui.direct, thread: !!ui.activeThread }) && isOlderGiphy(transcript.displayedMessages(), message) });

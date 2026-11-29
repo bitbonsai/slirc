@@ -118,3 +118,8 @@ describe("framing", () => {
     expect(parseCallMessage("see https://p2p.mirotalk.com/join/x")).toBeNull();
   });
 });
+
+test("agent DMs never start a call", () => {
+  const calls = callsConfig({ provider: "mirotalk", customUrl: "" });
+  expect(startCall(calls, "agent", "chat", "abcd1234")).toEqual({ notice: "Agents can't take calls." });
+});

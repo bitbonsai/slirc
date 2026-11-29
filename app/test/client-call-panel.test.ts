@@ -65,6 +65,14 @@ describe("confirmations", () => {
     expect(panel.active).toMatchObject({ url: MIRO, name: "Ada", shownFor: "dm-ada" });
   });
 
+  test("Join while the start question is open closes the question", () => {
+    const { panel } = setup();
+    panel.askStart({} as HTMLElement);
+    panel.open(MIRO);
+    expect(panel.ask).toBe("");
+    expect(panel.active).toMatchObject({ url: MIRO });
+  });
+
   test("/call skips the question when no call is open", () => {
     const { panel, started } = setup();
     panel.command("standup");
