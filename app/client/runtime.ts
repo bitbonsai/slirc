@@ -168,6 +168,20 @@ export function createClient(Alpine: any) {
   ui.view = createView(ui);
   const notes = createNotes(Alpine.reactive, { onChange: () => showNotes() });
   // The THREADS group in the sidebar: reply threads this person started or replied to.
+  const SIDEBAR_SECTIONS_KEY = "slirc2-sidebar-sections";
+  const SIDEBAR_SECTIONS = ["draftsOpen", "starredOpen", "channelsOpen", "dmsOpen", "agentsOpen", "peopleOpen", "contactsOpen"] as const;
+  function restoreSidebarSections(): void {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SIDEBAR_SECTIONS_KEY) || "{}");
+      for (const key of SIDEBAR_SECTIONS) if (typeof saved[key] === "boolean") ui[key] = saved[key];
+      if (typeof saved.threadsOpen === "boolean") replyThreads.listOpen = saved.threadsOpen;
+    } catch { /* defaults stay */ }
+  }
+  function saveSidebarSections(): void {
+    const value: Record<string, boolean> = { threadsOpen: replyThreads.listOpen };
+    for (const key of SIDEBAR_SECTIONS) value[key] = ui[key];
+    try { localStorage.setItem(SIDEBAR_SECTIONS_KEY, JSON.stringify(value)); } catch { /* private mode: sections reset on reload */ }
+  }
   const replyThreads = createReplyThreadList(Alpine.reactive, {
     db: () => rs.db,
     conversationFor: (channel) => {
@@ -696,6 +710,9 @@ export function createClient(Alpine: any) {
       if (workspaceDialog && workspaceField) installWorkspaceKeys(workspaceDialog, workspaceField);
       const connectingDim = createConnectingDim((on) => { document.body.classList.toggle("connecting-dim", on); });
       Alpine.effect(() => { connectingDim.set(ui.authenticated && ui.phase === "connecting"); });
+      // Collapsed sidebar sections stay collapsed across reloads on this device.
+      restoreSidebarSections();
+      Alpine.effect(() => { saveSidebarSections(); });
       lifecycle.signal.addEventListener("abort", () => { connectingDim.set(false); });
       window.addEventListener("pagehide", onPageHide, { signal: lifecycle.signal });
       window.addEventListener("pageshow", onPageShow, { signal: lifecycle.signal });
