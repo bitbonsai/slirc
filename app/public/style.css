@@ -2713,6 +2713,14 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .admin-group-export { text-decoration: none; }
 .admin-group-block { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
 .admin-group-block input { width: auto; margin-top: .2rem; }
+/* A channel group's icon: this instance's copy of the project's favicon, or the GitHub mark.
+   14px beside the name in the sidebar header, larger in lists. The chevron keeps its own place,
+   so group headers line up with the built-in section headers. */
+.group-icon { flex: 0 0 auto; display: inline-grid; place-items: center; width: .875rem; height: .875rem; overflow: hidden; border-radius: var(--radius-xs); color: var(--muted); }
+.group-icon.large { width: 2rem; height: 2rem; align-self: center; border-radius: var(--radius-sm); }
+.group-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.group-icon svg.group-icon-mark, .section-title .group-icon svg.group-icon-mark, .mobile-section-toggle .group-icon svg.group-icon-mark { position: static; width: 100%; height: 100%; margin: 0; translate: none; transform: none; fill: currentColor; stroke: none; transition: none; }
+.group-icon.large svg.group-icon-mark { width: 1.5rem; height: 1.5rem; }
 /* One palette, selected before paint by theme.js. Brand fills stay lime; ink meets text contrast. */
 :root[data-theme="light"] {
   --nav-surface: rgb(255 255 255 / .45);

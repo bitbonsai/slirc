@@ -55,14 +55,21 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return null;
   }
 
-  function groupSections(): { slug: string; name: string; open: boolean; rows: { conversationId: string; wireTarget: string; label: string }[] }[] {
+  function groupSections(): { slug: string; name: string; iconUrl: string; open: boolean; rows: { conversationId: string; wireTarget: string; label: string }[] }[] {
     return (ui.channelGroups as ChannelGroupInfo[]).map((group) => {
       const joined = group.channels.flatMap((channel) => {
         const item = ui.channels.find((entry: AuthorizedConversation) => foldIdentifier(entry.wireTarget) === foldIdentifier(channel.channel));
         return item ? [{ conversationId: item.conversationId, wireTarget: item.wireTarget, label: channel.name }] : [];
       });
-      return { slug: group.slug, name: group.name, open: !ui.collapsedGroups.includes(group.slug), rows: excludeStarred(joined, ui.starred, (row) => row.conversationId) };
+      return { slug: group.slug, name: group.name, iconUrl: groupIconUrl(group), open: !ui.collapsedGroups.includes(group.slug), rows: excludeStarred(joined, ui.starred, (row) => row.conversationId) };
     }).filter((section) => section.rows.length > 0);
+  }
+
+  // Only an address on this instance is ever put in an image: a browser never asks the project's
+  // site or GitHub for a picture. Anything else shows the GitHub mark.
+  function groupIconUrl(group: { iconUrl?: unknown } | null | undefined): string {
+    const url = typeof group?.iconUrl === "string" ? group.iconUrl : "";
+    return /^\/api\/groups\/[a-z0-9-]+\/icon(\?v=\d+)?$/.test(url) ? url : "";
   }
 
   function toggleGroup(slug: string): void {
@@ -171,5 +178,5 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return ui.openRooms[room] === true;
   }
 
-  return { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, groupChannel, groupSections, toggleGroup, channelHeading, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom };
+  return { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, groupChannel, groupSections, groupIconUrl, toggleGroup, channelHeading, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom };
 }

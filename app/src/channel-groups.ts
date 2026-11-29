@@ -79,7 +79,9 @@ export function headingTopic(channel: GroupChannel): string {
 function withChannels(row: GroupRow): ChannelGroup {
   const members = db.query("SELECT channel, heading, link_url FROM channel_group_members WHERE group_slug = ? ORDER BY sort_order, channel").all(row.slug) as MemberRow[];
   return {
-    slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name, iconUrl: row.icon_url, intro: row.readme_intro,
+    slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name,
+    // Only this instance's own copy (group-icon.ts) is ever handed to a browser.
+    iconUrl: row.icon_url.startsWith(`/api/groups/${row.slug}/icon`) ? row.icon_url : "", intro: row.readme_intro,
     status: row.status, sortOrder: row.sort_order,
     channels: members.map((member) => {
       const name = member.channel.slice(row.slug.length + 2);
@@ -190,6 +192,7 @@ export function deleteGroup(slug: string): void {
   db.transaction(() => {
     db.query("DELETE FROM channel_group_members WHERE group_slug = ?").run(slug);
     db.query("DELETE FROM channel_groups WHERE slug = ?").run(slug);
+    db.query("DELETE FROM uploads WHERE channel = ?").run(`group-icon:${slug}`);
   })();
 }
 

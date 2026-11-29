@@ -212,6 +212,7 @@
             :aria-expanded="group.open"
             x-on:click="toggleGroup(group.slug)"
           >
+            <!-- include: group-icon group=group size=small -->
             <span x-text="group.name"></span>
             <span
               class="unread-badge"

@@ -148,6 +148,23 @@ export async function installationRepos(token: string, installationId: string, f
   return repos;
 }
 
+// The homepage a public repository names, read without signing in, or null. GitHub limits these
+// calls per address, so a refusal is simply no homepage.
+export async function repoHomepage(fullName: string, fetcher: GithubFetch = fetch): Promise<string | null> {
+  const repo = parseRepo(fullName);
+  if (!repo) return null;
+  try {
+    const { status, text } = await call(fetcher, `${API}/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`, { headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": API_VERSION, "User-Agent": "slirc" } });
+    const homepage = status === 200 ? json(text)?.homepage : null;
+    if (typeof homepage !== "string" || homepage.length > 300 || /[\s\x00-\x1f]/.test(homepage)) return null;
+    const url = new URL(homepage);
+    // The repository's own page on GitHub is not a project site.
+    return url.protocol === "https:" && !url.username && !url.password && !/(^|\.)github\.com$/i.test(url.hostname) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 // Markdown and HTML down to one plain paragraph: the first words of the README, for the group.
 export function plainIntro(readme: string, max = README_INTRO_LENGTH): string {
   const text = readme

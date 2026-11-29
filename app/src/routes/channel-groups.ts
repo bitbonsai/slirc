@@ -4,6 +4,8 @@ import { sameOriginJson, verifiedHuman, currentUser } from "../http/session.ts";
 import { appError } from "../http/common.ts";
 import { createLimiter, peerKey } from "../request-security.ts";
 import { slircMode } from "../config.ts";
+import { refreshGroupIcon, storedGroupIcon } from "../group-icon.ts";
+import { untrustedMediaHeaders } from "../http/media.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
 import { db } from "../db.ts";
@@ -31,6 +33,12 @@ function admin(c: any, write: boolean): Response | null {
   if (write && !sameOriginJson(c, "X-Slirc-Admin")) return c.json({ error: "same-origin request required" }, 403);
   return null;
 }
+
+// The group's icon is looked up in the background (group-icon.ts): making or changing a group
+// never waits for another site, and a failed lookup just leaves the GitHub mark. Tests swap it.
+let refreshIcon: typeof refreshGroupIcon = refreshGroupIcon;
+export function setGroupIconRefresher(next: typeof refreshGroupIcon | null): void { refreshIcon = next ?? refreshGroupIcon; }
+const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); };
 
 class GroupError extends Error {
   constructor(message: string, readonly status: 400 | 409) { super(message); }
@@ -114,6 +122,7 @@ groups.post("/api/admin/groups", bodyLimit({ maxSize: 8_192 }), async (c) => {
   if (channelGroup(slug)) return c.json({ error: "That short name is taken." }, 409);
   createGroup({ slug, name, description, repo, createdBy: account.id });
   try {
+    iconLater(slug);
     for (const channel of DEFAULT_GROUP_CHANNELS) await addChannel(channelGroup(slug)!, channel, account.nick);
     await applyTopics(slug);
     return c.json({ group: forAdmin(channelGroup(slug)!) }, 201);
@@ -155,7 +164,7 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
   // Suspending can also bar the repository and its GitHub account from connecting again.
   if (patch.status === "suspended" && body.block === true) blockGroupOrigin(group.slug);
   // Default headings name the repository, so a new one changes the topics too.
-  if (patch.repo !== undefined && patch.repo !== group.repo) await applyTopics(group.slug);
+  if (patch.repo !== undefined && patch.repo !== group.repo) { iconLater(group.slug); await applyTopics(group.slug); }
   return c.json({ group: forAdmin(channelGroup(group.slug)!) });
 });
 
@@ -169,6 +178,29 @@ groups.delete("/api/admin/groups/:slug", async (c) => {
   if (body.block === true) blockGroupOrigin(c.req.param("slug"));
   deleteGroup(c.req.param("slug"));
   return c.body(null, 204);
+});
+
+// Refresh icon: look the favicon up again now, and answer with the group as it then is.
+groups.post("/api/admin/groups/:slug/icon", async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  const found = await refreshIcon(group.slug);
+  return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
+});
+
+// The group's icon, this instance's own copy. Public like the workspace icon: it is a project's
+// favicon, and the group's public page shows it signed out.
+groups.get("/api/groups/:slug/icon", (c) => {
+  const slug = c.req.param("slug");
+  const icon = channelGroup(slug) ? storedGroupIcon(slug) : null;
+  if (!icon) return c.body(null, 404);
+  // The address carries the icon's version, so a copy can be kept for a day.
+  const etag = `"group-icon-${icon.version}"`;
+  const headers = { ...untrustedMediaHeaders("image/webp", "group-icon"), "Cache-Control": "public, max-age=86400", ETag: etag };
+  if (c.req.header("If-None-Match") === etag) return new Response(null, { status: 304, headers });
+  return new Response(icon.data as BodyInit, { headers });
 });
 
 // Approve a group a member connected from GitHub: its five channels are created now, owned by
@@ -192,6 +224,7 @@ groups.post("/api/admin/groups/:slug/approve", async (c) => {
       await addChannel(current, name, owner);
     }
     updateGroup(group.slug, { status: "active" });
+    iconLater(group.slug);
     await applyTopics(group.slug);
     return c.json({ group: forAdmin(channelGroup(group.slug)!) });
   } catch (error) {
@@ -291,7 +324,7 @@ export function publicGroup(slug: string) {
   const group = channelGroup(slug);
   if (!group || group.status !== "active") return null;
   return {
-    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro,
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro, iconUrl: group.iconUrl,
     channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
     preview: groupPreviewChannel(group.slug),
   };

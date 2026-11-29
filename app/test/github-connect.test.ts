@@ -250,7 +250,7 @@ describe("the pending group", () => {
     expect(await result()).toBeNull();
     const row = db.query("SELECT slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status FROM channel_groups").get();
     expect(row).toEqual({
-      slug: "halloy", name: "halloy", description: "An IRC client <b>in</b> Rust", repo_full_name: "squidowl/halloy", icon_url: "https://avatars.githubusercontent.com/u/1234?v=4",
+      slug: "halloy", name: "halloy", description: "An IRC client <b>in</b> Rust", repo_full_name: "squidowl/halloy", icon_url: "",
       readme_intro: "Halloy Halloy is an IRC client alert(1) written in Rust.", github_owner_id: "4242", github_login: "casperstorm", status: "pending",
     });
     expect(created).toEqual([]);
