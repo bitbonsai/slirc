@@ -45,14 +45,10 @@
         </section>
         <section class="irc-settings admin-calls" id="admin-calls" aria-labelledby="admin-calls-title">
           <div class="admin-status-head"><h3 id="admin-calls-title">Calls</h3></div>
-          <p class="profile-note">Pick where /call opens a room in DMs. The call runs on that site, outside Slirc.</p>
+          <p class="profile-note">Pick the call service for /call and the headphones button in DMs. MiroTalk and LiveKit open inside Slirc; the others open in a new tab.</p>
           <form class="admin-calls-form" x-on:submit.prevent="adminStatus.saveCalls()">
-            <fieldset class="admin-calls-options">
-              <legend class="sr-only">Provider</legend>
-              <template x-for="option in adminStatus.callProviders" :key="option.id">
-                <label class="admin-calls-option"><input type="radio" name="admin-call-provider" :value="option.id" x-model="adminStatus.callProvider" /><span class="admin-calls-copy"><span><strong x-text="option.label"></strong> <span class="admin-calls-tag" x-show="option.recommended">Recommended</span></span><small x-show="option.note" x-text="option.note"></small></span></label>
-              </template>
-            </fieldset>
+            <label>Provider<select x-model="adminStatus.callProvider"><template x-for="option in adminStatus.callProviders" :key="option.id"><option :value="option.id" :selected="option.id === adminStatus.callProvider" x-text="option.label + (option.recommended ? ' (recommended)' : '')"></option></template></select></label>
+            <p class="field-hint" x-text="(() => { const option = adminStatus.callProviders.find((item) => item.id === adminStatus.callProvider); return option?.note ? option.note + (option.framable ? '. Opens inside Slirc.' : '.') : ''; })()"></p>
             <label class="admin-calls-url" x-show="adminStatus.callProvider === 'custom'">Custom URL<input type="text" inputmode="url" maxlength="256" placeholder="https://meet.example.com/{room}" autocomplete="off" spellcheck="false" x-model="adminStatus.callCustomUrl" /></label>
             <p class="field-hint" x-show="adminStatus.callProvider === 'custom'">Slirc puts a new room name where {room} is. Without it, every call opens the same address.</p>
             <p class="profile-error" role="alert" x-show="adminStatus.callsError" x-text="adminStatus.callsError"></p>
@@ -65,14 +61,13 @@
             <h3 id="admin-agents-title">Agents</h3>
             <div class="admin-head-actions">
               <button type="button" class="link-button danger" x-show="adminStatus.agents.length" x-on:click="adminStatus.askRemoveAllAgents($el)">Remove all</button>
-              <button type="button" class="link-button" aria-controls="admin-agent-list" :aria-expanded="adminStatus.agentsOpen ? 'true' : 'false'" x-on:click="adminStatus.toggleAgents()" x-text="adminStatus.agentsOpen ? 'Hide' : adminStatus.agentsLoaded ? 'Show (' + adminStatus.agents.length + ')' : 'Show'">Show</button>
             </div>
           </div>
           <p class="profile-note">Every member's coding agents. Removing one disconnects it and takes it out of every channel.</p>
-          <p class="profile-error" role="alert" x-show="adminStatus.agentsError && !adminStatus.removeTarget && !adminStatus.removeAllOpen" x-text="adminStatus.agentsError"></p>
-          <div class="agent-list" id="admin-agent-list" x-show="adminStatus.agentsLoaded && adminStatus.agentsOpen">
+          <p class="profile-error" role="alert" x-show="adminStatus.agentsError &amp;&amp; !adminStatus.removeTarget &amp;&amp; !adminStatus.removeAllOpen" x-text="adminStatus.agentsError"></p>
+          <div class="agent-list" id="admin-agent-list" x-show="adminStatus.agentsLoaded">
             <p class="profile-note" x-show="!adminStatus.agents.length">No agents yet.</p>
-            <template x-for="agent in adminStatus.agents" :key="agent.nick">
+            <template x-for="agent in adminStatus.agents.slice(0, 3)" :key="agent.nick">
               <div class="agent-row">
                 <span class="agent-avatar" aria-hidden="true"><img :src="avatarUrl(agent.nick)" alt="" /></span>
                 <span class="agent-copy"><strong x-text="agent.name"></strong><small x-text="adminStatus.agentSubtitle(agent)"></small></span>
@@ -81,6 +76,16 @@
               </div>
             </template>
           </div>
+          <details class="session-more" x-show="adminStatus.agentsLoaded &amp;&amp; adminStatus.agents.length > 3"><summary x-text="'More (' + Math.max(0, adminStatus.agents.length - 3) + ')'"></summary><div class="agent-list">
+            <template x-for="agent in adminStatus.agents.slice(3)" :key="agent.nick">
+              <div class="agent-row">
+                <span class="agent-avatar" aria-hidden="true"><img :src="avatarUrl(agent.nick)" alt="" /></span>
+                <span class="agent-copy"><strong x-text="agent.name"></strong><small x-text="adminStatus.agentSubtitle(agent)"></small></span>
+                <span class="agent-status" :data-state="agent.status" x-text="agent.status === 'ready' ? 'Ready' : 'Offline'"></span>
+                <button type="button" class="link-button danger agent-remove" :aria-label="'Remove ' + agent.nick" x-on:click="adminStatus.askRemoveAgent(agent, $el)">Remove</button>
+              </div>
+            </template>
+          </div></details>
         </section>
         <section class="irc-settings admin-bots" id="admin-bots" aria-labelledby="admin-bots-title">
           <div class="admin-status-head"><h3 id="admin-bots-title">Bots</h3></div>

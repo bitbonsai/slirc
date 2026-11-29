@@ -111,11 +111,9 @@ test("a failed Remove all keeps the list, the dialog and the error", async () =>
   expect(admin.removeAllOpen).toBe(false);
 });
 
-test("the Agents section starts closed and offers Remove all beside the toggle", async () => {
+test("the Agents section offers Remove all", async () => {
   const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  expect(html).toContain('x-show="adminStatus.agentsLoaded && adminStatus.agentsOpen"');
   expect(html).toContain("adminStatus.askRemoveAllAgents($el)");
-  expect(html).toContain(":aria-expanded=\"adminStatus.agentsOpen ? 'true' : 'false'\"");
   expect(html).toContain('aria-labelledby="admin-agents-remove-all-title"');
 });
 
