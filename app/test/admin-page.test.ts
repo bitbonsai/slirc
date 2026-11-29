@@ -1,6 +1,7 @@
 // Admin page Refresh: it always reloads or says why it can't, and never stays on "Refreshing…".
 import { afterEach, expect, test } from "bun:test";
 import { createAdminPage, webhookChannelGroups } from "@client/admin-page.ts";
+import { createAdminGroups } from "@client/admin-groups.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -233,6 +234,70 @@ test("everyone's agents sit on the Agents page, for admins only", async () => {
   expect(html).toContain('id="admin-agents" aria-labelledby="admin-agents-title" x-show="isAdmin"');
   expect(html).toContain("adminStatus.loadAgents()");
   expect(html).toContain('aria-labelledby="admin-agent-remove-title"');
+});
+
+// Groups shows its list, or one form in the list's place: a new group or the one being edited.
+test("New group and Edit replace the Groups list, and saving or Back returns to it", async () => {
+  const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
+  const sent: { url: string; method: string }[] = [];
+  const request = async (url: string, init: RequestInit) => {
+    sent.push({ url, method: init.method ?? "GET" });
+    if (init.method === "POST") return { group: { slug: "zed", name: "Zed", status: "active", channels: [] } };
+    if (init.method === "PATCH") return { group: { ...halloy, name: "Halloy IRC" } };
+    return { groups: [halloy] };
+  };
+  const groups = createAdminGroups((value) => value, { request, refresh() {} });
+  await groups.load();
+  expect(groups.view()).toBe("");
+
+  groups.openNew();
+  expect(groups.view()).toBe("new");
+  expect(groups.crumb()).toBe("New group");
+  groups.back();
+  expect(groups.view()).toBe("");
+
+  groups.openNew();
+  groups.name = "Zed"; groups.slug = "zed";
+  await groups.create();
+  expect(groups.view()).toBe(""); // a created group lands back on the list
+
+  groups.openEdit(groups.list[0]!);
+  expect(groups.view()).toBe("halloy");
+  expect(groups.crumb()).toBe("Halloy");
+  groups.edit.name = "Halloy IRC";
+  await groups.saveEdit(groups.list[0]!);
+  expect(groups.view()).toBe("");
+  expect(sent.some((call) => call.method === "PATCH" && call.url.endsWith("/halloy"))).toBe(true);
+});
+
+test("a failed save keeps the form open with its error", async () => {
+  const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
+  const request = async (_url: string, init: RequestInit) => {
+    if (init.method === "PATCH" || init.method === "POST") throw new Error("That short name is taken.");
+    return { groups: [halloy] };
+  };
+  const groups = createAdminGroups((value) => value, { request, refresh() {} });
+  await groups.load();
+  groups.openEdit(groups.list[0]!);
+  await groups.saveEdit(groups.list[0]!);
+  expect(groups.view()).toBe("halloy");
+  expect(groups.error).toBe("That short name is taken.");
+
+  groups.openNew();
+  expect(groups.error).toBe("");
+  groups.name = "Zed"; groups.slug = "halloy";
+  await groups.create();
+  expect(groups.view()).toBe("new");
+});
+
+test("the Groups list has New group and no form, and each form sits under a back link", async () => {
+  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  expect(html).toContain('x-on:click="adminStatus.groups.openNew()">New group</button>');
+  expect(html).toContain('x-on:click="adminStatus.groups.back()"');
+  expect(html).toContain('x-text="adminStatus.groups.crumb()"');
+  expect(html).toContain('<template x-if="adminStatus.groups.creating">');
+  expect(html).toContain('x-show="adminStatus.groups.loaded && !adminStatus.groups.view()"');
+  expect(html).not.toContain("toggleEdit");
 });
 
 // The picker leads with the admin's own channels, and Open joins then shows the channel.

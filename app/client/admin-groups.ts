@@ -46,6 +46,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     busy: "",
     channelLimit: 8,
     name: "", slug: "", description: "", repo: "",
+    // What the Groups page shows in place of the list: the form for a new group, or the group being edited.
+    creating: false,
     editing: "",
     edit: { name: "", description: "", repo: "" },
     drafts: {} as Record<string, { heading: string; link: string }>,
@@ -99,6 +101,7 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
       try {
         apply(await request("/api/admin/groups", { ...WRITE, method: "POST", body: JSON.stringify(body) }, "Could not create the group."));
         local.name = ""; local.slug = ""; local.description = ""; local.repo = "";
+        local.creating = false;
       } finally {
         // A group whose channels only partly came up still exists: show it.
         await load();
@@ -106,9 +109,21 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
-  function toggleEdit(group: AdminGroup): void {
-    local.error = ""; local.channelName = "";
-    if (local.editing === group.slug) { local.editing = ""; return; }
+  const view = (): string => local.creating ? "new" : local.editing;
+  function crumb(): string {
+    return local.creating ? "New group" : local.list.find((group) => group.slug === local.editing)?.name ?? "";
+  }
+
+  function openNew(): void {
+    local.error = ""; local.editing = ""; local.creating = true;
+  }
+
+  function back(): void {
+    local.error = ""; local.channelName = ""; local.creating = false; local.editing = "";
+  }
+
+  function openEdit(group: AdminGroup): void {
+    local.error = ""; local.channelName = ""; local.creating = false;
     local.edit = { name: group.name, description: group.description, repo: group.repo };
     syncDrafts(group);
     local.editing = group.slug;
@@ -118,6 +133,7 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     const body = { name: local.edit.name.trim(), description: local.edit.description.trim(), repo: local.edit.repo.trim() };
     return run(`edit:${group.slug}`, "Could not save the group.", async () => {
       apply(await request(path(group), { ...WRITE, method: "PATCH", body: JSON.stringify(body) }, "Could not save the group."));
+      local.editing = "";
     });
   }
 
@@ -195,8 +211,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
 
   function reset(): void {
     epoch += 1; loads += 1; invoker = null;
-    Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false });
+    Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", creating: false, editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false });
   }
 
-  return Object.assign(local, { load, create, toggleEdit, saveEdit, setStatus, approve, refreshIcon, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
+  return Object.assign(local, { load, create, view, crumb, openNew, back, openEdit, saveEdit, setStatus, approve, refreshIcon, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
 }
