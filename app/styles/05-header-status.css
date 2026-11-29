@@ -63,10 +63,11 @@ header > .header-icon {
   padding: 0;
 }
 /* Ghost toggle on every layout, like .mobile-back; without this phones get the filled header button. */
-header > .members-toggle, header > .channel-search-toggle { border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); }
+header > .members-toggle, header > .channel-search-toggle, header > .call-start { border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); }
 header > .members-toggle.active { color: var(--brand); }
-header > .channel-search-toggle .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
-header > .channel-search-toggle .menu-icon svg { width: 1.15rem; height: 1.15rem; }
+header > .channel-search-toggle .menu-icon, header > .call-start .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
+header > .channel-search-toggle .menu-icon svg, header > .call-start .menu-icon svg { width: 1.15rem; height: 1.15rem; }
+header > .call-start:hover, header > .call-start:focus-visible { color: var(--text); }
 header .room-title { border: 0; background: none; padding: 0; }
 /* Offer, not a permanent fixture: one slim row above the conversation, dismissible. */
 
