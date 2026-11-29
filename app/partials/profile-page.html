@@ -77,6 +77,20 @@
           <a class="mobile-row" href="/clients" x-on:click.prevent="openIrc()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('terminal')"></span><span class="mobile-row-main"><strong>IRC clients</strong></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></a>
           <button type="button" class="mobile-row danger" x-on:click="logout()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('log-out')"></span><span class="mobile-row-main"><strong>Sign out</strong></span></button>
         </div>
+        <div class="channel-danger profile-delete">
+          <div class="channel-danger-row" x-show="!profile.deleteOpen">
+            <p class="prefs-text"><strong>Delete account</strong><small>Erases your profile and signs you out everywhere.</small></p>
+            <button type="button" id="profile-delete-open" class="btn-secondary channel-danger-button" x-on:click="profile.askDelete()">Delete…</button>
+          </div>
+          <div class="prefs-confirm" x-show="profile.deleteOpen" x-on:keydown.escape.stop="profile.cancelDelete()">
+            <p>Delete your account? You're signed out on every device, and your profile, photo, notes, agents and IRC clients are erased. Messages you sent stay in their channels, threads and DMs under <strong x-text="'@' + account"></strong>, without your name or photo. You can't undo this.</p>
+            <div class="prefs-confirm-actions">
+              <button type="button" id="profile-delete-cancel" class="btn-secondary" :disabled="profile.deleteBusy" x-on:click="profile.cancelDelete()">Cancel</button>
+              <button type="button" class="btn-danger" :disabled="profile.deleteBusy" x-on:click="profile.deleteAccount()" x-text="profile.deleteBusy ? 'Deleting…' : 'Delete account'"></button>
+            </div>
+          </div>
+          <p class="profile-error" role="alert" x-show="profile.deleteError" x-text="profile.deleteError"></p>
+        </div>
       </section>
     </div>
   </div>

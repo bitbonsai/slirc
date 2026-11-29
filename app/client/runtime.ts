@@ -445,7 +445,7 @@ export function createClient(Alpine: any) {
     },
     drain: drainWelcome,
   });
-  const profile = createProfilePage(Alpine.reactive, { core: ui, nextTick, session, welcome, setName: (name) => { ui.me = name; } });
+  const profile = createProfilePage(Alpine.reactive, { core: ui, nextTick, session, welcome, setName: (name) => { ui.me = name; }, accountDeleted: () => logout({ deleted: true }) });
   const settings = createSettingsPage(Alpine.reactive, { core: ui, nextTick, session });
   const channelCreate = createChannelsPage(Alpine.reactive, { core: ui, session, connect, openRoom });
   const accountIdFor = (nick: string): string | undefined => ui.accountIds[foldIdentifier(nick)];

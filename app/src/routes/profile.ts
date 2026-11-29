@@ -1,4 +1,4 @@
-import { currentUser, devLinks } from "../http/session.ts";
+import { currentUser, devLinks, sameOriginJson, verifiedHuman } from "../http/session.ts";
 import { knownAccount, cacheGravatar, profileJson, avatarDir } from "../http/profiles.ts";
 import { accountByNick, cleanDisplayName, displayNameError } from "../accounts.ts";
 import { asciiFold, discoverableHuman, isMember } from "../rooms.ts";
@@ -12,6 +12,8 @@ import { normalizeProfileBadge } from "../../shared/profile-badges.ts";
 import { peekAuthors } from "./peek.ts";
 import { peekable } from "../peek.ts";
 import { openRoom } from "../welcome.ts";
+import { deleteAccount, onlyAdmin } from "../account-removal.ts";
+import { deleteCookie } from "hono/cookie";
 import { Hono } from "hono";
 
 export const profile = new Hono();
@@ -115,6 +117,25 @@ profile.patch("/profile", async (c) => {
   db.query("INSERT INTO profiles (account, full_name, about, availability, badge) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account) DO UPDATE SET full_name = excluded.full_name, about = excluded.about, availability = excluded.availability, badge = excluded.badge")
     .run(account, fullName, about, availability, badge);
   return c.json(profileJson(account));
+});
+
+// Delete your own account (App Store 5.1.1(v)). People only: agents and bots are removed by their
+// owner or an admin. Messages already sent stay in history under the nick.
+profile.delete("/api/me", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "not signed in" }, currentUser(c) ? 403 : 401);
+  if (!sameOriginJson(c, "X-Slirc-Account")) return c.json({ error: "cross-site request refused" }, 403);
+  if (onlyAdmin(account.nick)) return c.json({ error: "You're the only admin here. Another admin needs to be added before you can delete your account." }, 409);
+  try {
+    await deleteAccount(account.nick, account.id);
+  } catch (error) {
+    // 500, not 502: Cloudflare swaps an origin 502 for its own page, and the message never arrives.
+    return c.json({ error: error instanceof Error ? error.message : "Could not delete your account. Try again." }, 500);
+  }
+  deleteCookie(c, "slirc_session", { path: "/" });
+  deleteCookie(c, "slirc_acct", { path: "/" });
+  return c.body(null, 204);
 });
 
 profile.get("/avatars/:account", async (c) => {

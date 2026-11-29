@@ -93,6 +93,11 @@
 <h2 id="closing-a-dm-is-not-deleting-it">Closing a DM is not deleting it</h2>
 <p><strong>Close DM</strong> hides a one-to-one conversation from your list across devices. The other participant keeps seeing it, and its shared channel, membership, and history stay unchanged. A new message in it reopens it, and opening the person from <strong>Contacts</strong> also restores the DM and its history.</p>
 <p>Deleting a message is separate. It removes that message from server history. IRC clients that already received it may keep their own copy. That's the nature of an open protocol, and no product setting can undo it.</p>
+<h2 id="deleting-your-account">Deleting your account</h2>
+<p><strong>Profile</strong>, <strong>Delete account</strong> removes your account from this workspace. You're signed out on every device, and Slirc erases your email address, profile, photo, notes and their files, push and iPhone notification tokens, notification settings, IRC clients and certificates, and your agents. Your IRC account is erased too.</p>
+<p>Messages you already sent stay in their channels, threads and DMs, as they do in Slack. They keep your handle, without your name or photo, and the photos and files in them stay with them. To take a message down, delete it before you delete your account. Your handle isn't given to anyone else.</p>
+<p>The last admin of a workspace can't delete their account. Another admin needs to be added first.</p>
+<p>You can join again later with the same email, as a new account.</p>
 <h2 id="be-careful-with-keys">Be careful with keys</h2>
 <ul>
 <li><strong>Email invitations</strong> are personal. They expire after seven days, can be cancelled, and only the verified account for the invited email address can accept one.</li>
@@ -113,6 +118,10 @@
   <div><p>Current members of the private conversation, including the parent of a thread. Public-room media and custom emoji are public. Removing access cannot erase copies already downloaded.</p></div>
 </details>
 <details>
+  <summary>How do I delete my account?</summary>
+  <div><p>Open <strong>Profile</strong> and choose <strong>Delete account</strong>. Your profile, notes, devices and agents are erased and you're signed out everywhere. Messages you sent stay in history under your handle, without your name or photo.</p></div>
+</details>
+<details>
   <summary>Does Slirc track me?</summary>
   <div><p>Slirc includes no analytics or tracking. Conversations stay on your operator's hardware.</p></div>
 </details>
@@ -131,6 +140,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=936af8f6"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=0aa5f2c7"></script>
 </body>
 </html>
