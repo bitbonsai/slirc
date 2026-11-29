@@ -5,7 +5,7 @@ import { parseRoute, routeUrl, type Screen, type Tab } from "@client/navigation.
 import { glow } from "../public/vendor/nueglow.js";
 import { giphySide, isGiphyHost } from "@client/media.ts";
 import { type ThreadGrant } from "@client/access.ts";
-import { HELPER_NICKS as HELPERS, SERVICE_NICK, UPDATES_NICK } from "../shared/service-bots.ts";
+import { HELPER_NICKS as HELPERS, HOOK_NICK, SERVICE_NICK, UPDATES_NICK } from "../shared/service-bots.ts";
 
 // The served page names the sprite's current version, so a new icon is never looked for in an
 // old cached sprite.
@@ -17,7 +17,7 @@ const LUCIDE_SPRITE = `/icons/lucide/sprite.svg${/^[a-f0-9]{8}$/.test(spriteVers
 const SERVICE_AVATAR_NICK = SERVICE_NICK;
 const SERVICE_AVATAR = "/icons/slirc.svg";
 const HELPER_NICKS = new Set<string>(HELPERS);
-const HELPER_COLORS: Record<string, string> = { help: "#41F79B", remind: "#fab387", poll: "#cba6f7", welcome: "#89dceb", [UPDATES_NICK]: "#f9e2af" };
+const HELPER_COLORS: Record<string, string> = { help: "#41F79B", remind: "#fab387", poll: "#cba6f7", welcome: "#89dceb", [UPDATES_NICK]: "#f9e2af", [HOOK_NICK]: "#89b4fa" };
 const AGENT_AVATARS: Record<string, string> = {
   aider: "/icons/agents/aider.svg",
   claude: "/icons/agents/claude.svg",
@@ -146,7 +146,7 @@ export function avatarUrl(nick: string, version?: number, harness?: string): str
   if (!account) return "";
   const key = account.toLowerCase();
   if (key === SERVICE_AVATAR_NICK) return SERVICE_AVATAR;
-  if (HELPER_NICKS.has(key) || key === UPDATES_NICK) return botAvatarUrl(key);
+  if (HELPER_NICKS.has(key) || key === UPDATES_NICK || key === HOOK_NICK) return botAvatarUrl(key);
   const agent = agentAvatarUrl(key, harness);
   if (agent) return agent;
   // A version names one photo, so the browser caches it for good; bare URLs revalidate within minutes.

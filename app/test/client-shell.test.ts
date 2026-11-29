@@ -599,6 +599,7 @@ test("bots, the service nick and agent accounts get local marks before the avata
   expect(avatarUrl("remind")).not.toBe(avatarUrl("help"));
   // The update notes bot is not a running helper but draws the same mark, in its own yellow.
   expect(decodeURIComponent(avatarUrl("updates"))).toContain("#f9e2af");
+  expect(decodeURIComponent(avatarUrl("hook"))).toContain("#89b4fa");
   expect(avatarUrl("PI-abc123")).toBe("/icons/agents/pi.svg");
   expect(avatarUrl("pi")).toBe("/avatars/pi");
 });
