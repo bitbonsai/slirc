@@ -27,15 +27,14 @@ Small things, made well. Favor the smallest change that makes correct behavior u
 - `just deploy` fails on macOS: `test-deploy-app.py` canonical-path check trips on `/tmp`→`/private/tmp`. Deploy from Linux. Deploy runs the full test suite then `git push`: a stale test expectation blocks it.
 - Dev `/auth/request` is limited to 10 requests per hour per peer. Dev also returns the magic link in the JSON body: never paste that output.
 - Ergo always-on default: rehash refuses, and `deploy-ergo` (`up -d`) does not restart an unchanged container. Changing the default requires an explicit Ergo container restart.
-- Headless browsers never report `pointer: coarse`; phone sheet/touch UI needs a real device.
 - One `bun test` over all of `app/test` gives hundreds of false failures (shared modules, ports, env). Run one file per process: root `bun run test` or a `for f in test/*.test.ts` loop. The two live agent proofs and the Codex runtime test skip unless `SLIRC_AGENT_PROOFS=true` (`bun run test:agent-proofs`). `bun run test` stops at first failing file: check `grep -c '^Ran '` equals file count. New worktree, or main after merging a branch that added deps: `bun install` in `app/` and `app/agent/` first ("Cannot find package 'zod'").
 - Scripts importing `app/src` open `/data/chat.sqlite` by default, which fails outside the container. Set `DB_PATH=/tmp/x.sqlite`. `helper-bot.ts` also needs `ERGO_OPER_USER` set (any value) to import.
 - The app container reads `~/.config/slirc/env` only at creation time: a new key needs container recreation (`just deploy`). Without a model API key in dev, helpers fall back to usage and keyword answers.
-- Ergo advertises `extended-monitor`, not `draft/extended-monitor`; asking the draft name rejects the whole CAP REQ. MONITOR sends no initial AWAY and `WHO a,b` returns nothing: use USERHOST (10 nicks max).
+- `test/core-leak-guard.test.ts` fails on internal hostnames (test machines, tailnet names) in any tracked file, tests included. Use `chat`/`example.com`.
+- Alpine `x-show` reading only plain `rs.*` state never re-runs (call button stayed hidden). Touch a reactive `ui` field, e.g. `void ui.currentConversationId`.
 - Help bot answers only from `app/docs`: stale docs give wrong answers, fix the docs. Any docs edit changes docsVersion and drops every cached help answer.
 - Visual rules live in root `design.md` and `app/docs/design.md`: token/rule changes update both. Generated `app/public/docs` conflicts on merges: rerun `cd app && bun run docs`, never hand-merge.
 - `Alpine.data("x", () => client.x)` returns one shared object: second `x-data="x"` mount throws "Cannot redefine property: $nextTick", shell never loads. `client-alpine-singletons.test.ts` guards.
-- `landing/demo.js` is cached 4h by browsers: bump `?v=` in `landing/index.html` whenever it changes.
 - Cloudflare gives `.js`/`.css` a 4h browser cache whatever the app sends. The shell's scripts, stylesheet, manifest and SVG refs get `?v=<content hash>` at serve time (`versionShell` in `server.ts`); a new first-party file loaded by the client by address (like the icon sprite) needs its version passed the same way, or returning members run new HTML with the old file.
 - `prepack` in `app/agent` rebuilds `dist/` on publish: pull first and reset or commit `app/agent/dist` cleanly. `npm view` lags 1-2 minutes after publish.
 - Harnesses live in `app/agent/src/harnesses/<id>/` behind one interface; `app/shared/harnesses.ts` holds the data half (names, released, session commands) that the server, Agents page and docs read; `agent/src/harnesses/index.ts` lists the modules the CLI runs. Adding one: `app/agent/HARNESSES.md`.
@@ -43,13 +42,7 @@ Small things, made well. Favor the smallest change that makes correct behavior u
 - `pkill -f <pattern>` over SSH can kill the SSH command itself (exit 255). Use a captured spawn PID or verified port owner, never a name-selected PID.
 - Rootless podman: Caddy's requests reach the app from the app container's own address. `SLIRC_TRUSTED_PROXIES` needs that address pinned (see `deploy/README.md`).
 - `app/.dockerignore` drops `agent/` except `agent/package.json` (the server reads the published version from it). Anything the server shares with the agent lives in `app/shared/`; a new server import from `../agent` crash-loops prod "Cannot find module" (16 Nov 2026). `scripts/deploy-app.py` `bun build`s main.ts inside the image before downtime.
-- Mac app loads Sparkle via `@rpath`: needs `LD_RUNPATH_SEARCH_PATHS = @executable_path/../Frameworks`. Xcode Debug runs hide its absence; Release quits with "Library missing".
-- WebKit (Safari, Mac app) skips `:focus-visible` on script focus after a mouse click, and Tab reaches only text fields. Arrow-key rows carry `.kb-focus`; `client/dialog-keys.ts` handles Tab/arrows in dialogs.
-- Pi writes a new session file only after first message: anything resolving it at `/slirc` time must not require it to exist.
-- Ergo fakelag: 5-line burst then 2/s, JOIN has no budget. One JOIN line per room held history 8 s behind on reconnect. Send comma-list JOINs.
-- npm refuses package name `slirc` (too close to `sirv`); CLI stays `slirc-agent`. npx serves a cached old version: docs and page use `npx slirc-agent ...`, the CLI checks its version against the server.
 - IRC passwords are never stored: HMAC of `account_id` and `irc_password_gen` under the key at `SLIRC_IRC_KEY_PATH` (`app/src/irc-key.ts`). Rotating means bumping the counter (`rotateIrcPassword`). A new or lost key breaks every password client and managed bot on that instance; keys live in `~/.config/slirc-keys/<slug>/`, outside the backed-up config.
-- `display:flex` on a text line drops spaces between text and inline elements (`Code <code>` rendered `Code1234`). Use block text.
 
 ## Local commands
 
