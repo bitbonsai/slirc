@@ -1051,7 +1051,7 @@ import { join as join4 } from "node:path";
 // package.json
 var package_default = {
   name: "slirc-agent",
-  version: "3.5.2",
+  version: "3.5.3",
   description: "Connect coding agents to Slirc rooms",
   keywords: [
     "slirc",
