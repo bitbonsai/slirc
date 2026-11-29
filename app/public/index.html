@@ -2558,8 +2558,10 @@
           <div class="admin-status-head"><h3 id="admin-calls-title">Calls</h3></div>
           <p class="profile-note">Pick the call service for /call and the headphones button in DMs. MiroTalk and LiveKit open inside Slirc; the others open in a new tab.</p>
           <form class="admin-calls-form" x-on:submit.prevent="adminStatus.saveCalls()">
-            <label>Provider<select x-model="adminStatus.callProvider"><template x-for="option in adminStatus.callProviders" :key="option.id"><option :value="option.id" :selected="option.id === adminStatus.callProvider" x-text="option.label + (option.recommended ? ' (recommended)' : '')"></option></template></select></label>
-            <p class="field-hint" x-text="(() => { const option = adminStatus.callProviders.find((item) => item.id === adminStatus.callProvider); return option?.note ? option.note + (option.framable ? '. Opens inside Slirc.' : '.') : ''; })()"></p>
+            <label>Provider<select x-model="adminStatus.callProvider"><template x-for="option in adminStatus.callProviders" :key="option.id"><option :value="option.id" :selected="option.id === adminStatus.callProvider" x-text="option.label"></option></template></select></label>
+            <template x-for="option in adminStatus.callProviders.filter((item) => item.id === adminStatus.callProvider && (item.note || item.recommended || item.p2p))" :key="'hint-' + option.id">
+              <p class="field-hint admin-calls-hint"><span class="admin-calls-tag" x-show="option.recommended">Recommended</span><span class="admin-calls-tag quiet" x-show="option.p2p">P2P</span><span x-text="option.note ? option.note + (option.framable ? '. Opens inside Slirc.' : '.') : ''"></span></p>
+            </template>
             <label class="admin-calls-url" x-show="adminStatus.callProvider === 'custom'">Custom URL<input type="text" inputmode="url" maxlength="256" placeholder="https://meet.example.com/{room}" autocomplete="off" spellcheck="false" x-model="adminStatus.callCustomUrl" /></label>
             <p class="field-hint" x-show="adminStatus.callProvider === 'custom'">Slirc puts a new room name where {room} is. Without it, every call opens the same address.</p>
             <p class="profile-error" role="alert" x-show="adminStatus.callsError" x-text="adminStatus.callsError"></p>

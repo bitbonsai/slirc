@@ -8,6 +8,8 @@ export interface CallProviderPreset {
   /** "" for custom (the admin's URL) and off. */
   template: string;
   recommended?: boolean;
+  /** Peer-to-peer: audio and video go straight between the two people. */
+  p2p?: boolean;
   /** The provider lets other sites frame it, so the call opens in Slirc's call panel. */
   framable?: boolean;
 }
@@ -15,7 +17,7 @@ export interface CallProviderPreset {
 export type CallProviderId = "mirotalk" | "jitsi-ffmuc" | "livekit" | "google-meet" | "custom" | "off";
 
 export const CALL_PROVIDERS: readonly CallProviderPreset[] = [
-  { id: "mirotalk", label: "MiroTalk P2P", note: "Peer-to-peer, open source, no login", template: "https://p2p.mirotalk.com/join/{room}", recommended: true, framable: true },
+  { id: "mirotalk", label: "MiroTalk P2P", note: "Peer-to-peer, open source, no login", template: "https://p2p.mirotalk.com/join/{room}", recommended: true, p2p: true, framable: true },
   { id: "jitsi-ffmuc", label: "Freifunk Jitsi", note: "EU community Jitsi, no login", template: "https://meet.ffmuc.net/{room}" },
   { id: "livekit", label: "LiveKit Meet", note: "Open source WebRTC", template: "https://meet.livekit.io/rooms/{room}", framable: true },
   { id: "google-meet", label: "Google Meet", note: "Opens a new Meet room", template: "https://meet.google.com/new" },
