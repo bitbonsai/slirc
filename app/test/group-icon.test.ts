@@ -190,7 +190,7 @@ describe("a group's icon", () => {
     expect(db.query("SELECT COUNT(*) AS n FROM uploads").get()).toEqual({ n: 0 });
   });
 
-  test("it is looked up when a group is made, when its repository changes, and on Refresh icon", async () => {
+  test("it is looked up when a group is made, when its repository changes, and on Remove icon", async () => {
     const asked: string[] = [];
     setGroupIconRefresher(async (slug) => { asked.push(slug); return true; });
     await make();
@@ -198,12 +198,83 @@ describe("a group's icon", () => {
     expect(asked).toEqual(["halloy"]);
     await adminCall("PATCH", "/api/admin/groups/halloy", { repo: "squidowl/other" });
     expect(asked).toEqual(["halloy", "halloy"]);
-    const refreshed = await adminCall("POST", "/api/admin/groups/halloy/icon");
-    expect(refreshed.status).toBe(200);
-    expect(((await refreshed.json()) as any).found).toBe(true);
+    const removed = await adminCall("DELETE", "/api/admin/groups/halloy/icon");
+    expect(removed.status).toBe(200);
+    expect(((await removed.json()) as any).found).toBe(true);
     expect(asked).toHaveLength(3);
-    expect((await app.request("/api/admin/groups/halloy/icon", { method: "POST", headers: { ...adminHeaders, Cookie: "slirc_session=ada-session" }, body: "{}" })).status).toBe(403);
-    expect((await adminCall("POST", "/api/admin/groups/nope/icon")).status).toBe(404);
+    expect((await app.request("/api/admin/groups/halloy/icon", { method: "DELETE", headers: { ...adminHeaders, Cookie: "slirc_session=ada-session" }, body: "{}" })).status).toBe(403);
+    expect((await adminCall("DELETE", "/api/admin/groups/nope/icon")).status).toBe(404);
+  });
+
+  const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+  const SVG = text('<?xml version="1.0"?><!-- mark --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><defs><linearGradient id="g"/></defs><circle cx="4" cy="4" r="4" fill="url(#g)"/></svg>');
+  const upload = (mime: string, bytes: Uint8Array, slug = "halloy") => adminCall("POST", `/api/admin/groups/${slug}/icon`, { mime, data: b64(bytes) });
+
+  test("an admin uploads a picture: it is rewritten as WebP, served from here, and marked as uploaded", async () => {
+    await make();
+    const done = await upload("image/png", PNG);
+    expect(done.status).toBe(200);
+    const group = ((await done.json()) as any).group;
+    expect(group.iconUploaded).toBe(true);
+    expect(group.iconUrl).toMatch(/^\/api\/groups\/halloy\/icon\?v=\d+$/);
+    const served = await app.request(group.iconUrl);
+    expect(served.headers.get("Content-Type")).toBe("image/webp");
+    expect(icons.sniffIcon(new Uint8Array(await served.arrayBuffer()))).toBe("webp");
+
+    expect((await upload("image/png", text("not a picture"))).status).toBe(400);
+    expect((await upload("image/gif", PNG)).status).toBe(400);
+    expect((await upload("image/png", PNG, "nope")).status).toBe(404);
+    expect((await app.request("/api/admin/groups/halloy/icon", { method: "POST", headers: { ...adminHeaders, Cookie: "slirc_session=ada-session" }, body: JSON.stringify({ mime: "image/png", data: b64(PNG) }) })).status).toBe(403);
+    expect((await adminCall("POST", "/api/admin/groups/halloy/icon", { mime: "image/png", data: "A".repeat(1_600_000) })).status).toBe(413);
+  });
+
+  test("an uploaded SVG is kept as it is and served sandboxed", async () => {
+    await make();
+    const done = await upload("image/svg+xml", SVG);
+    expect(done.status).toBe(200);
+    const served = await app.request(((await done.json()) as any).group.iconUrl);
+    expect(served.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(served.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    expect(served.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(SVG);
+  });
+
+  test("an SVG with script, handlers, embedded pages or anything from outside the file is refused", async () => {
+    await make();
+    const svg = (inner: string, attrs = "") => text(`<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${inner}</svg>`);
+    for (const bad of [
+      svg("<script>alert(1)</script>"),
+      svg("<circle r='1'/>", 'onload="alert(1)"'),
+      svg('<a href="javascript:alert(1)"><circle r="1"/></a>'),
+      svg("<foreignObject><body/></foreignObject>"),
+      svg('<image href="https://evil.example/x.png"/>'),
+      svg('<use xlink:href="//evil.example/x.svg#a"/>'),
+      svg("<style>@import url(https://evil.example/x.css);</style>"),
+      svg('<rect fill="url(https://evil.example/x.svg#p)"/>'),
+      text('<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg">&x;</svg>'),
+      text("<html><svg/></html>"),
+      new Uint8Array([0xff, 0xfe, 0x3c, 0x00]),
+      text(`<svg xmlns="http://www.w3.org/2000/svg">${"<g/>".repeat(30_000)}</svg>`),
+    ]) {
+      expect(icons.cleanSvg(bad)).toBeNull();
+      expect((await upload("image/svg+xml", bad)).status).toBe(400);
+    }
+    expect(icons.cleanSvg(text('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/png;base64,AAAA"/></svg>'))).not.toBeNull();
+    expect((await app.request("/api/groups/halloy/icon")).status).toBe(404);
+  });
+
+  test("the favicon lookup never replaces an uploaded icon, and Remove icon goes back to the favicon", async () => {
+    await make();
+    await upload("image/svg+xml", SVG);
+    expect(await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example"), fetcher: sites().fetcher })).toBe(true);
+    expect((await app.request("/api/groups/halloy/icon")).headers.get("Content-Type")).toBe("image/svg+xml");
+
+    setGroupIconRefresher((slug) => icons.refreshGroupIcon(slug, { github: github("https://halloy.example"), fetcher: sites().fetcher, now: 99 }));
+    const removed = await adminCall("DELETE", "/api/admin/groups/halloy/icon");
+    const group = ((await removed.json()) as any).group;
+    expect(group.iconUploaded).toBe(false);
+    expect(group.iconUrl).toBe("/api/groups/halloy/icon?v=99");
+    expect((await app.request("/api/groups/halloy/icon")).headers.get("Content-Type")).toBe("image/webp");
   });
 
   test("an address on another site is never handed to a browser, and deleting the group drops the icon", async () => {

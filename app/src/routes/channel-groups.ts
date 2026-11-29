@@ -4,7 +4,7 @@ import { sameOriginJson, verifiedHuman, currentUser } from "../http/session.ts";
 import { appError } from "../http/common.ts";
 import { createLimiter, peerKey } from "../request-security.ts";
 import { slircMode } from "../config.ts";
-import { refreshGroupIcon, storedGroupIcon } from "../group-icon.ts";
+import { forgetGroupIcon, refreshGroupIcon, storeUploadedGroupIcon, storedGroupIcon, uploadedIcon } from "../group-icon.ts";
 import { untrustedMediaHeaders } from "../http/media.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
@@ -51,7 +51,7 @@ const withCount = (group: ChannelGroup) => ({ ...group, memberCount: groupMember
 function forAdmin(group: ChannelGroup) {
   const origin = groupOrigin(group.slug);
   const requester = origin.createdBy ? (db.query("SELECT nick FROM accounts WHERE account_id = ?").get(origin.createdBy) as { nick: string } | null)?.nick ?? "" : "";
-  return { ...withCount(group), githubId: origin.githubId, githubLogin: origin.githubLogin, requestedBy: origin.githubId ? requester : "" };
+  return { ...withCount(group), githubId: origin.githubId, githubLogin: origin.githubLogin, requestedBy: origin.githubId ? requester : "", iconUploaded: !!storedGroupIcon(group.slug)?.uploaded };
 }
 
 // The heading doubles as the IRC topic. The app shows the heading from its own rows, so a topic
@@ -180,12 +180,35 @@ groups.delete("/api/admin/groups/:slug", async (c) => {
   return c.body(null, 204);
 });
 
-// Refresh icon: look the favicon up again now, and answer with the group as it then is.
-groups.post("/api/admin/groups/:slug/icon", async (c) => {
+// Upload icon: an admin's own SVG, PNG, JPEG or WebP for the group, sent as base64. It replaces the
+// favicon and stays until it is removed (group-icon.ts has the checks).
+const ICON_TYPES = /^image\/(svg\+xml|png|jpeg|webp)$/i;
+groups.post("/api/admin/groups/:slug/icon", bodyLimit({ maxSize: 1_500_000, onError: (c) => c.json({ error: "The icon must be under 1 MB." }, 413) }), async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const slug = c.req.param("slug");
+  if (!channelGroup(slug)) return c.json({ error: "group not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  if (typeof body.mime !== "string" || !ICON_TYPES.test(body.mime) || typeof body.data !== "string" || !body.data) return c.json({ error: "Use an SVG, PNG, JPEG or WebP image." }, 400);
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(body.data), (char) => char.charCodeAt(0)); } catch { return c.json({ error: "Use an SVG, PNG, JPEG or WebP image." }, 400); }
+  const icon = await uploadedIcon(body.mime, bytes);
+  if (!icon) return c.json({ error: /svg/i.test(body.mime) ? "That SVG can't be used. It must be under 100 KB, with no script and nothing loaded from outside the file." : "That file could not be read as a PNG, JPEG or WebP image." }, 400);
+  // The admin's role or the group can be gone by the time the image is decoded.
+  const still = verifiedHuman(c);
+  if (!still || still.role !== "admin") return c.json({ error: "admin required" }, 403);
+  if (!channelGroup(slug)) return c.json({ error: "group not found" }, 404);
+  storeUploadedGroupIcon(slug, icon, still.nick);
+  return c.json({ group: forAdmin(channelGroup(slug)!) });
+});
+
+// Remove icon: drop the uploaded icon and look the favicon up again, as for a new group.
+groups.delete("/api/admin/groups/:slug/icon", async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
   const group = channelGroup(c.req.param("slug"));
   if (!group) return c.json({ error: "group not found" }, 404);
+  forgetGroupIcon(group.slug);
   const found = await refreshIcon(group.slug);
   return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
 });
@@ -198,7 +221,7 @@ groups.get("/api/groups/:slug/icon", (c) => {
   if (!icon) return c.body(null, 404);
   // The address carries the icon's version, so a copy can be kept for a day.
   const etag = `"group-icon-${icon.version}"`;
-  const headers = { ...untrustedMediaHeaders("image/webp", "group-icon"), "Cache-Control": "public, max-age=86400", ETag: etag };
+  const headers = { ...untrustedMediaHeaders(icon.mime, "group-icon"), "Cache-Control": "public, max-age=86400", ETag: etag };
   if (c.req.header("If-None-Match") === etag) return new Response(null, { status: 304, headers });
   return new Response(icon.data as BodyInit, { headers });
 });

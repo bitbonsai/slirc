@@ -80,7 +80,7 @@ On the public Slirc, each group also has a page at `/g/<short name>` that a proj
 
 Groups are listed under **Groups** on the page that **+** beside **Channels** opens, with each group's description, repository, and number of channels and members. **Join** adds all of a group's channels to your sidebar at once. **Leave group** takes them all out again.
 
-A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub. Admins can fetch it again with **Refresh icon** in **Admin**, in **Groups**.
+A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub. An admin can upload a different icon: in **Admin**, in **Groups**, open the menu at the end of the group's row and choose **Upload icon**. It takes an SVG, PNG, JPEG or WebP file, and Slirc keeps its own copy of that too. **Remove icon** in the same menu goes back to the website's icon.
 
 A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
 
