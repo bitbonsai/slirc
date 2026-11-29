@@ -16,6 +16,9 @@
   const topbar = mac && document.querySelector ? document.querySelector(".topbar") : null;
   if (topbar && link) {
     link.classList.add("topbar-back");
+    // Just the chevron here; aria-label still reads "Back to Slirc".
+    for (const node of Array.from(link.childNodes || [])) if (node.nodeType === 3) node.remove();
+    link.title = "Back to Slirc";
     topbar.prepend(link);
   } else {
     bar.hidden = false;

@@ -143,7 +143,7 @@ function shell(opts: { appMoreHref: string; home: boolean; indexV: string; htmlT
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="alternate" type="text/markdown" href="${opts.mdUrl}" />
   <script src="/theme.js?v=${THEME_JS_V}"></script>
-  <link rel="stylesheet" href="/docs/docs.css?v=41" />
+  <link rel="stylesheet" href="/docs/docs.css?v=42" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>

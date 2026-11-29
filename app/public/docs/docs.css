@@ -136,7 +136,8 @@ a:hover { text-decoration: underline; text-underline-offset: .22rem; }
 html.mac-shell { --topbar-h: 3.25rem; }
 /* Content starts .75rem after the green window button, which ends at 78px, as in the app header. */
 html.mac-shell .topbar, html.mac-shell .app-back { padding-left: 5.625rem; }
-.topbar-back.app-back-link { flex: 0 0 auto; margin: 0 .35rem 0 -.6rem; }
+.topbar-back.app-back-link { flex: 0 0 auto; justify-content: center; width: 1.75rem; min-height: 1.75rem; margin: 0 .5rem 0 -.25rem; padding: 0; color: var(--muted); }
+.topbar-back.app-back-link:hover, .topbar-back.app-back-link:focus-visible { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
 .menu-toggle {
   display: none;
 }
