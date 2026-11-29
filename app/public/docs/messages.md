@@ -27,7 +27,7 @@ In a DM or group DM, type `/call` or choose the headphones button in the header 
 
 With MiroTalk P2P or LiveKit Meet, the call opens in a panel on the right, or full screen on a phone, and your camera and mic ask before they turn on. Move to another conversation and the call keeps going; **In call** in the header brings the panel back. **Leave** ends the call, **Open in browser** moves it to a tab, and closing the panel asks before it ends your audio. You can be in one call at a time, so starting or joining another asks to leave the first. The other call sites don't allow being shown inside another app, so those calls open in a new browser tab. The room name is random and never contains anyone's nick. Calls run on an outside site, so Slirc carries no audio or video.
 
-An admin picks the call site in **Admin > Calls**. MiroTalk P2P is the default. The other choices are Freifunk Jitsi, LiveKit Meet, Google Meet, a custom `https://` address, or Off. A custom address can include `{room}`, which Slirc replaces with a new room name for each call. When calls are off, the phone button is hidden and `/call` says so. Calls are for DMs only, so `/call` in a channel shows a short note instead.
+An admin picks the call site in **Admin > General**, under Calls. MiroTalk P2P is the default. The other choices are Freifunk Jitsi, LiveKit Meet, Google Meet, a custom `https://` address, or Off. A custom address can include `{room}`, which Slirc replaces with a new room name for each call. When calls are off, the phone button is hidden and `/call` says so. Calls are for DMs only, so `/call` in a channel shows a short note instead.
 
 ## Typing
 
