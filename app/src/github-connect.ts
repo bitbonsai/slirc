@@ -1,0 +1,114 @@
+// Connecting a GitHub repository: a member installs the Slirc GitHub App on a repository and gets
+// a group for it, waiting for an admin's approval. This file holds the state that ties the trip
+// to GitHub and back to one session, the checks a repository and its owner must pass, and the
+// pending group that results. GitHub itself is reached only through github-app.ts.
+
+import { createHash, randomBytes } from "node:crypto";
+import { db } from "./db.ts";
+import { ircChannelExists } from "./accounts.ts";
+import { channelInfo } from "./rooms.ts";
+import {
+  DEFAULT_GROUP_CHANNELS, channelGroup, cleanLine, createPendingGroup, groupByRepo, groupChannelName, groupsOfGithubUser, isBlocked, validGroupSlug,
+} from "./channel-groups.ts";
+import { GithubError, exchangeCode, githubUser, installationRepos, readmeIntro, userInstallations, type GithubFetch, type GithubRepo, type GithubUser } from "./github-app.ts";
+
+export const STATE_TTL_MS = 15 * 60_000;
+export const MIN_ACCOUNT_AGE_MS = 90 * 24 * 60 * 60_000;
+export const MAX_GROUPS_PER_GITHUB_USER = 2;
+
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+
+// A random state for one trip to GitHub. Only its hash is kept, with the account and session that
+// started it, so a state seen in a log or a referrer is useless to anyone else.
+export function newConnectState(accountId: string, sessionToken: string, now = Date.now()): { state: string; challenge: string } {
+  db.query("DELETE FROM github_connect_states WHERE expires_at < ? OR account_id = ?").run(now, accountId);
+  const state = randomBytes(32).toString("base64url");
+  // PKCE: GitHub gets the hash now and wants the verifier with the code, so a code lifted from
+  // the address bar is worth nothing without this row.
+  const verifier = randomBytes(48).toString("base64url");
+  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at) VALUES (?, ?, ?, ?, ?)").run(sha(state), accountId, sha(sessionToken), verifier, now + STATE_TTL_MS);
+  return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
+}
+
+// The verifier, once, for a state this account's session started and that has not expired; null
+// otherwise. The row goes whether or not it matched this caller, so a state is never tried twice.
+export function takeConnectState(state: string, accountId: string, sessionToken: string, now = Date.now()): string | null {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(state)) return null;
+  const row = db.query("DELETE FROM github_connect_states WHERE state_hash = ? RETURNING account_id, session_hash, verifier, expires_at").get(sha(state)) as { account_id: string; session_hash: string; verifier: string; expires_at: number } | null;
+  return row && row.account_id === accountId && row.session_hash === sha(sessionToken) && row.expires_at >= now ? row.verifier : null;
+}
+
+// Why a repository cannot have a group, in words for the person who asked. null means it can.
+export function connectRefusal(repo: GithubRepo, user: GithubUser, hasReadme: boolean, now = Date.now()): string | null {
+  if (isBlocked("repo", repo.fullName) || isBlocked("github_user", user.id)) return "This repository can't be connected here.";
+  if (!repo.admin) return `You need admin permission on ${repo.fullName} to connect it.`;
+  if (repo.isPrivate) return "Only public repositories can be connected.";
+  if (repo.fork) return "Forks can't be connected. Connect the original repository.";
+  if (!hasReadme) return `${repo.fullName} needs a README before it can be connected.`;
+  if (!repo.license) return `${repo.fullName} needs a license before it can be connected.`;
+  if (now - user.createdAt < MIN_ACCOUNT_AGE_MS) return "Your GitHub account must be at least 90 days old.";
+  if (groupsOfGithubUser(user.id) >= MAX_GROUPS_PER_GITHUB_USER) return `A GitHub account can connect up to ${MAX_GROUPS_PER_GITHUB_USER} repositories.`;
+  return null;
+}
+
+// A short name from the repository name, then with a digit, whose five channel names are all
+// free. An existing channel is never taken over for a group nobody has approved yet.
+export async function freeGroupSlug(repoName: string): Promise<string | null> {
+  const base = repoName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[0-9]+/, "");
+  const candidates = [base.slice(0, 16), ...[2, 3, 4, 5].map((n) => `${base.slice(0, 15)}${n}`)].map((value) => value.replace(/-+$/, ""));
+  for (const candidate of candidates) {
+    const slug = validGroupSlug(candidate);
+    if (!slug || channelGroup(slug)) continue;
+    let free = true;
+    for (const name of DEFAULT_GROUP_CHANNELS) {
+      const channel = groupChannelName(slug, name);
+      if (!channel || channelInfo(channel) || await ircChannelExists(channel)) { free = false; break; }
+    }
+    if (free) return slug;
+  }
+  return null;
+}
+
+// install: the App is on no repository this person could connect yet, so they go and install it.
+export type ConnectResult = { ok: true; slug: string; repo: string } | { ok: false; reason: string; install?: true };
+
+// The callback's work after its state checked out: who is this on GitHub, which repository did
+// they install the App on, may it have a group. The user token is used here and then dropped.
+export async function connectRepository(input: { code: string; verifier: string; accountId: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
+  const now = input.now ?? Date.now();
+  try {
+    const token = await exchangeCode(input.code, input.verifier, input.fetcher);
+    const user = await githubUser(token, input.fetcher);
+    // Everything comes from what GitHub lists for this person's own token: the installations they
+    // can reach and the repositories in them. Nothing from the address bar names a repository, so
+    // nobody can point this at a repository someone else administers.
+    const seen = new Set<string>();
+    const fresh: GithubRepo[] = [];
+    for (const installation of await userInstallations(token, input.fetcher)) {
+      for (const item of await installationRepos(token, installation, input.fetcher)) {
+        const key = item.fullName.toLowerCase();
+        if (seen.has(key) || groupByRepo(item.fullName)) continue;
+        seen.add(key);
+        fresh.push(item);
+      }
+    }
+    if (!fresh.length) return { ok: false, install: true, reason: "Install the Slirc app on the repository you want to connect, then press Connect a GitHub repo again." };
+    // With the app on several repositories, the one this person could connect is the one meant.
+    const able = fresh.length > 1 ? fresh.filter((item) => item.admin && !item.isPrivate && !item.fork) : fresh;
+    if (able.length !== 1) return { ok: false, reason: "The app is installed on several repositories that have no group. In the app's settings on GitHub, limit it to the one you want to connect, then connect again." };
+    const repo = able[0]!;
+    const intro = await readmeIntro(token, repo.fullName, input.fetcher);
+    const refusal = connectRefusal(repo, user, intro !== null, now);
+    if (refusal) return { ok: false, reason: refusal };
+    const slug = await freeGroupSlug(repo.name);
+    if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin to create the group.` };
+    createPendingGroup({
+      slug, name: cleanLine(repo.name, 40) || slug, description: cleanLine(repo.description.replace(/[\x00-\x1f\x7f]+/g, " "), 200) ?? "",
+      repo: repo.fullName, iconUrl: repo.avatarUrl, intro: intro ?? "", githubId: user.id, githubLogin: user.login, createdBy: input.accountId,
+    });
+    return { ok: true, slug, repo: repo.fullName };
+  } catch (error) {
+    if (error instanceof GithubError) return { ok: false, reason: error.message };
+    throw error;
+  }
+}

@@ -124,7 +124,7 @@ test("only /g/<slug> is a group page", () => {
   expect(groupPath("/g/My-Proj/")).toBe("my-proj");
   for (const path of ["/g", "/g/", "/g/a", "/g/-ab", "/g/a/b", "/group/halloy", "/halloy"]) expect(groupPath(path)).toBe("");
   expect(cleanPeekGroup({ slug: "halloy", name: "Halloy", channels: [{ channel: "#halloy-general", name: "general" }, { nope: 1 }], preview: "#halloy-general" }))
-    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
+    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", intro: "", preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
   expect(cleanPeekGroup({ slug: "halloy" })).toBeNull();
 });
 
@@ -170,4 +170,29 @@ test("arriving signed in opens the group, joins it when asked, or shows the list
     expect(visitor.env.calls[0]).toMatchObject({ path: "/api/groups/halloy/join", method: "POST" });
     expect(visitor.env.opened).toEqual(["#halloy-general"]);
   } finally { visitor.env.restore(); }
+});
+
+test("Connect a GitHub repo leaves only for GitHub's app page, and shows what came back", async () => {
+  const env = page();
+  const left: string[] = [];
+  try {
+    env.respond(Response.json({ url: "https://github.com/login/oauth/authorize?client_id=x&state=abc" }));
+    await env.view.connectRepo((url) => { left.push(url); });
+    expect(env.calls).toEqual([{ path: "/api/github/connect", method: "POST", headers: { "Content-Type": "application/json", "X-Slirc-Groups": "1" } }]);
+    expect(left).toEqual(["https://github.com/login/oauth/authorize?client_id=x&state=abc"]);
+
+    env.respond(Response.json({ result: { ok: false, message: "Forks can't be connected. Connect the original repository." } }));
+    await env.view.loadConnectResult();
+    expect(env.view.connectError).toBe("Forks can't be connected. Connect the original repository.");
+    expect(env.view.connectBusy).toBe(false);
+    env.respond(Response.json({ result: { ok: true, message: "acme/rocket is connected." } }));
+    await env.view.loadConnectResult();
+    expect([env.view.connectNote, env.view.connectError]).toEqual(["acme/rocket is connected.", ""]);
+
+    // An address that is not GitHub's app page is never opened.
+    env.respond(Response.json({ url: "https://evil.example/login/oauth/authorize?x" }));
+    await env.view.connectRepo((url) => { left.push(url); });
+    expect(left).toHaveLength(1);
+    expect(env.view.connectError).toBe("Could not start the connection.");
+  } finally { env.restore(); }
 });

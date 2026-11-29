@@ -657,6 +657,26 @@ db.exec(`CREATE TABLE IF NOT EXISTS channel_group_members (
   PRIMARY KEY (group_slug, channel)
 )`);
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_group_members_channel ON channel_group_members(channel)`);
+// The GitHub login that connected a group, beside github_owner_id, so an admin can see who it is.
+try { db.exec("ALTER TABLE channel_groups ADD COLUMN github_login TEXT NOT NULL DEFAULT ''"); } catch {}
+// Repositories and GitHub accounts an admin has barred from connecting a group. kind is 'repo'
+// (lowercase owner/name) or 'github_user' (the numeric id, which survives a rename).
+db.exec(`CREATE TABLE IF NOT EXISTS group_blocklist (
+  kind TEXT NOT NULL,
+  value TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, value)
+)`);
+// One row per started "Connect a GitHub repo": the hash of the state sent to GitHub, bound to the
+// account and session that started it. verifier is the PKCE secret GitHub
+// asks for when the code is spent. A row is deleted when its state comes back, so it works once.
+db.exec(`CREATE TABLE IF NOT EXISTS github_connect_states (
+  state_hash TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  session_hash TEXT NOT NULL,
+  verifier TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+)`);
 
 // Incoming webhooks: one secret URL per row posts into one channel. Only the SHA-256 of the secret
 // is kept; the URL is shown once on create or rotate. See webhooks.ts.

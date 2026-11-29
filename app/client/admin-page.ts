@@ -690,7 +690,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   function dialogKeydown(event: KeyboardEvent): void {
     if (event.key !== "Tab") return;
     const dialog = event.currentTarget as HTMLDialogElement;
-    const controls = [...dialog.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter((control) => control.getClientRects().length);
+    const controls = [...dialog.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)")].filter((control) => control.getClientRects().length);
     const first = controls[0], last = controls.at(-1);
     if (!first) { event.preventDefault(); dialog.focus(); return; }
     if (!dialog.contains(document.activeElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {

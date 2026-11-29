@@ -18,11 +18,11 @@ const CONTROL = /[\x00-\x1f\x7f]/;
 export type GroupStatus = "pending" | "active" | "suspended";
 export type GroupChannel = { channel: string; name: string; heading: string; link: string };
 export type ChannelGroup = {
-  slug: string; name: string; description: string; repo: string; iconUrl: string;
+  slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string;
   status: GroupStatus; sortOrder: number; channels: GroupChannel[];
 };
 
-type GroupRow = { slug: string; name: string; description: string; repo_full_name: string; icon_url: string; status: GroupStatus; sort_order: number };
+type GroupRow = { slug: string; name: string; description: string; repo_full_name: string; icon_url: string; readme_intro: string; status: GroupStatus; sort_order: number };
 type MemberRow = { channel: string; heading: string; link_url: string };
 
 export function validGroupSlug(value: unknown): string | null {
@@ -79,7 +79,7 @@ export function headingTopic(channel: GroupChannel): string {
 function withChannels(row: GroupRow): ChannelGroup {
   const members = db.query("SELECT channel, heading, link_url FROM channel_group_members WHERE group_slug = ? ORDER BY sort_order, channel").all(row.slug) as MemberRow[];
   return {
-    slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name, iconUrl: row.icon_url,
+    slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name, iconUrl: row.icon_url, intro: row.readme_intro,
     status: row.status, sortOrder: row.sort_order,
     channels: members.map((member) => {
       const name = member.channel.slice(row.slug.length + 2);
@@ -91,7 +91,7 @@ function withChannels(row: GroupRow): ChannelGroup {
   };
 }
 
-const COLUMNS = "slug, name, description, repo_full_name, icon_url, status, sort_order";
+const COLUMNS = "slug, name, description, repo_full_name, icon_url, readme_intro, status, sort_order";
 
 export function channelGroups(status?: GroupStatus): ChannelGroup[] {
   const rows = (status
@@ -140,6 +140,43 @@ export function createGroup(input: { slug: string; name: string; description: st
   // An admin makes the group, so it needs no approval and starts active.
   db.query("INSERT INTO channel_groups (slug, name, description, repo_full_name, status, created_by, created_at) VALUES (?, ?, ?, ?, 'active', ?, ?)")
     .run(input.slug, input.name, input.description, input.repo, input.createdBy, Date.now());
+}
+
+// A group a member asked for by connecting a GitHub repository. It waits as pending, without
+// channels, until an admin approves it. The GitHub id is the account that proved it administers
+// the repository.
+export function createPendingGroup(input: { slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string; githubId: string; githubLogin: string; createdBy: string }): void {
+  db.query(`INSERT INTO channel_groups (slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
+    .run(input.slug, input.name, input.description, input.repo, input.iconUrl, input.intro, input.githubId, input.githubLogin, input.createdBy, Date.now());
+}
+
+// Who connected the group, for admins only: the verified GitHub account and the member who asked.
+export function groupOrigin(slug: string): { githubId: string; githubLogin: string; createdBy: string } {
+  const row = db.query("SELECT github_owner_id, github_login, created_by FROM channel_groups WHERE slug = ?").get(slug) as { github_owner_id: string; github_login: string; created_by: string } | null;
+  return { githubId: row?.github_owner_id ?? "", githubLogin: row?.github_login ?? "", createdBy: row?.created_by ?? "" };
+}
+
+export function groupByRepo(repo: string): ChannelGroup | null {
+  const row = db.query(`SELECT ${COLUMNS} FROM channel_groups WHERE repo_full_name = ? COLLATE NOCASE AND repo_full_name <> ''`).get(repo) as GroupRow | null;
+  return row ? withChannels(row) : null;
+}
+
+export function groupsOfGithubUser(githubId: string): number {
+  return (db.query("SELECT COUNT(*) AS total FROM channel_groups WHERE github_owner_id = ? AND github_owner_id <> ''").get(githubId) as { total: number }).total;
+}
+
+export function isBlocked(kind: "repo" | "github_user", value: string): boolean {
+  return !!value && !!db.query("SELECT 1 FROM group_blocklist WHERE kind = ? AND value = ?").get(kind, value.toLowerCase());
+}
+
+// Bars the group's repository and the GitHub account that connected it from connecting again.
+export function blockGroupOrigin(slug: string): void {
+  const group = channelGroup(slug);
+  const { githubId } = groupOrigin(slug);
+  const add = db.query("INSERT INTO group_blocklist (kind, value, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING");
+  if (group?.repo) add.run("repo", group.repo.toLowerCase(), Date.now());
+  if (githubId) add.run("github_user", githubId, Date.now());
 }
 
 export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; status?: GroupStatus }): void {

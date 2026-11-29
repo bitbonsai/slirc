@@ -31,6 +31,10 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     channelError: "",
     groupBusy: "",
     groupError: "",
+    // Connect a GitHub repo: the trip to GitHub and what came of the last one.
+    connectBusy: false,
+    connectError: "",
+    connectNote: "",
   });
 
   function scope() {
@@ -91,6 +95,36 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     } finally { if (owner.current()) local.groupBusy = ""; }
   }
 
+  // Connect a GitHub repo: the server makes a one-time state for this session and names the
+  // GitHub page to open. The browser leaves for GitHub and comes back to this page.
+  async function connectRepo(leave: (url: string) => void = (url) => location.assign(url)): Promise<void> {
+    const owner = scope();
+    if (!owner || local.connectBusy) return;
+    local.connectBusy = true; local.connectError = ""; local.connectNote = "";
+    try {
+      const response = await fetch("/api/github/connect", { ...GROUP_WRITE, method: "POST", body: "{}" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || typeof result.url !== "string" || !result.url.startsWith("https://github.com/login/oauth/authorize?")) throw new Error(result.error || "Could not start the connection.");
+      if (owner.current()) leave(result.url);
+    } catch (error) {
+      if (owner.current()) { local.connectError = error instanceof Error ? error.message : "Could not start the connection."; local.connectBusy = false; }
+    }
+  }
+
+  // Back from GitHub: the server kept what happened, and hands it over once.
+  async function loadConnectResult(): Promise<void> {
+    const owner = scope();
+    if (!owner) return;
+    try {
+      const response = await fetch("/api/github/connect-result", { credentials: "same-origin", cache: "no-store" });
+      const body = response.ok ? await response.json().catch(() => ({})) : {};
+      if (!owner.current() || typeof body.result?.message !== "string") return;
+      local.connectBusy = false;
+      if (body.result.ok === true) { local.connectNote = body.result.message; local.connectError = ""; }
+      else { local.connectError = body.result.message; local.connectNote = ""; }
+    } catch { /* nothing to show */ }
+  }
+
   // Arriving signed in from a group's public page: open the group if this person is in it, join it
   // when they pressed Join there before signing in, and otherwise show the list with its Join.
   function openGroup(slug: string, join: boolean): void {
@@ -102,7 +136,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else browse();
   }
 
-  function reset(): void { epoch += 1; local.groupBusy = ""; local.groupError = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function reset(): void { epoch += 1; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
 
-  return Object.assign(local, { createChannel, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), reset, destroy: reset });
+  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), reset, destroy: reset });
 }

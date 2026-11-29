@@ -92,6 +92,10 @@ Commands:
   backup [dest]             Create a consistent tar.gz backup (excludes irc-key)
   env [--compose]           Edit app.env (or .env with --compose) and recreate
   login-link [nick]         Mint a one-time 15-minute sign-in link on this server
+  export-group <slug> [--out path]
+                            Write a group export zip without a browser session
+  import-group <zip> [--keep-names] [--owner nick]
+                            Load a group export from another Slirc (stops Ergo briefly)
   sync-certs [--quiet]      Copy Caddy's TLS cert to Ergo and reload with SIGHUP
   uninstall [--yes] [--purge]
                             Stop and remove Slirc (keeps data unless --purge)
@@ -524,6 +528,105 @@ cmd_login_link() {
   printf '\nOne-time sign-in link for %s (valid for 15 minutes). Do not share it.\n' "$nick" >&2
 }
 
+# Build a group export, the same zip as Admin > Groups > Export, and leave it on the host. The app
+# container builds it into its data volume; it is then moved to the destination, owner-only.
+cmd_export_group() {
+  require_install
+  load_dot_env
+  local slug="" out=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --out) out="${2:?--out requires a path}"; shift ;;
+      -*) die "Unknown option: $1" ;;
+      *) [[ -z "$slug" ]] || die "Usage: slirc export-group <slug> [--out path]"; slug="$1" ;;
+    esac
+    shift
+  done
+  [[ "$slug" =~ ^[a-z][a-z0-9-]{0,14}[a-z0-9]$ ]] || die "Usage: slirc export-group <slug> [--out path]"
+  umask 077
+  if [[ -z "$out" ]]; then
+    mkdir -p "$SLIRC_DATA_DIR/backups"
+    out="$SLIRC_DATA_DIR/backups/$slug-export-$(date -u +%Y%m%dT%H%M%SZ).zip"
+  fi
+  [[ ! -e "$out" ]] || die "$out already exists. Choose another path or remove it first."
+  [[ -d "$(dirname "$out")" ]] || die "Missing directory: $(dirname "$out")"
+
+  local name="$slug-$$.zip"
+  local staged="$SLIRC_DATA_DIR/app/export/$name"
+  docker exec slirc mkdir -p /data/export
+  trap 'rm -f "$staged"; rmdir "$SLIRC_DATA_DIR/app/export" 2>/dev/null || true' EXIT
+  docker exec slirc bun scripts/export-group.ts "$slug" --out "/data/export/$name" || die "No export was written."
+  # -n: never over a file that appeared meanwhile.
+  mv -n "$staged" "$out"
+  [[ ! -e "$staged" ]] || die "$out already exists. Choose another path or remove it first."
+  chmod 600 "$out"
+  printf 'Export written to %s\n' "$out"
+}
+
+# Load a group export (Admin > Groups > Export on another Slirc). Channels, uploads and threads go
+# in while everything runs; the messages are written into Ergo's history database, which is only
+# safe while Ergo is stopped, so this stops Ergo for that step and starts it again.
+cmd_import_group() {
+  require_install
+  load_dot_env
+  local zip="" keep="" owner=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --keep-names) keep="--keep-names" ;;
+      --owner) owner="${2:?--owner requires a nick}"; shift ;;
+      -*) die "Unknown option: $1" ;;
+      *) [[ -z "$zip" ]] || die "Usage: slirc import-group <zip> [--keep-names] [--owner nick]"; zip="$1" ;;
+    esac
+    shift
+  done
+  [[ -n "$zip" && -f "$zip" ]] || die "Usage: slirc import-group <zip> [--keep-names] [--owner nick]"
+  if [[ -z "$owner" ]]; then
+    owner="$(read_app_env_key OWNER_NICK)"
+  fi
+  [[ -n "$owner" ]] || die "Specify --owner or set OWNER_NICK in $APP_ENV"
+
+  local ergo_dir="$SLIRC_DATA_DIR/ergo"
+  local history_db="$ergo_dir/ergo_history.db"
+  [[ -f "$history_db" ]] || die "Missing $history_db. Start Slirc once before importing."
+
+  # The app container reads the zip from its own data volume; the copy is removed at the end.
+  local import_dir="$SLIRC_DATA_DIR/app/import"
+  mkdir -p "$import_dir"
+  chmod 755 "$import_dir"
+  install -m 644 "$zip" "$import_dir/group.zip"
+  trap 'rm -f "$import_dir/group.zip"; rmdir "$import_dir" 2>/dev/null || true' EXIT
+
+  printf 'Creating channels and loading uploads...\n'
+  # shellcheck disable=SC2086
+  docker exec slirc bun scripts/import-group.ts channels /data/import/group.zip --owner "$owner" $keep \
+    || die "Nothing was written to message history. Fix the problem above and run this again."
+
+  printf 'Stopping Ergo to write message history...\n'
+  compose stop ergo
+  if docker inspect -f '{{.State.Running}}' slirc-ergo 2>/dev/null | grep -qx true; then
+    die "Ergo is still running. Message history was not touched."
+  fi
+  # A copy of the history database from before the import, next to it.
+  cp -p "$history_db" "$history_db.before-import"
+
+  local status=0
+  # Same user as the file's owner, so Ergo can still write its database afterwards.
+  # shellcheck disable=SC2086
+  docker run --rm --network none -e HOME=/tmp --user "$(stat -c '%u:%g' "$history_db")" \
+    -v "$ergo_dir:/ergo" -v "$import_dir:/import:ro" "$SLIRC_IMAGE" \
+    bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_history.db --ergo-stopped $keep || status=$?
+
+  printf 'Starting Ergo...\n'
+  compose start ergo
+  compose restart slirc
+  printf 'Waiting for Slirc to become healthy...\n'
+  if ! wait_for_health 30; then
+    die "Slirc did not pass /healthz within 60s. Check: slirc logs slirc"
+  fi
+  [[ $status -eq 0 ]] || die "Message history was not imported. The copy from before is $history_db.before-import. Run this again once the problem above is fixed."
+  printf 'Import complete. The history copy from before the import is %s; delete it once you have checked the channels.\n' "$history_db.before-import"
+}
+
 cmd_sync_certs() {
   require_install
   load_dot_env
@@ -628,6 +731,8 @@ case "$subcmd" in
   backup) cmd_backup "$@" ;;
   env) cmd_env "$@" ;;
   login-link) cmd_login_link "$@" ;;
+  export-group) cmd_export_group "$@" ;;
+  import-group) cmd_import_group "$@" ;;
   sync-certs) cmd_sync_certs "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
   help|-h|--help) cmd_help ;;

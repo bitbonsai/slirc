@@ -53,7 +53,7 @@ const landing = peekPath(initialLocation.pathname, initialLocation.hash);
 
 // A channel group's public page, /g/<slug>: the group's name, description, repository and
 // channels, with #<slug>-general as the read-only room. The server answers only for an active group.
-export type PeekGroup = { slug: string; name: string; description: string; repo: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] };
+export type PeekGroup = { slug: string; name: string; description: string; repo: string; intro: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] };
 
 export function groupPath(pathname: string): string {
   return /^\/g\/([a-z0-9][a-z0-9-]{0,14}[a-z0-9])\/?$/i.exec(pathname)?.[1]?.toLowerCase() ?? "";
@@ -64,7 +64,7 @@ export function cleanPeekGroup(value: unknown): PeekGroup | null {
   const item = value as Partial<PeekGroup> | null;
   if (!item || typeof item.slug !== "string" || typeof item.name !== "string" || !Array.isArray(item.channels)) return null;
   return {
-    slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""),
+    slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""), intro: String(item.intro ?? ""),
     preview: typeof item.preview === "string" ? item.preview : null,
     channels: item.channels.filter((channel) => typeof channel?.channel === "string")
       .map((channel) => ({ channel: channel.channel, name: String(channel.name ?? ""), heading: String(channel.heading ?? ""), link: String(channel.link ?? "") })),

@@ -105,7 +105,9 @@ export function bindProject(channel: string, repo: ProjectRepo, creatorNick: str
 }
 
 type GithubItem = { number?: unknown; title?: unknown; html_url?: unknown; user?: { login?: unknown }; labels?: { name?: unknown }[]; merged?: unknown; merged_at?: unknown };
-type GithubPayload = { action?: unknown; issue?: GithubItem; pull_request?: GithubItem };
+type GithubRelease = { tag_name?: unknown; name?: unknown; html_url?: unknown; author?: { login?: unknown }; draft?: unknown };
+type GithubPayload = { action?: unknown; issue?: GithubItem; pull_request?: GithubItem; discussion?: GithubItem; release?: GithubRelease };
+const DISCUSSION_ACTIONS: Record<string, string> = { created: "opened", closed: "closed", reopened: "reopened", answered: "answered" };
 
 // One line: no control characters or line breaks from a title can start a second IRC command.
 const oneLine = (value: unknown, max: number): string =>
@@ -116,7 +118,7 @@ function labelsOf(item: GithubItem | undefined): string[] {
   return item.labels.map((label) => oneLine(label?.name, 40)).filter(Boolean).slice(0, 6);
 }
 
-function githubUrl(value: unknown, repo: string, kind: "issues" | "pull", number: number): string {
+function githubUrl(value: unknown, repo: string, kind: "issues" | "pull" | "discussions", number: number): string {
   const url = oneLine(value, 300);
   if (/^https:\/\/github\.com\//.test(url)) return url;
   return `https://github.com/${repo}/${kind}/${number}`;
@@ -132,6 +134,28 @@ export function formatGithubEvent(event: string, payload: unknown, repo: string)
   if (!payload || typeof payload !== "object") return null;
   const data = payload as GithubPayload;
   const action = oneLine(data.action, 32);
+
+  // Discussions and releases come only from the GitHub App's webhook (routes/projects.ts).
+  if (event === "discussion") {
+    const discussion = data.discussion;
+    const number = Number(discussion?.number);
+    const verb = Object.hasOwn(DISCUSSION_ACTIONS, action) ? DISCUSSION_ACTIONS[action] : "";
+    if (!verb || !Number.isInteger(number) || number <= 0) return null;
+    const author = oneLine(discussion?.user?.login, 40) || "someone";
+    const title = oneLine(discussion?.title, 200) || "Untitled";
+    return updateText(`Discussion #${number} ${verb} by ${author} in ${repo}: ${title}`, [], githubUrl(discussion?.html_url, repo, "discussions", number));
+  }
+
+  if (event === "release") {
+    const release = data.release;
+    const tag = oneLine(release?.tag_name, 80);
+    if (action !== "published" || !tag || release?.draft === true) return null;
+    const author = oneLine(release?.author?.login, 40) || "someone";
+    const name = oneLine(release?.name, 200);
+    const url = oneLine(release?.html_url, 300);
+    return updateText(`Release ${tag} published by ${author} in ${repo}${name && name !== tag ? `: ${name}` : ""}`, [], /^https:\/\/github\.com\//.test(url) ? url : `https://github.com/${repo}/releases`);
+  }
+
   if (!ISSUE_ACTIONS.includes(action)) return null;
 
   if (event === "issues") {

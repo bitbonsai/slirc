@@ -57,6 +57,10 @@ slirc auto-update [on|off|status]
 slirc backup [dest]             # consistent SQLite tar.gz backup (excludes irc-key)
 slirc env [--compose]           # edit app.env (or .env with --compose) and recreate
 slirc login-link [nick]         # mint a one-time 15-minute sign-in link on the server
+slirc export-group <slug> [--out path]
+                                     # write a group export zip without a browser session
+slirc import-group <zip> [--keep-names] [--owner nick]
+                                     # load a group export from another Slirc (stops Ergo briefly)
 slirc sync-certs [--quiet]      # copy Caddy's Let's Encrypt cert into Ergo and SIGHUP
 slirc uninstall [--purge]       # stop and remove Slirc (keeps data unless confirmed)
 ```
@@ -84,6 +88,20 @@ Disable anytime with `slirc auto-update off` (or `--no-auto-update` at install t
    - `ergo/*` -> `/var/lib/slirc/ergo/`
 4. Remove any stale `chat.sqlite-wal`, `chat.sqlite-shm`, or `ergo_history.db-wal` files before starting.
 5. Start the stack: `docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d`, then check `slirc status`.
+
+## Exporting a group
+
+`slirc export-group <slug> [--out path]` builds the same zip as **Export** under Admin > Groups by running `bun scripts/export-group.ts <slug> --out <path>` in the app container, then moves it to the host. Without `--out` it goes to `/var/lib/slirc/backups/`. The file is mode `0600`, and an existing file is never replaced.
+
+## Importing a group export
+
+`slirc import-group <zip>` loads a zip made with **Export** under Admin > Groups on another Slirc: channels, public threads, messages with their original times, uploads and reply threads. Run `slirc backup` first.
+
+1. With everything running, it creates the channels and loads uploads and thread rows through the app container (`bun scripts/import-group.ts channels`).
+2. It stops Ergo, copies `ergo_history.db` to `ergo_history.db.before-import`, and writes the messages into Ergo's history database from a one-off container of the Slirc image with no network (`bun scripts/import-group.ts history ... --ergo-stopped`).
+3. It starts Ergo, restarts the app and waits for `/healthz`.
+
+Channel names lose the group's prefix unless `--keep-names` is given. Accounts are not imported. The command can be run again with the same zip; nothing is added twice.
 
 ## Enabling direct IRC TLS (`:6697`) later
 

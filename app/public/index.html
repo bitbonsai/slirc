@@ -1873,6 +1873,13 @@
           <p class="profile-error" role="alert" x-show="channelCreate.channelError" x-text="channelCreate.channelError"></p>
           <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="channelCreate.channelBusy" x-text="channelCreate.channelBusy ? 'Creating…' : 'Create channel'"></button></div>
         </form>
+        <section class="channel-groups" aria-labelledby="channel-connect-title" x-show="githubConnect" x-effect="if (authenticated && channelsRoute && githubConnect) channelCreate.loadConnectResult()">
+          <h3 id="channel-connect-title">Connect a GitHub repo</h3>
+          <p class="profile-note">Give an open-source project its own group of channels. You install the Slirc app on one public repository you administer, and an admin here approves the group. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
+          <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
+          <p class="profile-note" role="status" x-show="channelCreate.connectNote" x-text="channelCreate.connectNote"></p>
+          <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
+        </section>
         <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
           <h3 id="channel-groups-title">Groups</h3>
           <p class="profile-note">A group is one project's channels. Joining adds them all to your sidebar.</p>
@@ -2720,11 +2727,12 @@
               <template x-for="group in adminStatus.groups.list" :key="group.slug">
                 <div class="admin-stack admin-group">
                   <div class="agent-row admin-bot-row">
-                    <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small></span>
+                    <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small><small x-show="group.githubId"><a x-show="group.githubLogin" :href="'https://github.com/' + group.githubLogin" target="_blank" rel="noopener noreferrer" x-text="adminStatus.groups.origin(group)"></a><span x-show="!group.githubLogin" x-text="adminStatus.groups.origin(group)"></span></small><small x-show="group.status === 'pending' && group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="'github.com/' + group.repo"></a></small></span>
+                    <button type="button" class="btn-primary" x-show="group.status === 'pending'" :disabled="!!adminStatus.groups.busy" :aria-label="'Approve ' + group.name" x-on:click="adminStatus.groups.approve(group)" x-text="adminStatus.groups.busy === 'approve:' + group.slug ? 'Approving…' : 'Approve'"></button>
                     <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-expanded="adminStatus.groups.editing === group.slug ? 'true' : 'false'" :aria-label="(adminStatus.groups.editing === group.slug ? 'Close ' : 'Edit ') + group.name" x-on:click="adminStatus.groups.toggleEdit(group)" x-text="adminStatus.groups.editing === group.slug ? 'Close' : 'Edit'"></button>
-                    <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-label="(group.status === 'active' ? 'Suspend ' : 'Activate ') + group.name" x-on:click="adminStatus.groups.setStatus(group)" x-text="group.status === 'active' ? 'Suspend' : 'Activate'"></button>
-                    <a class="link-button admin-group-export" target="_blank" rel="noopener" :href="'/api/admin/groups/' + encodeURIComponent(group.slug) + '/export'" :aria-label="'Export ' + group.name">Export</a>
-                    <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.groups.busy" :aria-label="'Delete ' + group.name" x-on:click="adminStatus.groups.askRemove(group, $el)">Delete</button>
+                    <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" x-show="group.status !== 'pending'" :aria-label="(group.status === 'active' ? 'Suspend ' : 'Activate ') + group.name" x-on:click="adminStatus.groups.setStatus(group)" x-text="group.status === 'active' ? 'Suspend' : 'Activate'"></button>
+                    <a class="link-button admin-group-export" x-show="group.status !== 'pending'" target="_blank" rel="noopener" :href="'/api/admin/groups/' + encodeURIComponent(group.slug) + '/export'" :aria-label="'Export ' + group.name">Export</a>
+                    <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.groups.busy" :aria-label="(group.status === 'pending' ? 'Reject ' : 'Delete ') + group.name" x-on:click="adminStatus.groups.askRemove(group, $el)" x-text="group.status === 'pending' ? 'Reject' : 'Delete'">Delete</button>
                   </div>
                   <template x-if="adminStatus.groups.editing === group.slug">
                     <div class="admin-stack admin-group-edit">
@@ -2794,7 +2802,7 @@
       <section class="notice-card"><h2 id="admin-bot-remove-title">Remove <span x-text="adminStatus.botRemoveTarget?.nick"></span>?</h2><p>Its IRC account stops working and it leaves every channel. Scripts using it lose access. You can create a new bot later.</p><p class="profile-error" role="alert" x-show="adminStatus.botsError" x-text="adminStatus.botsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.closeRemoveBot()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.confirmRemoveBot()" x-text="adminStatus.botBusy ? 'Removing…' : 'Remove'"></button></div></section>
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-group-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.groups.removeTarget" x-on:cancel.prevent="if (!adminStatus.groups.busy) adminStatus.groups.closeRemove()">
-      <section class="notice-card"><h2 id="admin-group-remove-title">Delete <span x-text="adminStatus.groups.removeTarget?.name"></span>?</h2><p>The group leaves everyone's sidebar. Its channels and their messages stay as ordinary channels.</p><p class="profile-error" role="alert" x-show="adminStatus.groups.error" x-text="adminStatus.groups.error"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.closeRemove()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.confirmRemove()" x-text="adminStatus.groups.busy ? 'Deleting…' : 'Delete'"></button></div></section>
+      <section class="notice-card"><h2 id="admin-group-remove-title"><span x-text="adminStatus.groups.removeTarget?.status === 'pending' ? 'Reject' : 'Delete'"></span> <span x-text="adminStatus.groups.removeTarget?.name"></span>?</h2><p x-show="adminStatus.groups.removeTarget?.status !== 'pending'">The group leaves everyone's sidebar. Its channels and their messages stay as ordinary channels.</p><p x-show="adminStatus.groups.removeTarget?.status === 'pending'">The request is removed. No channels were made for it.</p><label class="admin-group-block" x-show="adminStatus.groups.removeTarget?.githubId"><input type="checkbox" x-model="adminStatus.groups.removeBlock" /> <span>Also block this repository and GitHub account from connecting again</span></label><p class="profile-error" role="alert" x-show="adminStatus.groups.error" x-text="adminStatus.groups.error"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.closeRemove()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.confirmRemove()" x-text="adminStatus.groups.busy ? 'Working…' : adminStatus.groups.removeTarget?.status === 'pending' ? 'Reject' : 'Delete'"></button></div></section>
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-hook-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.hookRemoveTarget" x-on:cancel.prevent="if (!adminStatus.hookBusy) adminStatus.closeRemoveHook()">
       <section class="notice-card"><h2 id="admin-hook-remove-title">Remove <span x-text="adminStatus.hookRemoveTarget?.label"></span>?</h2><p>Its secret URL stops working, so whatever posts with it loses access. The channel stays. You can create a new webhook later.</p><p class="profile-error" role="alert" x-show="adminStatus.hooksError" x-text="adminStatus.hooksError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.closeRemoveHook()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.confirmRemoveHook()" x-text="adminStatus.hookBusy ? 'Removing…' : 'Remove'"></button></div></section>
@@ -3085,6 +3093,7 @@
         <p class="peek-more" x-show="!peekGroup">Sign in to see other channels, DMs and threads.</p>
         <template x-if="peekGroup"><div class="peek-group-info">
 <p x-show="peekGroup.description" x-text="peekGroup.description"></p>
+<p x-show="peekGroup.intro" x-text="peekGroup.intro"></p>
 <p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
 <ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>
           <p>Join to read and post in every channel.</p>
@@ -3103,6 +3112,7 @@
     <template x-if="peekGroup"><details class="peek-group-info peek-group-strip" x-show="!isDesktop && mobileNav === null">
       <summary x-text="'About ' + peekGroup.name"></summary>
 <p x-show="peekGroup.description" x-text="peekGroup.description"></p>
+<p x-show="peekGroup.intro" x-text="peekGroup.intro"></p>
 <p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
 <ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>
     </details></template>

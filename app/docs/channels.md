@@ -82,13 +82,35 @@ Groups are listed under **Groups** on the page that **+** beside **Channels** op
 
 A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
 
+### Connecting a GitHub repository
+
+On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. It gives an open-source project a group without an admin making it by hand.
+
+1. Press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
+2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository the group is for.
+3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there.
+4. An admin reviews the request. Once it is approved, the group appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
+
+A repository can be connected when all of these hold:
+
+- You have admin permission on it.
+- It is public and not a fork.
+- It has a README and a license.
+- Your GitHub account is at least 90 days old.
+- Your GitHub account has connected fewer than two repositories here.
+
+The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the group. The group's short name comes from the repository name, and its description and the opening of its README are shown with it.
+
+After approval, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
+
 Admins manage groups under **Admin**, in **Groups**:
 
 - **Create group** takes a name, a short name and an optional `owner/repo`. It creates `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, each named after the short name. The short name can't change later.
 - **Edit** changes the name, description and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.
 - **Suspend** hides the group from the list and from sidebars until an admin activates it again. Its channels stay.
-- **Delete** removes the group only. Its channels and their messages stay as ordinary channels.
-- **Export** downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip.
+- A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its channels and makes it live. **Reject** removes the request. Until then the group has no channels and no public page.
+- **Delete** removes the group only. Its channels and their messages stay as ordinary channels. For a group connected from GitHub, **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
+- **Export** downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip. A self-hosted Slirc loads it with `slirc import-group`, described under [self-hosting](/docs/setup#importing-a-group-export).
 
 Every channel in a group is open. A channel can't be renamed or made invite-only while it is in a group; remove it from the group first.
 
