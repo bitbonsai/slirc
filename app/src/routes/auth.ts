@@ -1,4 +1,5 @@
-import { ergoOperUser, slircMode, enabledHelpers } from "../config.ts";
+import { ergoOperUser, slircMode, enabledHelpers, contactEmail } from "../config.ts";
+import { blockedNicks } from "../safety.ts";
 import { verifiedHuman, session, hash, revokeSession, sameOriginJson, cookieSession, CLIENT_TOKEN_TTL_MS, MAX_CLIENT_TOKENS_PER_SESSION, closeClientTokensForSession, clientBearerToken, devLinks, invitationCsrf, signInCsrf, completeFirstVerification, startSession, devUser, sessionOrBearer, sessionCookie, acctCookie } from "../http/session.ts";
 import { db } from "../db.ts";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -334,8 +335,12 @@ auth.get("/auth/me", (c) => {
     ...(slircMode() === "public_playground" ? { signup: true, openRoom: openRoom() } : {}),
   });
   if (!devUser && auth?.kind === "cookie") { setCookie(c, "slirc_session", auth.token, sessionCookie); setCookie(c, "slirc_acct", account.nick, acctCookie); }
-  const directs = directConversations(account.nick);
-  const directChannels = new Set(directs.map((item) => item.channel));
+  // A blocked person's DM is hidden from the blocker; the conversation itself is untouched.
+  const blocked = blockedNicks(account.nick);
+  const blockedSet = new Set(blocked.map((nick) => nick.toLowerCase()));
+  const allDirects = directConversations(account.nick);
+  const directs = allDirects.filter((item) => !blockedSet.has(item.nick.toLowerCase()));
+  const directChannels = new Set(allDirects.map((item) => item.channel));
   // The links home channel joins each member's sidebar once.
   joinLinksHomeOnce(account);
   const joined = memberChannels(account.nick).filter((channel) => !directChannels.has(channel));
@@ -383,5 +388,9 @@ auth.get("/auth/me", (c) => {
     avatarUrl: profileJson(account.nick).avatarUrl,
     profile: { ...profileJson(account.nick), email: account.email },
     role: account.role,
+    // People this member blocked: the client folds their messages and hides their DM.
+    blocked,
+    // Shown in Settings when the instance sets SLIRC_CONTACT_EMAIL.
+    contactEmail: contactEmail(),
   });
 });

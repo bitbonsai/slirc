@@ -206,3 +206,29 @@ Slirc, ${origin}`;
 
   return { subject, html, text: text + textTail };
 }
+
+
+// A member reported someone. Plain on purpose: who, where, what they saw and why. The excerpt is
+// the reporter's copy of the message, so it reads even after the message is deleted.
+export function reportEmail({ reporter, reported, channel, excerpt, reason, origin }: { reporter: string; reported: string; channel: string | null; excerpt: string | null; reason: string | null; origin: string }) {
+  const workspace = workspaceOf(origin);
+  const subject = `${reporter} reported ${reported} on ${workspace}`;
+  const lines = [
+    `${reporter} reported ${reported}.`,
+    channel ? `Where: ${channel}` : "",
+    excerpt ? `Message: ${excerpt}` : "",
+    `Reason: ${reason || "none given"}`,
+    "",
+    "Admins can delete the message or remove the person from their profile card.",
+  ].filter((line, index, all) => line || all[index - 1]);
+  const text = `${lines.join("\n")}\n\nSlirc, ${origin}`;
+  const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;">
+${lines.map((line) => line ? `<p style="margin:0 0 8px;white-space:pre-wrap;">${escapeHtml(line)}</p>` : "").join("\n")}
+<p style="margin:16px 0 0;font-size:12px;color:#7f849c;"><a href="${escapeHtml(origin)}">Slirc</a>, ${escapeHtml(workspace)}</p>
+</body>
+</html>`;
+  return { subject, html, text };
+}

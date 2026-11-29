@@ -1,0 +1,20 @@
+  <dialog x-data="reportDialog" id="report-dialog" class="custom-modal" x-cloak x-modal="!!report" data-modal-focus="textarea, .btn-primary" x-on:cancel.prevent="closeReport()" x-on:click="if ($event.target === $el) closeReport()">
+    <section class="notice-card report-card" role="dialog" aria-labelledby="report-title">
+      <form x-show="report && !reportSent" novalidate x-on:submit.prevent="sendReport()">
+        <h2 id="report-title" x-text="'Report ' + (report?.name || '')"></h2>
+        <p x-text="report?.message ? 'The admins of this workspace get this message and your reason.' : 'The admins of this workspace get your report.'"></p>
+        <blockquote class="report-excerpt" x-show="report?.message?.text" x-text="report?.message?.text"></blockquote>
+        <label class="report-reason">What's wrong? (optional)<textarea rows="3" maxlength="500" x-model="reason" :disabled="reportBusy"></textarea></label>
+        <p class="profile-error" role="alert" x-show="reportError" x-text="reportError"></p>
+        <div class="pair-actions">
+          <button type="button" class="btn-secondary" :disabled="reportBusy" x-on:click="closeReport()">Cancel</button>
+          <button type="submit" class="btn-primary" :disabled="reportBusy" x-text="reportBusy ? 'Sending…' : 'Send report'"></button>
+        </div>
+      </form>
+      <div x-show="report && reportSent">
+        <h2>Report sent</h2>
+        <p role="status">Thanks. An admin will look at this.</p>
+        <div class="pair-actions"><button type="button" class="btn-primary" x-on:click="closeReport()">Done</button></div>
+      </div>
+    </section>
+  </dialog>

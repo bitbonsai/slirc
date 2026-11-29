@@ -18,6 +18,7 @@
                 <label>Display name<input x-ref="inviteName" type="text" maxlength="80" autocomplete="nickname" required x-model="invitationAccept.name" :disabled="invitationAccept.signupBusy" x-effect="!authenticated && invitationAccept.isEmailInvite() && !invitationAccept.signupSent && !booting && (!document.activeElement || document.activeElement === document.body) && $nextTick(() => $refs.inviteName?.focus())" /></label>
                 <button type="submit" class="btn-primary" :class="invitationAccept.working() && 'busy'" :aria-busy="invitationAccept.working() ? 'true' : 'false'" :disabled="invitationAccept.working() || !invitationAccept.name.trim()" x-text="invitationAccept.working() ? 'Joining…' : 'Join'"></button>
               </form>
+              <p class="field-hint terms-note">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
             </div>
 
             <div x-show="invitationAccept.signupSent">

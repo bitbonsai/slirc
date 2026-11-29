@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import type { SlircMode } from "./config.ts";
 import { sanitizeLine } from "./irc.ts";
+import { hasBlockedWord } from "./word-filter.ts";
 
 // Authenticated IRC relay: the PWA opens a WebSocket to the app at /irc (its own session cookie,
 // no separate port), the app checks the session and Origin before ever touching Ergo, opens a raw
@@ -20,6 +21,8 @@ export type RelaySocketData = {
   // True right after the client sends bare `AUTHENTICATE PLAIN`: the next AUTHENTICATE line from
   // the client is a placeholder the relay must replace before it reaches Ergo.
   awaitingAuthenticate: boolean;
+  // Multiline batches held until their closing line, so the word filter sees the whole message.
+  batches?: Map<string, { lines: string[]; texts: string[]; target: string; cid: string }>;
 };
 
 type MinimalSocket = { close: (code?: number, reason?: string) => void; data: RelaySocketData };
@@ -192,6 +195,63 @@ export function handleRelayUpgrade(req: Request, path: string, upgrade: (req: Re
   return ok ? undefined : new Response("upgrade failed", { status: 400 });
 }
 
+export const REFUSED_TEXT = "That message has a word this workspace doesn't allow.";
+
+function clientLine(line: string): { tags: Record<string, string>; command: string; params: string[]; text: string } {
+  let rest = line;
+  const tags: Record<string, string> = {};
+  if (rest.startsWith("@")) {
+    const space = rest.indexOf(" ");
+    for (const pair of rest.slice(1, space < 0 ? undefined : space).split(";")) {
+      const at = pair.indexOf("=");
+      tags[at < 0 ? pair : pair.slice(0, at)] = at < 0 ? "" : pair.slice(at + 1);
+    }
+    rest = space < 0 ? "" : rest.slice(space + 1).trimStart();
+  }
+  const colon = rest.indexOf(" :");
+  const head = (colon < 0 ? rest : rest.slice(0, colon)).split(" ").filter(Boolean);
+  return { tags, command: (head[0] || "").toUpperCase(), params: head.slice(1), text: colon < 0 ? "" : rest.slice(colon + 2) };
+}
+
+const fail = (target: string, cid: string) => `FAIL PRIVMSG CONTENT_REFUSED ${target || "*"} ${cid || "*"} :${REFUSED_TEXT}`;
+
+// The server-side word filter. A PRIVMSG or NOTICE with a blocked word never reaches Ergo; the
+// sender gets a FAIL naming the +slirc/cid, so the outbox marks that message failed. A multiline
+// batch is held until it closes and then goes through whole or not at all.
+export function screenLines(lines: string[], data: Pick<RelaySocketData, "batches">, blocked: (text: string) => boolean = hasBlockedWord): { forward: string[]; replies: string[] } {
+  const forward: string[] = [];
+  const replies: string[] = [];
+  const batches = data.batches ??= new Map();
+  for (const line of lines) {
+    const parts = clientLine(line);
+    const opener = parts.params[0] || "";
+    if (parts.command === "BATCH" && opener.startsWith("+") && parts.params[1] === "draft/multiline") {
+      // A client never has more than a few open; past that the opener is dropped and Ergo refuses the rest.
+      if (batches.size < 8) batches.set(opener.slice(1), { lines: [line], texts: [], target: parts.params[2] || "*", cid: parts.tags["+slirc/cid"] || "*" });
+      continue;
+    }
+    const closing = parts.command === "BATCH" && opener.startsWith("-") ? batches.get(opener.slice(1)) : undefined;
+    if (closing) {
+      batches.delete(opener.slice(1));
+      if (blocked(closing.texts.join("\n")) || blocked(closing.texts.join(""))) replies.push(fail(closing.target, closing.cid));
+      else forward.push(...closing.lines, line);
+      continue;
+    }
+    const message = parts.command === "PRIVMSG" || parts.command === "NOTICE";
+    const batch = parts.tags.batch ? batches.get(parts.tags.batch) : undefined;
+    if (batch) {
+      if (batch.lines.length < 1000) { batch.lines.push(line); if (message) batch.texts.push(parts.text); }
+      continue;
+    }
+    if (message && blocked(parts.text)) {
+      replies.push(fail(parts.params[0] || "*", parts.tags["+slirc/cid"] || "*"));
+      continue;
+    }
+    forward.push(line);
+  }
+  return { forward, replies };
+}
+
 async function defaultConnect(host: string, port: number, onData: (chunk: Buffer) => void, onEnd: () => void) {
   const sock = await Bun.connect({
     hostname: host,
@@ -254,7 +314,9 @@ export function relayWebsocketHandlers(deps: RelayDeps) {
         try { (ws as MinimalSocket & { send: (data: string) => void }).send(":slirc 904 * :SASL authentication failed\r\n"); } catch {}
       }
       const lines = ws.data.guest ? all.filter((line) => !/^AUTHENTICATE\b/i.test(line)) : all.map((line) => rewriteAuthenticateLine(line, ws.data, deps.ircPasswordFor));
-      tcp.then((sock) => { for (const line of lines) sock.write(sanitizeLine(line) + "\r\n"); }).catch(() => {});
+      const { forward, replies } = screenLines(lines, ws.data);
+      for (const reply of replies) { try { (ws as MinimalSocket & { send: (data: string) => void }).send(reply + "\r\n"); } catch {} }
+      tcp.then((sock) => { for (const line of forward) sock.write(sanitizeLine(line) + "\r\n"); }).catch(() => {});
     },
     close(ws: MinimalSocket) {
       if (!ws.data.guest) untrackSocket(ws.data.tokenHash, ws);

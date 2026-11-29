@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { llmsContent, mdAssets, redirectPages, renderAll } from "../scripts/build-docs.ts";
 
 const HOME = "index.html";
-const PATHS = [HOME, "getting-started/index.html", "download/index.html", "channels/index.html", "messages/index.html", "threads/index.html", "notifications/index.html", "privacy/index.html", "clients/index.html", "agents/index.html", "bots/index.html", "setup/index.html", "about/index.html", "comparison/index.html", "faq/index.html", "design/index.html"];
+const PATHS = [HOME, "getting-started/index.html", "download/index.html", "channels/index.html", "messages/index.html", "threads/index.html", "notifications/index.html", "privacy/index.html", "terms/index.html", "clients/index.html", "agents/index.html", "bots/index.html", "setup/index.html", "about/index.html", "comparison/index.html", "faq/index.html", "design/index.html"];
 
 test("docs render every page with one active nav item", () => {
   const pages = renderAll();

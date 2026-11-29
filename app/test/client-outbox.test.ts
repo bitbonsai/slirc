@@ -573,3 +573,22 @@ test("a queued redact transmits via sendRedact and a live REDACT settles it, nev
   expect(tombstone).toBeTruthy();
   box.stop();
 });
+
+
+test("a word-filter refusal fails the in-flight text it names", async () => {
+  const db = openDatabase(scope("acct-text-refused"));
+  const room = conversationId("room", "#refused-text");
+  const sent: string[] = [];
+  const box = makeOutbox(db, { sent, async sendText(operation) { sent.push(operation.id); } });
+  await box.start();
+  await box.enqueueText(queuedSend(room));
+  await box.notifyReady();
+  await waitFor(() => sent.length === 1);
+  await box.rejectText("not-this-one", "nope");
+  expect((await db.operations.get(sent[0]))?.state).toBe("sending");
+  await box.rejectText(sent[0], "That message has a word this workspace doesn't allow.");
+  const operation = await db.operations.get(sent[0]);
+  expect(operation?.state).toBe("failed");
+  expect(operation?.error).toBe("That message has a word this workspace doesn't allow.");
+  box.stop();
+});

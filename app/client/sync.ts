@@ -55,6 +55,8 @@ export interface SyncHooks {
   onReadMarker?(conversation: AuthorizedConversation, timestamp: string): void;
   /** Ergo refused a REDACT this connection sent, for example a message the sender may not delete. */
   onRedactRefused?(msgid: string, reason: string): void;
+  /** The relay's word filter refused a message this connection sent: `FAIL PRIVMSG CONTENT_REFUSED <target> <cid>`. */
+  onSendRefused?(cid: string, reason: string): void;
 }
 
 export interface SyncOptions {
@@ -871,6 +873,11 @@ export class SyncEngine implements ReadinessSource {
         return;
       }
       this.opts.hooks?.onRedactRefused?.(msgid, message.params.at(-1) || "delete refused");
+      return;
+    }
+    if (message.params[0] === "PRIVMSG" && message.params[1] === "CONTENT_REFUSED") {
+      const cid = message.params[3];
+      if (cid && cid !== "*") this.opts.hooks?.onSendRefused?.(cid, message.params.at(-1) || "message refused");
       return;
     }
     if (message.params[0] !== "CHATHISTORY") return;

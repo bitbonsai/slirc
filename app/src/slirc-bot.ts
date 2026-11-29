@@ -11,6 +11,7 @@ import { isConcat } from "../shared/multiline.ts";
 import { agentMetadata } from "./agent-session.ts";
 import { apnsPayload, deadToken, sendApns, type ApnsEnvironment } from "./apns.ts";
 import { apnsConfig } from "./config.ts";
+import { hasBlocked } from "./safety.ts";
 
 export function vapidContact(env: NodeJS.ProcessEnv = process.env): string | null {
   const direct = env.VAPID_CONTACT?.trim();
@@ -124,16 +125,17 @@ async function notifyChannel(from: string, target: string, text: string, channel
   if (!channels.has(target.toLowerCase())) return;
   let shown: string | null = null;
   for (const { nick } of allAccounts()) {
-    if (nick === from || !isMember(nick, target)) continue;
+    if (nick === from || !isMember(nick, target) || hasBlocked(nick, from)) continue;
     if (wantsChannelPush(nick, from, text)) await notify(nick, `${from} in ${target}`, shown ??= pushText(text), `channel:${from}:${chars(text, 40)}`, pushUrl(target, from), target.toLowerCase());
   }
 }
 
 // A DM message reopens the pair for anyone who closed it, and tells both people's tabs so a DM they
 // do not hold yet (closed, or started by the other side) appears without a reload.
-export function reopenDirect(target: string) {
+export function reopenDirect(target: string, from = "") {
   if (!/^#dm-/i.test(target)) return;
-  for (const nick of reopenDirectOnMessage(target)) publish(nick, "direct", { channel: target.toLowerCase() });
+  // The blocker's list keeps the DM hidden, so their tabs are not told about it.
+  for (const nick of reopenDirectOnMessage(target)) if (!from || !hasBlocked(nick, from)) publish(nick, "direct", { channel: target.toLowerCase() });
 }
 
 // ponytail: tags are used as notification dedupe keys; a slice keeps them bounded.
@@ -161,7 +163,7 @@ async function handle(m: ParsedMessage, channels: Set<string>) {
       const batch = multiline.get(id);
       if (batch) {
         multiline.delete(id);
-        if (batch.from && batch.from !== "slirc" && channels.has(batch.target.toLowerCase())) reopenDirect(batch.target);
+        if (batch.from && batch.from !== "slirc" && channels.has(batch.target.toLowerCase())) reopenDirect(batch.target, batch.from);
         if (!batch.edit) await notifyChannel(batch.from, batch.target, batch.lines.join("\n"), channels);
       }
     }
@@ -183,7 +185,7 @@ async function handle(m: ParsedMessage, channels: Set<string>) {
     else batch.lines.push(text);
     return;
   }
-  reopenDirect(target);
+  reopenDirect(target, from);
   if (!isEdit(m.tags)) await notifyChannel(from, target, text, channels);
 }
 

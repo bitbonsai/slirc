@@ -33,12 +33,15 @@
       </div>
       <p class="reply-thread-empty" x-show="!activeReplyThreadReplies().length">No replies yet. Replies stay in this thread.</p>
       <template x-for="message in activeReplyThreadReplies()" :key="message.id">
-        <div class="reply-row" :class="messageView.isPending(message) && 'pending'">
-          <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
-          <div class="reply-main">
-            <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
-            <div class="reply-body"><!-- include: message-text --></div>
-            <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
+        <div class="reply-entry">
+          <div class="reply-row blocked-message" x-show="safety.hides(message)"><span class="blocked-message-note">Message from a blocked person</span><button type="button" class="link-button" x-on:click="safety.reveal(message)">Show</button></div>
+          <div class="reply-row" x-show="!safety.hides(message)" :class="messageView.isPending(message) && 'pending'">
+            <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
+            <div class="reply-main">
+              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
+              <div class="reply-body"><!-- include: message-text --></div>
+              <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
+            </div>
           </div>
         </div>
       </template>
