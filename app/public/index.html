@@ -2661,7 +2661,7 @@
           <p class="profile-note" role="status" x-show="branding.note" x-text="branding.note"></p>
         </section>
         <section class="irc-settings admin-calls" id="admin-calls" aria-labelledby="admin-calls-title" x-show="page === 'general'">
-          <div class="admin-status-head"><h3 id="admin-calls-title">Calls</h3></div>
+          <div class="admin-status-head"><h3 id="admin-calls-title">Calls</h3><span class="admin-calls-tag quiet" x-show="adminStatus.savedCallLabel()" x-text="'Active: ' + adminStatus.savedCallLabel()"></span></div>
           <p class="profile-note">Pick the call service for /call and the headphones button in DMs. MiroTalk and LiveKit open inside Slirc; the others open in a new tab.</p>
           <form class="admin-calls-form" x-on:submit.prevent="adminStatus.saveCalls()">
             <label>Provider<select x-model="adminStatus.callProvider"><template x-for="option in adminStatus.callProviders" :key="option.id"><option :value="option.id" :selected="option.id === adminStatus.callProvider" x-text="option.label"></option></template></select></label>
@@ -2672,7 +2672,7 @@
             <p class="field-hint" x-show="adminStatus.callProvider === 'custom'">Slirc puts a new room name where {room} is. Without it, every call opens the same address.</p>
             <p class="profile-error" role="alert" x-show="adminStatus.callsError" x-text="adminStatus.callsError"></p>
             <p class="profile-note" role="status" x-show="adminStatus.callsNote" x-text="adminStatus.callsNote"></p>
-            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="adminStatus.callsBusy" x-text="adminStatus.callsBusy ? 'Saving…' : 'Save'">Save</button></div>
+            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="adminStatus.callsBusy || !adminStatus.callsDirty()" x-text="adminStatus.callsBusy ? 'Saving…' : 'Save'">Save</button></div>
           </form>
         </section>
         <section class="irc-settings admin-webhooks" id="admin-webhooks" aria-labelledby="admin-webhooks-title" x-show="page === 'bots'">
