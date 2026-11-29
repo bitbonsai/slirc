@@ -71,6 +71,8 @@ import { createDirectDelete } from "@client/direct-delete.ts";
 import { createPeopleCard } from "@client/people-card.ts";
 import { createPresence } from "@client/presence.ts";
 import { createMediaView } from "@client/media-view.ts";
+import { createCallPanel } from "@client/call-panel.ts";
+import { callOpensInPanel, callUrl, parseCallMessage } from "../shared/calls.ts";
 import { createMembersPanel, memberResponseApplies, membersPanelVisible } from "@client/members-panel.ts";
 import { createLinksView } from "@client/links-view.ts";
 import { addressIn } from "@client/links-query.ts";
@@ -222,7 +224,7 @@ export function createClient(Alpine: any) {
   const { openJump, canSearchChannel, openChannelSearch, recallSent } = createSearch({ state: rs, ui, isDesktop, openPopup: (...args) => openPopup(...args), notes, library: () => library, polls: () => polls, isGroupRoom: (...args) => isGroupRoom(...args), isOpenRoom: (...args) => isOpenRoom(...args), unreadCount: (...args) => unreadCount(...args), roomLabelFor: (...args) => roomLabelFor(...args), conversationIdForDm: (...args) => conversationIdForDm(...args), contactList: (...args) => contactList(...args), activeChannelArchived: (...args) => activeChannelArchived(...args), offlineFolded: (...args) => offlineFolded(...args), replaceComposerText: (...args) => replaceComposerText(...args) });
   const { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, abandonPendingThread } = createReplyThreadActions({ state: rs, ui, nextTick: (...args) => nextTick(...args), actions: () => actions, members: () => members, replyThreads: () => replyThreads, transcript: () => transcript, emoji: () => emoji, editor: () => editor, openDirect: (...args) => openDirect(...args), openRoom: (...args) => openRoom(...args), queueConversationText: (...args) => queueConversationText(...args) });
   const { redactFor, redactLabel, confirmDelete, retryRedact, forgetThread, canEdit, canDelete, quoteMessage, startEdit, cancelEdit, saveEdit, editingMedia, removeEditingMedia } = createMessageEdit({ state: rs, ui, instance, notes, nav, hint: (...args) => hint(...args), mediaView: () => mediaView, actions: () => actions, transcript: () => transcript, emoji: () => emoji, editor: () => editor });
-  const { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, canStartCall, startCall, queueConversationText, runRemind, runPollVote, messageLink, copyMessageLink } = createSlashCommands({ state: rs, ui, nav, transcript: () => transcript, editor: () => editor, giphy: () => giphy, addPrompts: () => addPrompts, library: () => library, polls: () => polls, emoji: () => emoji, actions: () => actions, people: () => people, openHelpDialog: (...args) => openHelpDialog(...args), reconnect: (...args) => reconnect(...args), logout: (...args) => logout(...args), activeConversation: (...args) => activeConversation(...args), isGroupRoom: (...args) => isGroupRoom(...args), openRoom: (...args) => openRoom(...args), send: (...args) => send(...args), loadRoomMembers: (...args) => loadRoomMembers(...args), connect: (...args) => connect(...args), openDirect: (...args) => openDirect(...args), replyThreadSummaryFor: (...args) => replyThreadSummaryFor(...args), currentParentWire: (...args) => currentParentWire(...args), openThreadForMessage: (...args) => openThreadForMessage(...args) });
+  const { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, canStartCall, startCall, queueConversationText, runRemind, runPollVote, messageLink, copyMessageLink } = createSlashCommands({ state: rs, ui, nav, transcript: () => transcript, editor: () => editor, giphy: () => giphy, addPrompts: () => addPrompts, library: () => library, polls: () => polls, emoji: () => emoji, actions: () => actions, people: () => people, openHelpDialog: (...args) => openHelpDialog(...args), reconnect: (...args) => reconnect(...args), logout: (...args) => logout(...args), activeConversation: (...args) => activeConversation(...args), isGroupRoom: (...args) => isGroupRoom(...args), openRoom: (...args) => openRoom(...args), send: (...args) => send(...args), loadRoomMembers: (...args) => loadRoomMembers(...args), connect: (...args) => connect(...args), openDirect: (...args) => openDirect(...args), callPanel: () => callPanel, replyThreadSummaryFor: (...args) => replyThreadSummaryFor(...args), currentParentWire: (...args) => currentParentWire(...args), openThreadForMessage: (...args) => openThreadForMessage(...args) });
   const { drainWelcome, stopWelcomeDrain } = createWelcomeDrain({ state: rs, ui, connect: (...args) => connect(...args) });
   const { hooks, wireSend, startSender } = createOutboxSync({ state: rs, ui, instance, connectionNotice: () => connectionNotice, autoRefresh: () => autoRefresh, welcome: () => welcome, people: () => people, typing: () => typing, reminderNotice: () => reminderNotice, seedReadMarker: (...args) => seedReadMarker(...args), scheduleMarkRead: (...args) => scheduleMarkRead(...args), applyServerMarker: (...args) => applyServerMarker(...args), drainWelcome: (...args) => drainWelcome(...args), forgetThread: (...args) => forgetThread(...args), resetReconnectBackoff: (...args) => resetReconnectBackoff(...args) });
   const { canSend, send, resend, cancel } = createComposerSend({ state: rs, ui, mediaSender, notes, editor: () => editor, transcript: () => transcript, typing: () => typing, polls: () => polls, emoji: () => emoji, addPrompts: () => addPrompts, runSlash: (...args) => runSlash(...args), saveEdit: (...args) => saveEdit(...args), hint: (...args) => hint(...args), runRemind: (...args) => runRemind(...args), activeConversation: (...args) => activeConversation(...args), runPollVote: (...args) => runPollVote(...args), updateDraftNavigation: (...args) => updateDraftNavigation(...args), sendMedia: (...args) => sendMedia(...args), isLocallyEnqueueable: (...args) => isLocallyEnqueueable(...args), refreshDrafts: (...args) => refreshDrafts(...args), isGroupRoom: (...args) => isGroupRoom(...args) });
@@ -304,6 +306,7 @@ export function createClient(Alpine: any) {
     openChannelSearch,
     canStartCall,
     startCall: () => startCall(),
+    callCard: (text: string) => parseCallMessage(text),
     activeChannelArchived,
     threadForMessage,
     openThreadForMessage,
@@ -568,6 +571,17 @@ export function createClient(Alpine: any) {
     openWhois: (nick) => people.openWhois(nick),
     focusToggle: () => document.querySelector<HTMLElement>(".members-toggle")?.focus(),
   });
+  const callPanel = createCallPanel(Alpine.reactive, {
+    conversationId: () => String(ui.currentConversationId ?? ""),
+    title: () => headerTitle(),
+    nextOpensInPanel: () => ui.calls.enabled && callOpensInPanel(callUrl(ui.calls.template, "room")),
+    openTab: (url) => { window.open(url, "_blank", "noopener,noreferrer"); },
+    start: (topic) => startCall(topic),
+    nextTick: (callback) => { void nextTick(callback); },
+    place: placeMenuUnder,
+    headerButton: () => document.querySelector<HTMLElement>(".call-start") ?? undefined,
+    focusConfirm: () => document.querySelector<HTMLElement>(".call-confirm [data-confirm]")?.focus(),
+  });
   const mediaView = createMediaView(Alpine.reactive, { core: ui, nextTick, openPopup, session, origin: instance,
     autoCollapsed: (message) => collapsesOlderGiphy({ channel: String(ui.channel ?? ""), coarse: COARSE, open: isOpenRoom(String(ui.channel ?? "")), direct: !!ui.direct, thread: !!ui.activeThread }) && isOlderGiphy(transcript.displayedMessages(), message) });
   const transcript = createTranscript({ core: ui, nextTick, authorized: () => rs.authorized, stopped: () => rs.stopped, menuOpenId: () => actions.actionMessageId, linkOpen: () => !!links.linkPopup, closeLink: () => links.closeLinkPopup(false), onPinChange: (pinned) => { if (pinned) scheduleMarkRead(); }, hidden: (message) => polls.hidesTally(message) || offlineFolded(message), rememberEmbed: (url, meta) => { if (rs.scope) rememberEmbed(rs.scope.accountId, url, meta); } });
@@ -606,7 +620,7 @@ export function createClient(Alpine: any) {
   });
   Object.assign(ui, { greetingNote, library });
   const messageView = createMessageView({ embeds: () => ui.embeds, linkSegments: ui.linkSegments, messageText: ui.messageText, isGiphyUrl, embedImageUrl, playerCard: mediaView.playerCard, isMediaError: mediaView.isMediaError, redactFor, stampedReaction: () => actions.stampedReaction });
-  Object.assign(ui, { polls, jobCards, notes, replyThreads, openNotes, addPrompts, transcript, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, settings, channelCreate, newConversation, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, branding, typing, members, menus, channelDrag, channelPrefs, directDelete, people, mediaView, messageView, actions, editor, links });
+  Object.assign(ui, { polls, jobCards, notes, replyThreads, openNotes, addPrompts, transcript, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, settings, channelCreate, newConversation, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, branding, typing, members, callPanel, menus, channelDrag, channelPrefs, directDelete, people, mediaView, messageView, actions, editor, links });
 
   const unsubscribeNav = nav.$state.subscribe(applyNav);
   applyNav(nav.$state.get());
@@ -729,7 +743,7 @@ export function createClient(Alpine: any) {
       lifecycle.abort(); unsubscribeNav();
       cancelPhoneAnimation();
       rs.stopped = true; autoRefresh.stop(); closeSocket(); connectionNotice.reset(); rs.outbox?.stop(); rs.projection?.dispose(); rs.unreadProjection?.dispose(); rs.unreadProjection = null; cancelMarkRead();
-      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); channelDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
+      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.leave(); channelDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
     },
   });
 

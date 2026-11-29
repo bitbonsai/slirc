@@ -34,6 +34,7 @@ import { joinlinks } from "./routes/join-links.ts";
 import { bots } from "./routes/bots.ts";
 import { irc } from "./routes/irc.ts";
 import { embeds, PLAYER_HOSTS } from "./routes/embeds.ts";
+import { FRAMABLE_CALL_ORIGINS } from "../shared/calls.ts";
 import { peekRoutes } from "./routes/peek.ts";
 import { profile } from "./routes/profile.ts";
 import { notes } from "./routes/notes.ts";
@@ -114,14 +115,14 @@ app.use("*", async (c, next) => {
 // ones or event-handler attributes. The vendored standard Alpine build compiles its x-* expressions
 // with new Function, hence 'unsafe-eval'; the CSP build cannot parse the shell's expressions. Inline
 // <style> and style attributes stay allowed. Frames are limited to the player hosts the media dialog
-// embeds. Responses that set their own policy (untrusted media) keep it.
+// embeds and the call providers the call panel frames. Responses that set their own policy (untrusted media) keep it.
 export function contentSecurityPolicy(): string {
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
-    `frame-src ${[...PLAYER_HOSTS].map((host) => `https://${host}`).join(" ")}`,
+    `frame-src ${[...[...PLAYER_HOSTS].map((host) => `https://${host}`), ...FRAMABLE_CALL_ORIGINS].join(" ")}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

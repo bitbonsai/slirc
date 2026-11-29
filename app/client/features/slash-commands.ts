@@ -48,6 +48,8 @@ export interface SlashCommandsDeps {
   loadRoomMembers: (item: AuthorizedConversation | undefined, id: string | null) => void;
   connect: () => Promise<void>;
   openDirect: (nick: string) => Promise<void>;
+  /** The call panel (call-panel.ts): asks before replacing a running call, then opens the link. */
+  callPanel: () => { command: (topic: string) => void; open: (url: string) => void };
   replyThreadSummaryFor: (message: Message | null | undefined) => ReplyThreadSummary | null;
   currentParentWire: () => string;
   openThreadForMessage: (message: Message) => Promise<void>;
@@ -172,7 +174,8 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         return;
       }
       case "call":
-        await startCall(input.argument);
+        // Typing /call is the intent; the panel only asks if it would end a call already open.
+        deps.callPanel().command(input.argument);
         return;
       case "remind":
         if (!input.argument) { hint("When should I remind you? Try /remind in 20m stretch."); return; }
@@ -233,12 +236,13 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     return ui.calls.enabled && (callPlace() === "dm" || callPlace() === "group");
   }
 
-  // /call [topic] and the DM header's phone button: open the room in a new tab and post its link.
+  // /call [topic] and the confirmed header button: post the room's link and open it, in the call
+  // panel for providers that allow framing and a new tab for the rest (call-panel.ts).
   async function startCall(topic = ""): Promise<void> {
     const hex = Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const result = callStart(ui.calls, callPlace(), workspaceName(location.host), hex, topic);
     if ("notice" in result) { hint(result.notice); return; }
-    window.open(result.url, "_blank", "noopener,noreferrer");
+    deps.callPanel().open(result.url);
     try { await queueConversationText(activeConversation()!.conversationId, result.text); }
     catch (error) { ui.sendError = error instanceof Error ? error.message : "Could not post the call link."; }
   }
