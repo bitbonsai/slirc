@@ -63,7 +63,7 @@
         <section class="irc-settings admin-agents">
           <div class="admin-status-head">
             <h3>Agents</h3>
-            <div style="display: flex; align-items: baseline; gap: var(--space-3)">
+            <div class="admin-head-actions">
               <button type="button" class="link-button danger" x-show="adminStatus.agents.length" x-on:click="adminStatus.askRemoveAllAgents($el)">Remove all</button>
               <button type="button" class="link-button" aria-controls="admin-agent-list" :aria-expanded="adminStatus.agentsOpen ? 'true' : 'false'" x-on:click="adminStatus.toggleAgents()" x-text="adminStatus.agentsOpen ? 'Hide' : adminStatus.agentsLoaded ? 'Show (' + adminStatus.agents.length + ')' : 'Show'">Show</button>
             </div>
@@ -115,7 +115,7 @@
         <section class="irc-settings admin-webhooks" aria-labelledby="admin-webhooks-title">
           <div class="admin-status-head"><h3 id="admin-webhooks-title">Webhooks</h3></div>
           <p class="profile-note">Post alerts and updates into a channel from any tool with one secret URL. Slack and Discord payloads work as they are. <a href="/docs/bots#incoming-webhooks" target="_blank" rel="noopener">Webhook guide</a></p>
-          <p class="profile-error" role="alert" x-show="adminStatus.hooksError" x-text="adminStatus.hooksError"></p>
+          <p class="profile-error" role="alert" x-show="adminStatus.hooksError && !adminStatus.hookRemoveTarget" x-text="adminStatus.hooksError"></p>
           <div class="irc-credential" x-show="adminStatus.hookUrl">
             <h4>Save this URL now</h4>
             <p x-text="(adminStatus.hookUrl?.rotated ? 'The old URL for ' + adminStatus.hookUrl?.label + ' no longer works. ' : '') + 'Anyone with it can post into ' + adminStatus.hookUrl?.channel + '. It appears once.'"></p>
@@ -130,7 +130,7 @@
                 <div class="agent-row admin-bot-row">
                   <span class="agent-copy"><strong x-text="hook.label"></strong><small x-text="adminStatus.hookSubtitle(hook)"></small></span>
                   <button type="button" class="link-button" :disabled="!!adminStatus.hookBusy" :aria-label="'New URL for ' + hook.label" x-on:click="adminStatus.rotateHook(hook)" x-text="adminStatus.hookBusy === 'rotate:' + hook.id ? 'Rotating…' : 'Rotate'"></button>
-                  <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.hookBusy" :aria-label="'Remove ' + hook.label" x-on:click="adminStatus.removeHook(hook)" x-text="adminStatus.hookBusy === 'remove:' + hook.id ? 'Removing…' : 'Remove'"></button>
+                  <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.hookBusy" :aria-label="'Remove ' + hook.label" x-on:click="adminStatus.askRemoveHook(hook, $el)" x-text="adminStatus.hookBusy === 'remove:' + hook.id ? 'Removing…' : 'Remove'"></button>
                 </div>
               </template>
             </div>
@@ -156,6 +156,9 @@
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-bot-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.botRemoveTarget" x-on:cancel.prevent="if (!adminStatus.botBusy) adminStatus.closeRemoveBot()">
       <section class="notice-card"><h2 id="admin-bot-remove-title">Remove <span x-text="adminStatus.botRemoveTarget?.nick"></span>?</h2><p>Its IRC account stops working and it leaves every channel. Scripts using it lose access. You can create a new bot later.</p><p class="profile-error" role="alert" x-show="adminStatus.botsError" x-text="adminStatus.botsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.closeRemoveBot()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.confirmRemoveBot()" x-text="adminStatus.botBusy ? 'Removing…' : 'Remove'"></button></div></section>
+    </dialog>
+    <dialog class="custom-modal" aria-labelledby="admin-hook-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.hookRemoveTarget" x-on:cancel.prevent="if (!adminStatus.hookBusy) adminStatus.closeRemoveHook()">
+      <section class="notice-card"><h2 id="admin-hook-remove-title">Remove <span x-text="adminStatus.hookRemoveTarget?.label"></span>?</h2><p>Its secret URL stops working, so whatever posts with it loses access. The channel stays. You can create a new webhook later.</p><p class="profile-error" role="alert" x-show="adminStatus.hooksError" x-text="adminStatus.hooksError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.closeRemoveHook()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.confirmRemoveHook()" x-text="adminStatus.hookBusy ? 'Removing…' : 'Remove'"></button></div></section>
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-agents-remove-all-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.removeAllOpen" x-on:cancel.prevent="if (!adminStatus.removingAll) adminStatus.closeRemoveAllAgents()">
       <section class="notice-card"><h2 id="admin-agents-remove-all-title">Remove all <span x-text="adminStatus.agents.length"></span> agents?</h2><p>This disconnects every agent and takes it out of every channel. Their owners can pair a new one. Messages and channels stay.</p><p class="profile-error" role="alert" x-show="adminStatus.agentsError" x-text="adminStatus.agentsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="adminStatus.removingAll" x-on:click="adminStatus.closeRemoveAllAgents()">Cancel</button><button type="button" class="btn-danger" :disabled="adminStatus.removingAll" x-on:click="adminStatus.confirmRemoveAllAgents()" x-text="adminStatus.removingAll ? 'Removing…' : 'Remove all'"></button></div></section>

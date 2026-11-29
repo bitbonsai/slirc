@@ -118,3 +118,68 @@ test("the Agents section starts closed and offers Remove all beside the toggle",
   expect(html).toContain(":aria-expanded=\"adminStatus.agentsOpen ? 'true' : 'false'\"");
   expect(html).toContain('aria-labelledby="admin-agents-remove-all-title"');
 });
+
+// Removing a webhook asks first: its URL is the only way to post, so one stray click should not kill it.
+const hooks = [{ id: "h1", channel: "#alerts", label: "Sentry", lastUsedAt: null }];
+
+function hookPage() {
+  const calls: { url: string; method: string; headers: Record<string, string> }[] = [];
+  const focusCalls: string[] = [];
+  const buttons = { focus() { focusCalls.push("focus"); }, isConnected: true } as any;
+  globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    calls.push({ url: String(input), method: init.method || "GET", headers: { ...(init.headers as Record<string, string>) } });
+    if (!init.method) return Response.json({ webhooks: hooks, channels: ["#alerts"] });
+    return Response.json({});
+  }) as unknown as typeof fetch;
+  return { calls, focusCalls, buttons, admin: page().admin };
+}
+
+test("Remove on a webhook asks first, and Cancel puts focus back on it", async () => {
+  const { calls, focusCalls, buttons, admin } = hookPage();
+  await admin.loadHooks();
+  expect(admin.hooks.length).toBe(1);
+
+  admin.askRemoveHook(hooks[0]!, buttons);
+  expect(admin.hookRemoveTarget?.id).toBe("h1");
+  admin.closeRemoveHook();
+  expect(admin.hookRemoveTarget).toBe(null);
+  await Promise.resolve();
+  expect(focusCalls).toEqual(["focus"]);
+  expect(calls.filter((call) => call.method === "DELETE")).toEqual([]); // nothing is removed until it is confirmed
+});
+
+test("confirming Remove sends one guarded request and closes the dialog", async () => {
+  const { calls, buttons, admin } = hookPage();
+  await admin.loadHooks();
+  admin.askRemoveHook(hooks[0]!, buttons);
+  await admin.confirmRemoveHook();
+  expect(admin.hookRemoveTarget).toBe(null);
+  expect(admin.hookBusy).toBe("");
+  expect(admin.hooksError).toBe("");
+  const write = calls.filter((call) => call.method === "DELETE");
+  expect(write.length).toBe(1);
+  expect(write[0]!.url).toBe("/api/webhooks/h1");
+  expect(write[0]!.headers).toEqual({ "Content-Type": "application/json", "X-Slirc-Webhooks": "1" });
+});
+
+test("a failed Remove keeps the hook, the dialog and the error", async () => {
+  const { buttons, admin } = hookPage();
+  await admin.loadHooks();
+  globalThis.fetch = (async () => Response.json({ error: "Ergo refused: #alerts" }, { status: 500 })) as unknown as typeof fetch;
+  admin.askRemoveHook(hooks[0]!, buttons);
+  await admin.confirmRemoveHook();
+  expect(admin.hooksError).toBe("Ergo refused: #alerts");
+  expect(admin.hooks.length).toBe(1);
+  expect(admin.hookRemoveTarget?.id).toBe("h1");
+  expect(admin.hookBusy).toBe("");
+});
+
+test("the webhook Remove dialog is a native dialog that traps Tab and asks first", async () => {
+  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
+  expect(html).toContain("adminStatus.askRemoveHook(hook, $el)");
+  expect(html).toContain('aria-labelledby="admin-hook-remove-title"');
+  expect(html).toContain('id="admin-hook-remove-title"');
+  expect(html).toContain("adminStatus.hookRemoveTarget");
+  expect(html).toContain('x-on:keydown="adminStatus.dialogKeydown($event)"');
+  expect(html).not.toContain('x-on:click="adminStatus.removeHook(');
+});

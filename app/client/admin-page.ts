@@ -298,6 +298,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hookBusy: "",
     hookUrl: null as { label: string; channel: string; url: string; rotated: boolean } | null,
     hookCopied: "",
+    hookRemoveTarget: null as AdminWebhook | null,
   });
   let hooksEpoch = 0;
   let botsEpoch = 0;
@@ -503,14 +504,26 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } catch (error) { hookFailed(error, "Could not make a new URL."); } finally { local.hookBusy = ""; }
   }
 
-  async function removeHook(hook: AdminWebhook): Promise<void> {
-    if (local.hookBusy) return;
-    local.hookBusy = `remove:${hook.id}`; local.hooksError = "";
+  function askRemoveHook(hook: AdminWebhook, button: HTMLElement): void {
+    invoker = button; local.hooksError = ""; local.hookRemoveTarget = hook;
+  }
+
+  function closeRemoveHook(): void {
+    local.hookRemoveTarget = null;
+    void Promise.resolve().then(() => { if (invoker?.isConnected) invoker.focus(); invoker = null; });
+  }
+
+  async function confirmRemoveHook(): Promise<void> {
+    const target = local.hookRemoveTarget;
+    if (!target || local.hookBusy) return;
+    local.hookBusy = `remove:${target.id}`; local.hooksError = "";
     try {
-      await botRequest(`/api/webhooks/${encodeURIComponent(hook.id)}`, { ...HOOK_WRITE, method: "DELETE" }, "Could not remove the webhook.").catch((error) => {
+      await botRequest(`/api/webhooks/${encodeURIComponent(target.id)}`, { ...HOOK_WRITE, method: "DELETE" }, "Could not remove the webhook.").catch((error) => {
         if (!/not found/i.test(String(error?.message))) throw error;
       });
-      local.hooks = local.hooks.filter((item) => item.id !== hook.id);
+      local.hooks = local.hooks.filter((item) => item.id !== target.id);
+      closeRemoveHook();
+      void loadHooks();
     } catch (error) { hookFailed(error, "Could not remove the webhook."); } finally { local.hookBusy = ""; }
   }
 
@@ -569,7 +582,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     local.callsBusy = false; local.callsError = ""; local.callsNote = "";
     hooksEpoch += 1;
     local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
-    local.hookUrl = null; local.hookCopied = "";
+    local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null;
   }
 
   // Tab and Shift+Tab stay on the dialog's enabled controls.
@@ -617,5 +630,5 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
 
   function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); }
 
-  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, removeHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
+  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, open, reset, destroy: reset });
 }
