@@ -298,6 +298,8 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     callProviders: CALL_PROVIDERS,
     callProvider: "mirotalk" as CallProviderId,
     callCustomUrl: "",
+    savedCallProvider: "mirotalk" as CallProviderId,
+    savedCallCustomUrl: "",
     callsBusy: false,
     callsError: "",
     callsNote: "",
@@ -699,9 +701,22 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   // The form starts from what /auth/me said, so it shows the provider in use.
   function syncCalls(): void {
     const calls = core.calls;
-    local.callProvider = calls ? calls.provider : "mirotalk";
-    local.callCustomUrl = calls?.provider === "custom" ? calls.template : "";
+    const provider = calls ? calls.provider : "mirotalk";
+    const template = calls?.provider === "custom" ? calls.template : "";
+    local.callProvider = provider;
+    local.callCustomUrl = template;
+    local.savedCallProvider = provider;
+    local.savedCallCustomUrl = template;
     local.callsError = ""; local.callsNote = "";
+  }
+
+  function callsDirty(): boolean {
+    return local.callProvider !== local.savedCallProvider
+      || (local.callProvider === "custom" && local.callCustomUrl.trim() !== local.savedCallCustomUrl);
+  }
+
+  function savedCallLabel(): string {
+    return local.callProviders.find((item) => item.id === local.savedCallProvider)?.label || "";
   }
 
   async function saveCalls(): Promise<void> {
@@ -721,6 +736,8 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
       if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not save the call settings.");
       const calls = cleanCallsConfig(body.calls);
       if (core.calls) Object.assign(core.calls, calls);
+      local.savedCallProvider = calls.provider;
+      local.savedCallCustomUrl = calls.provider === "custom" ? calls.template : "";
       local.callsNote = calls.enabled ? `Saved. /call opens ${calls.label}.` : "Saved. Calls are off.";
     } catch (error) {
       local.callsError = error instanceof Error ? error.message : "Could not save the call settings.";
@@ -729,5 +746,5 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
 
   function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); void groups.load(); watchSections(); watchFocus(); }
 
-  return Object.assign(local, { groups, saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
+  return Object.assign(local, { groups, saveCalls, callsDirty, savedCallLabel, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
 }
