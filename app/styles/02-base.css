@@ -44,6 +44,9 @@ html.booting .auth-card { border-color: transparent; background: transparent; bo
 html.booting .auth-card .login-logo { font-size: 0; color: transparent; }
 html.booting .auth-card > :not(.login-logo) { visibility: hidden; opacity: 0; pointer-events: none; }
 
+/* Placeholders sit clearly behind typed values in both dark and light themes. */
+input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); opacity: 1; }
+
 header {
   position: fixed;
   z-index: var(--z-header);
