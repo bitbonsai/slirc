@@ -319,7 +319,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   let invoker: HTMLElement | null = null;
   // Which section the right-hand menu marks as current, and the observer that keeps it honest.
   let sectionWatcher: IntersectionObserver | null = null;
-  const SECTION_IDS = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-bots", "admin-webhooks"];
+  const SECTION_IDS = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots"];
 
   // Sections are in the document whether or not they are shown, so watch them on open and let a
   // hidden one (Branding, once an icon is set) simply never intersect.

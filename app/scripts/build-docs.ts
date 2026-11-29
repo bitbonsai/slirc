@@ -88,7 +88,7 @@ export function docsConfig(env: NodeJS.ProcessEnv = process.env): DocsConfig {
 
 
 function navHtml(activeKey: string, openChatHref: string): string {
-  let out = `      <a class="nav-link nav-app" href="${escapeHtml(openChatHref)}">Open chat</a>\n      <p class="nav-section">Guides</p>\n`;
+  let out = `      <p class="nav-section">Guides</p>\n`;
   let section = "";
   for (const { href, label, sub, section: itemSection } of NAV) {
     if (itemSection && itemSection !== section) {
@@ -145,7 +145,7 @@ function shell(opts: { appMoreHref: string; home: boolean; indexV: string; htmlT
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="alternate" type="text/markdown" href="${opts.mdUrl}" />
   <script src="/theme.js?v=${THEME_JS_V}"></script>
-  <link rel="stylesheet" href="/docs/docs.css?v=43" />
+  <link rel="stylesheet" href="/docs/docs.css?v=44" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -161,7 +161,6 @@ function shell(opts: { appMoreHref: string; home: boolean; indexV: string; htmlT
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 4.5 4.5"/></svg>
     </button>
 ${searchBox("docs-search", "Search docs…", "    ")}
-    <a class="open-app-mobile" href="${escapeHtml(opts.openChatHref)}">Open chat</a>
   </header>
 
   <div class="layout">

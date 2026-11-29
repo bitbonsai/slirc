@@ -2600,36 +2600,6 @@
             </template>
           </div></details>
         </section>
-        <section class="irc-settings admin-bots" id="admin-bots" aria-labelledby="admin-bots-title">
-          <div class="admin-status-head"><h3 id="admin-bots-title">Bots</h3></div>
-          <p class="profile-note">IRC accounts your scripts log in as. Slirc creates the account; your script connects with its name and password. <a href="/docs/bots" target="_blank" rel="noopener">Bot guide</a></p>
-          <p class="profile-error" role="alert" x-show="adminStatus.botsError && !adminStatus.botRemoveTarget" x-text="adminStatus.botsError"></p>
-          <div class="irc-credential" x-show="adminStatus.credential">
-            <h4>Save this password now</h4>
-            <p x-text="adminStatus.credential?.rotated ? 'The old password for ' + adminStatus.credential?.nick + ' no longer works. This one appears once.' : 'It appears once. Put it in the script that logs in as ' + adminStatus.credential?.nick + '.'"></p>
-            <div class="irc-password"><code x-text="adminStatus.credential?.password"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyCredential()" x-text="adminStatus.copied ? 'Copied' : 'Copy'">Copy</button></div>
-            <button type="button" class="btn-primary irc-done" x-on:click="adminStatus.closeCredential()">Done</button>
-          </div>
-          <div class="admin-stack" x-show="!adminStatus.credential">
-            <div class="agent-list" x-show="adminStatus.botsLoaded">
-              <p class="profile-note" x-show="!adminStatus.bots.length">No bots yet.</p>
-              <template x-for="bot in adminStatus.bots" :key="bot.nick">
-                <div class="agent-row admin-bot-row">
-                  <span class="agent-avatar" aria-hidden="true"><img :src="avatarUrl(bot.nick)" alt="" /></span>
-                  <span class="agent-copy"><strong x-text="bot.nick"></strong><small x-text="adminStatus.botSubtitle(bot)"></small></span>
-                  <button type="button" class="link-button" :disabled="!!adminStatus.botBusy" :aria-label="'New password for ' + bot.nick" x-on:click="adminStatus.rotateBot(bot)" x-text="adminStatus.botBusy === 'rotate:' + bot.nick ? 'Rotating…' : 'New password'"></button>
-                  <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.botBusy" :aria-label="'Remove ' + bot.nick" x-on:click="adminStatus.askRemoveBot(bot, $el)">Remove</button>
-                </div>
-              </template>
-            </div>
-            <form class="irc-device-form" x-show="adminStatus.botsLoaded && adminStatus.botsUsed < adminStatus.botLimit" x-on:submit.prevent="adminStatus.createBot()">
-              <label>Bot name<input id="admin-bot-name" type="text" maxlength="32" placeholder="deploy" autocomplete="off" spellcheck="false" x-model="adminStatus.botName" /></label>
-              <p class="field-hint">This becomes its nick, so people add it with /invite. If the name is taken, Slirc adds your nick to it.</p>
-              <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.botBusy || !adminStatus.botName.trim()" x-text="adminStatus.botBusy === 'create' ? 'Creating…' : 'Create bot'"></button></div>
-            </form>
-            <p class="profile-note" x-show="adminStatus.botsLoaded && adminStatus.botsUsed >= adminStatus.botLimit" x-text="'You have ' + adminStatus.botLimit + ' bots, the limit. Remove one to add another.'"></p>
-          </div>
-        </section>
         <section class="irc-settings admin-webhooks" id="admin-webhooks" aria-labelledby="admin-webhooks-title">
           <div class="admin-status-head"><h3 id="admin-webhooks-title">Webhooks</h3></div>
           <p class="profile-note">Webhooks let outside tools (Sentry, GitHub Actions, Linear, scripts, or anything that posts to Slack or Discord) send messages straight into a channel with one secret URL, no bot account needed. <a href="/docs/bots#incoming-webhooks" target="_blank" rel="noopener">Webhook guide</a></p>
@@ -2664,14 +2634,44 @@
             </form>
           </div>
         </section>
+        <section class="irc-settings admin-bots" id="admin-bots" aria-labelledby="admin-bots-title">
+          <div class="admin-status-head"><h3 id="admin-bots-title">Bots</h3></div>
+          <p class="profile-note">IRC accounts your scripts log in as. Slirc creates the account; your script connects with its name and password. <a href="/docs/bots" target="_blank" rel="noopener">Bot guide</a></p>
+          <p class="profile-error" role="alert" x-show="adminStatus.botsError && !adminStatus.botRemoveTarget" x-text="adminStatus.botsError"></p>
+          <div class="irc-credential" x-show="adminStatus.credential">
+            <h4>Save this password now</h4>
+            <p x-text="adminStatus.credential?.rotated ? 'The old password for ' + adminStatus.credential?.nick + ' no longer works. This one appears once.' : 'It appears once. Put it in the script that logs in as ' + adminStatus.credential?.nick + '.'"></p>
+            <div class="irc-password"><code x-text="adminStatus.credential?.password"></code><button type="button" class="btn-secondary" x-on:click="adminStatus.copyCredential()" x-text="adminStatus.copied ? 'Copied' : 'Copy'">Copy</button></div>
+            <button type="button" class="btn-primary irc-done" x-on:click="adminStatus.closeCredential()">Done</button>
+          </div>
+          <div class="admin-stack" x-show="!adminStatus.credential">
+            <div class="agent-list" x-show="adminStatus.botsLoaded">
+              <p class="profile-note" x-show="!adminStatus.bots.length">No bots yet.</p>
+              <template x-for="bot in adminStatus.bots" :key="bot.nick">
+                <div class="agent-row admin-bot-row">
+                  <span class="agent-avatar" aria-hidden="true"><img :src="avatarUrl(bot.nick)" alt="" /></span>
+                  <span class="agent-copy"><strong x-text="bot.nick"></strong><small x-text="adminStatus.botSubtitle(bot)"></small></span>
+                  <button type="button" class="link-button" :disabled="!!adminStatus.botBusy" :aria-label="'New password for ' + bot.nick" x-on:click="adminStatus.rotateBot(bot)" x-text="adminStatus.botBusy === 'rotate:' + bot.nick ? 'Rotating…' : 'New password'"></button>
+                  <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.botBusy" :aria-label="'Remove ' + bot.nick" x-on:click="adminStatus.askRemoveBot(bot, $el)">Remove</button>
+                </div>
+              </template>
+            </div>
+            <form class="irc-device-form" x-show="adminStatus.botsLoaded && adminStatus.botsUsed < adminStatus.botLimit" x-on:submit.prevent="adminStatus.createBot()">
+              <label>Bot name<input id="admin-bot-name" type="text" maxlength="32" placeholder="deploy" autocomplete="off" spellcheck="false" x-model="adminStatus.botName" /></label>
+              <p class="field-hint">This becomes its nick, so people add it with /invite. If the name is taken, Slirc adds your nick to it.</p>
+              <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.botBusy || !adminStatus.botName.trim()" x-text="adminStatus.botBusy === 'create' ? 'Creating…' : 'Create bot'"></button></div>
+            </form>
+            <p class="profile-note" x-show="adminStatus.botsLoaded && adminStatus.botsUsed >= adminStatus.botLimit" x-text="'You have ' + adminStatus.botLimit + ' bots, the limit. Remove one to add another.'"></p>
+          </div>
+        </section>
       </section>
       <nav class="admin-toc" aria-label="Admin sections" x-show="isDesktop">
         <a href="#admin-status" x-show="adminStatus.view || adminStatus.error" :class="{ active: activeSection === 'admin-status' }" x-on:click.prevent="jump('admin-status')">Status</a>
         <a href="#admin-branding" x-show="!workspace.logo" :class="{ active: activeSection === 'admin-branding' }" x-on:click.prevent="jump('admin-branding')">Branding</a>
         <a href="#admin-calls" :class="{ active: activeSection === 'admin-calls' }" x-on:click.prevent="jump('admin-calls')">Calls</a>
         <a href="#admin-agents" :class="{ active: activeSection === 'admin-agents' }" x-on:click.prevent="jump('admin-agents')">Agents</a>
-        <a href="#admin-bots" :class="{ active: activeSection === 'admin-bots' }" x-on:click.prevent="jump('admin-bots')">Bots</a>
         <a href="#admin-webhooks" :class="{ active: activeSection === 'admin-webhooks' }" x-on:click.prevent="jump('admin-webhooks')">Webhooks</a>
+        <a href="#admin-bots" :class="{ active: activeSection === 'admin-bots' }" x-on:click.prevent="jump('admin-bots')">Bots</a>
       </nav>
     </div>
     <dialog class="custom-modal" aria-labelledby="admin-icon-crop-title" tabindex="-1" x-cloak x-modal="!booting && authenticated && adminRoute && !!branding.crop" data-modal-focus=".icon-crop-zoom input" x-on:cancel.prevent="branding.cancel()">

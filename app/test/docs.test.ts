@@ -17,11 +17,11 @@ test("docs render every page with one active nav item", () => {
   }
 });
 
-test("docs nav puts Open chat at the top, above the first section", () => {
+test("docs nav starts with the guides, no Open chat button", () => {
   for (const [path, html] of Object.entries(renderAll({}))) {
     const content = html.match(/<div class="nav-content">\s*([\s\S]*?)<\/div>/)?.[1] || "";
-    expect(content, path).toMatch(/^<a class="nav-link nav-app" href="\/open-chat">Open chat<\/a>\s*<p class="nav-section">Guides<\/p>/);
-    expect(content.match(/nav-app/g)?.length, path).toBe(1);
+    expect(content, path).toMatch(/^<p class="nav-section">Guides<\/p>/);
+    expect(html, path).not.toContain("nav-app");
   }
 });
 
@@ -127,7 +127,7 @@ test("download page leads with the apps, and /docs/install forwards to it", () =
 test("docs point at open chat, not a waiting list", () => {
   for (const [path, html] of Object.entries(renderAll({}))) {
     expect(html, path).not.toMatch(/waitlist|waiting list|request an invite/i);
-    expect(html, path).toContain('href="/open-chat">Open chat</a>');
+    expect(html, path).toContain('href="/open-chat">#open-chat</a>');
   }
 });
 
@@ -153,7 +153,7 @@ test("docs stay neutral by default and honor DOCS_APP_ORIGIN and DOCS_ORIGIN", (
   const hosted = renderAll(hostedEnv);
   expect(hosted["clients/index.html"]).toContain("server = &quot;chat.example.test&quot;");
   expect(hosted["bots/index.html"]).toContain("<code>chat.example.test</code>");
-  expect(hosted["index.html"]).toContain('href="https://chat.example.test/open-chat">Open chat</a>');
+  expect(hosted["index.html"]).toContain('href="https://chat.example.test/open-chat">#open-chat</a>');
 
   const hostedLlms = llmsContent(hostedEnv);
   expect(hostedLlms).toContain("Web app at https://chat.example.test, IRC clients on chat.example.test:6697");

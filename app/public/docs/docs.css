@@ -298,7 +298,7 @@ html.mac-shell .topbar, html.mac-shell .app-back { padding-left: 5.625rem; }
 }
 .nav-app:hover, .nav-app:focus-visible { background: color-mix(in srgb, var(--brand) 80%, var(--hover-mix)); color: var(--bg); outline: none; text-decoration: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 35%, transparent); }
 .nav-app:active { transform: scale(.98); }
-.nav-app + .nav-section { margin-top: 0; }
+.nav-app + .nav-section, .nav-content > .nav-section:first-child { margin-top: 0; }
 .sidebar[hidden] { display: none; }
 .doc-video {
   display: block;
