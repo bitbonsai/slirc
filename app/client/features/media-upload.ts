@@ -167,7 +167,11 @@ export function createMediaUpload(deps: MediaUploadDeps) {
   // uploads them when it is saved. A pending DM has no membership yet, so it takes text only for
   // now, and editing a note stays text-only.
   function addFiles(files: File[]): void {
-    if (files.length && !ui.pendingDm && !ui.pendingThread && !(ui.notesOpen && ui.editingMessageId)) void mediaSender.stage(files);
+    if (!files.length || ui.pendingDm || ui.pendingThread || (ui.notesOpen && ui.editingMessageId)) return;
+    void mediaSender.stage(files);
+    // A pick from the + menu leaves focus on the page, so Enter would go nowhere. Phones keep the
+    // keyboard closed.
+    if (!matchMedia("(pointer: coarse)").matches) editor().focusComposer();
   }
 
   // Only file drags are ours; text dragged inside the composer keeps the browser's own drop.

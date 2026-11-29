@@ -124,6 +124,9 @@ export interface MediaSender {
   saveNote(save: (urls: string[]) => Promise<void>): Promise<void>;
   // Drops the video being compressed; the rest of its pick still stages.
   cancelCompress(): void;
+  // An Enter pressed while photos stage or upload is kept, not dropped: true means `run` is held and
+  // runs once when the sender is idle again. Only the latest Enter is kept.
+  holdSend(run: () => void): boolean;
 }
 
 export function createMediaSender(deps: MediaSenderDeps): MediaSender {
@@ -136,12 +139,27 @@ export function createMediaSender(deps: MediaSenderDeps): MediaSender {
   // The compression in flight. A pick while it runs is refused: the older stage would lose to the
   // newer one and the video would vanish after its wait.
   let compressing: AbortController | null = null;
+  // The Enter pressed while staging or uploading, run once both are done.
+  let heldSend: (() => void) | null = null;
+
+  function holdSend(run: () => void): boolean {
+    if (!staging && !deps.busy()) return false;
+    heldSend = run;
+    return true;
+  }
+
+  function releaseHeldSend(): void {
+    if (staging || deps.busy() || !heldSend) return;
+    const run = heldSend;
+    heldSend = null;
+    run();
+  }
 
   async function stage(input: File | readonly File[]): Promise<void> {
     if (compressing) { deps.setError("Wait for the video to finish compressing, or cancel it."); return; }
     staging += 1;
     try { await stageFiles(Array.isArray(input) ? [...input] : [input as File]); }
-    finally { staging -= 1; }
+    finally { staging -= 1; releaseHeldSend(); }
   }
 
   async function stageFiles(files: File[]): Promise<void> {
@@ -346,6 +364,7 @@ export function createMediaSender(deps: MediaSenderDeps): MediaSender {
     } finally {
       // Only the latest send owns the busy flag; an older one must not clear a new in-flight send.
       if (seq === sendSeq) deps.setBusy(false);
+      releaseHeldSend();
     }
   }
 
@@ -380,10 +399,11 @@ export function createMediaSender(deps: MediaSenderDeps): MediaSender {
       }
     } finally {
       if (seq === sendSeq) deps.setBusy(false);
+      releaseHeldSend();
     }
   }
 
   function cancelCompress(): void { compressing?.abort(); }
 
-  return { stage, remove, send, saveNote, cancelCompress };
+  return { stage, remove, send, saveNote, cancelCompress, holdSend };
 }
