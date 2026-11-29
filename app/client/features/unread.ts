@@ -62,6 +62,11 @@ export function createUnread(deps: UnreadDeps) {
     return (ui.threads as ThreadGrant[]).reduce((sum, thread) => sum + unreadCount(thread.conversationId), 0);
   }
 
+  // Unread across a channel group's rows, for its header while the group is collapsed.
+  function unreadSum(rows: readonly { conversationId: string }[]): number {
+    return rows.reduce((sum, row) => sum + unreadCount(row.conversationId), 0);
+  }
+
   function dmsDot(): boolean {
     return unreadWhere((item) => item.kind === "dm" || (item.kind === "room" && isGroupRoom(item.wireTarget)));
   }
@@ -146,5 +151,5 @@ export function createUnread(deps: UnreadDeps) {
     } catch { /* no marker means no count, never a wrong one */ }
   }
 
-  return { unreadCount, homeDot, threadsUnread, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker };
+  return { unreadCount, unreadSum, homeDot, threadsUnread, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker };
 }

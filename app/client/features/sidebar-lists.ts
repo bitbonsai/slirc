@@ -5,11 +5,11 @@ import { orderChannels } from "@client/channel-order.ts";
 import { agentHeader, agentLabel, agentNavRows, isAgentNick } from "@client/agent-roster.ts";
 import type { createConversationMenu } from "@client/conversation-menu.ts";
 import type { RuntimeState } from "@client/core/runtime-state.ts";
-import type { ClientState } from "@client/client-state.ts";
+import type { ChannelGroupInfo, ClientState } from "@client/client-state.ts";
 
 export interface SidebarListsDeps {
   state: Pick<RuntimeState, "authorized" | "scope">;
-  ui: Pick<ClientState, "account" | "activeThread" | "agentProfiles" | "channel" | "channelDetails" | "channelOrder" | "channels" | "direct" | "directs" | "mutedRooms" | "notesOpen" | "openRooms" | "pendingDmVersion" | "roomLabel" | "starred"> & { avatarStatusLabel: (nick: string) => string };
+  ui: Pick<ClientState, "account" | "activeThread" | "agentProfiles" | "channel" | "channelDetails" | "channelGroups" | "channelOrder" | "collapsedGroups" | "channels" | "direct" | "directs" | "mutedRooms" | "notesOpen" | "openRooms" | "pendingDmVersion" | "roomLabel" | "starred"> & { avatarStatusLabel: (nick: string) => string };
   pendingDirectRows: () => { nick: string; channel: string; conversationId: string; pending: true }[];
   applyUnreadChrome: () => void;
   menus: () => ReturnType<typeof createConversationMenu>;
@@ -43,9 +43,41 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return wireTarget.replace(/^#/, "");
   }
 
+  // Channel groups: a project's channels sit under their own collapsible header, named without
+  // the "<slug>-" prefix, and stay out of the plain Channels list. "Group" here is a channel
+  // group; isGroupRoom above is a group DM.
+  function groupChannel(wireTarget: string): { group: ChannelGroupInfo; name: string; heading: string; link: string } | null {
+    const folded = foldIdentifier(wireTarget);
+    for (const group of ui.channelGroups as ChannelGroupInfo[]) {
+      const channel = group.channels.find((entry) => foldIdentifier(entry.channel) === folded);
+      if (channel) return { group, name: channel.name, heading: channel.heading, link: channel.link };
+    }
+    return null;
+  }
+
+  function groupSections(): { slug: string; name: string; open: boolean; rows: { conversationId: string; wireTarget: string; label: string }[] }[] {
+    return (ui.channelGroups as ChannelGroupInfo[]).map((group) => {
+      const joined = group.channels.flatMap((channel) => {
+        const item = ui.channels.find((entry: AuthorizedConversation) => foldIdentifier(entry.wireTarget) === foldIdentifier(channel.channel));
+        return item ? [{ conversationId: item.conversationId, wireTarget: item.wireTarget, label: channel.name }] : [];
+      });
+      return { slug: group.slug, name: group.name, open: !ui.collapsedGroups.includes(group.slug), rows: excludeStarred(joined, ui.starred, (row) => row.conversationId) };
+    }).filter((section) => section.rows.length > 0);
+  }
+
+  function toggleGroup(slug: string): void {
+    ui.collapsedGroups = ui.collapsedGroups.includes(slug) ? ui.collapsedGroups.filter((entry: string) => entry !== slug) : [...ui.collapsedGroups, slug];
+  }
+
+  // The open channel's one-line heading and link, when it belongs to a channel group.
+  function channelHeading(): { heading: string; link: string; label: string } {
+    const found = ui.direct || ui.activeThread || ui.notesOpen ? null : groupChannel(String(ui.channel ?? ""));
+    return { heading: found?.heading ?? "", link: found?.link ?? "", label: (found?.link ?? "").replace(/^https:\/\/(?:www\.)?/, "") };
+  }
+
   function channelList(): AuthorizedConversation[] {
     return orderChannels(
-      excludeStarred(ui.channels.filter((item: AuthorizedConversation) => !isGroupRoom(item.wireTarget)), ui.starred, (item: AuthorizedConversation) => item.conversationId),
+      excludeStarred(ui.channels.filter((item: AuthorizedConversation) => !isGroupRoom(item.wireTarget) && !groupChannel(item.wireTarget)), ui.starred, (item: AuthorizedConversation) => item.conversationId),
       ui.channelOrder,
       (item: AuthorizedConversation) => item.conversationId,
     );
@@ -84,7 +116,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   }
 
   function headerSubtitle(): string {
-    return agentDirectHeader()?.subtitle ?? (activeChannelArchived() ? "Archived · read only" : "");
+    return agentDirectHeader()?.subtitle ?? (activeChannelArchived() ? "Archived · read only" : channelHeading().heading);
   }
 
   // The open channel is archived: the composer gives way to a read-only bar. DMs, threads and Notes
@@ -139,5 +171,5 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return ui.openRooms[room] === true;
   }
 
-  return { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom };
+  return { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, groupChannel, groupSections, toggleGroup, channelHeading, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom };
 }

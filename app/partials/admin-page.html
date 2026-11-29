@@ -154,6 +154,65 @@
             <p class="profile-note" x-show="adminStatus.botsLoaded && adminStatus.botsUsed >= adminStatus.botLimit" x-text="'You have ' + adminStatus.botLimit + ' bots, the limit. Remove one to add another.'"></p>
           </div>
         </section>
+        <section class="irc-settings admin-groups" id="admin-groups" aria-labelledby="admin-groups-title">
+          <div class="admin-status-head"><h3 id="admin-groups-title">Groups</h3></div>
+          <p class="profile-note">A group puts one project's channels under a single sidebar header. Its channels are public and start with the group's short name, like #halloy-general. <a href="/docs/channels#channel-groups" target="_blank" rel="noopener">Group guide</a></p>
+          <p class="profile-error" role="alert" x-show="adminStatus.groups.error && !adminStatus.groups.removeTarget" x-text="adminStatus.groups.error"></p>
+          <div class="admin-stack">
+            <div class="agent-list" x-show="adminStatus.groups.loaded">
+              <p class="profile-note" x-show="!adminStatus.groups.list.length">No groups yet.</p>
+              <template x-for="group in adminStatus.groups.list" :key="group.slug">
+                <div class="admin-stack admin-group">
+                  <div class="agent-row admin-bot-row">
+                    <span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small></span>
+                    <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-expanded="adminStatus.groups.editing === group.slug ? 'true' : 'false'" :aria-label="(adminStatus.groups.editing === group.slug ? 'Close ' : 'Edit ') + group.name" x-on:click="adminStatus.groups.toggleEdit(group)" x-text="adminStatus.groups.editing === group.slug ? 'Close' : 'Edit'"></button>
+                    <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-label="(group.status === 'active' ? 'Suspend ' : 'Activate ') + group.name" x-on:click="adminStatus.groups.setStatus(group)" x-text="group.status === 'active' ? 'Suspend' : 'Activate'"></button>
+                    <a class="link-button admin-group-export" target="_blank" rel="noopener" :href="'/api/admin/groups/' + encodeURIComponent(group.slug) + '/export'" :aria-label="'Export ' + group.name">Export</a>
+                    <button type="button" class="link-button danger agent-remove" :disabled="!!adminStatus.groups.busy" :aria-label="'Delete ' + group.name" x-on:click="adminStatus.groups.askRemove(group, $el)">Delete</button>
+                  </div>
+                  <template x-if="adminStatus.groups.editing === group.slug">
+                    <div class="admin-stack admin-group-edit">
+                      <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveEdit(group)">
+                        <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
+                        <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description" /></label>
+                        <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
+                        <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
+                      </form>
+                      <template x-for="channel in group.channels" :key="channel.channel">
+                        <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveHeading(group, channel)">
+                          <h4 x-text="channel.channel"></h4>
+                          <template x-if="adminStatus.groups.drafts[channel.channel]">
+                            <div class="admin-stack">
+                              <label>Heading<input type="text" maxlength="140" autocomplete="off" x-model="adminStatus.groups.drafts[channel.channel].heading" /></label>
+                              <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
+                            </div>
+                          </template>
+                          <p class="field-hint">One line under the channel name, also set as the IRC topic. Leave both empty for the default.</p>
+                          <div class="profile-actions"><button type="button" class="link-button danger" :disabled="!!adminStatus.groups.busy" :aria-label="'Remove ' + channel.channel + ' from ' + group.name" x-on:click="adminStatus.groups.removeChannel(group, channel)">Remove from group</button><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.headingChanged(channel)" x-text="adminStatus.groups.busy === 'heading:' + channel.channel ? 'Saving…' : 'Save'"></button></div>
+                        </form>
+                      </template>
+                      <form class="irc-device-form" x-show="group.channels.length < adminStatus.groups.channelLimit" x-on:submit.prevent="adminStatus.groups.addChannel(group)">
+                        <label>Add a channel<input type="text" maxlength="30" placeholder="dev" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.channelName" /></label>
+                        <p class="field-hint" x-text="'Becomes #' + group.slug + '-' + (adminStatus.groups.channelName.trim().replace(/^#+/, '').toLowerCase() || 'dev') + '. A new name is created as a public channel.'"></p>
+                        <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.channelName.trim()" x-text="adminStatus.groups.busy === 'add:' + group.slug ? 'Adding…' : 'Add channel'"></button></div>
+                      </form>
+                      <p class="profile-note" x-show="group.channels.length >= adminStatus.groups.channelLimit" x-text="'This group has ' + adminStatus.groups.channelLimit + ' channels, the limit.'"></p>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+            <form class="irc-device-form" x-show="adminStatus.groups.loaded" x-on:submit.prevent="adminStatus.groups.create()">
+              <label>Name<input type="text" maxlength="40" placeholder="Halloy" autocomplete="off" x-model="adminStatus.groups.name" /></label>
+              <label>Short name<input type="text" maxlength="16" placeholder="halloy" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.slug" /></label>
+              <p class="field-hint">Channel names start with it. It can't change later.</p>
+              <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.description" /></label>
+              <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
+              <p class="field-hint">Optional. The group starts with #general, #feedback, #issues, #prs and #discussions, and a repository gives each a heading that links to GitHub.</p>
+              <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.name.trim() || !adminStatus.groups.slug.trim()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
+            </form>
+          </div>
+        </section>
       </section>
       <nav class="admin-toc" aria-label="Admin sections" x-show="isDesktop">
         <a href="#admin-status" x-show="adminStatus.view || adminStatus.error" :class="{ active: activeSection === 'admin-status' }" x-on:click.prevent="jump('admin-status')">Status</a>
@@ -162,6 +221,7 @@
         <a href="#admin-agents" :class="{ active: activeSection === 'admin-agents' }" x-on:click.prevent="jump('admin-agents')">Agents</a>
         <a href="#admin-webhooks" :class="{ active: activeSection === 'admin-webhooks' }" x-on:click.prevent="jump('admin-webhooks')">Webhooks</a>
         <a href="#admin-bots" :class="{ active: activeSection === 'admin-bots' }" x-on:click.prevent="jump('admin-bots')">Bots</a>
+        <a href="#admin-groups" :class="{ active: activeSection === 'admin-groups' }" x-on:click.prevent="jump('admin-groups')">Groups</a>
       </nav>
     </div>
     <dialog class="custom-modal" aria-labelledby="admin-icon-crop-title" tabindex="-1" x-cloak x-modal="!booting && authenticated && adminRoute && !!branding.crop" data-modal-focus=".icon-crop-zoom input" x-on:cancel.prevent="branding.cancel()">
@@ -176,6 +236,9 @@
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-bot-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.botRemoveTarget" x-on:cancel.prevent="if (!adminStatus.botBusy) adminStatus.closeRemoveBot()">
       <section class="notice-card"><h2 id="admin-bot-remove-title">Remove <span x-text="adminStatus.botRemoveTarget?.nick"></span>?</h2><p>Its IRC account stops working and it leaves every channel. Scripts using it lose access. You can create a new bot later.</p><p class="profile-error" role="alert" x-show="adminStatus.botsError" x-text="adminStatus.botsError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.closeRemoveBot()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.botBusy" x-on:click="adminStatus.confirmRemoveBot()" x-text="adminStatus.botBusy ? 'Removing…' : 'Remove'"></button></div></section>
+    </dialog>
+    <dialog class="custom-modal" aria-labelledby="admin-group-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.groups.removeTarget" x-on:cancel.prevent="if (!adminStatus.groups.busy) adminStatus.groups.closeRemove()">
+      <section class="notice-card"><h2 id="admin-group-remove-title">Delete <span x-text="adminStatus.groups.removeTarget?.name"></span>?</h2><p>The group leaves everyone's sidebar. Its channels and their messages stay as ordinary channels.</p><p class="profile-error" role="alert" x-show="adminStatus.groups.error" x-text="adminStatus.groups.error"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.closeRemove()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.groups.busy" x-on:click="adminStatus.groups.confirmRemove()" x-text="adminStatus.groups.busy ? 'Deleting…' : 'Delete'"></button></div></section>
     </dialog>
     <dialog class="custom-modal" aria-labelledby="admin-hook-remove-title" tabindex="-1" x-on:keydown="adminStatus.dialogKeydown($event)" x-cloak x-modal="!booting && authenticated && adminRoute && adminStatus.hookRemoveTarget" x-on:cancel.prevent="if (!adminStatus.hookBusy) adminStatus.closeRemoveHook()">
       <section class="notice-card"><h2 id="admin-hook-remove-title">Remove <span x-text="adminStatus.hookRemoveTarget?.label"></span>?</h2><p>Its secret URL stops working, so whatever posts with it loses access. The channel stays. You can create a new webhook later.</p><p class="profile-error" role="alert" x-show="adminStatus.hooksError" x-text="adminStatus.hooksError"></p><div class="pair-actions"><button type="button" class="btn-secondary" autofocus :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.closeRemoveHook()">Cancel</button><button type="button" class="btn-danger" :disabled="!!adminStatus.hookBusy" x-on:click="adminStatus.confirmRemoveHook()" x-text="adminStatus.hookBusy ? 'Removing…' : 'Remove'"></button></div></section>

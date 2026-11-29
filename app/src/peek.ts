@@ -16,6 +16,7 @@ import { type IrcClient, type ParsedMessage } from "./irc.ts";
 import { isOpenChannel, normalized } from "./rooms.ts";
 import { isConcat, joinParts } from "../shared/multiline.ts";
 import { openRoom } from "./welcome.ts";
+import { isGroupPreviewChannel } from "./channel-groups.ts";
 
 export type PeekReaction = { emoji: string; count: number; accounts: string[] };
 export type PeekMessage = {
@@ -29,11 +30,14 @@ const PAGE_TIMEOUT_MS = 5_000;
 const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 const POLL_ID = /^\d{1,9}$/;
 
-// Only the public room (#open-chat), and only while it is a configured open channel on the public
-// playground. #help keeps its signed-in-only reading; a channel row, a thread or a DM never qualifies.
+// Only on the public playground, and only two kinds of room: the public room (#open-chat) while it
+// is a configured open channel, and #<slug>-general of an active channel group, which its /g/<slug>
+// page previews. #help keeps its signed-in-only reading; any other channel row, a thread or a DM
+// never qualifies.
 export function peekable(channel: string): boolean {
   const room = normalized(channel);
-  return slircMode() === "public_playground" && isOpenChannel(room) && room === openRoom();
+  if (slircMode() !== "public_playground") return false;
+  return (isOpenChannel(room) && room === openRoom()) || isGroupPreviewChannel(room);
 }
 
 const nickOf = (m: ParsedMessage) => m.prefix?.split("!")[0] || "";

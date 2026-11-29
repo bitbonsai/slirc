@@ -632,6 +632,32 @@ db.exec(`CREATE TABLE IF NOT EXISTS project_repos (
 )`);
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS project_repos_repo ON project_repos(lower(repo_owner), lower(repo_name))`);
 
+// Channel groups: a project's channels under one collapsible sidebar header. IRC channels stay
+// flat (#<slug>-general); the group, its repo and each channel's heading are metadata only. An
+// empty heading and link mean the default for that channel name. See channel-groups.ts.
+db.exec(`CREATE TABLE IF NOT EXISTS channel_groups (
+  slug TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  repo_full_name TEXT NOT NULL DEFAULT '',
+  icon_url TEXT NOT NULL DEFAULT '',
+  readme_intro TEXT NOT NULL DEFAULT '',
+  github_owner_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS channel_group_members (
+  group_slug TEXT NOT NULL REFERENCES channel_groups(slug) ON DELETE CASCADE,
+  channel TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  heading TEXT NOT NULL DEFAULT '',
+  link_url TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (group_slug, channel)
+)`);
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_group_members_channel ON channel_group_members(channel)`);
+
 // Incoming webhooks: one secret URL per row posts into one channel. Only the SHA-256 of the secret
 // is kept; the URL is shown once on create or rotate. See webhooks.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS webhooks (

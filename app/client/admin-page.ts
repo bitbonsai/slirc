@@ -1,3 +1,4 @@
+import { createAdminGroups } from "@client/admin-groups.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 import { CALL_PROVIDERS, cleanCallsConfig, customCallUrlError, type CallsConfig, type CallProviderId } from "../shared/calls.ts";
 
@@ -313,13 +314,15 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hookCopied: "",
     hookRemoveTarget: null as AdminWebhook | null,
   });
+  // Channel groups keep their own state; the page reaches it as adminStatus.groups.
+  const groups = createAdminGroups(reactive, { request: botRequest, refresh: () => { void connect?.(); } });
   let hooksEpoch = 0;
   let botsEpoch = 0;
   let agentsEpoch = 0;
   let invoker: HTMLElement | null = null;
   // Which section the right-hand menu marks as current, and the observer that keeps it honest.
   let sectionWatcher: IntersectionObserver | null = null;
-  const SECTION_IDS = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots"];
+  const SECTION_IDS = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots", "admin-groups"];
 
   // Sections are in the document whether or not they are shown, so watch them on open and let a
   // hidden one (Branding, once an icon is set) simply never intersect.
@@ -677,6 +680,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hooksEpoch += 1;
     local.hooks = []; local.hookChannels = []; local.hooksLoaded = false; local.hooksError = ""; local.hookLabel = ""; local.hookChannel = ""; local.hookBusy = "";
     local.hookUrl = null; local.hookCopied = ""; local.hookRemoveTarget = null; local.hookGroups = []; stopHookPoll();
+    groups.reset();
     sectionWatcher?.disconnect(); sectionWatcher = null; local.activeSection = "admin-status"; endJump();
   }
 
@@ -723,7 +727,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } finally { local.callsBusy = false; }
   }
 
-  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); watchSections(); watchFocus(); }
+  function open(): void { syncCalls(); void load(); void loadAgents(); void loadBots(); void loadHooks(); void groups.load(); watchSections(); watchFocus(); }
 
-  return Object.assign(local, { saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
+  return Object.assign(local, { groups, saveCalls, load, loadAgents, loadBots, createBot, rotateBot, copyCredential, closeCredential, askRemoveBot, closeRemoveBot, confirmRemoveBot, botSubtitle: (bot: AdminBot) => botSubtitle(bot), loadHooks, createHook, rotateHook, askRemoveHook, closeRemoveHook, confirmRemoveHook, copyHook, closeHookUrl, openHookChannel, hookSubtitle: (hook: AdminWebhook) => webhookSubtitle(hook), hookCurl: webhookCurl, askRemoveAgent, closeRemoveAgent, confirmRemoveAgent, toggleAgents, askRemoveAllAgents, closeRemoveAllAgents, confirmRemoveAllAgents, dialogKeydown, agentSubtitle: adminAgentSubtitle, jump, watchSections, open, reset, destroy: reset });
 }

@@ -1,0 +1,173 @@
+import { expect, test } from "bun:test";
+import { createSidebarLists } from "@client/features/sidebar-lists.ts";
+import { createChannelsPage, groupSubtitle } from "@client/channels-page.ts";
+
+// Channel groups in the client: which rows sit under a group header, what the header and heading
+// show, and that Join and Leave group call the server, part what was left, then re-read access.
+const room = (wireTarget: string) => ({ conversationId: `id-${wireTarget.slice(1)}`, kind: "room" as const, wireTarget });
+const halloy = {
+  slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy", memberCount: 3,
+  channels: [
+    { channel: "#halloy-general", name: "general", heading: "General chat about squidowl/halloy.", link: "https://github.com/squidowl/halloy" },
+    { channel: "#halloy-issues", name: "issues", heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" },
+    { channel: "#halloy-prs", name: "prs", heading: "", link: "" },
+  ],
+};
+
+function sidebar(overrides: Record<string, unknown> = {}) {
+  const ui: any = {
+    account: "eve", activeThread: null, agentProfiles: {}, channel: "#lobby", channelDetails: [], channelOrder: [], direct: false, directs: [], mutedRooms: [],
+    notesOpen: false, openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "",
+    channels: [room("#lobby"), room("#halloy-issues"), room("#halloy-general")], channelGroups: [halloy], ...overrides,
+  };
+  const lists = createSidebarLists({ state: { authorized: ui.channels, scope: null } as any, ui, pendingDirectRows: () => [], applyUnreadChrome: () => {}, menus: () => ({}) as any });
+  return { ui, lists };
+}
+
+test("joined group channels sit under the group, in its order, without the prefix", () => {
+  const { lists } = sidebar();
+  expect(lists.channelList().map((item) => item.wireTarget)).toEqual(["#lobby"]);
+  expect(lists.groupSections()).toEqual([{ slug: "halloy", name: "Halloy", open: true, rows: [
+    { conversationId: "id-halloy-general", wireTarget: "#halloy-general", label: "general" },
+    { conversationId: "id-halloy-issues", wireTarget: "#halloy-issues", label: "issues" },
+  ] }]);
+});
+
+test("a group nobody joined shows no header, and a starred row stays in Starred", () => {
+  expect(sidebar({ channels: [room("#lobby")] }).lists.groupSections()).toEqual([]);
+  const { lists } = sidebar({ starred: ["id-halloy-general"] });
+  expect(lists.groupSections()[0]!.rows.map((row) => row.label)).toEqual(["issues"]);
+});
+
+test("collapsing is kept by slug", () => {
+  const { ui, lists } = sidebar();
+  lists.toggleGroup("halloy");
+  expect(ui.collapsedGroups).toEqual(["halloy"]);
+  expect(lists.groupSections()[0]!.open).toBe(false);
+  lists.toggleGroup("halloy");
+  expect(ui.collapsedGroups).toEqual([]);
+});
+
+test("the open group channel shows its heading and link; other places show none", () => {
+  const { ui, lists } = sidebar({ channel: "#halloy-issues" });
+  expect(lists.channelHeading()).toEqual({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues", label: "github.com/squidowl/halloy/issues" });
+  expect(lists.headerSubtitle()).toBe("Issues from squidowl/halloy, posted here as they change.");
+  ui.channel = "#lobby";
+  expect(lists.channelHeading()).toEqual({ heading: "", link: "", label: "" });
+  ui.channel = "#halloy-issues"; ui.direct = true;
+  expect(lists.channelHeading().link).toBe("");
+});
+
+test("the browse row names channels and members", () => {
+  expect(groupSubtitle(halloy)).toBe("An IRC client · 3 channels · 3 members");
+  expect(groupSubtitle({ description: "", memberCount: 1, channels: [halloy.channels[0]!] })).toBe("1 channel · 1 member");
+});
+
+function page(channels = [room("#lobby")]) {
+  const calls: { path: string; method: string; headers: any }[] = [];
+  const opened: string[] = [], parted: string[][] = [];
+  let connected = 0;
+  let answer: Response = Response.json({});
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+  Object.defineProperty(globalThis, "fetch", { configurable: true, value: async (path: string, init?: RequestInit) => {
+    calls.push({ path, method: init?.method || "GET", headers: init?.headers });
+    return answer;
+  } });
+  const view = createChannelsPage((value) => value, {
+    core: { authenticated: true, account: "eve", channels },
+    session: { scope: () => ({ instance: "https://slirc.example.test", account: "eve", accountId: "eve-id" }), key: () => "eve-id", stopped: () => false, signingOut: () => false },
+    connect: async () => { connected += 1; },
+    openRoom: (target) => { opened.push(target); },
+    part: (left) => { parted.push(left); },
+  });
+  return { view, calls, opened, parted, connected: () => connected, respond: (next: Response) => { answer = next; },
+    restore: () => { if (saved) Object.defineProperty(globalThis, "fetch", saved); else Reflect.deleteProperty(globalThis, "fetch"); } };
+}
+
+test("Join posts once, re-reads access and opens the first channel", async () => {
+  const env = page();
+  try {
+    expect(env.view.groupJoined(halloy)).toBe(false);
+    env.respond(Response.json({ slug: "halloy", channels: ["#halloy-general", "#halloy-issues"] }));
+    await env.view.joinGroup(halloy);
+    expect(env.calls).toEqual([{ path: "/api/groups/halloy/join", method: "POST", headers: { "Content-Type": "application/json", "X-Slirc-Groups": "1" } }]);
+    expect(env.connected()).toBe(1);
+    expect(env.opened).toEqual(["#halloy-general"]);
+    expect(env.parted).toEqual([]);
+    expect(env.view.groupBusy).toBe("");
+  } finally { env.restore(); }
+});
+
+test("Leave group parts every channel it left; a refusal shows the error and changes nothing", async () => {
+  const env = page([room("#lobby"), room("#halloy-general")]);
+  try {
+    expect(env.view.groupJoined(halloy)).toBe(true);
+    env.respond(Response.json({ slug: "halloy", channels: ["#halloy-general", "#halloy-issues"] }));
+    await env.view.leaveGroup(halloy);
+    expect(env.calls[0]).toMatchObject({ path: "/api/groups/halloy/membership", method: "DELETE" });
+    expect(env.parted).toEqual([["#halloy-general", "#halloy-issues"]]);
+    expect(env.connected()).toBe(1);
+    expect(env.opened).toEqual([]);
+
+    env.respond(Response.json({ error: "group not found" }, { status: 404 }));
+    await env.view.joinGroup(halloy);
+    expect(env.view.groupError).toBe("group not found");
+    expect(env.connected()).toBe(1);
+  } finally { env.restore(); }
+});
+
+// The public group page: its address, the payload it accepts, and the hand-over after sign-in.
+import { cleanPeekGroup, groupPath, saveJoinIntent, takeJoinIntent } from "@client/peek.ts";
+
+test("only /g/<slug> is a group page", () => {
+  expect(groupPath("/g/halloy")).toBe("halloy");
+  expect(groupPath("/g/My-Proj/")).toBe("my-proj");
+  for (const path of ["/g", "/g/", "/g/a", "/g/-ab", "/g/a/b", "/group/halloy", "/halloy"]) expect(groupPath(path)).toBe("");
+  expect(cleanPeekGroup({ slug: "halloy", name: "Halloy", channels: [{ channel: "#halloy-general", name: "general" }, { nope: 1 }], preview: "#halloy-general" }))
+    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
+  expect(cleanPeekGroup({ slug: "halloy" })).toBeNull();
+});
+
+test("a Join pressed signed out is remembered once, for an hour", () => {
+  const store = new Map<string, string>();
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); }, removeItem: (key: string) => { store.delete(key); } } });
+  try {
+    expect(takeJoinIntent()).toBe("");
+    saveJoinIntent("halloy", 1_000);
+    expect(takeJoinIntent(2_000)).toBe("halloy");
+    expect(takeJoinIntent(2_000)).toBe("");
+    saveJoinIntent("halloy", 1_000);
+    expect(takeJoinIntent(1_000 + 61 * 60_000)).toBe("");
+    store.set("slirc-join-group", JSON.stringify({ slug: "../x", at: 1_000 }));
+    expect(takeJoinIntent(2_000)).toBe("");
+  } finally { if (saved) Object.defineProperty(globalThis, "localStorage", saved); else Reflect.deleteProperty(globalThis, "localStorage"); }
+});
+
+test("arriving signed in opens the group, joins it when asked, or shows the list", async () => {
+  const browsed: string[] = [];
+  const make = (channels = [room("#lobby")]) => {
+    const env = page(channels);
+    const view = createChannelsPage((value) => value, {
+      core: { authenticated: true, account: "eve", channels, channelGroups: [halloy] },
+      session: { scope: () => ({ instance: "https://slirc.example.test", account: "eve", accountId: "eve-id" }), key: () => "eve-id", stopped: () => false, signingOut: () => false },
+      connect: async () => {}, openRoom: (target) => { env.opened.push(target); }, browse: () => { browsed.push("channels"); },
+    });
+    return { env, view };
+  };
+  const member = make([room("#halloy-issues")]);
+  try { member.view.openGroup("halloy", false); expect(member.env.opened).toEqual(["#halloy-issues"]); expect(member.env.calls).toEqual([]); } finally { member.env.restore(); }
+
+  const visitor = make();
+  try {
+    visitor.view.openGroup("halloy", false);
+    expect(browsed).toEqual(["channels"]);
+    visitor.view.openGroup("nope", true);
+    expect(visitor.env.calls).toEqual([]);
+    visitor.env.respond(Response.json({ slug: "halloy", channels: ["#halloy-general"] }));
+    visitor.view.openGroup("halloy", true);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(visitor.env.calls[0]).toMatchObject({ path: "/api/groups/halloy/join", method: "POST" });
+    expect(visitor.env.opened).toEqual(["#halloy-general"]);
+  } finally { visitor.env.restore(); }
+});

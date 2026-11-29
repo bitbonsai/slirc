@@ -12,6 +12,7 @@ import { mailLimit, sendMagicLink, codeHash } from "../http/mail.ts";
 import { reserveSignup } from "../mail-count.ts";
 import { sendOnboarding } from "../http/onboarding.ts";
 import { onboardingDestination } from "../onboarding.ts";
+import { channelGroups, groupMemberCount } from "../channel-groups.ts";
 import { isValidNext, directConversations, memberChannels, visibleChannels, sharedContacts, openChannels, defaultChannel } from "../rooms.ts";
 import { isPublicRoomNext } from "../http/public-rooms.ts";
 import { enqueueWelcomeJob, isFounder } from "../founder-welcome.ts";
@@ -385,6 +386,8 @@ auth.get("/auth/me", (c) => {
     // Old #t- thread channels are retired; reply threads travel inside their channel.
     threads: [],
     channelDetails,
+    // Active channel groups: the sidebar's group headers, each channel's heading, and the join list.
+    channelGroups: channelGroups("active").map((group) => ({ ...group, memberCount: groupMemberCount(group.slug) })),
     avatarUrl: profileJson(account.nick).avatarUrl,
     profile: { ...profileJson(account.nick), email: account.email },
     role: account.role,

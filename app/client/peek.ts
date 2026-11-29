@@ -51,6 +51,43 @@ const initialLocation = typeof location === "undefined"
   : { pathname: location.pathname, hash: location.hash, search: location.search };
 const landing = peekPath(initialLocation.pathname, initialLocation.hash);
 
+// A channel group's public page, /g/<slug>: the group's name, description, repository and
+// channels, with #<slug>-general as the read-only room. The server answers only for an active group.
+export type PeekGroup = { slug: string; name: string; description: string; repo: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] };
+
+export function groupPath(pathname: string): string {
+  return /^\/g\/([a-z0-9][a-z0-9-]{0,14}[a-z0-9])\/?$/i.exec(pathname)?.[1]?.toLowerCase() ?? "";
+}
+const groupLanding = groupPath(initialLocation.pathname);
+
+export function cleanPeekGroup(value: unknown): PeekGroup | null {
+  const item = value as Partial<PeekGroup> | null;
+  if (!item || typeof item.slug !== "string" || typeof item.name !== "string" || !Array.isArray(item.channels)) return null;
+  return {
+    slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""),
+    preview: typeof item.preview === "string" ? item.preview : null,
+    channels: item.channels.filter((channel) => typeof channel?.channel === "string")
+      .map((channel) => ({ channel: channel.channel, name: String(channel.name ?? ""), heading: String(channel.heading ?? ""), link: String(channel.link ?? "") })),
+  };
+}
+
+// Join on a group page means sign in first. The slug waits here, on this browser, until the
+// signed-in app picks it up; an hour later it no longer counts, so an old click never joins anything.
+const JOIN_INTENT_KEY = "slirc-join-group";
+const JOIN_INTENT_MS = 60 * 60_000;
+
+export function saveJoinIntent(slug: string, now = Date.now()): void {
+  try { localStorage.setItem(JOIN_INTENT_KEY, JSON.stringify({ slug, at: now })); } catch { /* without storage the person joins from the Channels page */ }
+}
+
+export function takeJoinIntent(now = Date.now()): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem(JOIN_INTENT_KEY) || "null");
+    localStorage.removeItem(JOIN_INTENT_KEY);
+    return saved && typeof saved.slug === "string" && groupPath(`/g/${saved.slug}`) && now - Number(saved.at) < JOIN_INTENT_MS ? saved.slug : "";
+  } catch { return ""; }
+}
+
 const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // One payload to the transcript's own model. Ids are stable across refreshes so rows keep their DOM.
@@ -109,7 +146,7 @@ export function needsAccount(target: EventTarget | null): boolean {
 }
 
 export function createPeekView(deps: {
-  ui: Pick<ClientState, "peekRoom" | "peekSignIn" | "peekPending" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "notesOpen" | "sendReason">;
+  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "notesOpen" | "sendReason">;
   polls: { prime(views: Record<number, PollView | "missing">): void };
   scrollToBottom(force?: boolean): void;
   nextTick(callback: () => void): void;
@@ -127,8 +164,36 @@ export function createPeekView(deps: {
   let listening = false;
   let stopped = false;
   let last: PeekPayload | null = null;
+  let groupLoad: Promise<PeekGroup | null> | null = null;
+  let groupTaken = false;
 
   const active = () => !stopped && !ui.authenticated;
+
+  function loadGroup(): Promise<PeekGroup | null> {
+    return groupLoad ??= request(`/api/groups/${groupLanding}/public`, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+      .then(async (response) => response.ok ? cleanPeekGroup((await response.json())?.group) : null)
+      .catch(() => null);
+  }
+
+  // The group page still shows the group when its room has nothing to read or the read failed.
+  function showGroupWithoutMessages(): void {
+    const group = ui.peekGroup;
+    if (group && !ui.peekRoom) apply({ channel: group.preview ?? group.channels[0]?.channel ?? `#${group.slug}`, messages: [] });
+  }
+
+  // Signed out on /g/<slug>: read the group, then its room. An unknown group keeps the sign-in card.
+  async function openGroup(): Promise<void> {
+    ui.peekPending = true;
+    const group = await loadGroup();
+    if (!active()) return;
+    if (!group) { name = ""; ui.peekPending = false; return; }
+    ui.peekGroup = group;
+    const target = group.preview ? group.preview.slice(1) : "";
+    if (target !== name) { name = target; last = null; inFlight = null; }
+    if (last) { ui.peekRoom = ""; apply(last); }
+    else if (name) await refresh();
+    else { showGroupWithoutMessages(); ui.peekPending = false; }
+  }
 
   function apply(body: PeekPayload): void {
     if (!active()) return;
@@ -144,6 +209,8 @@ export function createPeekView(deps: {
     ui.activeThread = null;
     ui.notesOpen = false;
     ui.openRooms = { [body.channel]: true };
+    // The header reads a group channel's heading and link from here, as it does signed in.
+    if (ui.peekGroup) ui.channelGroups = [{ ...ui.peekGroup, memberCount: 0 }];
     // Signed out has no composer, so its "sending unavailable" reason is not news here.
     ui.sendReason = "";
     ui.currentConversationId = state.conversation;
@@ -156,13 +223,13 @@ export function createPeekView(deps: {
     if (!name || !active()) return;
     try {
       const response = await request(`/api/peek/${name}`, { headers: { Accept: "application/json" }, credentials: "same-origin" });
-      if (!response.ok) return;
+      if (!response.ok) { showGroupWithoutMessages(); return; }
       const body = await response.json() as PeekPayload;
-      if (typeof body?.channel !== "string" || !Array.isArray(body.messages)) return;
+      if (typeof body?.channel !== "string" || !Array.isArray(body.messages)) { showGroupWithoutMessages(); return; }
       loadedAt = Date.now();
       last = body;
       apply(body);
-    } catch {}
+    } catch { showGroupWithoutMessages(); }
   }
 
   function refresh(): Promise<void> {
@@ -210,8 +277,10 @@ export function createPeekView(deps: {
     signIn();
   }
 
-  // The sign-in card opens over the room with the email field ready.
+  // The sign-in card opens over the room with the email field ready. From a group page, signing
+  // in is how a visitor joins, so the group is remembered for the signed-in app.
   function signIn(): void {
+    if (ui.peekGroup) saveJoinIntent(ui.peekGroup.slug);
     ui.peekSignIn = true;
     deps.nextTick(() => {
       if (typeof document === "undefined") return;
@@ -224,6 +293,7 @@ export function createPeekView(deps: {
     // Called at boot: a signed-out landing on /open-chat reads the room alongside /auth/me, so the
     // shell paints as soon as both answer. A browser that was signed in before waits for /auth/me.
     start(): void {
+      if (groupLanding && !deps.signedInBefore()) { void openGroup(); return; }
       if (!landing || deps.signedInBefore()) return;
       name = landing;
       ui.peekPending = true;
@@ -232,6 +302,17 @@ export function createPeekView(deps: {
     // /auth/me said nobody is signed in; `playground` is its public-playground signup flag and
     // `openRoom` is the instance's configured public room (defaulting to #open-chat).
     signedOut(playground = false, openRoom?: string): void {
+      if (groupLanding) {
+        if (stopped) return;
+        listen();
+        void openGroup().then(() => {
+          if (!active() || !ui.peekRoom) return;
+          // On a phone the root is the Home tab: show the room, then put the page's own address back.
+          deps.openRoom?.(ui.peekRoom);
+          try { history.replaceState(history.state, "", `/g/${groupLanding}`); } catch { /* the address is only cosmetic */ }
+        });
+        return;
+      }
       const slug = peekRoomSlug(openRoom);
       const direct = peekPath(initialLocation.pathname, initialLocation.hash, slug)
         || (typeof location === "undefined" ? "" : peekPath(location.pathname, location.hash, slug));
@@ -258,6 +339,7 @@ export function createPeekView(deps: {
     stop(): void {
       stopped = true;
       ui.peekRoom = "";
+      ui.peekGroup = null;
       ui.peekSignIn = false;
       ui.peekPending = false;
       if (timer) clearInterval(timer);
@@ -270,6 +352,15 @@ export function createPeekView(deps: {
         document.removeEventListener("keydown", gateKey, true);
       }
       listening = false;
+    },
+    // Signed in: the group this browser asked to join from a group page, or the group page it
+    // arrived on. Answered once, so a later reconnect never joins or routes again.
+    takeGroupLanding(): { slug: string; join: boolean } | null {
+      if (groupTaken) return null;
+      groupTaken = true;
+      const intent = takeJoinIntent();
+      if (intent) return { slug: intent, join: true };
+      return groupLanding ? { slug: groupLanding, join: false } : null;
     },
     refresh,
     signIn,

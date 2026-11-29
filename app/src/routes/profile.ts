@@ -9,9 +9,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { db } from "../db.ts";
 import { normalizeProfileBadge } from "../../shared/profile-badges.ts";
-import { peekAuthors } from "./peek.ts";
-import { peekable } from "../peek.ts";
-import { openRoom } from "../welcome.ts";
+import { isPeekAuthor } from "./peek.ts";
 import { deleteAccount, onlyAdmin } from "../account-removal.ts";
 import { deleteCookie } from "hono/cookie";
 import { Hono } from "hono";
@@ -140,7 +138,7 @@ profile.delete("/api/me", async (c) => {
 
 profile.get("/avatars/:account", async (c) => {
   const requested = c.req.param("account");
-  if (!currentUser(c) && !(peekAuthors.has(requested.toLowerCase()) && peekable(openRoom()))) return c.body(null, 401);
+  if (!currentUser(c) && !isPeekAuthor(requested)) return c.body(null, 401);
   const account = knownAccount(requested) || requested.replace(/[^a-z0-9_-]/gi, "").slice(0, 32);
   if (!account) return c.body(null, 404);
   // A versioned URL names one photo, so it never needs revalidating. Bare URLs stay short-lived so

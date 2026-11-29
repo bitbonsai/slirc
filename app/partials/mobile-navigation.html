@@ -203,6 +203,37 @@
           </div>
         </template>
       </div>
+      <template x-for="group in groupSections()" :key="'mobile-group-' + group.slug">
+        <div>
+          <button
+            type="button"
+            class="mobile-section-label mobile-section-toggle"
+            :class="!group.open && 'collapsed'"
+            :aria-expanded="group.open"
+            x-on:click="toggleGroup(group.slug)"
+          >
+            <span x-text="group.name"></span>
+            <span
+              class="unread-badge"
+              x-show="!group.open && unreadSum(group.rows)"
+              x-text="groupBadge(group.rows)"
+              :aria-label="unreadSum(group.rows) + ' unread'"
+            ></span>
+            <!-- include: row-chevron -->
+          </button>
+          <div class="mobile-group" x-show="group.open">
+            <template x-for="item in group.rows" :key="item.conversationId">
+              <button type="button" class="mobile-row" x-on:click="openRoom(item.wireTarget)">
+                <!-- include: row-channel-mark target=item.wireTarget -->
+                <span class="mobile-row-main">
+                  <strong x-text="item.label"></strong>
+                </span>
+                <!-- include: row-unread id=item.conversationId -->
+              </button>
+            </template>
+          </div>
+        </div>
+      </template>
       <button
         type="button"
         class="mobile-section-label mobile-section-toggle"

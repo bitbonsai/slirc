@@ -31,6 +31,7 @@
       <button type="button" :class="library.on && 'on'" :aria-pressed="library.on ? 'true' : 'false'" x-on:click="library.show('links')">Links</button>
       <button type="button" :class="!library.on && 'on'" :aria-pressed="library.on ? 'false' : 'true'" x-on:click="library.show('messages')">Messages</button>
     </div>
+    <a class="header-icon channel-heading-link" x-show="channelHeading().link" :href="channelHeading().link || null" target="_blank" rel="noopener noreferrer" :aria-label="'Open ' + channelHeading().label" :data-tooltip="channelHeading().label" x-tooltip><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('external-link')"></span></a>
     <button type="button" class="call-pill" x-show="callPanel.pill()" aria-label="Back to the call" x-on:click="callPanel.show()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('headphones')"></span><span>In call</span></button>
     <button type="button" class="header-icon call-start" x-show="canStartCall()" aria-label="Start a call" aria-haspopup="dialog" :aria-expanded="callPanel.ask ? 'true' : 'false'" data-tooltip="Start a call" x-tooltip x-on:click.stop="callPanel.askStart($el)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('headphones')"></span></button>
     <button type="button" class="header-icon channel-search-toggle" x-show="canSearchChannel()" aria-label="Search messages" data-tooltip="Search messages" x-tooltip x-on:click="openChannelSearch()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('search')"></span></button>

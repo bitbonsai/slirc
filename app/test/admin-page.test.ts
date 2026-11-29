@@ -184,7 +184,7 @@ test("the webhook Remove dialog is a native dialog that traps Tab and asks first
 
 // The right-hand section menu: one link per section, the section it is over marked current, and no
 // observer left behind when the page goes away.
-const sectionIds = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots"];
+const sectionIds = ["admin-status", "admin-branding", "admin-calls", "admin-agents", "admin-webhooks", "admin-bots", "admin-groups"];
 
 function fakeDom() {
   const watched: string[] = [];

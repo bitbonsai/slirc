@@ -46,6 +46,7 @@ import { welcome } from "./routes/welcome.ts";
 import { push } from "./routes/push.ts";
 import { projects } from "./routes/projects.ts";
 import { webhooks } from "./routes/webhooks.ts";
+import { groups, publicGroup } from "./routes/channel-groups.ts";
 import { system } from "./routes/system.ts";
 export { settleSignIns } from "./routes/auth.ts";
 export { clientVersion, buildClient, assetVersion, versionShell } from "./http/assets.ts";
@@ -173,6 +174,7 @@ app.route("/", uploads);
 app.route("/", channels);
 app.route("/", projects);
 app.route("/", webhooks);
+app.route("/", groups);
 app.route("/", joinlinks);
 
 for (const account of allAccounts()) void cacheGravatar(account.nick);
@@ -268,6 +270,10 @@ app.get("/.well-known/apple-app-site-association", (c) => {
 // llms.txt convention: agents look at the site root first.
 app.get("/llms.txt", (c) => c.redirect("/docs/llms.txt", 302));
 app.get("/join/:token", serveShell);
+// A channel group's public page: the shell, with a read-only preview of its #general. Unknown and
+// suspended groups are not found. Admin-made groups may be indexed; when groups come through an
+// approval queue, a group still waiting should send X-Robots-Tag: noindex, nofollow from here.
+app.get("/g/:slug", (c) => publicGroup(c.req.param("slug").toLowerCase()) ? serveShell(c) : c.notFound());
 app.get("/admission", serveShell);
 for (const route of ["/profile", "/settings", "/channels", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
 // A direct-message link is /dm/<nick>, a channel is /#<channel>.
