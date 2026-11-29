@@ -110,9 +110,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pages[origin] = page
             page.frame = content.bounds
             page.autoresizingMask = [.width, .height]
-            // Behind the strip, under the window controls, and under the toast.
-            if let strip { content.addSubview(page, positioned: .below, relativeTo: strip) } else { content.addSubview(page) }
         }
+        // On top of the other pages, behind the strip, under the window controls, and under the
+        // toast. AppKit hands a file drag to the topmost page even when it is hidden, so a page
+        // shown again moves back up. Its unreachable screen, when up, stays over it.
+        if let strip { content.addSubview(page, positioned: .below, relativeTo: strip) } else { content.addSubview(page) }
+        if let notice = notices[origin] { content.addSubview(notice, positioned: .above, relativeTo: page) }
         current = origin
         order.removeAll { $0 == origin }
         order.insert(origin, at: 0)

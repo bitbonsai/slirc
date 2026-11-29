@@ -123,3 +123,12 @@ test("self-hosted origins work in the Mac picker and ShellWebView restricts in-a
   expect(isWorkspaceFn).toContain("(url.port ?? 443) == (workspace.port ?? 443)");
   expect(swift).toContain("openOutside(action.request.url)");
 });
+
+test("a page shown again moves above the hidden ones, since AppKit hands file drags to the topmost page", async () => {
+  const swift = await Bun.file(new URL("../../desktop/Slirc/AppDelegate.swift", import.meta.url)).text();
+  const show = swift.slice(swift.indexOf("private func show("), swift.indexOf("private func showWindow("));
+  const pooled = show.slice(show.indexOf("if let pooled"), show.indexOf("current = origin"));
+  // Outside the branch that builds a new page, so a pooled page is reordered too.
+  expect(pooled).toContain("\n        if let strip { content.addSubview(page, positioned: .below, relativeTo: strip) }");
+  expect(pooled).toContain("if let notice = notices[origin] { content.addSubview(notice, positioned: .above, relativeTo: page) }");
+});
