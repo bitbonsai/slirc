@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import slirc from "../src/harnesses/pi/extension.ts";
+import { OWNER_DMS_GUIDANCE } from "../src/adapter-core.ts";
 
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check: () => boolean): Promise<void> {
@@ -252,7 +253,8 @@ test("adapter reports session name, repo folder and model on connect and attach,
     const list = await tools.get("slirc_owner_dms").execute("call-o", {}, undefined, undefined, ctx);
     expect(JSON.parse(list.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms", query: "", lease: "lease-1" });
     const dm = await tools.get("slirc_owner_dms").execute("call-o2", { nick: "ada", limit: 30, before: "m2" }, undefined, undefined, ctx);
-    expect(JSON.parse(dm.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms/ada", query: "?limit=30&before=m2", lease: "lease-1" });
+    expect(JSON.parse(dm.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms/ada", query: "?limit=30&before=m2", lease: "lease-1", guidance: OWNER_DMS_GUIDANCE });
+    expect(OWNER_DMS_GUIDANCE).toContain("markdown links");
     // slirc_send and slirc_delete go to the request's own routes; the server picks the room.
     expect((await tools.get("slirc_send").execute("call-s", { requestId: "req-9", text: "part 2" }, undefined, undefined, ctx)).content[0].text).toContain("m-9");
     expect((await tools.get("slirc_delete").execute("call-d", { requestId: "req-9", messageId: "m-9" }, undefined, undefined, ctx)).content[0].text).toBe("Deleted.");

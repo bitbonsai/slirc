@@ -1,7 +1,7 @@
 import { type Message } from "@client/model.ts";
 import { embedImageUrl, textSegments, youtubeId } from "@client/render.ts";
 import { isCompactPlayer, playerAspect, playerHostKind, type EmbedMeta } from "@client/embed.ts";
-import { directImageMedia, inlineMedia, type InlineMedia } from "@client/media.ts";
+import { directImageMedia, inlineMedia, linkLightboxMedia, type InlineMedia } from "@client/media.ts";
 import { collapsedMediaFromStorage, lightboxEscapeAction } from "@client/presentation.ts";
 import { type OpenPopup } from "@client/popups.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
@@ -101,6 +101,13 @@ export function createMediaView(reactive: <T extends object>(value: T) => T, { c
     local.lightboxZoom = false;
     const dialog = document.querySelector<HTMLDialogElement>("#media-lightbox");
     void nextTick(() => { if (dialog && !dialog.open) dialog.showModal(); });
+  }
+
+  // A link in message text that points at an image opens it here; true means the click is handled.
+  function openLinkMedia(href: string): boolean {
+    const media = linkLightboxMedia(href, origin, core.embeds[href]?.kind);
+    if (media) openLightbox(media);
+    return !!media;
   }
 
   function openPlayer(href: string): void {
@@ -250,6 +257,7 @@ export function createMediaView(reactive: <T extends object>(value: T) => T, { c
     loadCollapsedMedia,
     playerCard,
     openLightbox,
+    openLinkMedia,
     openPlayer,
     escapeLightbox,
     closeLightbox,

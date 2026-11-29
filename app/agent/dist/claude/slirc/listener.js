@@ -303,6 +303,7 @@ Context:
 ${lines.join(`
 `)}` : "") + attachmentLines(attachments);
 }
+var OWNER_DMS_GUIDANCE = "Cite links, images and GIFs from these messages as markdown links with their URL, like [the GIF](url) or [image](url), so the owner can open them.";
 
 class SessionClient {
   path;
@@ -509,7 +510,8 @@ class SessionClient {
       query.set("limit", String(args.limit));
     if (args.before)
       query.set("before", args.before);
-    return requestJson(`${this.state.origin}${API}/owner-dms/${encodeURIComponent(args.nick)}?${query}`, this.state.secret, this.state.lease);
+    const dm = await requestJson(`${this.state.origin}${API}/owner-dms/${encodeURIComponent(args.nick)}?${query}`, this.state.secret, this.state.lease);
+    return dm && typeof dm === "object" ? { ...dm, guidance: OWNER_DMS_GUIDANCE } : dm;
   }
   notify(message, level = "info") {
     if (!this.retired)

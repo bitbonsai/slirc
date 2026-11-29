@@ -141,6 +141,15 @@ export function directImageMedia(href: string, kind: string | undefined): Inline
   return { kind: "image", href: embedImageUrl(href), alt: "Photo", url: href };
 }
 
+// A link inside message text that the lightbox can show: one of our image uploads, a Giphy media
+// URL, or a URL the server confirmed is an image. Anything else (pages, videos) opens in a new tab.
+export function linkLightboxMedia(href: string, origin: string, kind: string | undefined): InlineMedia | null {
+  const path = uploadPath(href, origin);
+  if (path) return new URLSearchParams(path.slice(path.indexOf("?"))).get("type") === "image" ? { kind: "image", href: new URL(path, origin).href, alt: "Photo" } : null;
+  if (isGiphyHost(href) && !/^(www\.)?giphy\.com$/.test(new URL(href).hostname)) return { kind: "giphy", href, alt: "GIF", url: href };
+  return directImageMedia(href, kind);
+}
+
 // The wire stays exactly `[Giphy: query] url` in IRC and storage. The client shows the bracketed
 // label above the inline GIF and drops the raw URL from the body, so nothing is printed twice.
 export function stripGiphyWire(text: string): string {
