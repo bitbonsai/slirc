@@ -96,6 +96,8 @@ export function createComposerSend(deps: ComposerSendDeps) {
     typing().stopTyping();
     // An active edit saves the replacement; it is never routed as a new message or a slash command.
     if (ui.editingMessageId) { await saveEdit(); return; }
+    // Enter while a photo is still staging or uploading is kept and sends once it is ready.
+    if (mediaSender.holdSend(() => { if (String(ui.composer ?? "").trim() || ui.media) void send(); })) return;
     if (ui.notesOpen) { await sendNote(); return; }
     // Slash input never reaches the wire as literal text: a known command runs, an unknown one
     // reports locally.

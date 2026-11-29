@@ -145,6 +145,26 @@ test("a delayed pick that crosses an account change writes only to the original 
   expect(await (h.deps.database() as ClientDatabase).mediaDrafts.count()).toBe(0);
 });
 
+test("an Enter while a photo stages is held and sends once the photo is ready", async () => {
+  const read = deferred<Uint8Array>();
+  const h = harness({ read: read.promise, uploadUrl: (n) => `/uploads/u${n}` });
+  const sender = createMediaSender(h.deps);
+  const staging = sender.stage(photo);
+  let enters = 0;
+  // The composer's Enter: held while staging, then the real send.
+  const enter = () => sender.holdSend(() => { enters += 1; void sender.send(); });
+  expect(enter()).toBe(true);
+  expect(enter()).toBe(true); // a repeat keeps one pending send
+  expect(h.sent).toHaveLength(0);
+  read.resolve(new Uint8Array([1, 2, 3]));
+  await staging;
+  await waitFor(() => h.sent.length === 1);
+  expect(enters).toBe(1);
+  expect(h.sent[0]!.message.text).toContain("/uploads/u1");
+  expect(h.media()).toBeNull();
+  expect(enter()).toBe(false); // idle again: Enter sends directly
+});
+
 test("a completed send reports onSent for the recipient even after navigation", async () => {
   const h = harness();
   const sender = createMediaSender(h.deps);
