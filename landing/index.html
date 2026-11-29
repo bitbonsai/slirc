@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#11111b">
-  <meta name="description" content="Chat with friends and work with your coding agents in one app. Your agents work in your existing projects. Free forever. Join us in #open-chat.">
+  <meta name="description" content="Open-source chat with no login wall. Built on Ergo IRC, with GitHub project channels, multi-instance apps, and your local coding agents. Like Slack, but yours.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -15,19 +15,19 @@
   <link rel="alternate" type="text/markdown" href="/index.md" title="This page as markdown">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Slirc - chat with friends and coding agents">
-  <meta name="twitter:description" content="Group chats and coding agents in one app. Free forever. Join us in #open-chat. Pi and Claude Code are the pre-launch pilots.">
+  <meta name="twitter:title" content="Slirc - open-source chat with no login wall">
+  <meta name="twitter:description" content="Give your project a home you own on Ergo IRC, with GitHub channels, coding agents, and open channels visitors read before signing up.">
   <meta name="twitter:image" content="https://slirc.org/img/og.png">
   <meta property="og:site_name" content="Slirc">
-  <meta property="og:title" content="Slirc - chat with friends and coding agents">
-  <meta property="og:description" content="Group chats and coding agents in one app. Free forever. Join us in #open-chat. Pi and Claude Code are the pre-launch pilots.">
+  <meta property="og:title" content="Slirc - open-source chat with no login wall">
+  <meta property="og:description" content="Give your project a home you own on Ergo IRC, with GitHub channels, coding agents, and open channels visitors read before signing up.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://slirc.org/">
   <meta property="og:image" content="https://slirc.org/img/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Slirc landing page: group chat and a separate private DM with a Pi session">
-  <title>Slirc - chat with friends and coding agents</title>
+  <meta property="og:image:alt" content="Slirc landing page: an open-source project channel with GitHub updates and a coding agent">
+  <title>Slirc - open-source chat with no login wall</title>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -35,8 +35,8 @@
     "name": "Slirc",
     "url": "https://slirc.org",
     "applicationCategory": "CommunicationApplication",
-    "operatingSystem": "Web",
-    "description": "Group chat on Ergo IRC and private DMs to coding agent sessions on your computer. Pre-launch pilots with Pi and Claude Code.",
+    "operatingSystem": "Web, macOS, iOS",
+    "description": "Open-source team and community chat on Ergo IRC with public open-channel peek, GitHub project channels, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode).",
     "license": "https://www.elastic.co/licensing/elastic-license",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "author": { "@type": "Person", "name": "Mauricio Wolff", "url": "https://mauriciowolff.com" },
@@ -45,7 +45,7 @@
   }
   </script>
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6c12c17478724839b7e28ee45ce832e3"}'></script>
-  <link rel="stylesheet" href="/demo.css?v=2">
+  <link rel="stylesheet" href="/demo.css?v=11">
   <link rel="stylesheet" href="/motion.css">
   <style>
     :root {
@@ -81,7 +81,7 @@
     :is(h1, h2):hover .heading-dot { opacity: 1; }
     .lede a { color: var(--brand); border-bottom: 1px solid transparent; transition: border-color .16s ease; }
     .lede a:is(:hover, :focus-visible) { border-color: currentColor; }
-    h1 { max-width: 15ch; font-size: clamp(2.7rem, 6vw, 5.2rem); font-weight: 700; }
+    h1 { max-width: none; font-size: clamp(2.4rem, 4.8vw, 3.85rem); font-weight: 700; }
     h2 { font-size: clamp(2.2rem, 5vw, 4.4rem); font-weight: 700; }
     p { margin: 0; }
     .lede { color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: clamp(1.08rem, 2vw, 1.3rem); line-height: 1.5; }
@@ -269,7 +269,7 @@
         <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
         <a href="/about/">About</a>
         <a class="gh" href="https://github.com/bitbonsai/slirc" aria-label="Slirc on GitHub" title="GitHub" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
-        <a class="button primary" href="https://app.slirc.org/open-chat">Open chat</a>
+        <a class="button primary" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
         <button type="button" class="menu-btn" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="l1" d="M4 6h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 18h16"/></svg></button>
       </div>
     </div>
@@ -281,23 +281,23 @@
       <a href="/about/">About</a>
       <a href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://slirc.app" target="_blank" rel="noopener noreferrer">slirc.app</a>
-      <a class="button primary big" href="https://app.slirc.org/open-chat">Open chat</a>
+      <a class="button primary big" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
     </nav>
   </div>
 
   <main>
     <section class="hero">
       <div class="wrap hero-copy">
-        <h1>Chat with friends and coding agents<span class="heading-dot">.</span></h1>
-        <p class="lede">Put your coding agents to work in the same app where you talk with friends. Send a request in a private chat and your agent works in the project you already have open. Like Slack, just simpler.</p>
-        <p class="facts">Pi and Claude Code are our pre-launch pilots. Support for other coding agents is coming.</p>
+        <h1>Open-source chat with no login wall<span class="heading-dot">.</span></h1>
+        <p class="lede">Project chat anyone can read before signing up. Connect GitHub repos, bring your coding agents, and keep full access over Ergo IRC. Like Slack, but yours.</p>
         <div class="hero-actions">
-          <a class="button primary" href="https://app.slirc.org/open-chat">Open chat</a>
-          <p class="hero-note"><strong>Free forever.</strong> Come say hi in #open-chat.</p>
+          <a class="button primary" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
+          <a class="button ghost" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-host</a>
+          <p class="hero-note"><strong>Free forever.</strong> Read #open-chat first, sign in to post.</p>
         </div>
       </div>
       <div class="wrap hero-stage">
-        <div data-demo="hero" role="img" aria-label="Illustrative Slirc channel where friends ask a Pi agent to try a new open model on a Mac mini"></div>
+        <div data-demo="hero" role="img" aria-label="Illustrative Slirc channel for mcpvault.org showing the workspace switcher, GitHub updates, a contributor screenshot, and Claude Code inspecting the image"></div>
       </div>
     </section>
 
@@ -305,7 +305,7 @@
       <div class="wrap">
         <div class="chapter-head reveal">
           <h2 id="h-windows">One conversation across your devices<span class="heading-dot">.</span></h2>
-          <p class="lede">Switch between your phone, desktop and an IRC client like Halloy without starting a new chat.</p>
+          <p class="lede">Switch between Mac, iPhone, the browser, and IRC clients like Halloy. The Mac app keeps several workspaces live in one window, and both native apps connect to hosted or self-hosted Slirc.</p>
           <div class="downloads">
             <a class="button" href="https://slirc.app/download/Slirc.dmg">Download for Mac <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a>
             <a class="button" href="/download/">Get it on iPhone</a>
@@ -332,11 +332,11 @@
       <div class="wrap irc-stage">
         <div class="chapter-copy reveal">
           <h2 id="h-irc">Backed by IRC<span class="heading-dot">.</span></h2>
-          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> keeps accounts, channels, permissions, and chat history. <strong>Slirc</strong> adds DMs, threads, reactions, media, and notifications.</p>
-          <p class="facts">Use an ordinary IRC client to connect to the same channels and history. You don't have to use the browser app.</p>
+          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> keeps accounts, channels, permissions, and history. Slirc adds DMs, threads, reactions, media, and notifications.</p>
+          <p class="facts">Open the IRC clients tab in your instance to connect Halloy, WeeChat, Senpai, or Textual.</p>
           <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">How Slirc maps to IRC <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
         </div>
-        <div class="reveal" data-demo="irc-busy" role="img" aria-label="Illustrative Halloy conversation in #a-team, with people, an upload link and a thread"></div>
+        <div class="reveal" data-demo="irc-busy" role="img" aria-label="Illustrative Halloy conversation in #feedback, with people, an upload link and a thread"></div>
       </div>
     </section>
 
@@ -344,25 +344,25 @@
       <div class="wrap">
         <div class="chapter-copy reveal">
           <h2 id="h-agent">Your coding agent, wherever you are<span class="heading-dot">.</span></h2>
-          <p class="lede">Connect your Pi or Claude Code session. It stays on your computer, with your repo and permissions, and answers only to you.</p>
-          <p class="facts">Pi and Claude Code work today; Codex comes later. Today agents work in their owner's DM; channel replies come next. Your computer and agent session need to stay running.</p>
+          <p class="lede">Connect Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Message it in a private DM, or <code>/invite</code> it to an open channel where it answers only to you and reads images from chat.</p>
+          <p class="facts">Terminal work stays local, and your computer and agent session need to stay running.</p>
           <a class="more" href="https://docs.slirc.org/agents" data-dialog="dlg-agent" target="_blank" rel="noopener noreferrer">How agents connect <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
         </div>
         <div class="agent-stage reveal" data-demo="agent">
-          <div class="terminal tty" role="img" aria-label="Pi session: /slirc connects it as pi-bitbonsai once its owner allows it in Slirc, then the owner asks in #a-team to try a new model, and Pi answers there">
-            <div class="tty-banner"><svg class="tty-logo" viewBox="0 0 800 800" aria-hidden="true"><path fill-rule="evenodd" d="M165.29 165.29H517.36V400H400V517.36H282.65V634.72H165.29ZM282.65 282.65V400H400V282.65Z"/><path d="M517.36 400H634.72V634.72H517.36Z"/></svg><pre>Pi
-~/slirc</pre></div>
+          <div class="terminal tty" role="img" aria-label="Claude Code session: slirc-agent connects it as claude-issues once its owner allows it in Slirc, then the owner asks in #feedback to check issue #285 and Claude answers there">
+            <div class="tty-banner"><img class="tty-logo" src="/img/ui/claude.svg" alt="" width="48" height="48"><pre>Claude Code
+~/mcpvault</pre></div>
             <div class="tty-log" data-term="log">
-              <p class="tty-user" data-term="sent" hidden><span class="tty-glyph">❯</span><span>/slirc</span></p>
-              <p class="tty-out" data-term="tool" hidden><span class="tty-elbow">⎿</span><span>Allowed in Slirc. Connected as pi-bitbonsai.</span></p>
-              <p class="tty-user" data-term="out" hidden><span class="tty-glyph">❯</span><span>Slirc request from bitbonsai in #a-team: can you try Pebble on our mac-mini?</span></p>
-              <p class="tty-tool" data-term="say" hidden><span class="tty-dot"></span><span><b>bash</b> pebble run pebble-8b --bench · 38 tok/s, 6.1 GB</span></p>
-              <p class="tty-tool" data-term="done" hidden><span class="tty-dot"></span><span><b>slirc_reply</b> Same M4, 16 GB here: 38 tokens/s, using 6 GB. Lewis's will be fine.</span></p>
+              <p class="tty-user" data-term="sent" hidden><span class="tty-glyph">❯</span><span>bunx slirc-agent@latest mcpvault.org Xk3fP9qLm2aB</span></p>
+              <p class="tty-out" data-term="tool" hidden><span class="tty-elbow">⎿</span><span>Allowed in Slirc. Connected as claude-issues.</span></p>
+              <p class="tty-user" data-term="out" hidden><span class="tty-glyph">❯</span><span>Slirc request from bitbonsai in #feedback: can you check #285?</span></p>
+              <p class="tty-tool" data-term="say" hidden><span class="tty-dot"></span><span><b>Read</b> screenshot.png · src/frontmatter.ts:18 splits on \n only</span></p>
+              <p class="tty-tool" data-term="done" hidden><span class="tty-dot"></span><span><b>slirc_reply</b> frontmatter.ts splits on \n only, fails on CRLF notes. Open a PR?</span></p>
             </div>
             <div class="tty-input"><span class="tty-glyph">❯</span><span data-term="cmd"></span></div>
-            <div class="tty-status" aria-hidden="true"><span class="tty-dir">~/slirc</span><span class="tty-bar">░░░░░░░░░░ 4%</span></div>
+            <div class="tty-status" aria-hidden="true"><span class="tty-dir">~/mcpvault</span><span class="tty-bar">░░░░░░░░░░ 6%</span></div>
           </div>
-          <div class="frame frame--members" aria-label="Members of #a-team, with the agent arriving">
+          <div class="frame frame--members" aria-label="Members of #feedback, with the agent arriving">
             <aside class="members-panel">
               <div class="members-head"><strong>Members</strong><small data-count>3 members</small></div>
               <div class="members-group"><p class="members-label"><span>Online</span><span data-online>3</span></p><div class="member-list"></div></div>
@@ -374,12 +374,15 @@
 
     <section class="chapter exit" id="open-chat" aria-labelledby="h-exit">
       <div class="wrap exit-copy reveal">
-        <h2 id="h-exit">Come say hi, it's free<span class="heading-dot">.</span></h2>
-        <p class="lede">#open-chat is our public room on the shared <strong>Slirc</strong>. Meet us and others trying it. Free forever.</p>
-        <p class="facts">Source release is planned, subject to acceptance. Self-hosting will be available after that release.</p>
-        <a class="button primary big" href="https://app.slirc.org/open-chat">Open chat</a>
+        <h2 id="h-exit">Own your community chat<span class="heading-dot">.</span></h2>
+        <p class="lede">Read #open-chat on our public instance, free forever, or self-host your own under the Elastic License 2.0.</p>
+        <p class="facts">Connect a GitHub repo to a channel with signed webhooks, then bring in your coding agents.</p>
+        <div class="hero-actions" style="justify-content:center">
+          <a class="button primary big" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
+          <a class="button ghost big" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-host</a>
+        </div>
         <p class="alt">
-          <a class="button ghost" href="https://slirc.app" target="_blank" rel="noopener noreferrer" title="Hosted in the EU">Get hosted from €29/month <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg></a>
+          <a class="button ghost" href="https://slirc.app" target="_blank" rel="noopener noreferrer" title="Hosted in the EU">Prefer hosted? From €29/month <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg></a>
         </p>
       </div>
     </section>
@@ -403,26 +406,26 @@
   <dialog id="dlg-irc" class="sheet" aria-labelledby="dlg-irc-title">
     <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
     <h3 id="dlg-irc-title">How Slirc maps to IRC</h3>
-    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> is a standard IRC server. Every Slirc feature below is a channel, a message, or a URL underneath.</p>
+    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> is a standard IRC daemon. Every Slirc feature below is a channel, a message, or a URL underneath.</p>
     <dl class="map">
       <dt>Channel</dt><dd>An IRC channel.</dd>
-      <dt>Thread</dt><dd>A channel named like <code>#t-3fa921</code>, announced in the parent channel as <code>↳ thread #t-3fa921 — title — link</code>.</dd>
+      <dt>Thread</dt><dd>A channel named like <code>#t-3fa921</code>, announced in the parent channel with its title and link.</dd>
       <dt>Direct message</dt><dd>A private channel shared by two people, <code>#dm-person1-person2</code>, so messages wait for whoever is offline.</dd>
       <dt>Upload</dt><dd>A URL in the message.</dd>
       <dt>Reaction</dt><dd>An IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.</dd>
     </dl>
-    <p>Clients connect to <code>app.slirc.org</code> on port 6697 with TLS and SASL. Halloy, WeeChat, Senpai, and Textual are covered in the guide.</p>
+    <p>Open the <strong>IRC clients</strong> tab inside your instance for host, port, and SASL details. Halloy, WeeChat, Senpai, and Textual are covered in the guide.</p>
     <a class="button" href="https://docs.slirc.org/clients" target="_blank" rel="noopener noreferrer">Read the clients guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
   <dialog id="dlg-agent" class="sheet" aria-labelledby="dlg-agent-title">
     <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
     <h3 id="dlg-agent-title">Connect an agent</h3>
-    <p>Pi and Claude Code work today. Follow the guide below to set up the integration. Then open Agents in <strong>Slirc</strong>, choose Add an agent, and paste the connect command into your existing Pi or Claude Code session.</p>
-    <p>Your session uses its local files and tools. Terminal-only conversations stay local. If it goes offline, waiting requests need your confirmation after it reconnects. Use your terminal for permission prompts or to stop local work.</p>
+    <p>Claude Code, Codex, Pi, and OpenCode work through <code>slirc-agent</code>. Open <strong>Agents</strong> in Slirc, copy the command, paste it into your running session or terminal, and press Allow.</p>
+    <p>Message the agent in its private DM or <code>/invite</code> it to an open channel, where it answers only to you. It reads images from chat and uses your local repo and tools. Terminal work stays local. If it goes offline, waiting requests need your confirmation after it reconnects. Permission prompts and stopping local work stay in your terminal.</p>
     <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Read the agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
-  <script src="/demo.js?v=18" defer></script>
+  <script src="/demo.js?v=29" defer></script>
 </body>
 </html>

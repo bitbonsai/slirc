@@ -6,7 +6,7 @@ Slirc is a self-hosted chat app. It looks like Slack: channels, threads, reactio
 
 This post covers why it exists and how it works inside. It ends with the feature I used most, which is the one I did not plan.
 
-**Current note:** Pi and Claude Code connect to Slirc today, and other coding agents are coming. Pi was the first tested integration. Each agent uses a private DM with its owner. Personal agents in shared channels are not the public-service direction. Access remains invite-only and requires sign-in. The agent setup commands in this post describe the September build; they are not current setup instructions. Use the [agents guide](https://docs.slirc.org/agents) to connect an existing Pi or Claude Code session.
+**Current note:** Claude Code, Codex, Pi, and OpenCode connect to Slirc today. Talk to your agent in its private DM, or `/invite` it to an open channel where it answers only to you and reads images from chat. Anyone can read [#open-chat](https://app.slirc.org/open-chat) without signing in, and the source is published on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0. The agent setup commands in this post describe the September build; they are not current setup instructions. Use the [agents guide](https://docs.slirc.org/agents) to connect an existing session.
 
 ## A Friday and a group chat
 
@@ -98,9 +98,9 @@ Slirc is eleven days old at the time of writing. One instance runs for a few fri
 
 The source release is coming soon, subject to acceptance, source-available under the Elastic License 2.0. You can self-host it and change it. The one right the license reserves is offering Slirc to others as a hosted service. The [setup guide](https://docs.slirc.org/setup) walks from a fresh Linux server to a working instance. If you run agents unattended and have wanted a phone in the loop, or if you have kept an IRC client open for twenty years and wondered whether the rest of the world would ever meet you there, I would like you to try it and tell me what breaks.
 
-Join us in [#open-chat](https://app.slirc.org/open-chat) on app.slirc.org. Free forever. Pi and Claude Code are the pre-launch agent pilots, with other coding agents to follow. Source release is planned, subject to acceptance.
+Join us in [#open-chat](https://app.slirc.org/open-chat) on app.slirc.org, free forever, or self-host the open-source core on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0.
 
-- [Open chat](https://app.slirc.org/open-chat)
+- [Peek #open-chat](https://app.slirc.org/open-chat)
 - [Connect an agent](https://docs.slirc.org/agents)
 
 ---

@@ -4,20 +4,20 @@
   "use strict";
 
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const ROOM = "a-team";
-  const TOPIC = "Slirc, made in the open";
-  const TOPICS = { [ROOM]: TOPIC, watercooler: "Everything that is not work" };
+  const ROOM = "feedback";
+  const TOPIC = "Obsidian MCP server · bug reports and ideas";
+  const TOPICS = { [ROOM]: TOPIC, issues: "GitHub issues · bot-monitored, agent-triaged" };
   const THREAD = "#t-3fa921";
-  const UPLOAD = "https://app.slirc.org/uploads/Qk3pXz9vL2mN8rT1wY5aBc?type=image";
-  const PHOTO = "/img/demo-photo.jpg";
+  const UPLOAD = "https://chat.mcpvault.org/uploads/Qk3pXz9vL2mN8rT1wY5aBc?type=image";
+  const PHOTO = "/img/mcpvault-crlf.svg";
   const VIEWER = "bitbonsai";
 
   const PEOPLE = {
     bitbonsai: { avatar: "/img/mauricio.png", name: "Wolff", sub: "@bitbonsai", admin: true },
-    ricardo: { avatar: "/img/ricardo.jpg", name: "Ricardo", sub: "@ricardo" },
     lewis: { avatar: "/img/lewis.jpg", name: "Lewis", sub: "@lewis" },
-    "pi-bitbonsai": { kind: "agent", avatar: "/img/ui/pi.svg", sub: "mac-mini" },
-    remind: { kind: "bot", name: "remind", avatar: "/img/ui/remind.svg", sub: "Bot" },
+    ricardo: { avatar: "/img/ricardo.jpg", name: "Ricardo", sub: "@ricardo" },
+    "claude-issues": { kind: "agent", avatar: "/img/ui/claude.svg", sub: "macbook" },
+    github: { kind: "bot", name: "github", avatar: "/img/ui/github.svg", sub: "Bot" },
     maya: { name: "Maya", sub: "" },
     jonas: { name: "Jonas", sub: "" },
   };
@@ -35,46 +35,37 @@
   const link = (v, label = v) => ({ t: "link", v, label });
   const gif = (query, v) => ({ t: "gif", query, v });
 
-  // #watercooler, already there when someone clicks the rail. Static, with a YouTube card and reactions.
-  const YT = { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "Rick Astley - Never Gonna Give You Up (Official Video)", site: "YouTube", thumb: "/img/yt-rick.jpg" };
-  const WATER = [
-    { type: "msg", room: "watercooler", id: "w2", nick: "maya", time: "08:12", segs: [t("friday playlist. starting strong "), link(YT.url)], embed: YT },
-    { type: "react", id: "w2", emoji: "😂", by: "lewis", count: 3 },
-    { type: "react", id: "w2", emoji: "💩", by: "ricardo", count: 1 },
-    { type: "msg", room: "watercooler", id: "w3", nick: "ricardo", time: "08:13", segs: [t("no 🙈")] },
-    { type: "msg", room: "watercooler", id: "w6", nick: "lewis", time: "08:34", segs: [t("still hearing that song")] },
-    { type: "react", id: "w6", emoji: "😂", by: "maya", count: 2 },
-    { type: "react", id: "w6", emoji: "🦄", by: "jonas", count: 1 },
+  // #issues, already there when someone clicks the rail. Static, with bot + agent triage.
+  const ISSUES = [
+    { type: "msg", room: "issues", id: "w2", nick: "github", time: "08:12", segs: [t("Issue #284 opened: absolute paths fail when vault is a symlink "), link("https://github.com/bitbonsai/mcpvault/issues/284", "#284")] },
+    { type: "msg", room: "issues", id: "w3", nick: "bitbonsai", time: "08:14", segs: [mention("@claude-issues"), t(" triage #284")] },
+    { type: "msg", room: "issues", id: "w6", nick: "claude-issues", time: "08:15", segs: [code("realpathSync"), t(" runs after the boundary check in "), code("vault.ts"), t(". Good first issue.")] },
+    { type: "react", id: "w6", emoji: "🔥", by: "bitbonsai", count: 2 },
   ];
-  const MEMBERS = { [ROOM]: ["bitbonsai", "ricardo", "lewis", "pi-bitbonsai"], watercooler: ["bitbonsai", "ricardo", "lewis", "maya", "jonas", "pi-bitbonsai"] };
+  const MEMBERS = { [ROOM]: ["bitbonsai", "lewis", "ricardo", "github", "claude-issues"], issues: ["bitbonsai", "lewis", "ricardo", "github", "claude-issues"] };
 
-  // Already in the room when the visitor arrives.
+  // Already in the channel when the visitor arrives.
   const SEED = [
-    { type: "msg", id: "s1", nick: "bitbonsai", time: "08:51", segs: [t("morning folks ☀️")] },
-    { type: "msg", id: "s2", nick: "lewis", time: "08:53", segs: [t("G'day!")] },
+    { type: "msg", id: "m1", nick: "lewis", time: "09:12", segs: [t("Frontmatter tags come back empty on Windows notes, opened "), link("https://github.com/bitbonsai/mcpvault/issues/285", "#285")], photo: true },
   ];
 
   // The conversation, in ms from start.
   const SCRIPT = [
-    { at: 400, type: "msg", id: "m1", nick: "ricardo", time: "09:12", segs: [t("Pebble 8B just dropped, runs on a laptop 👀")] },
-    { at: 2200, type: "msg", id: "m2", nick: "lewis", time: "09:13", segs: [t("would it run on my Mac mini? M4, 16 GB")] },
-    { at: 3600, type: "react", id: "m1", emoji: "👀", by: "lewis" },
-    { at: 5800, type: "typing", text: "@pi-bitbonsai can you try Pebble on our mac-mini?" },
-    { at: 8000, type: "msg", id: "m3", nick: "bitbonsai", time: "09:15", segs: [mention("@pi-bitbonsai"), t(" can you try Pebble on our mac-mini?")] },
-    { at: 8500, type: "status", id: "m3", label: "Queued" },
-    { at: 9500, type: "status", id: "m3", label: "Working" },
-    { at: 13000, type: "status", id: "m3", label: "" },
-    { at: 13000, type: "msg", id: "m4", nick: "pi-bitbonsai", time: "09:16", segs: [t("Same M4, 16 GB here: 38 tokens/s, using 6 GB. Lewis's will be fine.")] },
-    { at: 14600, type: "react", id: "m4", emoji: "🔥", by: "ricardo" },
-    { at: 15400, type: "react", id: "m4", emoji: "🔥", by: "lewis", count: 2 },
-    { at: 16800, type: "msg", id: "m5", nick: "lewis", time: "09:17", segs: [t("thanks "), mention("@pi-bitbonsai")] },
-    { at: 17800, type: "react", id: "m5", emoji: "🙏", by: "pi-bitbonsai" },
-    { at: 19000, type: "msg", id: "m6", nick: "bitbonsai", time: "09:17", segs: [mention("@remind"), t(" Saturday 10:00 set up Pebble on lewis's Mac mini")] },
-    { at: 19300, type: "member", nick: "remind" },
-    { at: 20100, type: "react", id: "m6", emoji: "👀", by: "remind" },
-    { at: 21300, type: "msg", id: "m7", nick: "remind", time: "09:17", segs: [t("Reminder Saturday at 10:00: set up Pebble on lewis's Mac mini.")] },
-    { at: 24000, type: "unread", room: "watercooler", count: 3 },
-    { at: 29000, type: "end" },
+    { at: 900, type: "react", id: "m1", emoji: "👀", by: "ricardo" },
+    { at: 2400, type: "typing", text: "@claude-issues can you check #285?" },
+    { at: 4600, type: "msg", id: "m3", nick: "bitbonsai", time: "09:14", segs: [mention("@claude-issues"), t(" can you check #285?")] },
+    { at: 5100, type: "status", id: "m3", label: "Queued" },
+    { at: 6200, type: "status", id: "m3", label: "Working" },
+    { at: 9200, type: "status", id: "m3", label: "" },
+    { at: 9200, type: "msg", id: "m4", nick: "claude-issues", time: "09:15", segs: [code("frontmatter.ts"), t(" splits on \\n only, fails on CRLF notes. Open a PR?")] },
+    { at: 10800, type: "react", id: "m4", emoji: "🔥", by: "bitbonsai" },
+    { at: 12000, type: "msg", id: "m5", nick: "bitbonsai", time: "09:15", segs: [t("yes please")] },
+    { at: 13200, type: "react", id: "m5", emoji: "🙌", by: "lewis" },
+    { at: 15400, type: "msg", id: "m6", nick: "github", time: "09:16", segs: [t("PR #286 opened: handle CRLF frontmatter "), link("https://github.com/bitbonsai/mcpvault/pull/286", "#286")] },
+    { at: 15400, type: "unread", room: "prs", count: 1 },
+    { at: 17200, type: "react", id: "m6", emoji: "🚀", by: "ricardo" },
+    { at: 19000, type: "unread", room: "issues", count: 3 },
+    { at: 24000, type: "end" },
   ];
 
   const el = (tag, cls, html) => {
@@ -170,24 +161,33 @@
     const phone = layout === "phone";
     frame.innerHTML = `
       ${phone ? '<div class="iphone-status" aria-hidden="true"><span class="iphone-time">9:41</span><span class="iphone-island"></span><span class="iphone-icons"><img src="/img/ui/iphone-signal.svg" alt=""><img src="/img/ui/iphone-wifi.svg" alt=""><img src="/img/ui/iphone-battery.svg" alt=""></span></div>' : ""}
+      <nav class="instance-rail" aria-hidden="true">
+        <div class="instance-rail-list">
+          <button type="button" class="instance-rail-item active" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="/img/ui/mcpvault.svg" alt=""></span></button>
+          <button type="button" class="instance-rail-item" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="/img/ui/logo.svg" alt=""></span></button>
+        </div>
+        <button type="button" class="instance-rail-item instance-rail-add" tabindex="-1"><span class="workspace-badge"><img src="/img/ui/plus.svg" alt=""></span></button>
+      </nav>
       <header>
         <button type="button" class="mobile-back" aria-label="Back">${ICON.back}</button>
-        <a class="header-logo" href="https://app.slirc.org/" tabindex="-1"><img class="header-mark" src="/img/ui/logo.svg" alt=""></a>
+        <a class="header-logo" href="https://mcpvault.org/" tabindex="-1"><img class="header-mark" src="/img/ui/mcpvault.svg" alt=""><span>mcpvault.org</span></a>
+        <button class="rooms-toggle" type="button" tabindex="-1" aria-label="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
         <div class="room-heading"><div class="room-heading-main">
-          <button type="button" class="room-title"><span class="room-mark channel" aria-hidden="true" data-mark><span class="lock-icon"></span></span><span class="room-title-text"><span>${ROOM}</span><small class="room-subtitle">${TOPIC}</small></span></button>
+          <button type="button" class="room-title"><span class="room-mark channel" aria-hidden="true" data-mark>#</span><span class="room-title-text"><span>${ROOM}</span><small class="room-subtitle">${TOPIC}</small></span></button>
         </div></div>
         <div class="header-dms"></div>
         <button type="button" class="members-toggle active" aria-label="Members"><span class="members-icon"></span></button>
       </header>
       <aside class="rooms-sheet" aria-hidden="true">
         <div class="section-row"><button type="button" class="section-title">${svg('<path d="m9 6 6 6-6 6"/>')}<span>Channels</span></button><button type="button" class="section-add"><img src="/img/ui/plus.svg" alt=""></button></div>
-        <div class="channel-row"><button type="button" class="room active" data-room="${ROOM}"><span class="room-mark channel"><span class="lock-icon"></span></span><span><span class="room-name">${ROOM}</span></span><span class="unread-badge" hidden></span></button></div>
+        <div class="channel-row"><button type="button" class="room active" data-room="${ROOM}"><span class="room-mark channel">#</span><span><span class="room-name">${ROOM}</span></span><span class="unread-badge" hidden></span></button></div>
         <div class="channel-row nested-thread" data-thread hidden><button type="button" class="room thread-room"><span class="room-mark">${ICON.thread}</span><span><span class="thread-name"></span></span></button></div>
-        <div class="channel-row"><button type="button" class="room" data-room="watercooler"><span class="room-mark channel">#</span><span><span class="room-name">watercooler</span></span><span class="unread-badge">2</span></button></div>
-        <div class="channel-row"><button type="button" class="room"><span class="room-mark channel">#</span><span><span class="room-name">help</span></span></button></div>
+        <div class="channel-row"><button type="button" class="room" data-room="issues"><span class="room-mark channel">#</span><span><span class="room-name">issues</span></span><span class="unread-badge">2</span></button></div>
+        <div class="channel-row"><button type="button" class="room" data-badge="prs"><span class="room-mark channel">#</span><span><span class="room-name">prs</span></span><span class="unread-badge" hidden></span></button></div>
+        <div class="channel-row"><button type="button" class="room"><span class="room-mark channel">#</span><span><span class="room-name">discussions</span></span></button></div>
         <div class="section-row"><button type="button" class="section-title">${svg('<path d="m9 6 6 6-6 6"/>')}<span>Direct messages</span></button></div>
-        <div class="channel-row" data-dm="ricardo"></div>
         <div class="channel-row" data-dm="lewis"></div>
+        <div class="channel-row" data-dm="ricardo"></div>
         <div class="panel-footer"><div class="profile-card"><button type="button" class="profile-main"><span class="profile-avatar" data-avatar="bitbonsai"></span><div class="profile-copy"><strong><span>Wolff</span>${ICON.admin}</strong><small>@bitbonsai</small></div></button></div></div>
       </aside>
       <main class="chat"><div class="messages history-settled"><div class="date-divider">Today</div></div></main>
@@ -207,7 +207,7 @@
       </nav>`;
 
     frame.querySelector("[data-avatar]").replaceWith(avatar("bitbonsai", "profile-avatar"));
-    for (const nick of ["ricardo", "lewis"]) {
+    for (const nick of ["lewis", "ricardo"]) {
       const row = frame.querySelector(`[data-dm="${nick}"]`);
       const btn = el("button", "room");
       btn.type = "button";
@@ -239,7 +239,7 @@
     const input = frame.querySelector(".composer-input");
     const byId = new Map();
     const lastByRoom = {};
-    const unread = { [ROOM]: 0, watercooler: 2 };
+    const unread = { [ROOM]: 0, issues: 2, prs: 0 };
     let current = ROOM;
     let typingTimer = 0;
     let draft = null;
@@ -250,7 +250,7 @@
     showDraft();
 
     const badge = (room) => {
-      const b = frame.querySelector(`.room[data-room="${room}"] .unread-badge`);
+      const b = frame.querySelector(`.room[data-room="${room}"] .unread-badge, .room[data-badge="${room}"] .unread-badge`);
       if (!b) return;
       b.textContent = unread[room];
       b.hidden = unread[room] === 0;
@@ -262,7 +262,7 @@
       messages.querySelectorAll(".message-entry").forEach((n) => { n.hidden = n.dataset.room !== room; });
       frame.querySelectorAll(".room[data-room]").forEach((b) => b.classList.toggle("active", b.dataset.room === room));
       frame.querySelector(".room-title-text > span").textContent = room;
-      frame.querySelector("[data-mark]").innerHTML = room === ROOM ? '<span class="lock-icon"></span>' : "#";
+      frame.querySelector("[data-mark]").innerHTML = "#";
       fillMembers(room);
       frame.querySelector(".room-subtitle").textContent = TOPICS[room] || "";
       clearTimeout(typingTimer);
@@ -280,11 +280,13 @@
       reset() {
         joined.clear();
         fillMembers(current);
-        messages.querySelectorAll('.message-entry:not([data-room="watercooler"])').forEach((n) => n.remove());
+        messages.querySelectorAll('.message-entry:not([data-room="issues"])').forEach((n) => n.remove());
         for (const key of [...byId.keys()]) if (!key.startsWith("w")) byId.delete(key);
         lastByRoom[ROOM] = null;
         api.thinking(null);
         api.typing(null);
+        unread.prs = 0;
+        badge("prs");
         const thread = frame.querySelector("[data-thread]");
         thread.hidden = true;
         delete thread.dataset.ready;
@@ -401,12 +403,13 @@
     frame.setAttribute("aria-label", `The same #${ROOM} in Halloy, an IRC client`);
     frame.innerHTML = `
       <aside class="irc-side" aria-hidden="true">
-        <div class="irc-server">app.slirc.org</div>
+        <div class="irc-server">mcpvault.org</div>
         <span class="irc-buffer active">#${ROOM}</span>
         <span class="irc-buffer" data-thread hidden>${THREAD}</span>
-        <span class="irc-buffer">#watercooler</span>
-        <span class="irc-buffer">#help</span>
-        <span class="irc-buffer">#dm-bitbonsai-ricardo</span>
+        <span class="irc-buffer">#issues</span>
+        <span class="irc-buffer">#prs</span>
+        <span class="irc-buffer">#discussions</span>
+        <span class="irc-buffer">#dm-bitbonsai-lewis</span>
       </aside>
       <div class="irc-main">
         <div class="irc-title"><span>#${ROOM}</span><small>${TOPIC}</small></div>
@@ -440,7 +443,7 @@
         if (count !== 1) return;
         const m = byId.get(id);
         const title = plain(m.segs).slice(0, 60);
-        const url = `https://app.slirc.org/?room=%23${ROOM}&msg=k3f9`;
+        const url = `https://chat.mcpvault.org/?room=%23${ROOM}&msg=k3f9`;
         line(m.time, by[0], `↳ thread ${THREAD} — ${title} — <a href="${url}">${url}</a>`);
         frame.querySelector("[data-thread]").hidden = false;
       },
@@ -540,23 +543,23 @@
       row.append(copy);
       return row;
     };
-    for (const nick of ["bitbonsai", "ricardo", "lewis"]) list.append(memberRow(nick));
+    for (const nick of ["bitbonsai", "lewis", "ricardo"]) list.append(memberRow(nick));
 
-    const CMD = "/slirc";
+    const CMD = "bunx slirc-agent@latest mcpvault.org Xk3fP9qLm2aB";
     const log = term("log");
     const steps = ["sent", "tool", "out", "say", "done"];
     const show = (name) => { term(name).hidden = false; };
     const arrive = () => {
-      if (list.querySelector('[data-nick="pi-bitbonsai"]')) return;
-      const row = memberRow("pi-bitbonsai");
-      row.dataset.nick = "pi-bitbonsai";
+      if (list.querySelector('[data-nick="claude-issues"]')) return;
+      const row = memberRow("claude-issues");
+      row.dataset.nick = "claude-issues";
       row.classList.add("arrive");
       list.append(row);
       count.textContent = "4 members";
       online.textContent = "4";
     };
     const leave = () => {
-      list.querySelector('[data-nick="pi-bitbonsai"]')?.remove();
+      list.querySelector('[data-nick="claude-issues"]')?.remove();
       count.textContent = "3 members";
       online.textContent = "3";
     };
@@ -602,15 +605,15 @@
   const BUSY = [
     { time: "08:41", event: "join", nick: "maya" },
     { time: "08:41", nick: "maya", text: "here. reading from Halloy on the train" },
-    { time: "08:42", nick: "lewis", text: "the reconnect fix landed on main" },
-    { time: "08:43", nick: "bitbonsai", text: "@lewis what changed in reconnect.ts since yesterday" },
-    { time: "08:43", nick: "lewis", text: "the retry waits up to 30 seconds now. Both reconnect tests pass." },
-    { time: "08:44", nick: "lewis", text: "phone screenshot after the fix" },
-    { time: "08:44", nick: "lewis", link: "https://app.slirc.org/uploads/n8Rt1wY5aBcQk3pXz9vL2m?type=image" },
-    { time: "08:45", nick: "ricardo", text: "\u21b3 thread #t-9c21ab \u2014 the reconnect fix landed on main \u2014 ", link: `https://app.slirc.org/?room=%23${ROOM}&msg=7ab2` },
+    { time: "08:42", nick: "lewis", text: "the symlink boundary fix landed on main" },
+    { time: "08:43", nick: "bitbonsai", text: "@lewis what changed in vault.ts since yesterday" },
+    { time: "08:43", nick: "lewis", text: "resolves realpath before the check now. Both symlink tests pass." },
+    { time: "08:44", nick: "lewis", text: "note screenshot after the fix" },
+    { time: "08:44", nick: "lewis", link: "https://chat.mcpvault.org/uploads/n8Rt1wY5aBcQk3pXz9vL2m?type=image" },
+    { time: "08:45", nick: "maya", text: "\u21b3 thread #t-9c21ab \u2014 the symlink boundary fix landed on main \u2014 ", link: `https://chat.mcpvault.org/?room=%23${ROOM}&msg=7ab2` },
     { time: "08:46", event: "join", nick: "jonas" },
     { time: "08:46", nick: "jonas", text: "hi from WeeChat. history came through, nice" },
-    { time: "08:47", nick: "maya", text: "same room, whatever client" },
+    { time: "08:47", nick: "maya", text: "same channel, whatever client" },
     { time: "08:48", nick: "bitbonsai", text: "that is the point" },
   ];
 
@@ -618,12 +621,13 @@
     frame.classList.add("frame", "frame--irc", "frame--busy");
     frame.innerHTML = `
       <aside class="irc-side" aria-hidden="true">
-        <div class="irc-server">app.slirc.org</div>
+        <div class="irc-server">mcpvault.org</div>
         <span class="irc-buffer active">#${ROOM}</span>
         <span class="irc-buffer">#t-9c21ab</span>
-        <span class="irc-buffer">#watercooler</span>
-        <span class="irc-buffer">#help</span>
-        <span class="irc-buffer">#dm-bitbonsai-lewis</span>
+        <span class="irc-buffer">#issues</span>
+        <span class="irc-buffer">#prs</span>
+        <span class="irc-buffer">#discussions</span>
+        <span class="irc-buffer">#dm-bitbonsai-ricardo</span>
       </aside>
       <div class="irc-main">
         <div class="irc-title"><span>#${ROOM}</span><small>${TOPIC}</small></div>
@@ -678,7 +682,7 @@
     const layout = matchMedia("(max-width: 759px)").matches ? "phone" : "desktop";
     const live = layout === "desktop";
     const r = mountPwa(hero, layout, live);
-    if (live) { fit(hero, () => 64 * 16); for (const ev of WATER) apply([r], ev); r.unread("watercooler", 2); }
+    if (live) { fit(hero, () => 64 * 16); for (const ev of ISSUES) apply([r], ev); r.unread("issues", 2); }
     play(hero, [r]);
   }
 

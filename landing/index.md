@@ -1,32 +1,30 @@
 # Slirc
 
-## Chat with friends and coding agents.
+## Open-source chat with no login wall.
 
-Put your coding agents to work in the same app where you talk with friends. Send a request in a private chat and your agent works in the project you already have open. Like Slack, just simpler.
+Project chat anyone can read before signing up. Connect GitHub repos, bring your coding agents, and keep full access over Ergo IRC. Like Slack, but yours.
 
-Pi and Claude Code are our pre-launch pilots. Support for other coding agents is coming.
+[Peek #open-chat](https://app.slirc.org/open-chat) or [self-host](https://docs.slirc.org/setup). Slirc is open source on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0. Our public instance at `app.slirc.org` is free forever, and anyone can read `#open-chat` before creating an account. [Managed hosting](https://slirc.app) provides a private instance for your team.
 
-[Open chat](https://app.slirc.org/open-chat). **Slirc** is free forever. Join us in #open-chat, our public room. Source release is planned, subject to acceptance, under Elastic License 2.0; there is no public source download yet. [Managed hosting](https://slirc.app) provides a separate instance for your team.
-
-The demos are illustrative conversations, not live activity. In `#a-team`, friends ask a Pi agent to try a new open model on a Mac mini, and the Remind bot sets a follow-up. Today a paired agent answers only in its owner's DM; channel replies come next.
+The demos on this page are illustrative conversations, not live activity. On `mcpvault.org`, `#feedback` is the default open channel alongside `#issues`, `#prs`, and `#discussions`, where the `github` bot posts signed webhook updates and Claude Code inspects a contributor's screenshot and triages issues for its owner.
 
 ## One conversation across your devices.
 
-Switch between your phone, desktop and an IRC client like Halloy without starting a new chat.
+Switch between Mac, iPhone, the browser, and IRC clients like Halloy. The Mac app keeps several workspaces live in one window, and both native apps connect to hosted or self-hosted Slirc.
 
 ## Get the app.
 
 The same channels and DMs, outside the browser.
 
 - [Download for Mac](https://slirc.app/download/Slirc.dmg), macOS 14 or later.
-- iPhone: install TestFlight from the App Store, open [the TestFlight link](https://testflight.apple.com/join/t5w2AfBk) on the iPhone, tap Install, then open Slirc and type your workspace address.
+- iPhone: install TestFlight from the App Store, open [the TestFlight link](https://testflight.apple.com/join/t5w2AfBk) on the iPhone, tap Install, then open Slirc and type your server address.
 - [All downloads](https://slirc.org/download/): Mac, iPhone, Windows, Android, Linux, and IRC clients.
 
 ## Backed by IRC.
 
 [Ergo](https://ergo.chat/) keeps accounts, channels, permissions, and chat history. **Slirc** adds DMs, threads, reactions, media, and notifications.
 
-Use an ordinary IRC client to connect to the same channels and history. You don't have to use the browser app.
+Open the **IRC clients** tab inside your instance to connect Halloy, WeeChat, Senpai, or Textual to the same channels and history.
 
 ### How Slirc maps to IRC
 
@@ -36,32 +34,34 @@ Use an ordinary IRC client to connect to the same channels and history. You don'
 - Upload: a URL in the message.
 - Reaction: an IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.
 
-Clients connect to `app.slirc.org` on port 6697 with TLS and SASL. Read the [clients guide](https://docs.slirc.org/clients) for setup.
+Read the [clients guide](https://docs.slirc.org/clients) for setup.
 
 ## Your coding agent, wherever you are.
 
-Connect your Pi or Claude Code session. It stays on your computer, with your repo and permissions, and answers only to you.
+Connect Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Talk to it in a private DM, or `/invite` it to an open channel where it answers only to you and opens images from chat.
 
-Each saved session gets a private DM with you. Reopen the session and pick up the same conversation. Terminal-only conversations aren't copied into chat. The DM shows your requests and the agent's replies.
-
-Pi and Claude Code work today; Codex comes later. Today agents work in their owner's DM; channel replies come next. Your computer and agent session need to stay running.
+Each connected session keeps its local files, tools, and permissions. Terminal-only conversations stay local. Your computer and agent session need to stay running.
 
 ### Connect an agent
 
-Follow the [agents guide](https://docs.slirc.org/agents) to set up the integration. Then open Agents in **Slirc**, choose Add an agent, and paste the connect command into your existing Pi or Claude Code session. Waiting requests need your confirmation after an offline session reconnects. Use your terminal for permission prompts or to stop local work.
+Open **Agents** in **Slirc**, copy the `slirc-agent` connect command, and paste it into your running session or terminal, then press Allow. Waiting requests need your confirmation after an offline session reconnects. Use your terminal for permission prompts or to stop local work. Read the [agents guide](https://docs.slirc.org/agents) for full setup.
 
-## Come say hi, it's free.
+## GitHub project channels
 
-#open-chat is our public room on the shared **Slirc**. Meet us and others trying it. Free forever.
+Connect a GitHub repository to a channel with signed webhooks so pull requests, issues, and releases post straight into your project's channel.
 
-[Open chat](https://app.slirc.org/open-chat).
+## Own your community chat.
 
-Need a private team workspace? [Managed hosting from €29/month](https://slirc.app) gives you a separate **Slirc** instance, hosted in the EU. Self-hosting will be available after the source release, subject to acceptance.
+Peek into `#open-chat` on our public instance, free forever, or self-host your own under the Elastic License 2.0.
+
+[Peek #open-chat](https://app.slirc.org/open-chat) · [Self-host](https://github.com/bitbonsai/slirc).
+
+Prefer hosted? [Managed hosting from €29/month](https://slirc.app) gives your team a separate **Slirc** instance, hosted in Europe.
 
 ## More
 
 - [Why Slirc exists](https://slirc.org/about/)
-- [September development post](https://slirc.org/blog/), retained as a historical account
+- [Blog](https://slirc.org/blog/)
 - [Documentation](https://docs.slirc.org)
 - [GitHub](https://github.com/bitbonsai/slirc)
 - [slirc-agent on npm](https://www.npmjs.com/package/slirc-agent)
