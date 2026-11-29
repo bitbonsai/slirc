@@ -5,27 +5,30 @@ import { renderAll } from "../scripts/build-docs.ts";
 
 const script = readFileSync(join(import.meta.dir, "..", "public", "docs", "app-back.js"), "utf8");
 
-type Env = { href?: string; native?: boolean; capacitor?: boolean; coarsePhone?: boolean; cookie?: string; referrer?: string };
+type Env = { href?: string; native?: boolean; capacitor?: boolean; mac?: boolean; coarsePhone?: boolean; cookie?: string; referrer?: string };
 
 function run(env: Env) {
   const classes = new Set<string>();
   let onClick: ((event: { preventDefault(): void }) => void) | null = null;
-  const link = { href: env.href || "/more", addEventListener: (_: string, fn: typeof onClick) => { onClick = fn; } };
+  const linkClasses = new Set<string>();
+  const link = { href: env.href || "/more", classList: { add: (name: string) => linkClasses.add(name) }, addEventListener: (_: string, fn: typeof onClick) => { onClick = fn; } };
+  const topbar = { first: null as unknown, prepend: (node: unknown) => { topbar.first = node; } };
   const bar = { hidden: true, querySelector: () => link };
   const went: number[] = [];
   const document = {
     cookie: env.cookie || "",
     referrer: env.referrer || "",
     getElementById: (id: string) => (id === "app-back" ? bar : null),
+    querySelector: (sel: string) => (sel === ".topbar" ? topbar : null),
     documentElement: { classList: { add: (name: string) => classes.add(name) } },
   };
-  const window = { __slircNative: env.native ? {} : undefined, Capacitor: env.capacitor ? { isNativePlatform: () => true } : undefined };
+  const window = { webkit: env.mac ? { messageHandlers: { slircShell: {} } } : undefined, __slircNative: env.native ? {} : undefined, Capacitor: env.capacitor ? { isNativePlatform: () => true } : undefined };
   const matchMedia = () => ({ matches: !!env.coarsePhone });
   const history = { state: { docsDepth: 2 }, go: (n: number) => went.push(n) };
   const replaced: string[] = [];
   const location = { href: "https://chat.example.com/docs", origin: "https://chat.example.com", replace: (url: string) => replaced.push(url) };
   new Function("window", "document", "matchMedia", "history", "location", script)(window, document, matchMedia, history, location);
-  return { shown: !bar.hidden && classes.has("docs-in-app"), click: () => { let prevented = false; onClick?.({ preventDefault: () => { prevented = true; } } as never); return { prevented, went, replaced }; } };
+  return { shown: !bar.hidden && classes.has("docs-in-app"), inTopbar: topbar.first === link && linkClasses.has("topbar-back"), click: () => { let prevented = false; onClick?.({ preventDefault: () => { prevented = true; } } as never); return { prevented, went, replaced }; } };
 }
 
 test("docs pages carry a hidden back bar to the app's More tab", () => {
@@ -65,4 +68,12 @@ test("in the iOS shell, back returns to the app page that opened the docs, else 
   expect(run({ capacitor: true, referrer: "https://chat.example.com/?room=%23dev&msg=42#x" }).click()).toEqual({ prevented: true, went: [], replaced: ["https://chat.example.com/?room=%23dev&msg=42#x"] });
   expect(run({ capacitor: true, referrer: "https://chat.example.com/docs/agents" }).click()).toEqual({ prevented: true, went: [], replaced: ["https://chat.example.com/more"] });
   expect(run({ capacitor: true, referrer: "https://evil.example/agents" }).click()).toEqual({ prevented: true, went: [], replaced: ["https://chat.example.com/more"] });
+});
+
+test("in the Mac app, back sits in the top bar and returns to the app page that opened the docs", () => {
+  const mac = run({ mac: true, referrer: "https://chat.example.com/admin" });
+  expect(mac.shown).toBe(false);
+  expect(mac.inTopbar).toBe(true);
+  expect(mac.click()).toEqual({ prevented: true, went: [], replaced: ["https://chat.example.com/admin"] });
+  expect(run({}).inTopbar).toBe(false);
 });

@@ -53,7 +53,9 @@ hook [bot]  17:14
 Sentry: 500 spike on /api/auth (42 events in 5m)
 ```
 
-Send plain text or JSON with a `text` field:
+### Request
+
+Send a `POST` to the webhook URL. The body can be plain text or JSON with a `text` field:
 
 ```sh
 curl -X POST -H 'Content-Type: application/json' \
@@ -66,16 +68,43 @@ curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
 A Slack payload works as it is. Slirc uses `text`, or the plain text of `blocks` when there is no `text`, and adds each attachment's title and text:
 
 ```json
-{"text": "Build failed", "attachments": [{"title": "main #812", "text": "3 tests failed"}]}
+{
+  "text": "Build failed",
+  "attachments": [
+    { "title": "main #812", "text": "3 tests failed" }
+  ]
+}
 ```
 
 A Discord payload works too. Slirc uses `content` and adds one line per embed with its title, description and link:
 
 ```json
-{"content": "New release", "embeds": [{"title": "v2.4.0", "description": "Faster search", "url": "https://example.com/v2.4.0"}]}
+{
+  "content": "New release",
+  "embeds": [
+    { "title": "v2.4.0", "description": "Faster search", "url": "https://example.com/v2.4.0" }
+  ]
+}
 ```
 
-A successful post answers `200` with `{"ok": true}`. A body over 16 KB answers `413`, a payload with no text answers `400`, and a wrong URL answers `404`. Each webhook takes up to 10 posts a minute; past that Slirc answers `429` with a `Retry-After` header. Long messages are cut to fit IRC's limits and end with `…`. Webhooks can't post into DMs or threads.
+Long messages are cut to fit IRC's limits and end with `…`. Webhooks can't post into DMs or threads.
+
+### Response
+
+A post that worked answers `200`:
+
+```json
+{ "ok": true }
+```
+
+Anything else means the message was not posted:
+
+| Status | Why |
+| --- | --- |
+| `400` | The payload has no text |
+| `404` | The URL is wrong, or the webhook was rotated or removed |
+| `413` | The body is over 16 KB |
+| `429` | More than 10 posts in a minute; wait for the `Retry-After` header's seconds |
 
 ## Reminders, help, and polls: `@remind`, `@help`, `@poll`
 

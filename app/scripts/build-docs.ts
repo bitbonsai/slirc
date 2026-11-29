@@ -143,7 +143,7 @@ function shell(opts: { appMoreHref: string; home: boolean; indexV: string; htmlT
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="alternate" type="text/markdown" href="${opts.mdUrl}" />
   <script src="/theme.js?v=${THEME_JS_V}"></script>
-  <link rel="stylesheet" href="/docs/docs.css?v=40" />
+  <link rel="stylesheet" href="/docs/docs.css?v=41" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -183,7 +183,7 @@ ${opts.pager}
   </div>
 
   <script type="module" src="/docs/glow.js"></script>
-  <script src="/docs/docs.js?v=16" defer></script>
+  <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=${APP_BACK_JS_V}" defer></script>
   <script type="module" src="/docs/search.js?v=${SEARCH_JS_V}&amp;index=${opts.indexV}"></script>
 </body>

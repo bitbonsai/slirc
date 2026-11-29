@@ -6,10 +6,21 @@
   const bar = document.getElementById("app-back");
   if (!bar) return;
   const shell = !!window.__slircNative || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // The Mac app (desktop/) registers these handlers on every page it loads.
+  const handlers = window.webkit && window.webkit.messageHandlers;
+  const mac = !!handlers && ("slircShell" in handlers || "slircSwitchWorkspace" in handlers);
   const phone = matchMedia("(pointer: coarse) and (max-width: 879px)").matches || document.cookie.includes("slirc_phone=1");
-  if (!shell && !phone) return;
-  bar.hidden = false;
-  document.documentElement.classList.add("docs-in-app");
+  if (!shell && !mac && !phone) return;
+  const link = bar.querySelector("a");
+  // In the Mac app the link sits in the top bar, after the window controls, rather than in a bar of its own.
+  const topbar = mac && document.querySelector ? document.querySelector(".topbar") : null;
+  if (topbar && link) {
+    link.classList.add("topbar-back");
+    topbar.prepend(link);
+  } else {
+    bar.hidden = false;
+    document.documentElement.classList.add("docs-in-app");
+  }
 
   // In the shell, Back loads the app page that opened the docs (the same-origin referrer, such as
   // /agents for its "Learn more"), or the More tab when there is none, and never walks history. WebKit
@@ -19,11 +30,10 @@
   // page out of history, so a later back can't land there either.
   // On a phone browser, a visit that came from the app goes back past every docs page swap (docs.js
   // counts them in history.state). Otherwise the link opens the app on its More tab.
-  const link = bar.querySelector("a");
   let from = null;
   try { from = document.referrer ? new URL(document.referrer) : null; } catch { from = null; }
   const appPage = (url) => !!url && url.origin === location.origin && !/^\/docs(\/|$)/.test(url.pathname);
-  if (shell && link) {
+  if ((shell || mac) && link) {
     link.addEventListener("click", (event) => {
       event.preventDefault();
       const back = appPage(from) ? from.pathname + from.search + from.hash : new URL(link.href, location.href).pathname;

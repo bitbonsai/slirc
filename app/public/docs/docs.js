@@ -169,6 +169,9 @@
           ticking = true;
           requestAnimationFrame(() => { setCurrent(); ticking = false; });
         }, { passive: true, signal });
+        // WebKit can land on a #hash without a scroll event, so the menu also checks after jumps and loads.
+        for (const type of ["scrollend", "hashchange", "load", "resize"]) window.addEventListener(type, setCurrent, { signal });
+        requestAnimationFrame(setCurrent);
         setCurrent();
       }
     }
