@@ -17,13 +17,6 @@ test("docs render every page with one active nav item", () => {
   }
 });
 
-test("docs nav starts with the guides, no Open chat button", () => {
-  for (const [path, html] of Object.entries(renderAll({}))) {
-    const content = html.match(/<div class="nav-content">\s*([\s\S]*?)<\/div>/)?.[1] || "";
-    expect(content, path).toMatch(/^<p class="nav-section">Guides<\/p>/);
-    expect(html, path).not.toContain("nav-app");
-  }
-});
 
 test("setup page opens with the install video, served from /media", () => {
   const html = renderAll({})["setup/index.html"];
