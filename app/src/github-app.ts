@@ -17,6 +17,7 @@
 // installation_id or setup_action arriving at the callback.
 
 import { parseRepo, repoLabel } from "./github-projects.ts";
+import { configuredAppOrigin } from "./request-security.ts";
 
 export type GithubFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type GithubUser = { id: string; login: string; createdAt: number };
@@ -48,12 +49,18 @@ export function githubApp(): { slug: string; clientId: string; clientSecret: str
 export const githubAppEnabled = () => githubApp() !== null;
 export const githubWebhookSecret = () => env("GITHUB_APP_WEBHOOK_SECRET");
 
+// Where GitHub sends the browser back: this instance's own callback. Without it GitHub uses the
+// first callback URL on the App, so every instance sharing one App would land on that one. The
+// origin comes from configuration, never from the request's Host header, which anyone can set.
+// The address must also be listed as a callback URL on the App.
+export const callbackUrl = (): string => `${configuredAppOrigin()}/api/github/callback`;
+
 // Where a member starts: GitHub's authorize page, the one place GitHub documents handing `state`
 // back. The challenge is PKCE: only the server that holds the verifier can spend the code.
 export function authorizeUrl(state: string, challenge: string): string | null {
   const app = githubApp();
   if (!app) return null;
-  const query = new URLSearchParams({ client_id: app.clientId, state, code_challenge: challenge, code_challenge_method: "S256" });
+  const query = new URLSearchParams({ client_id: app.clientId, redirect_uri: callbackUrl(), state, code_challenge: challenge, code_challenge_method: "S256" });
   return `${AUTHORIZE_URL}?${query}`;
 }
 
@@ -98,7 +105,8 @@ export async function exchangeCode(code: string, verifier: string, fetcher: Gith
   if (!app) throw new GithubError("GitHub is not set up here.");
   const { status, text } = await call(fetcher, TOKEN_URL, {
     method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "slirc" },
-    body: JSON.stringify({ client_id: app.clientId, client_secret: app.clientSecret, code, code_verifier: verifier }),
+    // The same callback as the authorize step, so GitHub can check they match.
+    body: JSON.stringify({ client_id: app.clientId, client_secret: app.clientSecret, code, code_verifier: verifier, redirect_uri: callbackUrl() }),
   });
   // GitHub answers in JSON when asked; the shape of a refusal is not documented, so a
   // form-encoded answer is read too. Anything without a token is a refusal.

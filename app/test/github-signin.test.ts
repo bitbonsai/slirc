@@ -120,6 +120,11 @@ describe("signing in with GitHub", () => {
     } finally { process.env.SLIRC_MODE = "public_playground"; }
   });
 
+  test("GitHub is told to come back to this instance's configured address, whatever Host the request names", async () => {
+    const start = await app.request("https://evil.example/auth/github", { headers: { Host: "evil.example" } });
+    expect(new URL(start.headers.get("Location")!).searchParams.get("redirect_uri")).toBe("https://app.example.test/api/github/callback");
+  });
+
   test("a next that isn't a path on this site is dropped", async () => {
     expect((await signIn("https://evil.example/x")).location).toBe("/");
   });

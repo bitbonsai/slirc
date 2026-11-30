@@ -82,7 +82,7 @@ async function start(token = "ada-session"): Promise<string> {
   const { url } = await response.json() as { url: string };
   const query = new URL(url).searchParams;
   expect(url.startsWith("https://github.com/login/oauth/authorize?")).toBe(true);
-  expect([query.get("client_id"), query.get("code_challenge_method")]).toEqual(["Iv1.testclient", "S256"]);
+  expect([query.get("client_id"), query.get("code_challenge_method"), query.get("redirect_uri")]).toEqual(["Iv1.testclient", "S256", "https://app.example.test/api/github/callback"]);
   challenge = query.get("code_challenge")!;
   return query.get("state")!;
 }
@@ -266,7 +266,7 @@ describe("the pending group", () => {
       "https://github.com/login/oauth/access_token", "https://api.github.com/user", "https://api.github.com/user/installations", "https://api.github.com/user/installations/77/repositories", "https://api.github.com/repos/squidowl/halloy/readme",
     ]);
     const sent = JSON.parse(calls[0]!.body);
-    expect({ ...sent, code_verifier: "" }).toEqual({ client_id: "Iv1.testclient", client_secret: CLIENT_SECRET, code: "abc123", code_verifier: "" });
+    expect({ ...sent, code_verifier: "" }).toEqual({ client_id: "Iv1.testclient", client_secret: CLIENT_SECRET, code: "abc123", code_verifier: "", redirect_uri: "https://app.example.test/api/github/callback" });
     // The verifier GitHub gets is the one whose hash went out with the state.
     expect(createHash("sha256").update(sent.code_verifier).digest("base64url")).toBe(challenge);
     const stored = JSON.stringify([db.query("SELECT * FROM channel_groups").all(), db.query("SELECT * FROM meta").all(), db.query("SELECT * FROM github_connect_states").all()]);

@@ -180,7 +180,7 @@ Optional. With these set, verified members see **Connect a GitHub repo** on the 
 
 Register a GitHub App with read-only **Metadata**, **Issues**, **Pull requests**, **Discussions** and **Contents** repository permissions and the read-only **Email addresses** account permission, and turn on **Request user authorization (OAuth) during installation**. The same app gives the sign-in card **Continue with GitHub**.
 
-- Callback URL: `https://<your host>/api/github/callback`, for both connecting a repository and signing in.
+- Callback URL: `https://<your host>/api/github/callback`, for both connecting a repository and signing in. Slirc sends GitHub this address built from `APP_ORIGIN`, so several instances can share one app: list each instance's callback URL on it.
 - Webhook URL: `https://<your host>/api/github/app-webhook`, with the events `issues`, `pull_request`, `discussion` and `release`. Webhooks are optional.
 
 Then set:
