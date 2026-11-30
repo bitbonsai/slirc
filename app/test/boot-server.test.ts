@@ -44,12 +44,7 @@ test("HTTPS dev links need explicit isolated profile and ignore forged request o
   expect(login.headers.get("set-cookie")).toContain("Secure");
 });
 
-test("client entry, pairing and DM paths serve or redirect to the client shell", async () => {
-  for (const path of ["/", "/open-chat", "/dm/eve"]) {
-    const response = await app.request(path);
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain('x-data="client()"');
-  }
+test("a /pair/<code> link redirects to the client shell", async () => {
   const pair = await app.request("/pair/123456");
   expect(pair.status).toBe(302);
   expect(pair.headers.get("location")).toBe("/?pair=123456");

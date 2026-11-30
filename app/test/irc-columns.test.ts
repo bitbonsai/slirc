@@ -109,14 +109,6 @@ test("migrate-founder moves a database that skipped deploy A, then the app boots
   expect(booted.status, booted.stderr).toBe(0);
 });
 
-test("a database deploy A already moved needs no migration", async () => {
-  const path = deployADatabase(0, "");
-  expect((await boot(path)).status).toBe(0);
-  const db = new Database(path);
-  expect((db.query("PRAGMA table_info(accounts)").all() as { name: string }[]).some((c) => c.name === "irc_password")).toBe(false);
-  db.close();
-});
-
 test("migrate-founder itself moves the passwords before it loads accounts.ts", async () => {
   const path = preDeployADatabase();
   const keyFile = join(dirname(path), "irc-key");

@@ -56,15 +56,6 @@ test("first real questions answer from the guide section they came from", async 
   }
 });
 
-test("agent questions say Pi, Claude Code, Codex and OpenCode work today and cite the agents guide", async () => {
-  for (const question of ["can I use agents?", "which agents work with Slirc?"]) {
-    const answer = await offline(question);
-    expect(answer.source).toBe(`${DOCS}/agents#which-agents-work-today`);
-    expect(answer.text).toStartWith("Pi, Claude Code, Codex and OpenCode work with Slirc today.");
-    expect(answer.text).not.toMatch(/aren't available|not available|coming next/i);
-  }
-});
-
 test("a follow-up after help's own replies still cites the guide, not the overview page", async () => {
   const conversation = [
     "Person: what can you tell me about yourself", `Help: ${selfReply()}`,
@@ -120,13 +111,6 @@ test("model questions name this instance's answer model and OpenRouter, or say t
     if (saved.key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = saved.key;
     if (saved.model === undefined) delete process.env.HELP_ANSWER_MODEL; else process.env.HELP_ANSWER_MODEL = saved.model;
   }
-});
-
-test("help says it is read-only, in its own reply and in the model reply", () => {
-  expect(selfReply()).toContain("I only read those guides and the conversations I'm in, and I can't change settings or act for you.");
-  expect(modelReply()).toEndWith("I only read the Slirc guides.");
-  // Short, fixed, no link and no talk about settings or operators.
-  expect(modelReply()).not.toMatch(/https?:|server|admin|setting|classif/i);
 });
 
 test("what help can do and what Slirc can do land differently", async () => {

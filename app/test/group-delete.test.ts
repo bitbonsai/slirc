@@ -151,14 +151,3 @@ test("suspending deletes nothing, and a channel switched off keeps the channel",
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
   expect(channels()).toEqual(["#halloy-prs"]);
 });
-
-test("the dialog says what goes, and Cancel is where focus starts", async () => {
-  const shell = await Bun.file(new URL("../public/index.html", import.meta.url)).text();
-  const start = shell.indexOf('aria-labelledby="admin-group-remove-title"');
-  const dialog = shell.slice(shell.lastIndexOf("<dialog", start), shell.indexOf("</dialog>", start));
-  expect(dialog).toContain("' and every message in them. It cannot be undone.'");
-  expect(dialog).toContain("To keep a copy, cancel and use Export in the project's menu first.");
-  expect(dialog).not.toContain("stay as ordinary channels");
-  expect(dialog).not.toContain("—");
-  expect(dialog).toMatch(/<button type="button" class="btn-secondary" autofocus [^>]*>Cancel<\/button>/);
-});

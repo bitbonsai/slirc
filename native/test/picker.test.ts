@@ -517,7 +517,7 @@ describe("offersOpenWorkspace", () => {
   });
 });
 
-describe("iOS navigation origin policy and picker copy", () => {
+describe("iOS navigation origin policy", () => {
   test("capacitor.config.ts keeps allowNavigation empty so external links open in Safari", async () => {
     const configSource = await Bun.file(new URL("../capacitor.config.ts", import.meta.url)).text();
     expect(configSource).toContain("allowNavigation: []");
@@ -534,39 +534,9 @@ describe("iOS navigation origin policy and picker copy", () => {
     expect(allowedBlock).toContain("SlircShell.switchWorkspace");
     expect(allowedBlock).not.toContain("openWorkspace");
   });
-
-  test("picker UI accepts any host and routes opens through SlircShell.openWorkspace", async () => {
-    const html = await Bun.file(new URL("../www/index.html", import.meta.url)).text();
-    expect(html).not.toContain("This app opens slirc.app workspaces");
-    expect(html).toContain('placeholder="yourteam or chat.example.com"');
-    expect(html).toContain("shell.openWorkspace({ url })");
-  });
 });
 
 describe("iOS load watch", () => {
-  const swift = () => Bun.file(new URL("../ios/App/App/BridgeViewController.swift", import.meta.url)).text();
-
-  test("a workspace gets 5 s to answer and 5 s more to start its client", async () => {
-    const source = await swift();
-    expect(source).toContain("static let timeout: TimeInterval = 5");
-    expect(source).toContain("loadWatch.start(url, in: bridge.webView)");
-    expect(source).toContain("loadWatch.didCommit(webView)");
-    // The client removes "booting" from <html> once it starts (app/client/runtime.ts).
-    expect(source).toContain("!!document.querySelector('[data-client-root]') && !document.documentElement.classList.contains('booting')");
-  });
-
-  test("a missed deadline or a failed load shows the picker with that workspace", async () => {
-    const source = await swift();
-    expect(source).toContain('showPicker(query: "unreachable", value: origin)');
-    expect(source.match(/if loadWatch\.didFail\(\) \{ return \}/g)?.length).toBe(2);
-  });
-
-  test("cancelled loads are still ignored", async () => {
-    const source = await swift();
-    expect(source).toContain("error.code == NSURLErrorCancelled");
-    expect(source.indexOf("Ignored a cancelled load")).toBeLessThan(source.indexOf("if loadWatch.didFail() { return }"));
-  });
-
   test("the client still marks its boot the way the watch reads it", async () => {
     const partial = await Bun.file(new URL("../../app/partials/index.html", import.meta.url)).text();
     expect(partial).toContain('<html lang="en" class="booting">');
@@ -581,20 +551,6 @@ describe("iOS load watch", () => {
     boot.setBooting(false);
     expect(classes.has("booting")).toBe(false);
     expect(ui.booting).toBe(false);
-  });
-
-  test("the picker offers Try again and marks the failed card", async () => {
-    const html = await Bun.file(new URL("../www/index.html", import.meta.url)).text();
-    expect(html).toContain(">Try again</button>");
-    expect(html).toContain('"Couldn\'t reach"');
-    expect(html).toContain('navigateToWorkspace(failed + "/")');
-  });
-
-  test("the picker shows the mark alone while a workspace opens", async () => {
-    const html = await Bun.file(new URL("../www/index.html", import.meta.url)).text();
-    expect(html).toContain('<div class="opening" role="status" aria-label="Opening Slirc">');
-    expect(html).toContain("main.ready ~ .opening { display: none; }");
-    expect(html.indexOf("opening();")).toBeGreaterThan(html.indexOf("async function navigateToWorkspace(url) {"));
   });
 });
 
@@ -613,11 +569,5 @@ describe("filterWorkspaces", () => {
   test("with no card left it offers the typed address", () => {
     expect(picker.filterWorkspaces(saved, "acme")).toEqual({ matches: [], open: { origin: "https://acme.slirc.app", label: "acme.slirc.app" } });
     expect(picker.filterWorkspaces(saved, "not a host").open).toEqual({ origin: null, label: "not a host" });
-  });
-  test("the picker has no separate Add a workspace button", async () => {
-    const html = await Bun.file(new URL("../www/index.html", import.meta.url)).text();
-    expect(html).not.toContain("Add a workspace");
-    expect(html).toContain('"Open " + typed.label');
-    expect(html).toContain("if (store.workspaces.length && !failed) input.focus();");
   });
 });

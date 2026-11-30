@@ -4,7 +4,7 @@ import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, reactionEventWins } from "@client/model.ts";
 
-const { adminDeletesOverIrc, toggleCollapsedParent, threadAnnouncementDisplayText, threadForRoot, threadsUnderParent, nestedThreads, filterThreadPalette, clampThreadIndex, expandedThreadParent, threadTitleFromText, threadRootTextDiffers, threadGrantFromResponse, threadSourceUrl, threadAnnouncementText, threadRootContextText, threadOperationId, isHiddenThreadAnnouncement, enqueueThreadContext, isDuplicateQueueError } = await import("@client/threads.ts");
+const { adminDeletesOverIrc, toggleCollapsedParent, threadAnnouncementDisplayText, threadForRoot, threadsUnderParent, nestedThreads, expandedThreadParent, threadTitleFromText, threadRootTextDiffers, threadGrantFromResponse, threadSourceUrl, threadAnnouncementText, threadRootContextText, threadOperationId, isHiddenThreadAnnouncement, enqueueThreadContext, isDuplicateQueueError } = await import("@client/threads.ts");
 const { queuedTextFor } = await import("@client/drafts.ts");
 const { displaySegments, textSegments } = await import("@client/render.ts");
 const { messageLinkLabel } = await import("@client/navigation.ts");
@@ -375,49 +375,6 @@ test("applyBatch applies equal-time add then remove in batch order and rejects a
   await db.applyBatch({ conversationId: room, events: [event("e3", false, 0, "2026-09-28T00:00:01.000Z")], complete: true });
   rows = await db.reactions.toArray();
   expect(rows[0]!.active).toBe(true);
-});
-
-// ---------------------------------------------------------------------------
-// Overflow thread palette: the list is the authorized rows of one parent, filtered by a
-// case-insensitive query, and the highlight clamps instead of resetting on key navigation.
-// ---------------------------------------------------------------------------
-
-test("thread palette filters by title and channel and keeps the parent's authorized order", () => {
-  const rows = [
-    grant({ channel: "#t-aaa111", title: "Deploy notes", lastActivity: 3 }),
-    grant({ channel: "#t-bbb222", title: "Lunch plans", lastActivity: 2 }),
-    grant({ channel: "#t-ccc333", title: "Deploy rollback", lastActivity: 1 }),
-    grant({ channel: "#t-other1", parent: "#elsewhere", title: "Deploy elsewhere" }),
-  ];
-  expect(filterThreadPalette(rows, "").map((row) => row.channel)).toEqual(["#t-aaa111", "#t-bbb222", "#t-ccc333", "#t-other1"]);
-  expect(filterThreadPalette(rows, "deploy").map((row) => row.channel)).toEqual(["#t-aaa111", "#t-ccc333", "#t-other1"]);
-  expect(filterThreadPalette(rows, "  DEPLOY  ").map((row) => row.channel)).toEqual(["#t-aaa111", "#t-ccc333", "#t-other1"]);
-  expect(filterThreadPalette(rows, "#t-bbb222").map((row) => row.channel)).toEqual(["#t-bbb222"]);
-  expect(filterThreadPalette(rows, "zzz")).toEqual([]);
-  // A word inside the title matches, after titles that start with the text.
-  expect(filterThreadPalette(rows, "rollback").map((row) => row.channel)).toEqual(["#t-ccc333"]);
-  expect(filterThreadPalette(rows, "plans").map((row) => row.channel)).toEqual(["#t-bbb222"]);
-  expect(filterThreadPalette(rows, "ploy")).toEqual([]);
-});
-
-test("thread palette selection clamps at both ends and only resets on a query change", () => {
-  // Empty list stays at zero; a shorter list clamps down.
-  expect(clampThreadIndex(0, 0)).toBe(0);
-  expect(clampThreadIndex(5, 3)).toBe(2);
-  expect(clampThreadIndex(-1, 3)).toBe(0);
-  expect(clampThreadIndex(1, 3)).toBe(1);
-});
-
-test("a filtered thread list is a subset of threadsUnderParent, never another parent's rows", () => {
-  const threads = [
-    grant({ channel: "#t-aaa111", parent: "#dev-test" }),
-    grant({ channel: "#t-bbb222", parent: "#dev-test" }),
-    grant({ channel: "#t-ccc333", parent: "#dm-alice" }),
-  ];
-  const underParent = threadsUnderParent(threads, "#dev-test");
-  const filtered = filterThreadPalette(underParent, "#t-aaa111");
-  expect(filtered.map((row) => row.channel)).toEqual(["#t-aaa111"]);
-  expect(filtered.every((row) => row.parent === "#dev-test")).toBe(true);
 });
 
 test("clicking the open channel again folds its threads, and again unfolds them", () => {

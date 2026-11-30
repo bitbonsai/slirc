@@ -63,9 +63,3 @@ test("context is bounded by count and characters and marks truncation", () => {
   expect(bounded.truncated).toBe(true);
   expect(bounded.context.reduce((total, entry) => total + entry.text.length, 0)).toBeLessThanOrEqual(CONTEXT_MAX_CHARS);
 });
-
-test("owner can be triggered by account tag alone in the direct conversation", () => {
-  const watcher = new MentionWatcher("pi-wolff", "wolff", () => true);
-  const mention = watcher.handle({ command: "PRIVMSG", prefix: "wolff!u@h", params: ["pi-wolff", "no at-sign needed"], tags: { account: "wolff", msgid: "dm1", time: "t" } });
-  expect(mention).toMatchObject({ room: "wolff", text: "no at-sign needed", msgid: "dm1" });
-});

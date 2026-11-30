@@ -2,7 +2,6 @@
 // card at a time, moving the transcript. Cards already seen are now kept per account and painted
 // with the rows. A link that had no card is never stored, so it never reserves an empty box.
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 
 const { cachedEmbeds, rememberEmbed, EMBED_CACHE_LIMIT, EMBED_CACHE_MAX_AGE } = await import("../client/embed-cache.ts");
 

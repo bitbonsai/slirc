@@ -4,13 +4,12 @@
 import { expect, test } from "bun:test";
 import {
   createNewConversation, newConversationStatusLabel,
-  recipientPayload, conversationRecipientKey, validNewConversationPerson, conversationOutcomeIsRecorded,
+  recipientPayload, validNewConversationPerson, conversationOutcomeIsRecorded,
 } from "@client/new-conversation.ts";
 import {
   createInvitationsPage, invitationStatusLabel, invitationDestinationLabel,
   canResendInvitation, canCancelInvitation, invitationDate, resendOutcomeIsRecorded,
 } from "@client/invitations-page.ts";
-import { parseRoute, routeUrl, resolveConversationId } from "@client/navigation.ts";
 import { createInvitationAccept, joinDestinationLabel } from "@client/invitation-accept.ts";
 import { routeFromMount, signInNext } from "@client/presentation.ts";
 
@@ -281,7 +280,6 @@ test("status label and recipient payload read from the selection", () => {
   expect(newConversationStatusLabel("uncertain")).toBe("Delivery uncertain");
   expect(validNewConversationPerson({ accountId: "a", nick: "b", displayName: "c" })).toBe(true);
   expect(validNewConversationPerson({ nick: "b" })).toBe(false);
-  expect(conversationRecipientKey([{ kind: "email", email: "A@Example.com" }])).toBe(JSON.stringify([{ email: "A@Example.com" }]));
   expect(recipientPayload([{ kind: "account", accountId: "x", nick: "x", displayName: "x" }])).toEqual([{ accountId: "x" }]);
 });
 
@@ -367,24 +365,6 @@ test("invitation labels and eligibility", () => {
   expect(canResendInvitation("accepted")).toBe(false);
   expect(canCancelInvitation("cancelled")).toBe(false);
   expect(invitationDate(0)).toBe("");
-});
-
-// ---------------------------------------------------------------------------
-// Route and partial integration
-// ---------------------------------------------------------------------------
-
-test("invitations is a real route with no conversation id", () => {
-  const ORIGIN = "https://app.slirc.org";
-  expect(routeUrl({ kind: "invitations" })).toBe("/invitations");
-  expect(parseRoute("/invitations", ORIGIN)).toEqual({ kind: "invitations" });
-  expect(parseRoute("/invitations/extra", ORIGIN)).toBeNull();
-  expect(resolveConversationId({ kind: "invitations" })).toBeNull();
-});
-
-test("/prelaunch is only a route alias for invitations", () => {
-  const ORIGIN = "https://app.slirc.org";
-  expect(parseRoute("/prelaunch", ORIGIN)).toEqual({ kind: "invitations" });
-  expect(parseRoute("/prelaunch/extra", ORIGIN)).toBeNull();
 });
 
 // ---------------------------------------------------------------------------

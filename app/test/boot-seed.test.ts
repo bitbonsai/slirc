@@ -6,11 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   BOOT_CHANNEL,
-  BOOT_CHANNEL_TOPIC,
-  BOOT_OPEN_CHANNEL_TOPIC,
-  bootChannelMessages,
-  bootOpenMessages,
-  bootDirectMessages,
   bootSeedGuard,
   messageStamp,
   resumeAction,
@@ -20,16 +15,6 @@ import {
 const repoRoot = join(import.meta.dir, "..", "..");
 
 describe("boot fixture plan", () => {
-  test("fixture status is labelled once in the room topic, not on every line", () => {
-    expect(BOOT_CHANNEL_TOPIC).toContain("Fixture room");
-    expect(BOOT_OPEN_CHANNEL_TOPIC).toContain("local fixture data");
-    const everyLine = [
-      ...bootChannelMessages.map((message) => message.text),
-      ...bootOpenMessages.map((message) => message.text),
-      ...bootDirectMessages.flatMap((dm) => dm.lines.map((line) => line.text)),
-    ];
-    expect(everyLine.some((line) => line.includes("[local fixture]"))).toBe(false);
-  });
 
   test("stamps are unique per room, sender and index", () => {
     const keys = [

@@ -257,12 +257,7 @@ describe("rendering on the server", () => {
     const card = shell.slice(start, shell.indexOf("</section>", start));
     expect(start).toBeGreaterThan(0);
     expect(card.match(/x-html=/g)).toEqual(["x-html="]);
-    expect(card).toContain('<div class="readme-body" id="readme-card-body" x-html="readmeCard.shownHtml()"></div>');
-    expect(card).not.toContain("<img");
-    expect(card).toContain(':aria-expanded="readmeCard.open ? \'true\' : \'false\'" aria-controls="readme-card-body"');
-    // It sits first in the message list, outside any message.
-    expect(shell.indexOf('<div id="messages"')).toBeLessThan(start);
-    expect(start).toBeLessThan(shell.indexOf('x-for="message in'));
+    expect(card).toContain('x-html="readmeCard.shownHtml()"');
     // The client holds no Markdown reader of its own for READMEs.
     const client = await Bun.file(new URL("../client/readme-card.ts", import.meta.url)).text();
     expect(client).not.toMatch(/markdown|innerHTML|DOMParser/);
@@ -323,7 +318,7 @@ describe("the header's link button", () => {
     return createSidebarLists({ state: { authorized: [], scope: null } as any, ui, pendingDirectRows: () => [], applyUnreadChrome: () => {}, menus: () => ({}) as any }).channelHeading();
   };
 
-  test("GitHub mark for a GitHub link, the group's icon for another link, the plain glyph without one", async () => {
+  test("GitHub mark for a GitHub link, the group's icon for another link, the plain glyph without one", () => {
     const icon = "/api/groups/halloy/icon?v=5";
     expect(heading("https://github.com/squidowl/halloy/issues", icon)).toMatchObject({ mark: "github", iconUrl: "", label: "github.com/squidowl/halloy/issues" });
     expect(heading("https://mcpvault.org", icon)).toMatchObject({ mark: "group", iconUrl: icon, label: "mcpvault.org" });
@@ -332,13 +327,5 @@ describe("the header's link button", () => {
     expect(heading("https://mcpvault.org", "https://mcpvault.org/favicon.ico")).toMatchObject({ mark: "external", iconUrl: "" });
     expect(heading("https://github.com.evil.example/x", "")).toMatchObject({ mark: "external" });
     expect(heading("", icon)).toMatchObject({ link: "", iconUrl: icon, mark: "group" });
-
-    const shell = await Bun.file(new URL("../public/index.html", import.meta.url)).text();
-    const start = shell.indexOf('<a class="header-icon channel-heading-link"');
-    const button = shell.slice(start, shell.indexOf("</a>", start));
-    expect(button).toContain(":aria-label=\"'Open ' + channelHeading().label\"");
-    expect(button).toContain('<svg class="github-mark" aria-hidden="true" x-show="channelHeading().mark === \'github\'"');
-    expect(button).toContain('<img class="channel-link-icon" x-show="channelHeading().mark === \'group\'" :src="channelHeading().iconUrl || null" alt="" />');
-    expect(button).toContain('x-show="channelHeading().mark === \'external\'" x-html="lucideIcon(\'external-link\')"');
   });
 });

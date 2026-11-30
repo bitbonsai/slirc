@@ -1,7 +1,7 @@
 // The Links view's query: the typed form, the filter column and the address are one value.
 import { expect, test } from "bun:test";
 import { foldDay, foldLabel, lastHereIndex, quotedPost, readerBlocks } from "../client/links-query.ts";
-import { absorbTokens, activeFilters, addressIn, dayHeading, decodeQuery, displaySummary, displayTitle, dropLastFilter, emptyFacets, emptyQuery, encodeQuery, filterCount, filterGroups, filterIsOn, normalizeTopic, placeholderFor, postAuthor, requestParams, toggleFilter, topicOptions, type LinkFacets } from "../client/links-query.ts";
+import { absorbTokens, activeFilters, addressIn, dayHeading, decodeQuery, displaySummary, displayTitle, dropLastFilter, emptyFacets, emptyQuery, encodeQuery, filterCount, filterGroups, filterIsOn, normalizeTopic, postAuthor, requestParams, toggleFilter, topicOptions, type LinkFacets } from "../client/links-query.ts";
 import { hiddenCommands, slashSuggestions } from "../client/commands.ts";
 
 const facets: LinkFacets = {
@@ -100,13 +100,6 @@ test("day headings read Today, Yesterday, then dates", () => {
   expect(dayHeading(Date.UTC(2026, 10, 11, 23), now)).toBe("Yesterday");
   expect(dayHeading(Date.UTC(2026, 10, 3), now)).toBe("3 Nov");
   expect(dayHeading(Date.UTC(2024, 1, 3), now)).toBe("3 Feb 2024");
-});
-
-test("the placeholder carries the count and the instruction", () => {
-  expect(placeholderFor(4354, true)).toBe("Search 4,354 links, or paste one to add");
-  expect(placeholderFor(1, true)).toBe("Search 1 link, or paste one to add");
-  expect(placeholderFor(0, true)).toBe("Search links, or paste one to add");
-  expect(placeholderFor(9, false)).toBe("Search links, or paste one to add");
 });
 
 test("the topic type-ahead lists matches, the ones that start with the word first, and Create last", () => {

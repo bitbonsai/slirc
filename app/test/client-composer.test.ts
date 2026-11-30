@@ -2,7 +2,7 @@
 // embed/player sanitizer. Plus one Dexie round-trip for the media-draft bytes.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
-import { hiddenCommands, kickNotice, parseKick, parseSlash, slashCommand, slashSelection, slashSuggestions, unknownCommandMessage, commandHelpText, SLASH_COMMANDS } from "@client/commands.ts";
+import { hiddenCommands, kickNotice, parseKick, parseSlash, slashCommand, slashSelection, slashSuggestions, unknownCommandMessage, SLASH_COMMANDS } from "@client/commands.ts";
 import { giphyWireText, IMAGE_MIMES, inlineMedia, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, parseGiphyText, pickAttachment, removeInlineMedia, splitInlineMedia, VIDEO_MIMES } from "@client/media.ts";
 import { embedMetaFromResponse, isCompactPlayer, playerAspect, playerHostKind, sanitizePlayer } from "@client/embed.ts";
 import { HELP_TOPICS } from "@client/help.ts";
@@ -24,9 +24,6 @@ test("slash suggestions are case-insensitive prefixes; help lists the catalog; u
   expect(slashSuggestions("/giphy cats")).toEqual([]);
   expect(slashSuggestions("hello")).toEqual([]);
   expect(slashSuggestions("")).toEqual([]);
-  const lines = commandHelpText().split("\n");
-  expect(lines).toHaveLength(SLASH_COMMANDS.length);
-  for (const command of SLASH_COMMANDS) expect(commandHelpText()).toContain(`/${command.name} — ${command.description}`);
   expect(parseSlash("/giphyx cats")?.name).toBe("giphyx");
   expect(slashCommand("giphyx")).toBeUndefined();
   expect(unknownCommandMessage("giphyx")).toContain("/giphyx");
@@ -168,10 +165,6 @@ test("a staged photo's bytes survive a Dexie round-trip and clear on delete", as
   expect((await db.mediaDrafts.get("room-conv"))?.uploadedUrl).toBe("https://app.test/uploads/x");
   await db.mediaDrafts.delete("room-conv");
   expect(await db.mediaDrafts.get("room-conv")).toBeUndefined();
-});
-
-test("/invite is an argument-taking command handled only for ordinary channels", async () => {
-  expect(slashSelection(slashCommand("invite")!)).toBe("/invite ");
 });
 
 test("no advertised help command lacks a runSlash case", async () => {

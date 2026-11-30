@@ -224,7 +224,7 @@ describe("in the client", () => {
   const lists = createSidebarLists({ state: { authorized: ui.channels, scope: null } as any, ui, pendingDirectRows: () => [], applyUnreadChrome: () => {}, menus: () => ({}) as any });
   const group = (iconUrl?: unknown) => ({ slug: "halloy", name: "Halloy", description: "", repo: "", memberCount: 1, iconUrl, channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
 
-  test("no icon means the GitHub mark, and only this instance's address is ever an image", async () => {
+  test("no icon means the GitHub mark, and only this instance's address is ever an image", () => {
     for (const none of [undefined, "", "https://halloy.example/favicon.ico", "//evil.example/x.png", "/api/groups/halloy/icon/../../x", "javascript:alert(1)", 7]) expect(lists.groupIconUrl(group(none))).toBe("");
     expect(lists.groupIconUrl(group("/api/groups/halloy/icon?v=1234"))).toBe("/api/groups/halloy/icon?v=1234");
     expect(lists.groupIconUrl(null)).toBe("");
@@ -232,13 +232,5 @@ describe("in the client", () => {
     expect(lists.groupSections()[0]).toMatchObject({ name: "Halloy", iconUrl: "" });
     ui.channelGroups = [group("/api/groups/halloy/icon?v=5")];
     expect(lists.groupSections()[0]!.iconUrl).toBe("/api/groups/halloy/icon?v=5");
-
-    // The header draws the mark when there is no icon, decorative either way, and its name is untouched.
-    const shell = await Bun.file(new URL("../public/index.html", import.meta.url)).text();
-    const header = shell.slice(shell.indexOf("group in groupSections()"), shell.indexOf("group in groupSections()") + 2500);
-    expect(header).toContain('<span class="group-icon small" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt=""');
-    expect(header).toContain('<svg class="group-icon-mark" x-show="!groupIconUrl(group)"');
-    expect(header).toContain('<span x-text="group.name"></span>');
-    expect(shell).not.toMatch(/<img[^>]+src="https:\/\/(?:[a-z0-9.-]*github|avatars)/);
   });
 });

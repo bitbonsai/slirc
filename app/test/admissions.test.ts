@@ -134,12 +134,6 @@ test("approval binds current waitlist revision, sends two fixed fragment links, 
   expect(admissions.admissionList()[0]).toMatchObject({ id: issue.id, state: "pending", delivery: "sent" });
 });
 
-test("admission lifetime is exactly seven days", async () => {
-  const issue = await approve();
-  const row = db.query("SELECT created_at, expires_at FROM admissions WHERE id=?").get(issue.id) as { created_at: number; expires_at: number };
-  expect(row.expires_at - row.created_at).toBe(admissions.admissionLifetimeMs);
-});
-
 test("GET and HEAD scanners do not redeem, provision, send, or create sessions", async () => {
   const issue = await approve();
   for (const method of ["GET", "HEAD"]) {

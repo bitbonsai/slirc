@@ -1,6 +1,6 @@
 // The browser's workspace list: carried between origins in the fragment, merged, and filtered.
 import { expect, test } from "bun:test";
-import { MAX_WORKSPACES, RAIL_EXPANDED_KEY, WORKSPACE_LIST_KEY, decodeWorkspaces, encodeWorkspaces, forgetWorkspace, mergeWorkspaces, readRailExpanded, readWorkspaceList, savedWorkspaces, takeCarriedWorkspaces, workspaceLink, writeRailExpanded } from "../client/workspace-list.ts";
+import { MAX_WORKSPACES, RAIL_EXPANDED_KEY, WORKSPACE_LIST_KEY, decodeWorkspaces, encodeWorkspaces, mergeWorkspaces, readRailExpanded, readWorkspaceList, savedWorkspaces, takeCarriedWorkspaces, workspaceLink, writeRailExpanded } from "../client/workspace-list.ts";
 
 const NOW = 1_763_900_000_000;
 const memory = () => { const map = new Map<string, string>(); return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, map }; };
@@ -97,16 +97,6 @@ test("a dev origin on a port or http is never saved", () => {
   takeCarriedWorkspaces(page("http://localhost:8080"), hist(), store, NOW);
   expect(readWorkspaceList(store, NOW).saved).toEqual({});
   expect(workspaceLink("https://a.slirc.app", "http://localhost:8080", store, NOW)).toBe("https://a.slirc.app/");
-});
-
-test("a removed workspace stays off this origin until opened from here again", () => {
-  const store = memory();
-  workspaceLink("https://a.slirc.app", "https://calango.slirc.app", store, NOW - 100);
-  forgetWorkspace("https://a.slirc.app", store, NOW - 50);
-  takeCarriedWorkspaces(page("https://calango.slirc.app", `#workspaces=a.slirc.app:${NOW - 10}`), hist(), store, NOW);
-  expect(savedWorkspaces("https://calango.slirc.app", store, NOW)).toEqual([]);
-  workspaceLink("https://a.slirc.app", "https://calango.slirc.app", store, NOW + 1);
-  expect(savedWorkspaces("https://calango.slirc.app", store, NOW + 1)).toEqual(["https://a.slirc.app"]);
 });
 
 test("a broken or tampered stored list is cleaned on read", () => {

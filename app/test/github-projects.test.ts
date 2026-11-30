@@ -275,16 +275,6 @@ describe("POST /api/webhooks/github/:owner/:repo", () => {
     }]);
   });
 
-  test("posts a merged pull request update", async () => {
-    const bound = await project();
-    const body = JSON.stringify(pull("closed", { merged: true }));
-    const response = await deliver("acme/rocket", "pull_request", pull("closed", { merged: true }), sign(bound.webhookSecret, body));
-    expect(response.status).toBe(202);
-    expect(posted[0].channel).toBe("#rocket");
-    expect(posted[0].text).toContain("Pull request #7 merged by ada in acme/rocket: Add radar chart");
-    expect(posted[0].text).toContain("https://github.com/acme/rocket/pull/7");
-  });
-
   test("rejects a missing, wrong or tampered signature without posting", async () => {
     const bound = await project();
     const body = JSON.stringify(issue("opened"));

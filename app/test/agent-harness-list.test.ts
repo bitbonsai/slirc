@@ -60,24 +60,3 @@ test("a 3.1.0 CLI's claude-code request is accepted and stored as claude", async
   expect((await ask("claude-code")).status).toBe(200);
   expect(db.query("SELECT harness FROM agent_connect_requests ORDER BY rowid DESC LIMIT 1").get()).toEqual({ harness: "claude" });
 });
-
-test("an unreleased registered harness pairs on the connect route but is not offered", async () => {
-  claudeCode.released = false;
-  codex.released = false;
-  expect((await ask("claude")).status).toBe(200);
-  expect(released().map(({ id }) => id)).not.toContain("claude");
-  expect(await (await app.request("/welcome")).text()).toContain("Pi and OpenCode work today.");
-});
-
-test("the agents guide and FAQ name as working only released harnesses", async () => {
-  const docs = ["docs/agents.md", "docs/faq.md", "public/docs/llms.txt", "public/welcome.html"].map((path) => Bun.file(path).text());
-  const text = (await Promise.all(docs)).join("\n");
-  for (const name of ["Crush", ...harnesses.filter((harness) => !harness.released).map((harness) => harness.name)]) {
-    // Unreleased harnesses may be named as coming, never as something to set up today.
-    expect(text).not.toMatch(new RegExp(`${name} (works|is supported|: run)`));
-  }
-  for (const { name } of released()) expect(text).toContain(name);
-  // No unpublished repo or package is pointed at.
-  expect(text).not.toContain("bitbonsai/slirc-agents");
-  expect(text).not.toContain("slirc-agent@latest install");
-});

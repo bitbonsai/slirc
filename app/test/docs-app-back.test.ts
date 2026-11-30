@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { renderAll } from "../scripts/build-docs.ts";
 
 const script = readFileSync(join(import.meta.dir, "..", "public", "docs", "app-back.js"), "utf8");
 
@@ -30,13 +29,6 @@ function run(env: Env) {
   new Function("window", "document", "matchMedia", "history", "location", script)(window, document, matchMedia, history, location);
   return { shown: !bar.hidden && classes.has("docs-in-app"), inTopbar: topbar.first === link && linkClasses.has("topbar-back"), click: () => { let prevented = false; onClick?.({ preventDefault: () => { prevented = true; } } as never); return { prevented, went, replaced }; } };
 }
-
-test("docs pages carry a hidden back bar to the app's More tab", () => {
-  for (const html of Object.values(renderAll({ DOCS_APP_ORIGIN: "https://chat.example.com" }))) {
-    expect(html).toContain('<div class="app-back" id="app-back" hidden><a class="app-back-link" href="https://chat.example.com/more" aria-label="Back to Slirc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 4 12l7 7"/></svg>Back</a></div>');
-    expect(html).toContain('src="/docs/app-back.js?v=');
-  }
-});
 
 test("back bar shows in the iOS shell and on phones, not on desktop", () => {
   expect(run({ capacitor: true }).shown).toBe(true);

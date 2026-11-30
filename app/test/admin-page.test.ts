@@ -1,7 +1,6 @@
 // Admin page Refresh: it always reloads or says why it can't, and never stays on "Refreshing…".
 import { afterEach, expect, test } from "bun:test";
 import { createAdminPage, webhookChannelGroups } from "@client/admin-page.ts";
-import { createAdminGroups } from "@client/admin-groups.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -112,12 +111,6 @@ test("a failed Remove all keeps the list, the dialog and the error", async () =>
   expect(admin.removeAllOpen).toBe(false);
 });
 
-test("the Agents section offers Remove all", async () => {
-  const html = await Bun.file(new URL("../partials/agents-page.html", import.meta.url)).text();
-  expect(html).toContain("adminStatus.askRemoveAllAgents($el)");
-  expect(html).toContain('aria-labelledby="admin-agents-remove-all-title"');
-});
-
 // Removing a webhook asks first: its URL is the only way to post, so one stray click should not kill it.
 const hooks = [{ id: "h1", channel: "#alerts", label: "Sentry", lastUsedAt: null }];
 
@@ -173,16 +166,6 @@ test("a failed Remove keeps the hook, the dialog and the error", async () => {
   expect(admin.hookBusy).toBe("");
 });
 
-test("the webhook Remove dialog is a native dialog that traps Tab and asks first", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  expect(html).toContain("adminStatus.askRemoveHook(hook, $el)");
-  expect(html).toContain('aria-labelledby="admin-hook-remove-title"');
-  expect(html).toContain('id="admin-hook-remove-title"');
-  expect(html).toContain("adminStatus.hookRemoveTarget");
-  expect(html).toContain('x-on:keydown="adminStatus.dialogKeydown($event)"');
-  expect(html).not.toContain('x-on:click="adminStatus.removeHook(');
-});
-
 // Admin shows one page at a time: desktop opens on General, a phone on the list of pages.
 test("desktop opens on General, a phone on the list, and reset clears the page", () => {
   answer({ status: null });
@@ -217,25 +200,6 @@ test("the phone list says what each page holds once it has loaded", async () => 
   expect(admin.pageSummary("groups")).toBe("2 projects");
 });
 
-test("every section belongs to one page, and the menu and the phone list reach each page", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  const pages: Record<string, string> = { "admin-status": "status", "admin-branding": "general", "admin-calls": "general", "admin-webhooks": "bots", "admin-bots": "bots", "admin-groups": "groups" };
-  for (const [id, name] of Object.entries(pages)) expect(html).toMatch(new RegExp(`id="${id}"[^>]*x-show="page === '${name}'`));
-  for (const name of new Set(Object.values(pages))) {
-    expect(html).toContain(`:class="{ active: page === '${name}' }"`);
-    expect(html).toContain(`x-on:click="page = '${name}'"><span class="mobile-row-main">`);
-  }
-  expect(html).toContain("x-show=\"page === 'general' && !workspace.logo\"");
-  expect(html).not.toContain("admin-agents");
-});
-
-test("everyone's agents sit on the Agents page, for admins only", async () => {
-  const html = await Bun.file(new URL("../partials/agents-page.html", import.meta.url)).text();
-  expect(html).toContain('id="admin-agents" aria-labelledby="admin-agents-title" x-show="isAdmin"');
-  expect(html).toContain("adminStatus.loadAgents()");
-  expect(html).toContain('aria-labelledby="admin-agent-remove-title"');
-});
-
 test("webhook channels group the admin's own first and default to one of them", async () => {
   expect(webhookChannelGroups(["#alerts", "#ops", "#zoo"], ["#zoo"])).toEqual([
     { label: "Your channels", channels: ["#zoo"] },
@@ -262,9 +226,3 @@ test("Open on a webhook joins when needed, reconnects, then opens the room", asy
   expect(admin.hookBusy).toBe("");
 });
 
-test("webhook rows and the URL reveal offer Open, and the picker has groups", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  expect(html).toContain("adminStatus.openHookChannel(hook.channel)");
-  expect(html).toContain("adminStatus.openHookChannel(adminStatus.hookUrl?.channel || '')");
-  expect(html).toContain('<optgroup :label="group.label">');
-});

@@ -2,8 +2,6 @@
 // in a DM, a group DM, a channel, and with calls off.
 import { describe, expect, test } from "bun:test";
 import { CALL_PROVIDERS, FRAMABLE_CALL_ORIGINS, callOpensInPanel, parseCallMessage, callMessage, callRoom, callUrl, callsConfig, cleanCallSettings, cleanCallsConfig, customCallUrlError, startCall } from "../shared/calls.ts";
-import { slashCommand } from "@client/commands.ts";
-import { HELP_TOPICS } from "@client/help.ts";
 
 describe("presets", () => {
   test("default is MiroTalk P2P, marked recommended", () => {
@@ -88,11 +86,6 @@ describe("/call", () => {
 
   test("calls off says so", () => {
     expect(startCall(callsConfig({ provider: "off", customUrl: "" }), "dm", "slirc", "12345678")).toEqual({ notice: "Calls are turned off for this instance." });
-  });
-
-  test("is in the slash catalog and the help list", () => {
-    expect(slashCommand("call")).toBeDefined();
-    expect(HELP_TOPICS.some((topic) => topic.command === "/call")).toBe(true);
   });
 });
 

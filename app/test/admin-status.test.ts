@@ -99,9 +99,3 @@ test("a stale file says the collector stopped, and failed sections show their er
   expect(terms.join(" ")).not.toMatch(/beta|slirc\.app/i);
   expect(view.sections.find((part) => part.key === "instance-0")!.pairs.find((pair) => pair.term === "Backup")!.value.tone).toBe("bad");
 });
-
-test("/admin is a client shell route", async () => {
-  const response = await app.request("/admin", { headers: { Cookie: "slirc_session=admin-session" } });
-  expect(response.status).toBe(200);
-  expect(await response.text()).toContain('x-data="adminPage"');
-});

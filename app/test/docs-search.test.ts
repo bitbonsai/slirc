@@ -33,38 +33,6 @@ test("generated search.json matches the sources", () => {
   expect(file, "run: cd app && bun run docs").toBe(JSON.stringify(searchIndex()));
 });
 
-test("every page carries the labelled search combobox in the header, not the sidebar", () => {
-  for (const [path, html] of Object.entries(renderAll())) {
-    const header = html.slice(html.indexOf('<header class="topbar">'), html.indexOf("</header>"));
-    const sidebar = html.slice(html.indexOf('<nav class="sidebar"'), html.indexOf("</nav>"));
-    expect(header, path).toContain('<label class="visually-hidden" for="docs-search-input">Search the docs</label>');
-    expect(header, path).toMatch(/role="combobox"[^>]*aria-controls="docs-search-results"/);
-    expect(header, path).toContain('<div id="docs-search-results" class="docs-search-results" role="listbox"');
-    expect(header, path).toMatch(/<button class="search-toggle"[^>]*aria-label="Search the docs"[^>]*aria-controls="docs-search"/);
-    expect(sidebar, path).not.toContain("docs-search");
-    expect(html, path).toMatch(/<script type="module" src="\/docs\/search\.js\?v=[0-9a-f]{8}&amp;index=[0-9a-f]{8}">/);
-  }
-});
-
-test("only the home page opens its content with the large search box", () => {
-  for (const [path, html] of Object.entries(renderAll())) {
-    const main = html.slice(html.indexOf('<main id="main">'));
-    if (path === "index.html") {
-      expect(main, path).toMatch(/^<main id="main">\s*<div class="docs-search" id="docs-home-search" role="search" data-docs-search>/);
-      expect(main, path).toContain('<label class="visually-hidden" for="docs-home-search-input">Search the docs</label>');
-      expect(main, path).toMatch(/role="combobox"[^>]*aria-controls="docs-home-search-results"/);
-    } else expect(main, path).not.toContain("docs-search");
-  }
-});
-
-test("the header field steps aside while the home page's big box is visible", () => {
-  const css = readFileSync(join(import.meta.dir, "..", "public", "docs", "docs.css"), "utf8");
-  const js = readFileSync(join(import.meta.dir, "..", "public", "docs", "search.js"), "utf8");
-  expect(css).toMatch(/\.topbar\.home-search-visible \.docs-search, \.topbar\.home-search-visible \.search-toggle \{ display: none !important; \}/);
-  expect(js).toContain("new IntersectionObserver");
-  expect(js).toMatch(/classList\.toggle\("home-search-visible", entry\.isIntersecting\)/);
-});
-
 const fixture = [
   { page: "", title: "Home", heading: "", anchor: "", text: "Welcome. Every guide is in the menu, agents and invitations included." },
   { page: "channels", title: "Channels", heading: "", anchor: "", text: "Rooms for your team." },

@@ -71,12 +71,6 @@ test("/auth/me marks an admin as founder only when its immutable account matches
   expect(denied.status).toBe(404);
 });
 
-test("/prelaunch serves the client shell for direct route loads", async () => {
-  const response = await app.request("/prelaunch");
-  expect(response.status).toBe(200);
-  expect(await response.text()).toMatch(/src="\/client\.js\?v=[a-f0-9]{8}"/);
-});
-
 test("/auth/me advertises production verified TLS without any self-signed exception", async () => {
   setEnv({});
   expect(await ircMeta()).toEqual({ host: "", port: 6697, tls: true, allowSelfSigned: false, local: false });

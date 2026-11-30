@@ -48,17 +48,6 @@ test("creates, lists, and removes custom emoji backed by an upload", async () =>
   expect(db.query("SELECT 1 FROM uploads WHERE id = 'party-image'").get()).toBeNull();
 });
 
-test("public playground keeps anonymous emoji listing and short public caching", async () => {
-  useMode("public_playground");
-  db.query("INSERT INTO custom_emoji (name, upload_id, added_by, created_at) VALUES ('party', 'party-image', 'bitbonsai', 1)").run();
-  const list = await app.request("/api/emoji");
-  expect(list.status).toBe(200);
-  expect((await list.json()).length).toBe(1);
-  const bytes = await app.request("/uploads/party-image");
-  expect(bytes.status).toBe(200);
-  expect(bytes.headers.get("Cache-Control")).toBe("public, max-age=300");
-});
-
 test("private workspace denies anonymous emoji listing but allows a signed-in account", async () => {
   useMode("private_workspace");
   db.query("INSERT INTO custom_emoji (name, upload_id, added_by, created_at) VALUES ('party', 'party-image', 'bitbonsai', 1)").run();

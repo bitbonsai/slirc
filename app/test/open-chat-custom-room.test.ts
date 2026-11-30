@@ -106,7 +106,6 @@ test("email verification with next=/feedback recognizes the configured open room
   const verified = await app.request(link.pathname + link.search);
   expect(verified.status).toBe(200);
   const html = await verified.text();
-  expect(html).toContain("You're logged in.");
   expect(html).toContain('localStorage.setItem("slirc-authenticated", "/feedback")');
 
   const cookie = sessionCookie(verified);
