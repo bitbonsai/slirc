@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 // GitHub is a fake; nothing here loads a page. The point of most of this file is what a README
 // is NOT allowed to do.
 const grants = await import("../src/grants.ts");
-mock.module("../src/grants.ts", () => ({ ...grants, createChannel: async () => {}, setChannelTopic: async () => {} }));
+mock.module("../src/grants.ts", () => ({ ...grants, createChannel: async () => {}, setChannelTopic: async () => {}, unregisterChannel: async () => {}, purgeChannelHistory: async (channel: string) => ({ channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: false }), }));
 const adminOps = await import("../src/admin-ops.ts");
 mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {} }));
 

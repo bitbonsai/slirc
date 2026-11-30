@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 // A group's icon: found in a page, fetched through the guarded fetch, checked, stored and served
 // from this instance. Other sites and GitHub are fakes here; the address guard is the real one.
 const grants = await import("../src/grants.ts");
-mock.module("../src/grants.ts", () => ({ ...grants, createChannel: async () => {}, setChannelTopic: async () => {} }));
+mock.module("../src/grants.ts", () => ({ ...grants, createChannel: async () => {}, setChannelTopic: async () => {}, unregisterChannel: async () => {}, purgeChannelHistory: async (channel: string) => ({ channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: false }), }));
 const adminOps = await import("../src/admin-ops.ts");
 mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {} }));
 

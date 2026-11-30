@@ -228,7 +228,16 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     const target = local.removeTarget;
     if (!target) return Promise.resolve();
     return run(`delete:${target.slug}`, "Could not delete the group.", async () => {
-      await request(path(target), { ...WRITE, method: "DELETE", body: JSON.stringify({ block: local.removeBlock }) }, "Could not delete the group.");
+      try {
+        await request(path(target), { ...WRITE, method: "DELETE", body: JSON.stringify({ block: local.removeBlock }) }, "Could not delete the group.");
+      } catch (error) {
+        // Deleting stops at the first channel that fails. The group is still here with what is
+        // left, so show it as it now is, and let the sidebar drop the channels that did go.
+        await load();
+        local.removeTarget = local.list.find((item) => item.slug === target.slug) ?? null;
+        refresh();
+        throw error;
+      }
       local.list = local.list.filter((item) => item.slug !== target.slug);
       if (local.editing === target.slug) local.editing = "";
       closeRemove();

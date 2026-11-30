@@ -13,6 +13,7 @@ mock.module("../src/grants.ts", () => ({
   createChannel: async (channel: string, _owner: string, visibility: string) => { created.push(`${channel} ${visibility}`); },
   setChannelTopic: async (channel: string, topic: string) => { topics[channel] = topic; },
   makeChannelSecret: async () => {},
+  unregisterChannel: async () => {}, purgeChannelHistory: async (channel: string) => ({ channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: false }),
   // The public page's preview reads through the oper; reaching it at all proves the gate let the room through.
   operClient: async () => { throw new Error("no reader in tests"); },
 }));
@@ -156,15 +157,12 @@ describe("admin", () => {
     expect((db.query("SELECT visibility FROM channels WHERE channel = '#halloy-general'").get() as any).visibility).toBe("workspace");
   });
 
-  test("delete drops the grouping and keeps the channels; a deleted channel leaves its group", async () => {
+  // Deleting a group, with its channels, has its own file: group-delete.test.ts.
+  test("a deleted channel leaves its group", async () => {
     await halloy();
     await deleteChannelTree("#halloy-prs", async () => {});
     expect(groups.channelGroup("halloy")!.channels.map((item) => item.name)).toEqual(["general", "feedback", "issues", "discussions"]);
-    expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
-    expect(groups.channelGroup("halloy")).toBeNull();
-    expect(db.query("SELECT COUNT(*) AS n FROM channel_group_members").get()).toEqual({ n: 0 });
-    expect(db.query("SELECT COUNT(*) AS n FROM channels").get()).toEqual({ n: 4 });
-    expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(404);
+    expect((await call("DELETE", "/api/admin/groups/nope")).status).toBe(404);
   });
 });
 

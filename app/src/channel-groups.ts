@@ -190,7 +190,8 @@ export function updateGroup(slug: string, patch: { name?: string; description?: 
     .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.status ?? current.status, slug);
 }
 
-// Only the grouping goes. The channels and their history stay as ordinary channels.
+// The group's own rows: its channel list, icon and README. Its channels are deleted first, by
+// the route, through channel-delete.ts; this never deletes a channel.
 export function deleteGroup(slug: string): void {
   db.transaction(() => {
     db.query("DELETE FROM channel_group_members WHERE group_slug = ?").run(slug);

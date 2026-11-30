@@ -143,7 +143,7 @@
 <li><strong>Edit</strong> changes the name, description and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.</li>
 <li><strong>Suspend</strong> hides the group from the list and from sidebars until an admin activates it again. Its channels stay.</li>
 <li>A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. <strong>Approve</strong> creates its channels and makes it live. <strong>Reject</strong> removes the request. Until then the group has no channels and no public page.</li>
-<li><strong>Delete</strong> removes the group only. Its channels and their messages stay as ordinary channels. For a group connected from GitHub, <strong>Reject</strong> and <strong>Delete</strong> can also block the repository and that GitHub account from connecting again.</li>
+<li><strong>Delete</strong> deletes the group, all of its channels and every message in them. It cannot be undone, so use <strong>Export</strong> first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, remove it from the group before deleting: a removed channel stays as an ordinary channel. For a group connected from GitHub, <strong>Reject</strong> and <strong>Delete</strong> can also block the repository and that GitHub account from connecting again.</li>
 <li><strong>Export</strong> downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip. A self-hosted Slirc loads it with <code>slirc import-group</code>, described under <a href="/docs/setup#importing-a-group-export">self-hosting</a>.</li>
 </ul>
 <p>Every channel in a group is open. A channel can't be renamed or made invite-only while it is in a group; remove it from the group first.</p>
@@ -215,6 +215,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=9a75f17f"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=6f59bf80"></script>
 </body>
 </html>

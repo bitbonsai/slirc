@@ -21,6 +21,7 @@ import { bodyLimit } from "hono/body-limit";
 import { editableBot, validEditText, editBotMessage, BotEditError } from "../bot-edit.ts";
 import { replyThreadsFor } from "../reply-threads.ts";
 import { groupOfChannel } from "../channel-groups.ts";
+import { channelDeleteRefusal, deleteChannelForGood } from "../channel-delete.ts";
 import { Hono } from "hono";
 
 export const channels = new Hono();
@@ -406,18 +407,11 @@ channels.delete("/api/channels/:channel", async (c) => {
   const channel = normalized(`#${c.req.param("channel").replace(/^#+/, "")}`);
   if (!account) return c.json({ error: "sign in required" }, 401);
   if (account.role !== "admin") return c.json({ error: "Only admins can delete channels." }, 403);
-  const info = channelInfo(channel);
-  if (!info) return c.json({ error: "channel not found" }, 404);
-  if (info.visibility === "direct" || info.isGroup || /^#(?:t|dm)-/i.test(channel)) return c.json({ error: "Only channels can be deleted here." }, 400);
-  if (channel === defaultChannel() || isOpenChannel(channel)) return c.json({ error: "The default channel can't be deleted." }, 409);
-  const members = (db.query("SELECT nick FROM channel_members WHERE channel = ?").all(channel) as { nick: string }[]).map((row) => row.nick);
+  // The checks and the deletion are shared with deleting a channel group (channel-delete.ts).
+  const refusal = channelDeleteRefusal(channel);
+  if (refusal) return c.json({ error: refusal.error }, refusal.status);
   try {
-    // Same gap as DMs: unregister leaves Ergo history behind. deleteChannelTree clears each channel
-    // (and every child thread) first, so a later room of the same name starts empty.
-    await deleteChannelTree(channel, unregisterChannel, purgeChannelHistory);
-    // Links kept for this channel's members alone go with it.
-    deleteScopedLinks(channel);
-    channelsChanged(channel, [...members, account.nick], false, { deleted: true });
+    await deleteChannelForGood(channel, account.nick);
     return c.body(null, 204);
   } catch (error) {
     return appError(c, error, "Could not delete channel.");

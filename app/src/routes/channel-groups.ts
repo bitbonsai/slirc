@@ -6,6 +6,7 @@ import { createLimiter, peerKey } from "../request-security.ts";
 import { slircMode } from "../config.ts";
 import { forgetGroupIcon, refreshGroupIcon, storeUploadedGroupIcon, storedGroupIcon, uploadedIcon } from "../group-icon.ts";
 import { untrustedMediaHeaders } from "../http/media.ts";
+import { channelDeleteRefusal, deleteChannelForGood } from "../channel-delete.ts";
 import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
@@ -172,15 +173,41 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
   return c.json({ group: forAdmin(channelGroup(group.slug)!) });
 });
 
-// Deleting also rejects a pending group. With { block: true } the repository and the GitHub
-// account that connected it cannot connect again.
+// Deleting a group deletes its channels and their messages too, each one the way an admin's
+// Delete channel does it (channel-delete.ts). It also rejects a pending request, which has no
+// channels. With { block: true } the repository and the GitHub account that connected it cannot
+// connect again.
+//
+// Only the channels listed for this group are touched, never a name that merely looks alike. They
+// go one at a time: if one cannot be deleted, the work stops there and the group stays, holding
+// the channels that are left, so the admin sees what remains and can try again.
 groups.delete("/api/admin/groups/:slug", async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
-  if (!channelGroup(c.req.param("slug"))) return c.json({ error: "group not found" }, 404);
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  const actor = verifiedHuman(c)!.nick;
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  if (body.block === true) blockGroupOrigin(c.req.param("slug"));
-  deleteGroup(c.req.param("slug"));
+  if (body.block === true) blockGroupOrigin(group.slug);
+  const stopped = (channel: string, reason: string) => c.json({
+    error: `Could not delete ${channel}: ${reason} The group still has the channels that are left. Try again.`, channel, group: forAdmin(channelGroup(group.slug)!),
+  }, 409);
+  for (const { channel, name } of group.channels) {
+    // The list is the group's own rows; the name is checked once more before anything is destroyed.
+    if (channel !== groupChannelName(group.slug, name)) return stopped(channel, "it is not one of this group's channel names.");
+    // A row for a channel that is already gone is only tidied away.
+    if (!channelInfo(channel)) { removeGroupChannel(group.slug, channel); continue; }
+    const refusal = channelDeleteRefusal(channel);
+    if (refusal) return stopped(channel, refusal.error);
+    try {
+      await deleteChannelForGood(channel, actor);
+    } catch (error) {
+      console.error(`deleting ${channel} of group ${group.slug} failed:`, error);
+      return stopped(channel, error instanceof Error ? `${error.message}.` : "the IRC server did not answer.");
+    }
+  }
+  // The icon, the README and the row go last, once no channel of the group is left.
+  deleteGroup(group.slug);
   return c.body(null, 204);
 });
 
