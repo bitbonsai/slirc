@@ -190,8 +190,9 @@ Then set:
 - `GITHUB_APP_WEBHOOK_SECRET`: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the project's channels. Unset, the webhook URL answers 404.
 - `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`: not read yet. Slirc makes no calls as the app itself.
 
-All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log. Each request waits in **Admin**, in **Projects**, until an admin approves it.
+- `SLIRC_GROUP_APPROVAL`: `admin` (the default) makes each connected project wait in **Admin**, in **Projects**, until an admin approves it. `auto` makes it live as soon as it passes the checks; admins can still suspend or delete it.
 
+All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log.
 ## History retention
 
 The supplied Ergo config uses `history.restrictions.expire-time: 0s`: persistent messages stay stored until someone explicitly deletes them. Existing installations must update their mounted `ergo.yaml` separately; changing the example file does not alter a running server. Ergo applies this setting on `SIGHUP` without restarting. Disabling expiry does not restore messages purged under an earlier policy. Monitor disk usage and keep backups.

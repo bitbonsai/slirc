@@ -14,6 +14,18 @@ export function slircMode(): SlircMode {
   throw new Error(`SLIRC_MODE must be private_workspace or public_playground, got "${raw}"`);
 }
 
+// Whether a project connected from GitHub waits for an admin. Unset or "admin": it waits, the safe
+// default for a self-hosted instance. "auto": it goes live as soon as it passes the GitHub checks,
+// and admins can still suspend or delete it.
+export type GroupApproval = "admin" | "auto";
+export function groupApproval(): GroupApproval {
+  const raw = process.env.SLIRC_GROUP_APPROVAL;
+  if (raw === undefined || raw.trim() === "") return "admin";
+  const value = raw.trim().toLowerCase();
+  if (value === "admin" || value === "auto") return value;
+  throw new Error(`SLIRC_GROUP_APPROVAL must be admin or auto, got "${raw}"`);
+}
+
 // Which Slirc wordmark an instance shows. Self-hosted instances default to the neutral slirc.org
 // mark ("org"); hosted workspaces set SLIRC_BRAND=slirc.app ("app"). Files: /brand-<kind>-<dark|light>.svg.
 export type BrandKind = "org" | "app";

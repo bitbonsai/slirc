@@ -18,7 +18,7 @@
         </form>
         <section class="channel-groups" aria-labelledby="channel-connect-title" x-show="githubConnect" x-effect="if (authenticated && channelsRoute && githubConnect) channelCreate.loadConnectResult()">
           <h3 id="channel-connect-title">Connect a GitHub repo</h3>
-          <p class="profile-note">Give your open-source project its own channels here. You install the Slirc app on one public repository you administer, and an admin here approves the project. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
+          <p class="profile-note">Give your open-source project its own channels here. You install the Slirc app on one public repository you administer. Depending on this server, the project goes live at once or after an admin approves it. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
           <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
           <p class="profile-note" role="status" x-show="channelCreate.connectNote" x-text="channelCreate.connectNote"></p>
           <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>

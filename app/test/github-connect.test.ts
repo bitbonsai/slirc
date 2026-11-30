@@ -307,6 +307,19 @@ describe("the pending group", () => {
     expect(((await (await app.request("/api/groups/halloy/public")).json()) as any).group.description).toBe("An IRC client <b>in</b> Rust");
   });
 
+  test("with approval off, a connected repository goes live at once with its five channels", async () => {
+    process.env.SLIRC_GROUP_APPROVAL = "auto";
+    try {
+      const outcome = await attempt();
+      expect(outcome).toMatchObject({ ok: true, message: "squidowl/halloy is live. Its channels are in your sidebar." });
+      expect(groups.channelGroup("halloy")!.status).toBe("active");
+      expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace"]);
+      expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups[0]).toMatchObject({ slug: "halloy", canManage: true });
+      // Admins can still suspend it.
+      expect((await adminCall("PATCH", "/api/admin/groups/halloy", { status: "suspended" })).status).toBe(200);
+    } finally { delete process.env.SLIRC_GROUP_APPROVAL; }
+  });
+
   test("approval refuses a channel made in the meantime", async () => {
     await attempt();
     db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#halloy-prs', 'eve', 'workspace', 1)").run();

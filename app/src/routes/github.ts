@@ -6,12 +6,13 @@ import { sameOriginJson, sessionOrBearer, verifiedHuman, currentUser, sessionCoo
 import { appError } from "../http/common.ts";
 import { createLimiter, peerKey } from "../request-security.ts";
 import { db } from "../db.ts";
-import { slircMode } from "../config.ts";
+import { groupApproval, slircMode } from "../config.ts";
 import { accountByEmail, provisionAccount, validEmail } from "../accounts.ts";
 import { isValidNext } from "../rooms.ts";
 import { sendOnboarding } from "../http/onboarding.ts";
 import { onboardingDestination } from "../onboarding.ts";
 import { GithubError, authorizeUrl, exchangeCode, githubAppEnabled, githubPrimaryEmail, githubUser, installUrl, type GithubFetch } from "../github-app.ts";
+import { activateGroup } from "./channel-groups.ts";
 import { connectRepository, connectStateKind, newConnectState, newSignInState, takeConnectState } from "../github-connect.ts";
 
 export const github = new Hono();
@@ -146,7 +147,7 @@ github.get("/api/github/callback", async (c) => {
   if (!/^[A-Za-z0-9_-]{1,200}$/.test(code)) return finish(false, "GitHub did not confirm your account. Try connecting again.");
   try {
     const result = await connectRepository({ code, verifier, accountId: account.id, fetcher });
-    if (result.ok) return finish(true, `${result.repo} is connected. An admin will review it, and its channels appear once it is approved.`);
+    if (result.ok) return finish(true, await connectedMessage(result.slug, result.repo));
     saveResult(account.id, { ok: false, message: result.reason });
     return c.redirect(result.install ? installUrl()! : "/channels", 302);
   } catch (error) {
@@ -154,6 +155,19 @@ github.get("/api/github/callback", async (c) => {
     return finish(false, "Could not connect the repository. Try again.");
   }
 });
+
+// A connected project either waits for an admin or, with SLIRC_GROUP_APPROVAL=auto, goes live
+// now. If going live fails part way, it waits like any other and an admin can approve it.
+async function connectedMessage(slug: string, repo: string): Promise<string> {
+  if (groupApproval() !== "auto") return `${repo} is connected. An admin will review it, and its channels appear once it is approved.`;
+  try {
+    await activateGroup(slug);
+    return `${repo} is live. Its channels are in your sidebar.`;
+  } catch (error) {
+    console.error(`going live failed for ${slug}:`, error instanceof Error ? error.message : error);
+    return `${repo} is connected, but its channels could not be made yet. An admin will finish it.`;
+  }
+}
 
 // Read once: the message for the member who just came back from GitHub.
 github.get("/api/github/connect-result", (c) => {

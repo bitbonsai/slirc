@@ -342,6 +342,28 @@ export function approveChannels(slug: string, value: unknown): string[] | string
 // Approve a group a member connected from GitHub: its channels are created now, owned by that
 // member, and the group goes live. Until here it held no channels at all. The admin can pick which
 // channels it gets with { channels: ["general", "issues"] }; without that it gets all five.
+// Makes a pending group live: its channels are created, owned by the member who connected it.
+// Approve calls it, and so does connecting when SLIRC_GROUP_APPROVAL is auto. A failure leaves the
+// group pending with the channels made so far, so running it again finishes the work.
+export async function activateGroup(slug: string, names: string[] = DEFAULT_GROUP_CHANNELS): Promise<void> {
+  const group = channelGroup(slug);
+  if (!group) throw new GroupError("project not found", 409);
+  const { createdBy } = groupOrigin(group.slug);
+  const owner = (db.query("SELECT nick FROM accounts WHERE account_id = ? AND kind = 'human' AND removed_at IS NULL").get(createdBy) as { nick: string } | null)?.nick;
+  if (!owner) throw new GroupError("The member who connected this project is gone. Reject it.", 409);
+  for (const name of names) {
+    const current = channelGroup(group.slug)!;
+    if (current.channels.some((item) => item.name === name)) continue;
+    // Never adopt a channel someone made in the meantime under the group's name.
+    const channel = groupChannelName(group.slug, name)!;
+    if (channelInfo(channel)) throw new GroupError(`${channel} already exists, so this project can't be approved. Reject it.`, 409);
+    await addChannel(current, name, owner);
+  }
+  updateGroup(group.slug, { status: "active" });
+  iconLater(group.slug);
+  await applyTopics(group.slug);
+}
+
 groups.post("/api/admin/groups/:slug/approve", bodyLimit({ maxSize: 4_096 }), async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
@@ -351,21 +373,8 @@ groups.post("/api/admin/groups/:slug/approve", bodyLimit({ maxSize: 4_096 }), as
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const names = approveChannels(group.slug, body.channels);
   if (typeof names === "string") return c.json({ error: names }, 400);
-  const { createdBy } = groupOrigin(group.slug);
-  const owner = (db.query("SELECT nick FROM accounts WHERE account_id = ? AND kind = 'human' AND removed_at IS NULL").get(createdBy) as { nick: string } | null)?.nick;
-  if (!owner) return c.json({ error: "The member who connected this project is gone. Reject it." }, 409);
   try {
-    for (const name of names) {
-      const current = channelGroup(group.slug)!;
-      if (current.channels.some((item) => item.name === name)) continue;
-      // Never adopt a channel someone made in the meantime under the group's name.
-      const channel = groupChannelName(group.slug, name)!;
-      if (channelInfo(channel)) throw new GroupError(`${channel} already exists, so this project can't be approved. Reject it.`, 409);
-      await addChannel(current, name, owner);
-    }
-    updateGroup(group.slug, { status: "active" });
-    iconLater(group.slug);
-    await applyTopics(group.slug);
+    await activateGroup(group.slug, names);
     return c.json({ group: forAdmin(channelGroup(group.slug)!) });
   } catch (error) {
     // The group stays pending with the channels made so far; approving again finishes it.
