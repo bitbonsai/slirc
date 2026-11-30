@@ -691,8 +691,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS group_blocklist (
   PRIMARY KEY (kind, value)
 )`);
 // One row per started "Connect a GitHub repo": the hash of the state sent to GitHub, bound to the
-// account and session that started it. verifier is the PKCE secret GitHub
-// asks for when the code is spent. A row is deleted when its state comes back, so it works once.
+// account and session that started it. verifier held the PKCE secret until Slirc stopped sending
+// GitHub PKCE; new rows leave it empty. A row is deleted when its state comes back, so it works once.
 db.exec(`CREATE TABLE IF NOT EXISTS github_connect_states (
   state_hash TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,

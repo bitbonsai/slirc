@@ -20,33 +20,30 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
 // A random state for one trip to GitHub. Only its hash is kept, with the account and session that
 // started it, so a state seen in a log or a referrer is useless to anyone else.
-export function newConnectState(accountId: string, sessionToken: string, now = Date.now(), native = false): { state: string; challenge: string } {
+export function newConnectState(accountId: string, sessionToken: string, now = Date.now(), native = false): { state: string } {
   db.query("DELETE FROM github_connect_states WHERE expires_at < ? OR account_id = ?").run(now, accountId);
   const state = randomBytes(32).toString("base64url");
-  // PKCE: GitHub gets the hash now and wants the verifier with the code, so a code lifted from
-  // the address bar is worth nothing without this row.
-  const verifier = randomBytes(48).toString("base64url");
-  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at, native) VALUES (?, ?, ?, ?, ?, ?)").run(sha(state), accountId, sha(sessionToken), verifier, now + STATE_TTL_MS, native ? 1 : 0);
-  return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
+  // The verifier column is left from PKCE, which Slirc no longer sends GitHub (github-app.ts).
+  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at, native) VALUES (?, ?, ?, '', ?, ?)").run(sha(state), accountId, sha(sessionToken), now + STATE_TTL_MS, native ? 1 : 0);
+  return { state };
 }
 
-// The verifier, once, for a state this account's session started and that has not expired; null
-// otherwise. The row goes whether or not it matched this caller, so a state is never tried twice.
-export function takeConnectState(state: string, accountId: string, sessionToken: string, now = Date.now()): string | null {
-  if (!/^[A-Za-z0-9_-]{20,100}$/.test(state)) return null;
-  const row = db.query("DELETE FROM github_connect_states WHERE state_hash = ? RETURNING account_id, session_hash, verifier, expires_at").get(sha(state)) as { account_id: string; session_hash: string; verifier: string; expires_at: number } | null;
-  return row && row.account_id === accountId && row.session_hash === sha(sessionToken) && row.expires_at >= now ? row.verifier : null;
+// True once, for a state this account's session (or, signing in, this browser) started and that
+// has not expired. The row goes whether or not it matched this caller, so a state is never tried twice.
+export function takeConnectState(state: string, accountId: string, sessionToken: string, now = Date.now()): boolean {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(state)) return false;
+  const row = db.query("DELETE FROM github_connect_states WHERE state_hash = ? RETURNING account_id, session_hash, expires_at").get(sha(state)) as { account_id: string; session_hash: string; expires_at: number } | null;
+  return !!row && row.account_id === accountId && row.session_hash === sha(sessionToken) && row.expires_at >= now;
 }
 
 // A state for signing in with GitHub. Nobody is signed in yet, so the row carries no account and
 // is bound to a random value kept in a cookie of this browser instead. Other people's sign-ins
 // are left alone; only expired rows go.
-export function newSignInState(browserNonce: string, now = Date.now(), native = false): { state: string; challenge: string } {
+export function newSignInState(browserNonce: string, now = Date.now(), native = false): { state: string } {
   db.query("DELETE FROM github_connect_states WHERE expires_at < ?").run(now);
   const state = randomBytes(32).toString("base64url");
-  const verifier = randomBytes(48).toString("base64url");
-  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at, native) VALUES (?, '', ?, ?, ?, ?)").run(sha(state), sha(browserNonce), verifier, now + STATE_TTL_MS, native ? 1 : 0);
-  return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
+  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at, native) VALUES (?, '', ?, '', ?, ?)").run(sha(state), sha(browserNonce), now + STATE_TTL_MS, native ? 1 : 0);
+  return { state };
 }
 
 // Whether a state is a sign-in (no account) or a connect (an account), and whether it started in
@@ -132,10 +129,10 @@ export async function connectPicked(input: { accountId: string; repo: string; fe
 
 // The callback's work after its state checked out: who is this on GitHub, which repository did
 // they install the App on, may it have a group. The user token is used here and then dropped.
-export async function connectRepository(input: { code: string; verifier: string; accountId: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
+export async function connectRepository(input: { code: string; accountId: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
   const now = input.now ?? Date.now();
   try {
-    const token = await exchangeCode(input.code, input.verifier, input.fetcher);
+    const token = await exchangeCode(input.code, input.fetcher);
     const user = await githubUser(token, input.fetcher);
     // Everything comes from what GitHub lists for this person's own token: the installations they
     // can reach and the repositories in them. Nothing from the address bar names a repository, so

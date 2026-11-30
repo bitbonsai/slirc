@@ -40,8 +40,8 @@ github.post("/api/github/connect", bodyLimit({ maxSize: 1_024 }), async (c) => {
   if (!sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
   if (!connectLimit.check(account.id)) return c.json({ error: "Too many tries. Wait an hour and connect again." }, 429);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const { state, challenge } = newConnectState(account.id, sessionOrBearer(c)?.token ?? "", Date.now(), body.native === true);
-  return c.json({ url: authorizeUrl(state, challenge) });
+  const { state } = newConnectState(account.id, sessionOrBearer(c)?.token ?? "", Date.now(), body.native === true);
+  return c.json({ url: authorizeUrl(state) });
 });
 
 // Signing in with GitHub. GitHub's verified primary email finds the Slirc account, so a person who
@@ -59,9 +59,9 @@ const tripCookie = { ...sessionCookie, path: "/api/github", maxAge: 15 * 60 };
 
 export type GithubSignIn = { ok: true; nick: string; firstVerification: boolean } | { ok: false; reason: string };
 
-export async function githubSignIn(input: { code: string; verifier: string; fetcher?: GithubFetch }): Promise<GithubSignIn> {
+export async function githubSignIn(input: { code: string; fetcher?: GithubFetch }): Promise<GithubSignIn> {
   try {
-    const token = await exchangeCode(input.code, input.verifier, input.fetcher);
+    const token = await exchangeCode(input.code, input.fetcher);
     const user = await githubUser(token, input.fetcher);
     const primary = await githubPrimaryEmail(token, input.fetcher);
     if (!primary || !primary.verified || !validEmail(primary.email)) {
@@ -88,10 +88,10 @@ export async function githubSignIn(input: { code: string; verifier: string; fetc
 // Binds a new sign-in to this browser's cookies and returns GitHub's page for it.
 function beginSignIn(c: any, next: string, native: boolean): string {
   const nonce = randomBytes(32).toString("base64url");
-  const { state, challenge } = newSignInState(nonce, Date.now(), native);
+  const { state } = newSignInState(nonce, Date.now(), native);
   setCookie(c, SIGNIN_COOKIE, nonce, tripCookie);
   setCookie(c, NEXT_COOKIE, next, tripCookie);
-  return authorizeUrl(state, challenge)!;
+  return authorizeUrl(state)!;
 }
 
 github.get("/auth/github", (c) => {
@@ -121,7 +121,7 @@ github.post("/auth/github/start", bodyLimit({ maxSize: 1_024 }), async (c) => {
 // cookies. The state is not spent: the code and state go back to the app as slirc-auth://github,
 // which only that sheet catches, and the app's web view opens this callback again with in_app=1,
 // where the usual checks run with its own session and cookie. The code is useless without the
-// state bound to that web view and the PKCE verifier kept here.
+// state bound to that web view, and spending it needs the client secret, which stays here.
 function handBackToApp(c: any): Response {
   const query = new URLSearchParams();
   const code = c.req.query("code") || "", state = c.req.query("state") || "", error = c.req.query("error") || "";
@@ -139,12 +139,11 @@ async function signInCallback(c: any, state: string): Promise<Response> {
   deleteCookie(c, NEXT_COOKIE, { path: "/api/github" });
   const fail = (message: string) => { setCookie(c, SIGNIN_ERROR_COOKIE, message, { ...sessionCookie, maxAge: 300 }); return c.redirect(next, 302); };
   // The state works once, and only in the browser that started it.
-  const verifier = nonce ? takeConnectState(state, "", nonce) : null;
-  if (!verifier) return fail("That sign-in expired or was already used. Try again.");
+  if (!nonce || !takeConnectState(state, "", nonce)) return fail("That sign-in expired or was already used. Try again.");
   const code = c.req.query("code") || "";
   if (!/^[A-Za-z0-9_-]{1,200}$/.test(code)) return fail("GitHub did not confirm your account. Try again.");
   try {
-    const result = await githubSignIn({ code, verifier, fetcher });
+    const result = await githubSignIn({ code, fetcher });
     if (!result.ok) return fail(result.reason);
     startSession(c, result.nick);
     const provisioned = await sendOnboarding(result.nick);
@@ -175,13 +174,12 @@ github.get("/api/github/callback", async (c) => {
   const state = c.req.query("state") || "";
   // Back from installing the app: no state to trust, so nothing is done with the code.
   if (!state) return finish(false, "If you just installed the app, press Connect a GitHub repo once more to finish.");
-  const verifier = takeConnectState(state, account.id, sessionOrBearer(c)?.token ?? "");
-  if (!verifier) return finish(false, "That connection expired or was already used. Start again from Connect a GitHub repo.");
+  if (!takeConnectState(state, account.id, sessionOrBearer(c)?.token ?? "")) return finish(false, "That connection expired or was already used. Start again from Connect a GitHub repo.");
   const code = c.req.query("code") || "";
   // No code means the member said no on GitHub.
   if (!/^[A-Za-z0-9_-]{1,200}$/.test(code)) return finish(false, "GitHub did not confirm your account. Try connecting again.");
   try {
-    const result = await connectRepository({ code, verifier, accountId: account.id, fetcher });
+    const result = await connectRepository({ code, accountId: account.id, fetcher });
     if (result.ok) return finish(true, await connectedMessage(result.slug, result.repo), result.slug);
     saveResult(account.id, { ok: false, message: result.reason, pick: result.pick });
     return c.redirect(result.install ? installUrl()! : "/channels", 302);

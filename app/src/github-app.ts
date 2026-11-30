@@ -9,7 +9,7 @@
 // GITHUB_APP_PRIVATE_KEY are not needed yet: nothing here acts as the App itself.
 //
 // GitHub endpoints used, as GitHub documents them (read 29 Nov 2026, API version 2026-03-10):
-// github.com/login/oauth/authorize with state and PKCE, the code exchange at
+// github.com/login/oauth/authorize with state, the code exchange at
 // github.com/login/oauth/access_token, GET /user, GET /user/installations,
 // GET /user/installations/{installation_id}/repositories, GET /user/emails (the App needs the
 // "Email addresses" read permission for sign-in) and GET /repos/{owner}/{repo}/readme.
@@ -56,11 +56,13 @@ export const githubWebhookSecret = () => env("GITHUB_APP_WEBHOOK_SECRET");
 export const callbackUrl = (): string => `${configuredAppOrigin()}/api/github/callback`;
 
 // Where a member starts: GitHub's authorize page, the one place GitHub documents handing `state`
-// back. The challenge is PKCE: only the server that holds the verifier can spend the code.
-export function authorizeUrl(state: string, challenge: string): string | null {
+// back. No PKCE: GitHub refused a valid S256 challenge for this App (30 Nov 2026), and PKCE guards
+// public clients. Slirc is a confidential one: the code is spent only here, with the client
+// secret, and only with a one-use state bound to the session or browser that started the trip.
+export function authorizeUrl(state: string): string | null {
   const app = githubApp();
   if (!app) return null;
-  const query = new URLSearchParams({ client_id: app.clientId, redirect_uri: callbackUrl(), state, code_challenge: challenge, code_challenge_method: "S256" });
+  const query = new URLSearchParams({ client_id: app.clientId, redirect_uri: callbackUrl(), state });
   return `${AUTHORIZE_URL}?${query}`;
 }
 
@@ -100,13 +102,13 @@ const apiHeaders = (token: string, accept = "application/vnd.github+json") => ({
 
 // The one-time code from the callback for a user token. The token leaves this module only as
 // the argument of the calls below.
-export async function exchangeCode(code: string, verifier: string, fetcher: GithubFetch = fetch): Promise<string> {
+export async function exchangeCode(code: string, fetcher: GithubFetch = fetch): Promise<string> {
   const app = githubApp();
   if (!app) throw new GithubError("GitHub is not set up here.");
   const { status, text } = await call(fetcher, TOKEN_URL, {
     method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "slirc" },
     // The same callback as the authorize step, so GitHub can check they match.
-    body: JSON.stringify({ client_id: app.clientId, client_secret: app.clientSecret, code, code_verifier: verifier, redirect_uri: callbackUrl() }),
+    body: JSON.stringify({ client_id: app.clientId, client_secret: app.clientSecret, code, redirect_uri: callbackUrl() }),
   });
   // GitHub answers in JSON when asked; the shape of a refusal is not documented, so a
   // form-encoded answer is read too. Anything without a token is a refusal.

@@ -8,7 +8,7 @@ The app sets the `mac-shell` class on the page. Under that class, `app/public/st
 
 ## GitHub sign-in
 
-Connect a GitHub repo and Continue with GitHub run in the system sign-in sheet (ASWebAuthenticationSession), which shares Safari's GitHub sign-in. The default browser would come back to the workspace without the app's cookies. The page asks through the `slircGithubAuth` message handler, for GitHub's authorize page only. The workspace sends the sheet to `slirc-auth://github` with the code and state, the sheet closes, and the page opens the workspace's callback in its own web view, where the session and the one-use state are checked as in a browser. The PKCE verifier never leaves the server.
+Connect a GitHub repo and Continue with GitHub run in the system sign-in sheet (ASWebAuthenticationSession), which shares Safari's GitHub sign-in. The default browser would come back to the workspace without the app's cookies. The page asks through the `slircGithubAuth` message handler, for GitHub's authorize page only. The workspace sends the sheet to `slirc-auth://github` with the code and state, the sheet closes, and the page opens the workspace's callback in its own web view, where the session and the one-use state are checked as in a browser. Spending the code needs the client secret, which never leaves the server.
 
 ## Updates
 

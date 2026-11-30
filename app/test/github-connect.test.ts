@@ -82,11 +82,9 @@ async function start(token = "ada-session"): Promise<string> {
   const { url } = await response.json() as { url: string };
   const query = new URL(url).searchParams;
   expect(url.startsWith("https://github.com/login/oauth/authorize?")).toBe(true);
-  expect([query.get("client_id"), query.get("code_challenge_method"), query.get("redirect_uri")]).toEqual(["Iv1.testclient", "S256", "https://app.example.test/api/github/callback"]);
-  challenge = query.get("code_challenge")!;
+  expect(Object.fromEntries(query)).toEqual({ client_id: "Iv1.testclient", redirect_uri: "https://app.example.test/api/github/callback", state: query.get("state")! });
   return query.get("state")!;
 }
-let challenge = "";
 const callback = (state: string, token = "ada-session", query = "code=abc123") =>
   app.request(`/api/github/callback?${query}&state=${encodeURIComponent(state)}`, { headers: cookie(token) });
 const result = async (token = "ada-session") => ((await (await app.request("/api/github/connect-result", { headers: cookie(token) })).json()) as any).result as { ok: boolean; message: string } | null;
@@ -114,7 +112,7 @@ describe("off without the App", () => {
     configure(false);
     expect(githubApp.githubAppEnabled()).toBe(false);
     expect(githubApp.installUrl()).toBeNull();
-    expect(githubApp.authorizeUrl("x", "y")).toBeNull();
+    expect(githubApp.authorizeUrl("x")).toBeNull();
     expect((await app.request("/api/github/connect", { method: "POST", headers: write("ada-session", "X-Slirc-Groups"), body: "{}" })).status).toBe(404);
     expect((await app.request("/api/github/callback?code=a&installation_id=1&state=b", { headers: cookie("ada-session") })).status).toBe(404);
     expect((await app.request("/api/github/connect-result", { headers: cookie("ada-session") })).status).toBe(404);
@@ -170,10 +168,9 @@ describe("state", () => {
       expect((await result())!.ok).toBe(false);
     }
 
-    expect(connect.takeConnectState(connect.newConnectState("acct", "sess", 1_000).state, "acct", "sess", 1_000 + connect.STATE_TTL_MS + 1)).toBeNull();
+    expect(connect.takeConnectState(connect.newConnectState("acct", "sess", 1_000).state, "acct", "sess", 1_000 + connect.STATE_TTL_MS + 1)).toBe(false);
     const fresh = connect.newConnectState("acct", "sess", 1_000);
-    const verifier = connect.takeConnectState(fresh.state, "acct", "sess", 2_000)!;
-    expect(createHash("sha256").update(verifier).digest("base64url")).toBe(fresh.challenge);
+    expect(connect.takeConnectState(fresh.state, "acct", "sess", 2_000)).toBe(true);
     expect(db.query("SELECT COUNT(*) AS n FROM channel_groups").get()).toEqual({ n: 1 });
   });
 
@@ -266,11 +263,10 @@ describe("the pending group", () => {
       "https://github.com/login/oauth/access_token", "https://api.github.com/user", "https://api.github.com/user/installations", "https://api.github.com/user/installations/77/repositories", "https://api.github.com/repos/squidowl/halloy/readme",
     ]);
     const sent = JSON.parse(calls[0]!.body);
-    expect({ ...sent, code_verifier: "" }).toEqual({ client_id: "Iv1.testclient", client_secret: CLIENT_SECRET, code: "abc123", code_verifier: "", redirect_uri: "https://app.example.test/api/github/callback" });
-    // The verifier GitHub gets is the one whose hash went out with the state.
-    expect(createHash("sha256").update(sent.code_verifier).digest("base64url")).toBe(challenge);
+    // No PKCE: the code is spent with the client secret, and only here.
+    expect(sent).toEqual({ client_id: "Iv1.testclient", client_secret: CLIENT_SECRET, code: "abc123", redirect_uri: "https://app.example.test/api/github/callback" });
     const stored = JSON.stringify([db.query("SELECT * FROM channel_groups").all(), db.query("SELECT * FROM meta").all(), db.query("SELECT * FROM github_connect_states").all()]);
-    for (const secret of [USER_TOKEN, CLIENT_SECRET, "abc123", sent.code_verifier]) expect(stored).not.toContain(secret);
+    for (const secret of [USER_TOKEN, CLIENT_SECRET, "abc123"]) expect(stored).not.toContain(secret);
 
     // Waiting for review it is nowhere: not in the list members get, not joinable, no public page.
     expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups).toEqual([]);
