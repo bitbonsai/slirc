@@ -6,7 +6,7 @@ Connect a GitHub repo and your project gets its own channels and a badge for you
 
 [Add your project](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects). Free forever. Use our public instance or [host your own](https://docs.slirc.org/setup).
 
-## Coming from Discord?
+## Coming from Discord or Slack?
 
 Your chat stops being a locked door. People read `#general` before they make an account, and joining takes only an email. Issues, PRs and discussions arrive in their own channels, so the conversation sits next to the work.
 
