@@ -7,11 +7,13 @@
   const ROOM = "feedback";
   const TOPIC = "Obsidian MCP server · bug reports and ideas";
   const TOPICS = { [ROOM]: TOPIC, issues: "GitHub issues · bot-monitored, agent-triaged" };
-  const UPLOAD = "https://chat.mcpvault.org/uploads/Qk3pXz9vL2mN8rT1wY5aBc?type=image";
+  const UPLOAD = "https://app.slirc.org/uploads/Qk3pXz9vL2mN8rT1wY5aBc?type=image";
   const PHOTO = "/img/mcpvault-crlf.svg";
   const VIEWER = "bitbonsai";
   // The hero shows the public slirc.org instance, where the project is a channel group: its
   // channels sit under the group header, named without the "mcpvault-" prefix.
+  // On IRC a project's channels carry its slug: #mcpvault-feedback.
+  const WIRE = "mcpvault-feedback";
   const GROUP = { slug: "mcpvault", name: "mcpvault", icon: "/img/ui/mcpvault.svg", channels: ["general", ROOM, "issues", "prs", "discussions"] };
   const PLACEHOLDER = "Type or / for commands";
 
@@ -427,18 +429,18 @@
   /* ---- IRC frame: the room as Halloy shows it ---- */
   function mountIrc(frame) {
     frame.classList.add("frame", "frame--irc");
-    frame.setAttribute("aria-label", `The same #${ROOM} in Halloy, an IRC client`);
+    frame.setAttribute("aria-label", `The same #${WIRE} in Halloy, an IRC client`);
     frame.innerHTML = `
       <aside class="irc-side" aria-hidden="true">
-        <div class="irc-server">mcpvault.org</div>
-        <span class="irc-buffer active">#${ROOM}</span>
-        <span class="irc-buffer">#issues</span>
-        <span class="irc-buffer">#prs</span>
-        <span class="irc-buffer">#discussions</span>
+        <div class="irc-server">slirc.org</div>
+        <span class="irc-buffer active">#${WIRE}</span>
+        <span class="irc-buffer">#mcpvault-issues</span>
+        <span class="irc-buffer">#mcpvault-prs</span>
+        <span class="irc-buffer">#mcpvault-discussions</span>
         <span class="irc-buffer">#dm-bitbonsai-lewis</span>
       </aside>
       <div class="irc-main">
-        <div class="irc-title"><span>#${ROOM}</span><small>${TOPIC}</small></div>
+        <div class="irc-title"><span>#${WIRE}</span><small>${TOPIC}</small></div>
         <div class="irc-lines"><div class="irc-rows"></div></div>
         <div class="irc-input" aria-hidden="true"></div>
       </div>`;
@@ -628,7 +630,7 @@
     { time: "08:43", nick: "bitbonsai", text: "@lewis what changed in vault.ts since yesterday" },
     { time: "08:43", nick: "lewis", text: "resolves realpath before the check now. Both symlink tests pass." },
     { time: "08:44", nick: "lewis", text: "note screenshot after the fix" },
-    { time: "08:44", nick: "lewis", link: "https://chat.mcpvault.org/uploads/n8Rt1wY5aBcQk3pXz9vL2m?type=image" },
+    { time: "08:44", nick: "lewis", link: "https://app.slirc.org/uploads/n8Rt1wY5aBcQk3pXz9vL2m?type=image" },
     { time: "08:45", nick: "maya", text: "nice, that fixes my Windows vault too" },
     { time: "08:46", event: "join", nick: "jonas" },
     { time: "08:46", nick: "jonas", text: "hi from WeeChat. history came through, nice" },
@@ -640,15 +642,15 @@
     frame.classList.add("frame", "frame--irc", "frame--busy");
     frame.innerHTML = `
       <aside class="irc-side" aria-hidden="true">
-        <div class="irc-server">mcpvault.org</div>
-        <span class="irc-buffer active">#${ROOM}</span>
-        <span class="irc-buffer">#issues</span>
-        <span class="irc-buffer">#prs</span>
-        <span class="irc-buffer">#discussions</span>
+        <div class="irc-server">slirc.org</div>
+        <span class="irc-buffer active">#${WIRE}</span>
+        <span class="irc-buffer">#mcpvault-issues</span>
+        <span class="irc-buffer">#mcpvault-prs</span>
+        <span class="irc-buffer">#mcpvault-discussions</span>
         <span class="irc-buffer">#dm-bitbonsai-ricardo</span>
       </aside>
       <div class="irc-main">
-        <div class="irc-title"><span>#${ROOM}</span><small>${TOPIC}</small></div>
+        <div class="irc-title"><span>#${WIRE}</span><small>${TOPIC}</small></div>
         <div class="irc-lines"><div class="irc-rows"></div></div>
         <div class="irc-input" aria-hidden="true"></div>
       </div>`;
@@ -656,8 +658,8 @@
     const render = (m) => {
       const row = el("div", "irc-line" + (m.event ? " event" : ""));
       let html;
-      if (m.event === "join") html = `<time>${m.time}</time><b>→</b><span>${m.nick} joined #${ROOM}</span>`;
-      else if (m.event === "part") html = `<time>${m.time}</time><b>←</b><span>${m.nick} left #${ROOM}</span>`;
+      if (m.event === "join") html = `<time>${m.time}</time><b>→</b><span>${m.nick} joined #${WIRE}</span>`;
+      else if (m.event === "part") html = `<time>${m.time}</time><b>←</b><span>${m.nick} left #${WIRE}</span>`;
       else html = `<time>${m.time}</time><b style="color:${nickColor(m.nick)}">${m.nick}</b><span>${escape(m.text || "")}${m.link ? `<a href="${m.link}">${m.link}</a>` : ""}</span>`;
       row.innerHTML = html;
       rows.append(row);
@@ -708,7 +710,7 @@
   if (sw) {
     const panel = (name) => sw.querySelector(`[role="tabpanel"][data-view="${name}"]`);
     const frames = { phone: panel("phone"), desktop: panel("desktop"), irc: panel("irc") };
-    const renderers = [mountPwa(frames.phone, "phone"), mountPwa(frames.desktop, "desktop"), mountIrc(frames.irc)];
+    const renderers = [mountPwa(frames.phone, "phone", false, true), mountPwa(frames.desktop, "desktop", false, true), mountIrc(frames.irc)];
     fit(frames.desktop, () => (NARROW.matches ? 44 : 64) * 16);
     fit(frames.irc, () => (NARROW.matches ? 0 : 64 * 16));
     applyAll(renderers);
