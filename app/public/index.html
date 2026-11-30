@@ -1889,6 +1889,11 @@
           <p class="profile-note">Give your open-source project its own channels here. You install the Slirc app on one public repository you administer. Depending on this server, the project goes live at once or after an admin approves it. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
           <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
           <p class="profile-note" role="status" x-show="channelCreate.connectNote" x-text="channelCreate.connectNote"></p>
+          <div class="agent-list" x-show="channelCreate.connectPick.length">
+            <template x-for="repo in channelCreate.connectPick" :key="repo">
+              <div class="agent-row"><span class="agent-copy"><strong x-text="repo"></strong></span><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" :aria-label="'Connect ' + repo" x-on:click="channelCreate.pickRepo(repo)">Connect</button></div>
+            </template>
+          </div>
           <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
         </section>
         <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">

@@ -88,7 +88,46 @@ export async function freeGroupSlug(repoName: string): Promise<string | null> {
 }
 
 // install: the App is on no repository this person could connect yet, so they go and install it.
-export type ConnectResult = { ok: true; slug: string; repo: string } | { ok: false; reason: string; install?: true };
+// pick: the app is on several repositories this person could connect, so the page asks which.
+export type ConnectResult = { ok: true; slug: string; repo: string } | { ok: false; reason: string; install?: true; pick?: string[] };
+
+// The repositories offered to pick from, kept on the server for a few minutes with the GitHub
+// account they came from. They were listed with this person's own token, so a pick can only be
+// one of them. The token itself is not kept.
+const PICK_TTL_MS = 15 * 60_000;
+const pickKey = (accountId: string) => `github-pick:${accountId}`;
+type Pick = { user: GithubUser; repos: (GithubRepo & { intro: string | null })[]; expiresAt: number };
+// The README is read for each repository offered, with the token while it is still here.
+const PICK_MAX = 10;
+
+// Makes the pending group for one repository, after the same checks whichever way it was chosen.
+function connectChosen(repo: GithubRepo, user: GithubUser, intro: string | null, accountId: string, now: number, slug: string | null): ConnectResult {
+  const refusal = connectRefusal(repo, user, intro !== null, now);
+  if (refusal) return { ok: false, reason: refusal };
+  if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin for help.` };
+  createPendingGroup({
+    // One description: the repository's own, or the opening of its README when it has none.
+    slug, name: cleanLine(repo.name, 40) || slug, description: descriptionFrom(repo.description) || descriptionFrom(intro ?? ""),
+    repo: repo.fullName, iconUrl: "", githubId: user.id, githubLogin: user.login, createdBy: accountId,
+  });
+  return { ok: true, slug, repo: repo.fullName };
+}
+
+// The repository picked on the page, from the list the last trip to GitHub kept for this account.
+// A refused pick leaves the list, so another can be picked; a project made from it ends it.
+export async function connectPicked(input: { accountId: string; repo: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
+  const now = input.now ?? Date.now();
+  const row = db.query("SELECT value FROM meta WHERE key = ?").get(pickKey(input.accountId)) as { value: string } | null;
+  let pick: Pick | null = null;
+  try { pick = row ? JSON.parse(row.value) as Pick : null; } catch { pick = null; }
+  if (!pick || pick.expiresAt < now) return { ok: false, reason: "That list expired. Press Connect a GitHub repo again." };
+  const repo = pick.repos.find((item) => item.fullName.toLowerCase() === input.repo.trim().toLowerCase());
+  if (!repo) return { ok: false, reason: "Pick one of the repositories listed." };
+  if (groupByRepo(repo.fullName)) return { ok: false, reason: `${repo.fullName} is already a project here.` };
+  const result = connectChosen(repo, pick.user, repo.intro, input.accountId, now, await freeGroupSlug(repo.name));
+  if (result.ok) db.query("DELETE FROM meta WHERE key = ?").run(pickKey(input.accountId));
+  return result;
+}
 
 // The callback's work after its state checked out: who is this on GitHub, which repository did
 // they install the App on, may it have a group. The user token is used here and then dropped.
@@ -111,21 +150,20 @@ export async function connectRepository(input: { code: string; verifier: string;
       }
     }
     if (!fresh.length) return { ok: false, install: true, reason: "Install the Slirc app on the repository you want to connect, then press Connect a GitHub repo again." };
-    // With the app on several repositories, the one this person could connect is the one meant.
+    // With the app on several repositories, only the ones this person could connect are offered.
     const able = fresh.length > 1 ? fresh.filter((item) => item.admin && !item.isPrivate && !item.fork) : fresh;
-    if (able.length !== 1) return { ok: false, reason: "The app is installed on several repositories that aren't projects here yet. In the app's settings on GitHub, limit it to the one you want to connect, then connect again." };
+    if (!able.length) return { ok: false, reason: "None of the repositories the app is on can be connected. You need admin permission on a public repository that isn't a fork." };
+    if (able.length > 1) {
+      const offered = able.slice(0, PICK_MAX);
+      const repos = [];
+      for (const item of offered) repos.push({ ...item, intro: await readmeIntro(token, item.fullName, input.fetcher) });
+      const kept: Pick = { user, repos, expiresAt: now + PICK_TTL_MS };
+      db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(pickKey(input.accountId), JSON.stringify(kept));
+      return { ok: false, reason: "Pick the repository for your project.", pick: offered.map((item) => item.fullName) };
+    }
     const repo = able[0]!;
     const intro = await readmeIntro(token, repo.fullName, input.fetcher);
-    const refusal = connectRefusal(repo, user, intro !== null, now);
-    if (refusal) return { ok: false, reason: refusal };
-    const slug = await freeGroupSlug(repo.name);
-    if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin for help.` };
-    createPendingGroup({
-      // One description: the repository's own, or the opening of its README when it has none.
-      slug, name: cleanLine(repo.name, 40) || slug, description: descriptionFrom(repo.description) || descriptionFrom(intro ?? ""),
-      repo: repo.fullName, iconUrl: "", githubId: user.id, githubLogin: user.login, createdBy: input.accountId,
-    });
-    return { ok: true, slug, repo: repo.fullName };
+    return connectChosen(repo, user, intro, input.accountId, now, await freeGroupSlug(repo.name));
   } catch (error) {
     if (error instanceof GithubError) return { ok: false, reason: error.message };
     throw error;

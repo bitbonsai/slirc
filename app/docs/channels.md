@@ -90,9 +90,9 @@ A channel in a project can show a one-line heading under its name, with a link b
 
 On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. This is the only way to add a project: a maintainer connects its repository. On the public Slirc it goes live at once; on a server that asks for approval, an admin approves it first.
 
-1. Press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
+1. Open `/new`, or the page that **+** beside **Channels** opens, and press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
 2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository for the project.
-3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there.
+3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, pick one from the list.
 4. The project appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels. On a server that asks for approval, it appears once an admin approves it.
 
 A repository can be connected when all of these hold:

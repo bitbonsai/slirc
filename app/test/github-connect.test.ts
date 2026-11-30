@@ -193,7 +193,7 @@ describe("checks", () => {
     ["no README", (f) => { f.readme = null; }, "needs a README"],
     ["no license", (f) => { f.repos = [repo({ license: null })]; }, "needs a license"],
     ["a new GitHub account", (f) => { f.user.created_at = new Date(Date.now() - 30 * DAY).toISOString(); }, "at least 90 days old"],
-    ["several repositories it could be", (f) => { f.repos = [repo(), repo({ full_name: "squidowl/other" })]; }, "installed on several repositories"],
+    ["several repositories, none of them allowed", (f) => { f.repos = [repo({ fork: true }), repo({ full_name: "squidowl/other", permissions: { admin: false } })]; }, "None of the repositories the app is on"],
     ["an installation GitHub will not list", (f) => { f.reposStatus = 404; }, "did not list the repositories"],
     ["a refused code", (f) => { f.tokenStatus = 400; }, "did not accept the sign-in"],
     ["a user GitHub will not name", (f) => { f.user = { id: "nope" }; }, "did not say who you are"],
@@ -248,7 +248,7 @@ describe("checks", () => {
 describe("the pending group", () => {
   test("a good repository becomes a pending group with no channels, and the token is kept nowhere", async () => {
     const outcome = await attempt();
-    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is connected. An admin will review it, and its channels appear once it is approved.", location: "/channels" });
+    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is connected. An admin will review it, and its channels appear once it is approved.", slug: "halloy", location: "/channels" });
     expect(await result()).toBeNull();
     const row = db.query("SELECT slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status FROM channel_groups").get();
     expect(row).toEqual({
@@ -305,6 +305,22 @@ describe("the pending group", () => {
     expect(mine.slug).toBe("halloy");
     expect(JSON.stringify(mine)).not.toContain("casperstorm");
     expect(((await (await app.request("/api/groups/halloy/public")).json()) as any).group.description).toBe("An IRC client <b>in</b> Rust");
+  });
+
+  test("with several repositories, the page offers the ones allowed, and a pick becomes the project", async () => {
+    fake.repos = [repo(), repo({ full_name: "squidowl/other" }), repo({ full_name: "squidowl/fork", fork: true })];
+    const outcome = await attempt() as any;
+    expect(outcome).toMatchObject({ ok: false, message: "Pick the repository for your project.", pick: ["squidowl/halloy", "squidowl/other"] });
+    expect(groups.channelGroups()).toEqual([]);
+    const pick = (repoName: string, token = "ada-session") => app.request("/api/github/connect/pick", { method: "POST", headers: write(token, "X-Slirc-Groups"), body: JSON.stringify({ repo: repoName }) });
+    // Only a listed repository, and only for the account it was listed for.
+    expect(((await (await pick("squidowl/fork")).json()) as any).result).toEqual({ ok: false, message: "Pick one of the repositories listed." });
+    expect(((await (await pick("squidowl/other", "eve-session")).json()) as any).result.ok).toBe(false);
+    const chosen = ((await (await pick("SQUIDOWL/other")).json()) as any).result;
+    expect(chosen).toMatchObject({ ok: true, slug: "other" });
+    expect(groups.channelGroup("other")).toMatchObject({ repo: "squidowl/other", status: "pending" });
+    // The list ends once it made a project.
+    expect(((await (await pick("squidowl/halloy")).json()) as any).result.message).toContain("expired");
   });
 
   test("with approval off, a connected repository goes live at once with its five channels", async () => {

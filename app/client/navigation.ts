@@ -173,6 +173,8 @@ export function parseRoute(raw: string, origin: string, publicRooms?: Iterable<s
   // (`/irc` is the WebSocket relay, so the page takes the docs' own client-guide slug).
   if (path === "/prelaunch") return { kind: "invitations" };
   if (path === "/notes") return hash || focus !== null || roomParam !== null ? null : { kind: "notes" };
+  // Where a maintainer starts a project: the Channels page holds Connect a GitHub repo.
+  if (path === "/new") return hash || focus !== null || roomParam !== null ? null : { kind: "channels" };
   if (path === "/profile" || path === "/settings" || path === "/channels" || path === "/invitations" || path === "/clients" || path === "/agents" || path === "/admin") {
     if (hash || focus !== null || roomParam !== null) return null;
     if (path === "/clients") return { kind: "irc" };

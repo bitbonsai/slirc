@@ -54,6 +54,10 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     connectBusy: false,
     connectError: "",
     connectNote: "",
+    // Several repositories the app is on could be the project: the page asks which.
+    connectPick: [] as string[],
+    // The project the last connect made, for its badge.
+    connectSlug: "",
     // The group open in Manage, and its heading form.
     manage: null as ManageGroup | null,
     manageBusy: "",
@@ -218,9 +222,33 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
       const body = response.ok ? await response.json().catch(() => ({})) : {};
       if (!owner.current() || typeof body.result?.message !== "string") return;
       local.connectBusy = false;
-      if (body.result.ok === true) { local.connectNote = body.result.message; local.connectError = ""; }
-      else { local.connectError = body.result.message; local.connectNote = ""; }
+      showConnect(body.result);
     } catch { /* nothing to show */ }
+  }
+
+  function showConnect(result: { ok?: unknown; message: string; slug?: unknown; pick?: unknown }): void {
+    local.connectPick = Array.isArray(result.pick) ? result.pick.filter((item): item is string => typeof item === "string") : [];
+    local.connectSlug = result.ok === true && typeof result.slug === "string" ? result.slug : "";
+    if (result.ok === true) { local.connectNote = result.message; local.connectError = ""; }
+    else if (local.connectPick.length) { local.connectNote = result.message; local.connectError = ""; }
+    else { local.connectError = result.message; local.connectNote = ""; }
+  }
+
+  // One of the listed repositories becomes the project. The sidebar follows once it is live.
+  async function pickRepo(repo: string): Promise<void> {
+    const owner = scope();
+    if (!owner || local.connectBusy) return;
+    local.connectBusy = true; local.connectError = "";
+    try {
+      const response = await fetch("/api/github/connect/pick", { ...GROUP_WRITE, method: "POST", body: JSON.stringify({ repo }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.result?.message !== "string") throw new Error(body.error || "Could not connect the repository.");
+      if (!owner.current()) return;
+      showConnect(body.result);
+      if (body.result.ok === true) await connect();
+    } catch (error) {
+      if (owner.current()) local.connectError = error instanceof Error ? error.message : "Could not connect the repository.";
+    } finally { if (owner.current()) local.connectBusy = false; }
   }
 
   // Arriving signed in from a group's public page: open the group if this person is in it, join it
@@ -234,7 +262,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else browse();
   }
 
-  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectSlug = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
 
-  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
+  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, pickRepo, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
 }

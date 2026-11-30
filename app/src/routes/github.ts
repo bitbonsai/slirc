@@ -13,7 +13,7 @@ import { sendOnboarding } from "../http/onboarding.ts";
 import { onboardingDestination } from "../onboarding.ts";
 import { GithubError, authorizeUrl, exchangeCode, githubAppEnabled, githubPrimaryEmail, githubUser, installUrl, type GithubFetch } from "../github-app.ts";
 import { activateGroup } from "./channel-groups.ts";
-import { connectRepository, connectStateKind, newConnectState, newSignInState, takeConnectState } from "../github-connect.ts";
+import { connectPicked, connectRepository, connectStateKind, newConnectState, newSignInState, takeConnectState } from "../github-connect.ts";
 
 export const github = new Hono();
 
@@ -27,7 +27,7 @@ export function setGithubFetch(next: GithubFetch | undefined): void { fetcher = 
 
 // The outcome of the last trip to GitHub, kept for the member until their page reads it once.
 const resultKey = (accountId: string) => `github-connect:${accountId}`;
-function saveResult(accountId: string, result: { ok: boolean; message: string }): void {
+function saveResult(accountId: string, result: { ok: boolean; message: string; slug?: string; pick?: string[] }): void {
   db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(resultKey(accountId), JSON.stringify(result));
 }
 
@@ -136,7 +136,7 @@ github.get("/api/github/callback", async (c) => {
   if (connectStateKind(c.req.query("state") || "") === "signin") return signInCallback(c, c.req.query("state")!);
   const account = verifiedHuman(c);
   if (!account) return c.redirect("/", 302);
-  const finish = (ok: boolean, message: string) => { saveResult(account.id, { ok, message }); return c.redirect("/channels", 302); };
+  const finish = (ok: boolean, message: string, slug?: string) => { saveResult(account.id, { ok, message, slug }); return c.redirect("/channels", 302); };
   const state = c.req.query("state") || "";
   // Back from installing the app: no state to trust, so nothing is done with the code.
   if (!state) return finish(false, "If you just installed the app, press Connect a GitHub repo once more to finish.");
@@ -147,8 +147,8 @@ github.get("/api/github/callback", async (c) => {
   if (!/^[A-Za-z0-9_-]{1,200}$/.test(code)) return finish(false, "GitHub did not confirm your account. Try connecting again.");
   try {
     const result = await connectRepository({ code, verifier, accountId: account.id, fetcher });
-    if (result.ok) return finish(true, await connectedMessage(result.slug, result.repo));
-    saveResult(account.id, { ok: false, message: result.reason });
+    if (result.ok) return finish(true, await connectedMessage(result.slug, result.repo), result.slug);
+    saveResult(account.id, { ok: false, message: result.reason, pick: result.pick });
     return c.redirect(result.install ? installUrl()! : "/channels", 302);
   } catch (error) {
     console.error("GitHub connect failed:", error instanceof Error ? error.message : error);
@@ -178,8 +178,31 @@ github.get("/api/github/connect-result", (c) => {
   try {
     const row = db.query("DELETE FROM meta WHERE key = ? RETURNING value").get(resultKey(account.id)) as { value: string } | null;
     const result = row ? JSON.parse(row.value) : null;
-    return c.json({ result: result && typeof result.message === "string" ? { ok: result.ok === true, message: result.message } : null });
+    return c.json({ result: result && typeof result.message === "string" ? {
+      ok: result.ok === true, message: result.message,
+      ...(typeof result.slug === "string" ? { slug: result.slug } : {}),
+      ...(Array.isArray(result.pick) ? { pick: result.pick.filter((item: unknown) => typeof item === "string") } : {}),
+    } : null });
   } catch (error) {
     return appError(c, error, "Could not read the result.");
+  }
+});
+
+// Picking one of several repositories, after the trip to GitHub listed them.
+github.post("/api/github/connect/pick", bodyLimit({ maxSize: 1_024 }), async (c) => {
+  c.header("Cache-Control", "no-store");
+  if (!githubAppEnabled()) return c.json({ error: "not found" }, 404);
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
+  if (!sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
+  if (!connectLimit.check(account.id)) return c.json({ error: "Too many tries. Wait an hour and connect again." }, 429);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  if (typeof body.repo !== "string" || body.repo.length > 200) return c.json({ error: "Pick one of the repositories listed." }, 400);
+  try {
+    const result = await connectPicked({ accountId: account.id, repo: body.repo, fetcher });
+    if (!result.ok) return c.json({ result: { ok: false, message: result.reason } });
+    return c.json({ result: { ok: true, message: await connectedMessage(result.slug, result.repo), slug: result.slug } });
+  } catch (error) {
+    return appError(c, error, "Could not connect the repository.");
   }
 });
