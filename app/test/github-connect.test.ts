@@ -314,6 +314,20 @@ describe("the pending group", () => {
     expect(groups.channelGroup("halloy")!.status).toBe("pending");
   });
 
+  test("an admin picks which channels approval makes", async () => {
+    await attempt();
+    for (const channels of [[], ["general", "bad name"], ["#"], "general", Array.from({ length: 9 }, (_, n) => `c${n}`)]) {
+      expect((await adminCall("POST", "/api/admin/groups/halloy/approve", { channels })).status).toBe(400);
+    }
+    expect(created).toEqual([]);
+    expect(groups.channelGroup("halloy")!.status).toBe("pending");
+    const response = await adminCall("POST", "/api/admin/groups/halloy/approve", { channels: ["general", "#Issues", "issues", "dev"] });
+    expect(response.status).toBe(200);
+    expect(created).toEqual(["#halloy-general ada workspace", "#halloy-issues ada workspace", "#halloy-dev ada workspace"]);
+    expect(groups.channelGroup("halloy")!.channels.map((channel) => channel.name)).toEqual(["general", "issues", "dev"]);
+    expect(groups.channelGroup("halloy")!.status).toBe("active");
+  });
+
   test("reject removes it; with block, the repository and the GitHub account cannot come back", async () => {
     await attempt();
     expect((await adminCall("DELETE", "/api/admin/groups/halloy", { block: true })).status).toBe(204);

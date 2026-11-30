@@ -272,6 +272,28 @@ test("New group and Edit replace the Groups list, and saving or Back returns to 
   expect(JSON.parse(String(patch?.body)).intro).toBe("A fast IRC client.");
 });
 
+test("approve sends the ticked channels, all five by default", async () => {
+  const pending = { slug: "halloy", name: "Halloy", status: "pending", channels: [] };
+  const bodies: unknown[] = [];
+  const request = async (_url: string, init: RequestInit) => {
+    if (init.method === "POST") { bodies.push(JSON.parse(String(init.body))); return { group: pending }; }
+    return { groups: [pending] };
+  };
+  const groups = createAdminGroups((value) => value, { request, refresh() {} });
+  await groups.load();
+  const group = groups.list[0]!;
+  expect(groups.picked(group)).toEqual(["general", "feedback", "issues", "prs", "discussions"]);
+  groups.togglePick(group, "prs");
+  groups.togglePick(group, "discussions");
+  groups.togglePick(group, "prs");
+  await groups.approve(group);
+  expect(bodies).toEqual([{ channels: ["general", "feedback", "issues", "prs"] }]);
+  for (const name of ["general", "feedback", "issues", "prs"]) groups.togglePick(group, name);
+  await groups.approve(group);
+  expect(bodies).toHaveLength(1);
+  expect(groups.error).toBe("Pick at least one channel.");
+});
+
 test("a failed save keeps the form open with its error", async () => {
   const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
   const request = async (_url: string, init: RequestInit) => {

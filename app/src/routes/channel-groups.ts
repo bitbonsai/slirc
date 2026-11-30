@@ -290,19 +290,40 @@ groups.get("/api/groups/:slug/icon", (c) => {
   return new Response(icon.data as BodyInit, { headers });
 });
 
-// Approve a group a member connected from GitHub: its five channels are created now, owned by
-// that member, and the group goes live. Until here it held no channels at all.
-groups.post("/api/admin/groups/:slug/approve", async (c) => {
+// Which channels Approve makes: the admin's pick, or all the defaults when none is sent. Names
+// are short names like "issues"; duplicates count once.
+export function approveChannels(slug: string, value: unknown): string[] | string {
+  if (value === undefined) return DEFAULT_GROUP_CHANNELS;
+  if (!Array.isArray(value)) return "Pick the channels as a list of names.";
+  const names: string[] = [];
+  for (const item of value) {
+    const channel = groupChannelName(slug, item);
+    if (!channel) return "Use letters, numbers, dashes, or underscores. The full channel name can be up to 32 characters.";
+    const name = channel.slice(slug.length + 2);
+    if (!names.includes(name)) names.push(name);
+  }
+  if (!names.length) return "Pick at least one channel.";
+  if (names.length > GROUP_CHANNEL_LIMIT) return `A group can have up to ${GROUP_CHANNEL_LIMIT} channels.`;
+  return names;
+}
+
+// Approve a group a member connected from GitHub: its channels are created now, owned by that
+// member, and the group goes live. Until here it held no channels at all. The admin can pick which
+// channels it gets with { channels: ["general", "issues"] }; without that it gets all five.
+groups.post("/api/admin/groups/:slug/approve", bodyLimit({ maxSize: 4_096 }), async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
   const group = channelGroup(c.req.param("slug"));
   if (!group) return c.json({ error: "group not found" }, 404);
   if (group.status !== "pending") return c.json({ error: "This group is not waiting for approval." }, 409);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const names = approveChannels(group.slug, body.channels);
+  if (typeof names === "string") return c.json({ error: names }, 400);
   const { createdBy } = groupOrigin(group.slug);
   const owner = (db.query("SELECT nick FROM accounts WHERE account_id = ? AND kind = 'human' AND removed_at IS NULL").get(createdBy) as { nick: string } | null)?.nick;
   if (!owner) return c.json({ error: "The member who connected this group is gone. Reject it." }, 409);
   try {
-    for (const name of DEFAULT_GROUP_CHANNELS) {
+    for (const name of names) {
       const current = channelGroup(group.slug)!;
       if (current.channels.some((item) => item.name === name)) continue;
       // Never adopt a channel someone made in the meantime under the group's name.

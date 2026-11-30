@@ -2722,6 +2722,10 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .row-menu .row-menu-list > :disabled, .row-menu .row-menu-list > .disabled { opacity: var(--disabled-opacity); pointer-events: none; }
 .admin-group-block { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
 .admin-group-block input { width: auto; margin-top: .2rem; }
+/* The channels Approve makes for a pending group, as a row of checkboxes under its name. */
+.admin-group-pick { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); font-size: var(--text-sm); }
+.admin-group-pick label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.admin-group-pick input { width: auto; margin: 0; }
 /* A channel group's icon: this instance's copy of the project's favicon, or the GitHub mark.
    14px beside the name in the sidebar header, larger in lists. The chevron keeps its own place,
    so group headers line up with the built-in section headers. */

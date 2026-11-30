@@ -125,7 +125,7 @@
 <li>Press <strong>Connect a GitHub repo</strong>. GitHub opens and asks you to confirm your account.</li>
 <li>The first time, GitHub then asks where to install the Slirc app. Choose <strong>Only select repositories</strong> and pick the one repository the group is for.</li>
 <li>Back on the Channels page, press <strong>Connect a GitHub repo</strong> once more if Slirc asks you to. It checks the repository and shows the result there.</li>
-<li>An admin reviews the request. Once it is approved, the group appears with <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, and you own those channels.</li>
+<li>An admin reviews the request. Once it is approved, the group appears with <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, or the ones the admin picked, and you own those channels.</li>
 </ol>
 <p>A repository can be connected when all of these hold:</p>
 <ul>
@@ -142,7 +142,7 @@
 <li><strong>Create group</strong> takes a name, a short name and an optional <code>owner/repo</code>. It creates <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, each named after the short name. The short name can't change later.</li>
 <li><strong>Edit</strong> changes the name, description, intro and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.</li>
 <li><strong>Suspend</strong> hides the group from the list and from sidebars until an admin activates it again. Its channels stay.</li>
-<li>A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. <strong>Approve</strong> creates its channels and makes it live. <strong>Reject</strong> removes the request. Until then the group has no channels and no public page.</li>
+<li>A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. Tick the channels it should get, all five by default, then <strong>Approve</strong> creates them and makes it live. <strong>Reject</strong> removes the request. Until then the group has no channels and no public page.</li>
 <li><strong>Delete</strong> deletes the group, all of its channels and every message in them. It cannot be undone, so use <strong>Export</strong> first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, remove it from the group before deleting: a removed channel stays as an ordinary channel. For a group connected from GitHub, <strong>Reject</strong> and <strong>Delete</strong> can also block the repository and that GitHub account from connecting again.</li>
 <li><strong>Export</strong> downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip. A self-hosted Slirc loads it with <code>slirc import-group</code>, described under <a href="/docs/setup#importing-a-group-export">self-hosting</a>.</li>
 </ul>
@@ -215,6 +215,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d8179647"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=cad074bc"></script>
 </body>
 </html>

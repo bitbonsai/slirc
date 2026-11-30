@@ -31,6 +31,9 @@ export function adminGroupOrigin(group: AdminGroup): string {
   return `Connected by ${group.githubLogin || "a GitHub account"} on GitHub (id ${group.githubId})${group.requestedBy ? `, as ${group.requestedBy} here` : ""}`;
 }
 
+// What Approve offers for a group connected from GitHub; the server's defaults, in the same order.
+export const APPROVE_CHANNELS = ["general", "feedback", "issues", "prs", "discussions"];
+
 const ICON_TYPES: Record<string, string> = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 const ICON_MAX_BYTES = 1024 * 1024;
 
@@ -58,6 +61,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     removeTarget: null as AdminGroup | null,
     // Delete or reject and also bar the repository and its GitHub account from connecting again.
     removeBlock: false,
+    // The channels Approve makes, per pending group. All five start ticked.
+    approvePick: {} as Record<string, string[]>,
   });
 
   const failed = (error: unknown, fallback: string) => { local.error = error instanceof Error ? error.message : fallback; };
@@ -148,9 +153,17 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
+  const picked = (group: AdminGroup): string[] => local.approvePick[group.slug] ?? [...APPROVE_CHANNELS];
+  function togglePick(group: AdminGroup, name: string): void {
+    const current = picked(group);
+    local.approvePick = { ...local.approvePick, [group.slug]: current.includes(name) ? current.filter((item) => item !== name) : APPROVE_CHANNELS.filter((item) => item === name || current.includes(item)) };
+  }
+
   function approve(group: AdminGroup): Promise<void> {
+    const channels = picked(group);
+    if (!channels.length) { local.error = "Pick at least one channel."; return Promise.resolve(); }
     return run(`approve:${group.slug}`, "Could not approve the group.", async () => {
-      apply(await request(path(group, "/approve"), { ...WRITE, method: "POST", body: "{}" }, "Could not approve the group."));
+      apply(await request(path(group, "/approve"), { ...WRITE, method: "POST", body: JSON.stringify({ channels }) }, "Could not approve the group."));
     });
   }
 
@@ -248,8 +261,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
 
   function reset(): void {
     epoch += 1; loads += 1; invoker = null;
-    Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", creating: false, editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false });
+    Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", creating: false, editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false, approvePick: {} });
   }
 
-  return Object.assign(local, { load, create, view, crumb, openNew, back, openEdit, saveEdit, setStatus, approve, uploadIcon, removeIcon, refreshReadme, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
+  return Object.assign(local, { load, create, view, crumb, openNew, back, openEdit, saveEdit, setStatus, approve, picked, togglePick, channelChoices: APPROVE_CHANNELS, uploadIcon, removeIcon, refreshReadme, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
 }

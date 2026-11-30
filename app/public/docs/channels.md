@@ -93,7 +93,7 @@ On a Slirc that has its GitHub app set up, the same page offers **Connect a GitH
 1. Press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
 2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository the group is for.
 3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there.
-4. An admin reviews the request. Once it is approved, the group appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
+4. An admin reviews the request. Once it is approved, the group appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, or the ones the admin picked, and you own those channels.
 
 A repository can be connected when all of these hold:
 
@@ -112,7 +112,7 @@ Admins manage groups under **Admin**, in **Groups**:
 - **Create group** takes a name, a short name and an optional `owner/repo`. It creates `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, each named after the short name. The short name can't change later.
 - **Edit** changes the name, description, intro and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.
 - **Suspend** hides the group from the list and from sidebars until an admin activates it again. Its channels stay.
-- A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its channels and makes it live. **Reject** removes the request. Until then the group has no channels and no public page.
+- A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. Tick the channels it should get, all five by default, then **Approve** creates them and makes it live. **Reject** removes the request. Until then the group has no channels and no public page.
 - **Delete** deletes the group, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, remove it from the group before deleting: a removed channel stays as an ordinary channel. For a group connected from GitHub, **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
 - **Export** downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip. A self-hosted Slirc loads it with `slirc import-group`, described under [self-hosting](/docs/setup#importing-a-group-export).
 
