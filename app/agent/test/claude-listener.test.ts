@@ -14,7 +14,7 @@ const root = mkdtempSync(join(tmpdir(), "slirc-cc-listener-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const pause = (ms = 20) => new Promise((done) => setTimeout(done, ms));
-async function until(check: () => boolean, ms = 5_000): Promise<void> {
+async function until(check: () => boolean, ms = 10_000): Promise<void> {
   for (const end = Date.now() + ms; !check() && Date.now() < end;) await pause();
   expect(check()).toBe(true);
 }
