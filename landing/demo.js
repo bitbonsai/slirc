@@ -11,6 +11,10 @@
   const UPLOAD = "https://chat.mcpvault.org/uploads/Qk3pXz9vL2mN8rT1wY5aBc?type=image";
   const PHOTO = "/img/mcpvault-crlf.svg";
   const VIEWER = "bitbonsai";
+  // The hero shows the public slirc.org instance, where the project is a channel group: its
+  // channels sit under the group header, named without the "mcpvault-" prefix.
+  const GROUP = { slug: "mcpvault", name: "mcpvault", icon: "/img/ui/mcpvault.svg", channels: ["general", ROOM, "issues", "prs", "discussions"] };
+  const PLACEHOLDER = "Type or / for commands";
 
   const PEOPLE = {
     bitbonsai: { avatar: "/img/mauricio.png", name: "Wolff", sub: "@bitbonsai", admin: true },
@@ -154,32 +158,39 @@
   }
 
   /* ---- PWA frame (phone or desktop). live = the rail's rooms respond to clicks. ---- */
-  function mountPwa(frame, layout, live = false) {
+  function mountPwa(frame, layout, live = false, org = false) {
     frame.classList.add("frame", `frame--${layout}`);
     if (live) frame.classList.add("frame--live");
     frame.setAttribute("aria-label", `Slirc on ${layout}, #${ROOM}`);
     const phone = layout === "phone";
+    const site = org ? { logo: "/img/ui/logo.svg", host: "slirc.org" } : { logo: "/img/ui/mcpvault.svg", host: "mcpvault.org" };
+    const title = (room) => (org && GROUP.channels.includes(room) ? `${GROUP.slug}-${room}` : room);
+    const chevron = svg('<path d="m9 6 6 6-6 6"/>');
+    const channel = (name, attrs = "") => `<div class="channel-row"><button type="button" class="room" ${attrs}><span class="room-mark channel">#</span><span><span class="room-name">${name}</span></span></button></div>`;
     frame.innerHTML = `
       ${phone ? '<div class="iphone-status" aria-hidden="true"><span class="iphone-time">9:41</span><span class="iphone-island"></span><span class="iphone-icons"><img src="/img/ui/iphone-signal.svg" alt=""><img src="/img/ui/iphone-wifi.svg" alt=""><img src="/img/ui/iphone-battery.svg" alt=""></span></div>' : ""}
       <nav class="instance-rail" aria-hidden="true">
         <div class="instance-rail-list">
-          <button type="button" class="instance-rail-item active" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="/img/ui/mcpvault.svg" alt=""></span></button>
-          <button type="button" class="instance-rail-item" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="/img/ui/logo.svg" alt=""></span></button>
+          <button type="button" class="instance-rail-item active" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="${site.logo}" alt=""></span></button>
+          ${org ? "" : '<button type="button" class="instance-rail-item" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="/img/ui/logo.svg" alt=""></span></button>'}
         </div>
         <button type="button" class="instance-rail-item instance-rail-add" tabindex="-1"><span class="workspace-badge"><img src="/img/ui/plus.svg" alt=""></span></button>
       </nav>
       <header>
         <button type="button" class="mobile-back" aria-label="Back">${ICON.back}</button>
-        <a class="header-logo" href="https://mcpvault.org/" tabindex="-1"><img class="header-mark" src="/img/ui/mcpvault.svg" alt=""><span>mcpvault.org</span></a>
+        <a class="header-logo" href="https://${site.host}/" tabindex="-1"><img class="header-mark" src="${site.logo}" alt=""><span>${site.host}</span></a>
         <button class="rooms-toggle" type="button" tabindex="-1" aria-label="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
         <div class="room-heading"><div class="room-heading-main">
-          <button type="button" class="room-title"><span class="room-mark channel" aria-hidden="true" data-mark>#</span><span class="room-title-text"><span>${ROOM}</span><small class="room-subtitle">${TOPIC}</small></span></button>
+          <button type="button" class="room-title"><span class="room-mark channel" aria-hidden="true" data-mark>#</span><span class="room-title-text"><span>${title(ROOM)}</span><small class="room-subtitle">${TOPIC}</small></span></button>
         </div></div>
         <div class="header-dms"></div>
         <button type="button" class="members-toggle active" aria-label="Members"><span class="members-icon"></span></button>
       </header>
       <aside class="rooms-sheet" aria-hidden="true">
-        <div class="section-row"><button type="button" class="section-title">${svg('<path d="m9 6 6 6-6 6"/>')}<span>Channels</span></button><button type="button" class="section-add"><img src="/img/ui/plus.svg" alt=""></button></div>
+        <div class="section-row"><button type="button" class="section-title">${chevron}<span>Channels</span></button><button type="button" class="section-add"><img src="/img/ui/plus.svg" alt=""></button></div>
+        ${org ? `${channel("open-chat")}
+        <div class="section-row"><button type="button" class="section-title">${chevron}<span class="group-icon small"><img src="${GROUP.icon}" alt=""></span><span>${GROUP.name}</span></button></div>
+        ${channel("general")}` : ""}
         <div class="channel-row"><button type="button" class="room active" data-room="${ROOM}"><span class="room-mark channel">#</span><span><span class="room-name">${ROOM}</span></span><span class="unread-badge" hidden></span></button></div>
         <div class="channel-row nested-thread" data-thread hidden><button type="button" class="room thread-room"><span class="room-mark">${ICON.thread}</span><span><span class="thread-name"></span></span></button></div>
         <div class="channel-row"><button type="button" class="room" data-room="issues"><span class="room-mark channel">#</span><span><span class="room-name">issues</span></span><span class="unread-badge">2</span></button></div>
@@ -192,9 +203,9 @@
       </aside>
       <main class="chat"><div class="messages history-settled"><div class="date-divider">Today</div></div></main>
       <div class="composer" role="group" aria-label="Message composer">
-        <div class="composer-editor"><div class="composer-input">Message #${ROOM} or / for commands</div></div>
-        <label class="composer-plus" aria-hidden="true"><img src="/img/ui/plus.svg" alt=""></label>
-        <button type="button" class="composer-send" aria-label="Send message"><img src="/img/ui/send.svg" alt=""></button>
+        <div class="composer-editor"><div class="composer-input">${PLACEHOLDER}</div></div>
+        <button type="button" class="composer-plus" tabindex="-1" aria-label="Add">${svg('<path d="M5 12h14"/><path d="M12 5v14"/>')}</button>
+        <button type="button" class="composer-send" tabindex="-1" aria-label="Send message" disabled>${svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>')}</button>
       </div>
       <aside class="members-panel" aria-hidden="true">
         <div class="members-head"><strong>Members</strong><small>4 members</small></div>
@@ -237,6 +248,7 @@
     const messages = frame.querySelector(".messages");
     const composer = frame.querySelector(".composer");
     const input = frame.querySelector(".composer-input");
+    const send = frame.querySelector(".composer-send");
     const byId = new Map();
     const lastByRoom = {};
     const unread = { [ROOM]: 0, issues: 2, prs: 0 };
@@ -245,7 +257,8 @@
     let draft = null;
     const showDraft = () => {
       if (current === ROOM && draft) { input.classList.add("typing"); input.textContent = draft; }
-      else { input.classList.remove("typing"); input.textContent = `Message #${current} or / for commands`; }
+      else { input.classList.remove("typing"); input.textContent = PLACEHOLDER; }
+      send.disabled = !input.classList.contains("typing");
     };
     showDraft();
 
@@ -261,7 +274,7 @@
       badge(room);
       messages.querySelectorAll(".message-entry").forEach((n) => { n.hidden = n.dataset.room !== room; });
       frame.querySelectorAll(".room[data-room]").forEach((b) => b.classList.toggle("active", b.dataset.room === room));
-      frame.querySelector(".room-title-text > span").textContent = room;
+      frame.querySelector(".room-title-text > span").textContent = title(room);
       frame.querySelector("[data-mark]").innerHTML = "#";
       fillMembers(room);
       frame.querySelector(".room-subtitle").textContent = TOPICS[room] || "";
@@ -383,6 +396,7 @@
         draft = text || null;
         if (!text || current !== ROOM) { showDraft(); return; }
         input.classList.add("typing");
+        send.disabled = false;
         if (REDUCED) { input.textContent = text; return; }
         let i = 0;
         input.textContent = "";
@@ -681,7 +695,7 @@
   if (hero) {
     const layout = matchMedia("(max-width: 759px)").matches ? "phone" : "desktop";
     const live = layout === "desktop";
-    const r = mountPwa(hero, layout, live);
+    const r = mountPwa(hero, layout, live, true);
     if (live) { fit(hero, () => 70 * 16); for (const ev of ISSUES) apply([r], ev); r.unread("issues", 2); }
     play(hero, [r]);
   }

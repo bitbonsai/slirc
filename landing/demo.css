@@ -168,6 +168,9 @@
 .frame .room-name, .frame .thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frame .nested-thread { padding-left: 1.25rem; }
 .frame .thread-room { color: var(--muted); font-size: .9rem; }
+/* Channel group header icon (style.css:2735-2737) */
+.frame .group-icon { flex: 0 0 auto; display: inline-grid; place-items: center; width: .875rem; height: .875rem; overflow: hidden; border-radius: .25rem; }
+.frame .group-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .frame .thread-room .room-mark { background: transparent; }
 .frame .thread-room .room-mark svg { width: .9rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: scaleX(-1); }
 .frame .unread-badge { min-width: 1.25rem; margin-left: auto; padding: .14rem .38rem; border-radius: 999px; background: var(--brand); color: var(--bg); font: 750 .68rem/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: center; }
@@ -292,7 +295,7 @@
 .frame--desktop .msg.cont .time { grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; opacity: 0; }
 .frame--desktop .msg .body .mention { padding: .1rem .35rem; background: transparent; font-weight: 500; opacity: .72; }
 
-/* Composer (style.css:869-980) */
+/* Composer (style.css:1338-1463, buttons 2782-2793, desktop radius 3566-3569, phone 2015-2029) */
 .frame .composer {
   position: absolute;
   z-index: 20;
@@ -303,28 +306,30 @@
   display: flex;
   align-items: center;
   gap: .375rem;
-  padding: .375rem .6rem;
+  padding: .35rem .45rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  background: color-mix(in srgb, var(--panel) 62%, transparent);
-  box-shadow: 0 .5rem 1.5rem #0007;
-  backdrop-filter: var(--blur-medium) saturate(1.2);
-  -webkit-backdrop-filter: var(--blur-medium) saturate(1.2);
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+  box-shadow: 0 .5rem 1.5rem #0009;
+  backdrop-filter: var(--blur-medium) saturate(1.2) brightness(.75);
+  -webkit-backdrop-filter: var(--blur-medium) saturate(1.2) brightness(.75);
   translate: -50% 0;
 }
 .frame--phone .composer { width: calc(100% - 2rem); gap: .25rem; }
-.frame--desktop .composer { left: calc(var(--rail-w) + var(--rail) + var(--gutter)); right: calc(var(--rail) + var(--gutter)); width: auto; translate: none; }
+.frame--desktop .composer { border-radius: 18px; left: calc(var(--rail-w) + var(--rail) + var(--gutter)); right: calc(var(--rail) + var(--gutter)); width: auto; translate: none; }
 .frame .composer-editor { position: relative; flex: 1; min-width: 0; min-height: 1.5rem; }
 .frame .composer-input { display: block; width: 100%; height: 1.5rem; padding: 0 .25rem; color: var(--muted); opacity: .78; font: 1rem/1.5 ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, monospace; white-space: nowrap; overflow: hidden; }
 .frame .composer-input.typing { color: var(--text); opacity: 1; }
 .frame .composer-input.typing::after { content: ""; display: inline-block; width: 1px; height: 1.1em; margin-left: 1px; background: var(--brand); vertical-align: -.2em; animation: caret 1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
-.frame .composer-plus { order: -1; flex: 0 0 auto; width: 2.125rem; height: 2.5rem; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--muted); }
-.frame .composer-plus img { display: block; width: 1.2rem; height: 1.2rem; }
-.frame .composer-send { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; padding: 0; position: relative; border: 0; border-radius: 50%; background: transparent; color: var(--brand); }
-.frame .composer-send img { display: block; width: 1.5rem; height: 1.5rem; }
-.frame--desktop .composer-send { opacity: .2; transition: opacity .15s ease; }
-.frame--desktop .composer:has(.typing) .composer-send { opacity: 1; }
+.frame .composer-plus, .frame .composer-send { flex: 0 0 auto; width: 2.15rem; height: 2.15rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; }
+.frame .composer-plus { order: -1; background: transparent; color: var(--muted); }
+.frame .composer-send { background: var(--brand); color: #11111b; transition: opacity .15s ease, filter .15s ease; }
+.frame .composer-send:disabled { opacity: .5; filter: saturate(0); }
+.frame .composer-plus svg, .frame .composer-send svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.frame--phone .composer-plus, .frame--phone .composer-send { width: 2.5rem; height: 2.5rem; }
+.frame--desktop .composer-plus, .frame--desktop .composer-send { border-radius: .75rem; }
+.frame--desktop .composer-send:disabled { opacity: .12; }
 .frame .bot-thinking { position: absolute; bottom: 100%; left: calc(1rem + .25rem + 2rem + 9px); display: flex; align-items: center; gap: .35rem; margin-bottom: .3rem; padding: .3rem .45rem; border-radius: 999px; background: color-mix(in srgb, var(--panel) 94%, transparent); color: var(--muted); font: 500 .78rem/1 system-ui, sans-serif; animation: thinking-in .15s ease-out; }
 .frame .thinking-dots { display: inline-flex; gap: .15rem; }
 .frame .thinking-dots i { width: .2rem; height: .2rem; border-radius: 50%; background: currentColor; animation: thinking 1.2s ease-in-out infinite; }
