@@ -4,7 +4,7 @@
 
 Connect a GitHub repo and your project gets its own channels, with issues and PRs flowing in, and a badge for your README. Anyone who clicks it can read before signing up. Built on Ergo IRC. Like Slack, but yours.
 
-[Add your project](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects). Free for open-source projects. People read `#general` first, then sign in to post.
+[Add your project](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects). Free for open-source projects. Or [self-host](https://docs.slirc.org/setup) and run Slirc yourself for your team or community.
 
 ## Coming from Discord?
 
