@@ -393,7 +393,7 @@
           <p class="facts">Open the IRC clients tab in your instance to connect Halloy, WeeChat, Senpai, or Textual.</p>
           <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">How Slirc maps to IRC <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
         </div>
-        <div class="reveal" data-demo="irc-busy" role="img" aria-label="Illustrative Halloy conversation in #feedback, with people, an upload link and a thread"></div>
+        <div class="reveal" data-demo="irc-busy" role="img" aria-label="Illustrative Halloy conversation in #feedback, with people and an upload link"></div>
       </div>
     </section>
 
@@ -466,7 +466,7 @@
     <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> is a standard IRC daemon. Every Slirc feature below is a channel, a message, or a URL underneath.</p>
     <dl class="map">
       <dt>Channel</dt><dd>An IRC channel.</dd>
-      <dt>Thread</dt><dd>A channel named like <code>#t-3fa921</code>, announced in the parent channel with its title and link.</dd>
+      <dt>Thread</dt><dd>Replies in the same channel or DM, each carrying an IRCv3 <code>+reply</code> tag that points to the opening message.</dd>
       <dt>Direct message</dt><dd>A private channel shared by two people, <code>#dm-person1-person2</code>, so messages wait for whoever is offline.</dd>
       <dt>Upload</dt><dd>A URL in the message.</dd>
       <dt>Reaction</dt><dd>An IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.</dd>

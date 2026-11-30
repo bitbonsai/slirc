@@ -35,7 +35,7 @@ Open the **IRC clients** tab inside your instance to connect Halloy, WeeChat, Se
 ### How Slirc maps to IRC
 
 - Channel: an IRC channel.
-- Thread: a channel named like `#t-3fa921`, announced in the parent channel with a link.
+- Thread: replies in the same channel or DM, each carrying an IRCv3 `+reply` tag that points to the opening message.
 - Direct message: a private channel shared by two accounts, such as `#dm-person1-person2`, with history for offline participants.
 - Upload: a URL in the message.
 - Reaction: an IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.

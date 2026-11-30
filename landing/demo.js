@@ -7,7 +7,6 @@
   const ROOM = "feedback";
   const TOPIC = "Obsidian MCP server · bug reports and ideas";
   const TOPICS = { [ROOM]: TOPIC, issues: "GitHub issues · bot-monitored, agent-triaged" };
-  const THREAD = "#t-3fa921";
   const UPLOAD = "https://chat.mcpvault.org/uploads/Qk3pXz9vL2mN8rT1wY5aBc?type=image";
   const PHOTO = "/img/mcpvault-crlf.svg";
   const VIEWER = "bitbonsai";
@@ -435,7 +434,6 @@
       <aside class="irc-side" aria-hidden="true">
         <div class="irc-server">mcpvault.org</div>
         <span class="irc-buffer active">#${ROOM}</span>
-        <span class="irc-buffer" data-thread hidden>${THREAD}</span>
         <span class="irc-buffer">#issues</span>
         <span class="irc-buffer">#prs</span>
         <span class="irc-buffer">#discussions</span>
@@ -457,7 +455,7 @@
     };
     const plain = (segs) => segs.map((s) => escape(s.t === "gif" ? `[Giphy: ${s.query}] ${s.v}` : s.t === "link" && s.label !== s.v ? `${s.label} (${s.v})` : s.v)).join("");
     return {
-      reset() { rows.innerHTML = ""; byId.clear(); frame.querySelector("[data-thread]").hidden = true; },
+      reset() { rows.innerHTML = ""; byId.clear(); },
       fade(on) { lines.classList.toggle("fading", on); },
       add(m) {
         if (m.room && m.room !== ROOM) return;
@@ -469,14 +467,7 @@
       react() {}, // Reactions never reach IRC.
       thinking() {},
       typing() {},
-      thread(id, count, by) {
-        if (count !== 1) return;
-        const m = byId.get(id);
-        const title = plain(m.segs).slice(0, 60);
-        const url = `https://chat.mcpvault.org/?room=%23${ROOM}&msg=k3f9`;
-        line(m.time, by[0], `↳ thread ${THREAD} — ${title} — <a href="${url}">${url}</a>`);
-        frame.querySelector("[data-thread]").hidden = false;
-      },
+      thread() {}, // Thread replies are ordinary lines in the same channel, tagged +reply.
     };
   }
 
@@ -640,7 +631,7 @@
     { time: "08:43", nick: "lewis", text: "resolves realpath before the check now. Both symlink tests pass." },
     { time: "08:44", nick: "lewis", text: "note screenshot after the fix" },
     { time: "08:44", nick: "lewis", link: "https://chat.mcpvault.org/uploads/n8Rt1wY5aBcQk3pXz9vL2m?type=image" },
-    { time: "08:45", nick: "maya", text: "\u21b3 thread #t-9c21ab \u2014 the symlink boundary fix landed on main \u2014 ", link: `https://chat.mcpvault.org/?room=%23${ROOM}&msg=7ab2` },
+    { time: "08:45", nick: "maya", text: "nice, that fixes my Windows vault too" },
     { time: "08:46", event: "join", nick: "jonas" },
     { time: "08:46", nick: "jonas", text: "hi from WeeChat. history came through, nice" },
     { time: "08:47", nick: "maya", text: "same channel, whatever client" },
@@ -653,7 +644,6 @@
       <aside class="irc-side" aria-hidden="true">
         <div class="irc-server">mcpvault.org</div>
         <span class="irc-buffer active">#${ROOM}</span>
-        <span class="irc-buffer">#t-9c21ab</span>
         <span class="irc-buffer">#issues</span>
         <span class="irc-buffer">#prs</span>
         <span class="irc-buffer">#discussions</span>
