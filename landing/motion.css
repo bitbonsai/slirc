@@ -18,7 +18,7 @@
 
   /* Switcher: frames crossfade with a touch of scale, the stage height follows. */
   .switcher .stage { transition: height .36s cubic-bezier(.2, .7, .2, 1); }
-  .switcher .stage > .frame { transition: opacity .4s ease, filter .4s ease, translate .45s cubic-bezier(.2, .7, .2, 1), scale .45s cubic-bezier(.2, .7, .2, 1), rotate .45s cubic-bezier(.2, .7, .2, 1); }
+  .switcher .stage > .frame { transition: opacity .4s ease, clip-path .4s ease, translate .45s cubic-bezier(.2, .7, .2, 1), scale .45s cubic-bezier(.2, .7, .2, 1), rotate .45s cubic-bezier(.2, .7, .2, 1); }
   .switcher .after { transition: opacity .5s ease .15s, translate .5s cubic-bezier(.2, .7, .2, 1) .15s; }
   .tabs [role="tab"] { transition: color .15s ease, background-color .15s ease; }
 }
