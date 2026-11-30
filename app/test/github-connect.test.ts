@@ -24,8 +24,6 @@ for (const name of ["GITHUB_APP_ID", "GITHUB_APP_SLUG", "GITHUB_APP_CLIENT_ID", 
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-// GitHub is never asked from this file: the routes get a fetch that is always offline.
-(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
 const { setGithubFetch } = await import("../src/routes/github.ts");
 const { resetRateLimits } = await import("../src/request-security.ts");
 const githubApp = await import("../src/github-app.ts");

@@ -23,8 +23,7 @@ mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-// GitHub is never asked from this file: the routes get a fetch that is always offline.
-(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
+const { makeProject } = await import("./project-fixture.ts");
 const { deleteChannelTree } = await import("../src/rooms.ts");
 const groups = await import("../src/channel-groups.ts");
 const { peekable } = await import("../src/peek.ts");
@@ -44,11 +43,7 @@ const member = (method: string, path: string, token = "member-session") => call(
 const membersOf = (nick: string) => (db.query("SELECT channel FROM channel_members WHERE nick = ? ORDER BY channel").all(nick) as { channel: string }[]).map((row) => row.channel);
 const me = async (token = "member-session") => await (await app.request("/auth/me", { headers: { Cookie: `slirc_session=${token}` } })).json() as any;
 
-async function halloy(repo = "squidowl/halloy") {
-  const response = await call("POST", "/api/admin/groups", { slug: "halloy", name: "Halloy", description: "An IRC client", repo });
-  expect(response.status).toBe(201);
-  return (await response.json() as any).group;
-}
+const halloy = async () => { await makeProject({ description: "An IRC client" }); return groups.channelGroup("halloy")!; };
 
 beforeEach(() => {
   created.length = 0;
@@ -61,7 +56,6 @@ describe("validation helpers", () => {
     expect(groups.validGroupSlug("Halloy")).toBe("halloy");
     for (const bad of ["t", "dm", "g", "a", "-ab", "ab-", "has space", "x".repeat(17), 7]) expect(groups.validGroupSlug(bad)).toBeNull();
     expect(groups.cleanLink("https://example.com/x")).toBe("https://example.com/x");
-    // The whole address rule is in group-autofill.test.ts.
     for (const bad of ["javascript:alert(1)", "https://example.com/a b", "nope"]) expect(groups.cleanLink(bad)).toBeNull();
     expect(groups.cleanLine("two\nlines", 50)).toBeNull();
     expect(groups.defaultHeading("o/r", "issues")).toEqual({ heading: "Issues from o/r, posted here as they change.", link: "https://github.com/o/r/issues" });
@@ -78,78 +72,25 @@ describe("admin", () => {
   test("only an admin with the same-origin header manages groups", async () => {
     expect((await app.request("/api/admin/groups")).status).toBe(401);
     expect((await call("GET", "/api/admin/groups", undefined, "member-session")).status).toBe(403);
-    expect((await call("POST", "/api/admin/groups", { slug: "halloy", name: "Halloy" }, "member-session")).status).toBe(403);
-    expect((await call("POST", "/api/admin/groups", { slug: "halloy", name: "Halloy" }, "admin-session", "X-Slirc-Other")).status).toBe(403);
     await halloy();
-    for (const [method, path] of [["PATCH", "/api/admin/groups/halloy"], ["DELETE", "/api/admin/groups/halloy"], ["POST", "/api/admin/groups/halloy/channels"],
-      ["PATCH", "/api/admin/groups/halloy/channels/halloy-general"], ["DELETE", "/api/admin/groups/halloy/channels/halloy-general"]]) {
-      expect((await call(method, path, { name: "x" }, "member-session")).status).toBe(403);
+    for (const [method, path] of [["PATCH", "/api/admin/groups/halloy"], ["DELETE", "/api/admin/groups/halloy"]]) {
+      expect((await call(method, path, { status: "suspended" }, "member-session")).status).toBe(403);
+      expect((await call(method, path, { status: "suspended" }, "admin-session", "X-Slirc-Other")).status).toBe(403);
     }
+    expect(groups.channelGroup("halloy")).toMatchObject({ status: "active" });
     expect(groups.channelGroup("halloy")!.channels).toHaveLength(5);
   });
 
-  test("create makes five public channels with default headings and topics", async () => {
+  test("a live project has five public channels with default headings and topics", async () => {
     const group = await halloy();
-    expect(group.status).toBe("active");
-    expect(group.channels.map((item: any) => item.channel)).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]);
-    expect(created).toEqual(group.channels.map((item: any) => `${item.channel} workspace`));
+    expect(group.channels.map((item) => item.channel)).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]);
+    expect(created).toEqual(group.channels.map((item) => `${item.channel} workspace`));
     const visibility = db.query("SELECT DISTINCT visibility FROM channels").all() as { visibility: string }[];
     expect(visibility).toEqual([{ visibility: "workspace" }]);
-    const issues = group.channels.find((item: any) => item.name === "issues");
-    expect(issues).toMatchObject({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
+    expect(group.channels.find((item) => item.name === "issues")).toMatchObject({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
     expect(topics["#halloy-issues"]).toBe("Issues from squidowl/halloy, posted here as they change. https://github.com/squidowl/halloy/issues");
     expect((db.query("SELECT topic FROM channels WHERE channel = '#halloy-prs'").get() as any).topic).toContain("https://github.com/squidowl/halloy/pulls");
-    expect((await call("POST", "/api/admin/groups", { slug: "halloy", name: "Again" })).status).toBe(409);
-  });
-
-  test("bad input is refused before anything is made", async () => {
-    for (const body of [{ slug: "dm", name: "X" }, { slug: "ok", name: "" }, { slug: "ok", name: "X", repo: "not a repo" }, { slug: "ok", name: "X", description: "a\nb" }]) {
-      expect((await call("POST", "/api/admin/groups", body)).status).toBe(400);
-    }
-    expect(created).toEqual([]);
-    expect(groups.channelGroups()).toEqual([]);
-  });
-
-  test("edit, custom heading, and a repo change refresh the defaults", async () => {
-    await halloy();
-    let response = await call("PATCH", "/api/admin/groups/halloy/channels/halloy-general", { heading: "Say hi", link: "https://example.com/halloy" });
-    expect(response.status).toBe(200);
-    expect(topics["#halloy-general"]).toBe("Say hi https://example.com/halloy");
-    expect((await call("PATCH", "/api/admin/groups/halloy/channels/halloy-general", { heading: "x", link: "javascript:alert(1)" })).status).toBe(400);
-    expect((await call("PATCH", "/api/admin/groups/halloy/channels/lobby", { heading: "x" })).status).toBe(404);
-
-    response = await call("PATCH", "/api/admin/groups/halloy", { name: "Halloy 2", repo: "other/repo" });
-    const group = (await response.json() as any).group;
-    expect(group.name).toBe("Halloy 2");
-    expect(group.channels.find((item: any) => item.name === "general")).toMatchObject({ heading: "Say hi", link: "https://example.com/halloy" });
-    expect(topics["#halloy-issues"]).toContain("other/repo");
-
-    // Clearing both fields goes back to the default.
-    response = await call("PATCH", "/api/admin/groups/halloy/channels/halloy-general", { heading: "", link: "" });
-    expect((await response.json() as any).group.channels[0].link).toBe("https://github.com/other/repo");
-  });
-
-  test("add and remove channels: public only, prefixed, capped", async () => {
-    await halloy();
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#halloy-secret', 'ada', 'secret', 1)").run();
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#halloy-old', 'ada', 'workspace', 1)").run();
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "secret" })).status).toBe(400);
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "bad name" })).status).toBe(400);
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "general" })).status).toBe(409);
-    created.length = 0;
-    // An existing public channel is taken as it is; a new name is created.
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "old" })).status).toBe(201);
-    expect(created).toEqual([]);
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "dev" })).status).toBe(201);
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "#support" })).status).toBe(201);
-    expect(created).toEqual(["#halloy-dev workspace", "#halloy-support workspace"]);
-    expect((await call("POST", "/api/admin/groups/halloy/channels", { name: "ninth" })).status).toBe(409);
-
-    const response = await call("DELETE", "/api/admin/groups/halloy/channels/halloy-dev");
-    expect((await response.json() as any).group.channels).toHaveLength(7);
-    // The channel itself stays.
-    expect(db.query("SELECT 1 FROM channels WHERE channel = '#halloy-dev'").get()).toBeTruthy();
-    expect((await call("DELETE", "/api/admin/groups/halloy/channels/halloy-dev")).status).toBe(404);
+    expect((await call("PATCH", "/api/admin/groups/halloy", { name: "Renamed" })).status).toBe(400);
   });
 
   test("a channel in a group cannot go private or be renamed", async () => {
@@ -209,7 +150,7 @@ describe("public group page", () => {
     expect((await app.request("/api/peek/halloy-general")).status).toBe(404);
     // Removing #general from the group ends its preview too.
     await call("PATCH", "/api/admin/groups/halloy", { status: "active" });
-    await call("DELETE", "/api/admin/groups/halloy/channels/halloy-general");
+    await call("PUT", "/api/groups/halloy/channels/general", { on: false }, "admin-session", "X-Slirc-Groups");
     expect((await app.request("/api/peek/halloy-general")).status).toBe(404);
   });
 });
@@ -251,40 +192,5 @@ describe("join and leave", () => {
     expect(((await (await call("GET", "/api/admin/groups")).json()) as any).groups[0].status).toBe("suspended");
     expect((await call("PATCH", "/api/admin/groups/halloy", { status: "active" })).status).toBe(200);
     expect((await member("POST", "/api/groups/halloy/join")).status).toBe(200);
-  });
-});
-
-describe("website", () => {
-  test("an admin sets and clears it; only https addresses are kept", async () => {
-    await halloy();
-    const response = await call("PATCH", "/api/admin/groups/halloy", { website: "https://halloy.squidowl.org" });
-    expect(response.status).toBe(200);
-    expect((await response.json() as any).group.website).toBe("https://halloy.squidowl.org");
-    for (const bad of ["ftp://halloy.example", "https://a b.example", `https://${"x".repeat(200)}.example`, "javascript:alert(1)", 7]) {
-      expect((await call("PATCH", "/api/admin/groups/halloy", { website: bad })).status).toBe(400);
-    }
-    expect(groups.channelGroup("halloy")!.website).toBe("https://halloy.squidowl.org");
-    expect((await call("PATCH", "/api/admin/groups/halloy", { website: "" })).status).toBe(200);
-    expect(groups.channelGroup("halloy")!.website).toBe("");
-  });
-});
-
-describe("description", () => {
-  test("it is the group's one text: an admin sets and clears it, and a second one is not kept", async () => {
-    await halloy();
-    let response = await call("PATCH", "/api/admin/groups/halloy", { description: "  A fast IRC client.  ", intro: "ignored now" });
-    expect(response.status).toBe(200);
-    const group = (await response.json() as any).group;
-    expect(group.description).toBe("A fast IRC client.");
-    expect(group.intro).toBeUndefined();
-    for (const bad of ["x".repeat(201), "two\nlines", "tab\there", 7]) {
-      expect((await call("PATCH", "/api/admin/groups/halloy", { description: bad })).status).toBe(400);
-    }
-    // Other fields leave it alone; "" clears it, and it stays cleared.
-    await call("PATCH", "/api/admin/groups/halloy", { name: "Halloy IRC" });
-    expect(groups.channelGroup("halloy")!.description).toBe("A fast IRC client.");
-    expect((await call("PATCH", "/api/admin/groups/halloy", { description: "" })).status).toBe(200);
-    expect(groups.channelGroup("halloy")!.description).toBe("");
-    expect((db.query("SELECT readme_intro FROM channel_groups WHERE slug = 'halloy'").get() as any).readme_intro).toBe("");
   });
 });

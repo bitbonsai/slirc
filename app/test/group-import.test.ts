@@ -26,8 +26,7 @@ mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-// GitHub is never asked from this file: the routes get a fetch that is always offline.
-(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
+const { makeProject } = await import("./project-fixture.ts");
 const { buildGroupExport } = await import("../src/group-export.ts");
 const { importGroupChannels } = await import("../src/group-import.ts");
 const { importHistory, goTime, nanotimeOf, openHistoryDb } = await import("../src/group-import-history.ts");
@@ -60,8 +59,7 @@ const read = (channel: string) => (async function* () { for (const page of histo
 // The source instance: a group with a thread, an upload and a reply thread, exported for real.
 async function exportZip(): Promise<string> {
   db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
-  const made = await app.request("/api/admin/groups", { method: "POST", headers: adminHeaders, body: JSON.stringify({ slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy" }) });
-  expect(made.status).toBe(201);
+  await makeProject({ description: "An IRC client" });
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#t-pub', 'bitbonsai', 'workspace', 1)").run();
   db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES ('#t-pub', '#halloy-general', 'm1', 'Public thread', '', 'ada', 'hello', '2026-11-01T09:01:00.000Z', 'ada', 5, 5)").run();
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at, width, height) VALUES ('upGeneral', 'ada', '#halloy-general', 'image', 'image/png', ?, 10, 2, 3)").run(new Uint8Array([1, 2, 3, 4]));

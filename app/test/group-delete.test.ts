@@ -29,8 +29,7 @@ mock.module("../src/live.ts", () => ({
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-// GitHub is never asked from this file: the routes get a fetch that is always offline.
-(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
+const { makeProject } = await import("./project-fixture.ts");
 const groups = await import("../src/channel-groups.ts");
 const { setGroupIconRefresher, setGroupReadmeRefresher } = await import("../src/routes/channel-groups.ts");
 
@@ -44,7 +43,7 @@ const channels = () => (db.query("SELECT channel FROM channels ORDER BY channel"
 const FIVE = ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"];
 
 async function halloy() {
-  expect((await call("POST", "/api/admin/groups", { slug: "halloy", name: "Halloy", repo: "squidowl/halloy" })).status).toBe(201);
+  await makeProject();
   // Things a channel carries, to see that they go with it.
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#halloy-general', 'ada') ON CONFLICT DO NOTHING").run();
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#t-halloy1', 'ada', 'workspace', 1)").run();
@@ -131,8 +130,8 @@ test("a row for a channel that is already gone is tidied away, and the rest stil
   expect(channels()).toEqual([]);
 });
 
-test("rejecting a pending request deletes no channel", async () => {
-  groups.createPendingGroup({ slug: "halloy", name: "Halloy", description: "", repo: "squidowl/halloy", iconUrl: "", intro: "", githubId: "42", githubLogin: "casper", createdBy: "x" });
+test("deleting a project that never went live deletes no channel", async () => {
+  groups.createPendingGroup({ slug: "halloy", name: "Halloy", description: "", repo: "squidowl/halloy", iconUrl: "", githubId: "42", githubLogin: "casper", createdBy: "x" });
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#halloy-general', 'ada', 'workspace', 1)").run();
   expect((await call("DELETE", "/api/admin/groups/halloy", { block: true })).status).toBe(204);
   expect(unregistered).toEqual([]);
@@ -141,10 +140,11 @@ test("rejecting a pending request deletes no channel", async () => {
   expect(db.query("SELECT kind FROM group_blocklist ORDER BY kind").all()).toEqual([{ kind: "github_user" }, { kind: "repo" }]);
 });
 
-test("suspending deletes nothing, and removing one channel from a group keeps the channel", async () => {
+test("suspending deletes nothing, and a channel switched off keeps the channel", async () => {
   await halloy();
+  const off = await app.request("/api/groups/halloy/channels/prs", { method: "PUT", headers: { ...headers(), "X-Slirc-Groups": "1" }, body: JSON.stringify({ on: false }) });
+  expect(off.status).toBe(200);
   expect((await call("PATCH", "/api/admin/groups/halloy", { status: "suspended" })).status).toBe(200);
-  expect((await call("DELETE", "/api/admin/groups/halloy/channels/halloy-prs")).status).toBe(200);
   expect(unregistered).toEqual([]);
   expect(channels()).toEqual([...FIVE, "#t-halloy1"].sort());
   // The removed channel is an ordinary channel now, so deleting the suspended group leaves it.

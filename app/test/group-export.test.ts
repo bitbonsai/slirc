@@ -20,8 +20,7 @@ mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-// GitHub is never asked from this file: the routes get a fetch that is always offline.
-(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
+const { makeProject } = await import("./project-fixture.ts");
 const { buildGroupExport, exportLine, exportScope, readHistoryPages } = await import("../src/group-export.ts");
 const { setGroupExportBuilder } = await import("../src/routes/channel-groups.ts");
 const { parseLine } = await import("../src/irc.ts");
@@ -85,8 +84,7 @@ const build = () => buildGroupExport("halloy", { host: "chat.example.test", read
 beforeEach(async () => {
   asked.length = 0;
   db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
-  const made = await app.request("/api/admin/groups", { method: "POST", headers: adminHeaders, body: JSON.stringify({ slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy" }) });
-  expect(made.status).toBe(201);
+  await makeProject({ description: "An IRC client" });
   const channel = db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, 'ada', ?, 1)");
   channel.run("#halloy-private", "secret"); channel.run("#dm-ada-bob", "direct"); channel.run("#other", "workspace");
   channel.run("#t-pub", "workspace"); channel.run("#t-priv", "secret");

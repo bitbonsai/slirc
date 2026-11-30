@@ -2,7 +2,7 @@
 // channels (channels-page.ts). The server owns every rule; this shows the server's answer.
 
 export interface AdminGroupChannel { channel: string; name: string; heading: string; link: string }
-export interface AdminGroup { slug: string; name: string; description: string; repo: string; website: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; iconUrl: string; iconUploaded: boolean; channels: AdminGroupChannel[] }
+export interface AdminGroup { slug: string; name: string; description: string; repo: string; website: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; iconUrl: string; channels: AdminGroupChannel[] }
 
 const WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Admin": "1" } } as const;
 
@@ -12,7 +12,7 @@ export function cleanAdminGroup(value: unknown): AdminGroup | null {
   return {
     slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""), website: String(item.website ?? ""),
     status: String(item.status ?? "active"), memberCount: Number(item.memberCount) || 0,
-    githubLogin: String(item.githubLogin ?? ""), githubId: String(item.githubId ?? ""), requestedBy: String(item.requestedBy ?? ""), iconUrl: String(item.iconUrl ?? ""), iconUploaded: item.iconUploaded === true,
+    githubLogin: String(item.githubLogin ?? ""), githubId: String(item.githubId ?? ""), requestedBy: String(item.requestedBy ?? ""), iconUrl: String(item.iconUrl ?? ""),
     channels: item.channels.filter((channel) => typeof channel?.channel === "string")
       .map((channel) => ({ channel: channel.channel, name: String(channel.name ?? ""), heading: String(channel.heading ?? ""), link: String(channel.link ?? "") })),
   };

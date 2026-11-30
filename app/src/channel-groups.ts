@@ -4,7 +4,6 @@
 // public (workspace) channels named #<slug>-<name>.
 
 import { db } from "./db.ts";
-import { parseRepoInput, repoLabel } from "./github-projects.ts";
 
 export const GROUP_CHANNEL_LIMIT = 8;
 export const DEFAULT_GROUP_CHANNELS = ["general", "feedback", "issues", "prs", "discussions"];
@@ -37,13 +36,6 @@ export function cleanLine(value: unknown, max: number): string | null {
   if (typeof value !== "string" || CONTROL.test(value)) return null;
   const text = value.trim();
   return text.length <= max ? text : null;
-}
-
-// "" clears the repository; anything else must be owner/repo or the repository's GitHub address.
-export function cleanRepo(value: unknown): string | null {
-  if (value === "" || value === undefined || value === null) return "";
-  const repo = parseRepoInput(value);
-  return repo ? repoLabel(repo) : null;
 }
 
 // One rule for every web address an admin types or GitHub hands over: a group's website and a
@@ -226,12 +218,6 @@ export const DESCRIPTION_MAX = 200;
 export function descriptionFrom(value: unknown): string {
   const text = typeof value === "string" ? value.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim() : "";
   return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : text;
-}
-
-// A description from GitHub lands only where there is none. What an admin wrote is never replaced.
-export function fillGroupDescription(slug: string, text: string): void {
-  const description = descriptionFrom(text);
-  if (description) db.query("UPDATE channel_groups SET description = ? WHERE slug = ? AND description = ''").run(description, slug);
 }
 
 // The repository's homepage becomes the group's website when it has none yet. An admin's own

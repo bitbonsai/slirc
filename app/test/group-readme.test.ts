@@ -15,8 +15,7 @@ mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-// GitHub is never asked from this file: the routes get a fetch that is always offline.
-(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
+const { makeProject } = await import("./project-fixture.ts");
 const { repoReadme, README_MAX_BYTES } = await import("../src/github-app.ts");
 const readmes = await import("../src/group-readme.ts");
 const { setGroupIconRefresher, setGroupReadmeRefresher } = await import("../src/routes/channel-groups.ts");
@@ -37,7 +36,7 @@ const github = (body: string, status = 200) => (async (url: string, init: Reques
   expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   return new Response(body, { status });
 }) as never;
-const make = async () => { expect((await adminCall("POST", "/api/admin/groups", { slug: "halloy", name: "Halloy", repo: "squidowl/halloy" })).status).toBe(201); };
+const make = () => makeProject();
 const REPO = "squidowl/halloy";
 
 beforeEach(() => {
@@ -89,17 +88,14 @@ describe("fetching and storing", () => {
     expect(await readmes.refreshGroupReadme("nope")).toBe(false);
   });
 
-  test("it is read when a group is made, when its repository changes, and on Refresh README", async () => {
+  test("it is read when a project goes live, and on Refresh README", async () => {
     const asked: string[] = [];
     setGroupReadmeRefresher(async (slug) => { asked.push(slug); return true; });
     await make();
-    await adminCall("PATCH", "/api/admin/groups/halloy", { name: "Halloy 2" });
     expect(asked).toEqual(["halloy"]);
-    await adminCall("PATCH", "/api/admin/groups/halloy", { repo: "squidowl/other" });
-    expect(asked).toHaveLength(2);
     const refreshed = await adminCall("POST", "/api/admin/groups/halloy/readme");
     expect([refreshed.status, ((await refreshed.json()) as any).found]).toEqual([200, true]);
-    expect(asked).toHaveLength(3);
+    expect(asked).toHaveLength(2);
     expect((await app.request("/api/admin/groups/halloy/readme", { method: "POST", headers: { ...adminHeaders, Cookie: "slirc_session=ada-session" }, body: "{}" })).status).toBe(403);
     expect((await adminCall("POST", "/api/admin/groups/nope/readme")).status).toBe(404);
   });

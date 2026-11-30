@@ -4,14 +4,12 @@ import { sameOriginJson, verifiedHuman, currentUser } from "../http/session.ts";
 import { appError } from "../http/common.ts";
 import { createLimiter, peerKey } from "../request-security.ts";
 import { slircMode } from "../config.ts";
-import { forgetGroupIcon, refreshGroupIcon, storeUploadedGroupIcon, storedGroupIcon, uploadedIcon } from "../group-icon.ts";
+import { refreshGroupIcon, storedGroupIcon } from "../group-icon.ts";
 import { untrustedMediaHeaders } from "../http/media.ts";
 import { channelDeleteRefusal, deleteChannelForGood } from "../channel-delete.ts";
 import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
-import { type GithubFetch } from "../github-app.ts";
-import { fillGroupBlanks, repoDetails } from "../group-autofill.ts";
 import { db } from "../db.ts";
 import { ircChannelExists } from "../accounts.ts";
 import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChannel } from "../rooms.ts";
@@ -20,9 +18,9 @@ import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
 import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import {
-  DEFAULT_GROUP_CHANNELS, DESCRIPTION_MAX, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink, cleanRepo,
-  createGroup, deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, removeGroupChannel,
-  setGroupChannelHeading, updateGroup, validGroupSlug, canManageGroup, defaultHeading, type ChannelGroup,
+  DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink,
+  deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, removeGroupChannel,
+  setGroupChannelHeading, updateGroup, canManageGroup, defaultHeading, type ChannelGroup,
 } from "../channel-groups.ts";
 
 export const groups = new Hono();
@@ -38,21 +36,14 @@ function admin(c: any, write: boolean): Response | null {
   return null;
 }
 
-// The group's icon is looked up in the background (group-icon.ts): making or changing a group
-// never waits for another site, and a failed lookup just leaves the GitHub mark. Tests swap it.
+// The group's icon and README are looked up in the background (group-icon.ts, group-readme.ts) when
+// it goes live: that never waits for another site, and a failed lookup just leaves the GitHub mark
+// and no card. Tests swap both.
 let refreshIcon: typeof refreshGroupIcon = refreshGroupIcon;
 export function setGroupIconRefresher(next: typeof refreshGroupIcon | null): void { refreshIcon = next ?? refreshGroupIcon; }
-const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); void refreshReadme(slug).catch(() => {}); void fillBlanks(slug).catch(() => {}); };
-// Blank description and website are filled from the repository at those same moments
-// (group-autofill.ts). Tests answer GitHub's side through setGroupGithubFetch.
-let githubFetch: GithubFetch | undefined;
-export function setGroupGithubFetch(next: GithubFetch | undefined): void { githubFetch = next; }
-const fillBlanks = (slug: string) => fillGroupBlanks(slug, { github: githubFetch });
-// The README for #general's intro card is read the same way, at the same moments.
+const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); void refreshReadme(slug).catch(() => {}); };
 let refreshReadme: typeof refreshGroupReadme = refreshGroupReadme;
 export function setGroupReadmeRefresher(next: typeof refreshGroupReadme | null): void { refreshReadme = next ?? refreshGroupReadme; }
-
-const WEBSITE_ERROR = "Use a website address like example.com. Only web addresses can be saved.";
 
 class GroupError extends Error {
   constructor(message: string, readonly status: 400 | 409) { super(message); }
@@ -65,7 +56,7 @@ const withCount = (group: ChannelGroup) => ({ ...group, memberCount: groupMember
 function forAdmin(group: ChannelGroup) {
   const origin = groupOrigin(group.slug);
   const requester = origin.createdBy ? (db.query("SELECT nick FROM accounts WHERE account_id = ?").get(origin.createdBy) as { nick: string } | null)?.nick ?? "" : "";
-  return { ...withCount(group), githubId: origin.githubId, githubLogin: origin.githubLogin, requestedBy: origin.githubId ? requester : "", iconUploaded: !!storedGroupIcon(group.slug)?.uploaded };
+  return { ...withCount(group), githubId: origin.githubId, githubLogin: origin.githubLogin, requestedBy: origin.githubId ? requester : "" };
 }
 
 // The heading doubles as the IRC topic. The app shows the heading from its own rows, so a topic
@@ -120,94 +111,17 @@ groups.get("/api/admin/groups", (c) => {
   return c.json({ groups: channelGroups().map(forAdmin), channelLimit: GROUP_CHANNEL_LIMIT });
 });
 
-groups.post("/api/admin/groups", bodyLimit({ maxSize: 8_192 }), async (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const account = verifiedHuman(c)!;
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  // The repository comes first: with one, every other field may be left blank and is read from
-  // GitHub. Whatever the admin typed wins; GitHub only fills what is blank.
-  const repo = cleanRepo(body.repo);
-  if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo, or paste its GitHub link." }, 400);
-  const blank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && !value.trim());
-  let name = blank(body.name) ? "" : cleanLine(body.name, 40);
-  if (name === null) return c.json({ error: "Give the project a name of up to 40 characters." }, 400);
-  let slug = blank(body.slug) ? "" : validGroupSlug(body.slug);
-  if (slug === null) return c.json({ error: "Use 2 to 16 lowercase letters, numbers, or dashes for the short name." }, 400);
-  let description = cleanLine(body.description ?? "", DESCRIPTION_MAX);
-  if (description === null) return c.json({ error: `Keep the description to one line of up to ${DESCRIPTION_MAX} characters.` }, 400);
-  let website = cleanLink(body.website);
-  if (website === null) return c.json({ error: WEBSITE_ERROR }, 400);
-  if (repo && (!name || !slug || !description || !website)) {
-    const details = await repoDetails(repo, { github: githubFetch, wantDescription: !description });
-    // Without an answer the group can still be made, as long as it has its two names.
-    if (!details && (!name || !slug)) return c.json({ error: `GitHub could not be reached for ${repo}, or it is not a public repository. Type a Name and a Short name to create the project anyway.` }, 502);
-    if (details) {
-      name ||= details.name;
-      if (!slug) {
-        if (!details.slug) return c.json({ error: `${details.name || repo} can't be used as a short name. Type a Short name of 2 to 16 lowercase letters, numbers, or dashes.` }, 400);
-        if (channelGroup(details.slug)) return c.json({ error: `The short name ${details.slug} is taken. Type another Short name.` }, 409);
-        slug = details.slug;
-      }
-      description ||= details.description;
-      website ||= details.website;
-    }
-  }
-  if (!name) return c.json({ error: "Give the project a name of up to 40 characters." }, 400);
-  if (!slug) return c.json({ error: "Use 2 to 16 lowercase letters, numbers, or dashes for the short name." }, 400);
-  if (channelGroup(slug)) return c.json({ error: "That short name is taken." }, 409);
-  createGroup({ slug, name, description, repo, website, createdBy: account.id });
-  try {
-    iconLater(slug);
-    for (const channel of DEFAULT_GROUP_CHANNELS) await addChannel(channelGroup(slug)!, channel, account.nick);
-    await applyTopics(slug);
-    return c.json({ group: forAdmin(channelGroup(slug)!) }, 201);
-  } catch (error) {
-    // The group stays with the channels made so far; the admin adds the rest from its row.
-    return failed(c, error, "Could not create every channel. Add the missing ones to the project.");
-  }
-});
-
-groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c) => {
+// Suspend or activate a live group. Suspending can also bar the repository and its GitHub account
+// from connecting again.
+groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 1_024 }), async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
   const group = channelGroup(c.req.param("slug"));
   if (!group) return c.json({ error: "project not found" }, 404);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const patch: Parameters<typeof updateGroup>[1] = {};
-  if (body.name !== undefined) {
-    const name = cleanLine(body.name, 40);
-    if (!name) return c.json({ error: "Give the project a name of up to 40 characters." }, 400);
-    patch.name = name;
-  }
-  if (body.description !== undefined) {
-    const description = cleanLine(body.description, DESCRIPTION_MAX);
-    if (description === null) return c.json({ error: `Keep the description to one line of up to ${DESCRIPTION_MAX} characters.` }, 400);
-    patch.description = description;
-  }
-  if (body.repo !== undefined) {
-    const repo = cleanRepo(body.repo);
-    if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
-    patch.repo = repo;
-  }
-  // The project's own site, shown on the group's public page. "" clears it. "example.com" is
-  // saved as https://example.com (cleanLink has the whole rule).
-  if (body.website !== undefined) {
-    const website = cleanLink(body.website);
-    if (website === null) return c.json({ error: WEBSITE_ERROR }, 400);
-    patch.website = website;
-  }
-  if (body.status !== undefined) {
-    if (body.status !== "active" && body.status !== "suspended") return c.json({ error: "Status must be active or suspended." }, 400);
-    // A group still waiting for review has no channels; only Approve makes it active.
-    if (group.status === "pending") return c.json({ error: "Approve or reject this project first." }, 409);
-    patch.status = body.status;
-  }
-  updateGroup(group.slug, patch);
-  // Suspending can also bar the repository and its GitHub account from connecting again.
-  if (patch.status === "suspended" && body.block === true) blockGroupOrigin(group.slug);
-  // Default headings name the repository, so a new one changes the topics too.
-  if (patch.repo !== undefined && patch.repo !== group.repo) { iconLater(group.slug); await applyTopics(group.slug); }
+  if (body.status !== "active" && body.status !== "suspended") return c.json({ error: "Status must be active or suspended." }, 400);
+  updateGroup(group.slug, { status: body.status });
+  if (body.status === "suspended" && body.block === true) blockGroupOrigin(group.slug);
   return c.json({ group: forAdmin(channelGroup(group.slug)!) });
 });
 
@@ -249,39 +163,6 @@ groups.delete("/api/admin/groups/:slug", async (c) => {
   return c.body(null, 204);
 });
 
-// Upload icon: an admin's own SVG, PNG, JPEG or WebP for the group, sent as base64. It replaces the
-// favicon and stays until it is removed (group-icon.ts has the checks).
-const ICON_TYPES = /^image\/(svg\+xml|png|jpeg|webp)$/i;
-groups.post("/api/admin/groups/:slug/icon", bodyLimit({ maxSize: 1_500_000, onError: (c) => c.json({ error: "The icon must be under 1 MB." }, 413) }), async (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const slug = c.req.param("slug");
-  if (!channelGroup(slug)) return c.json({ error: "project not found" }, 404);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  if (typeof body.mime !== "string" || !ICON_TYPES.test(body.mime) || typeof body.data !== "string" || !body.data) return c.json({ error: "Use an SVG, PNG, JPEG or WebP image." }, 400);
-  let bytes: Uint8Array;
-  try { bytes = Uint8Array.from(atob(body.data), (char) => char.charCodeAt(0)); } catch { return c.json({ error: "Use an SVG, PNG, JPEG or WebP image." }, 400); }
-  const icon = await uploadedIcon(body.mime, bytes);
-  if (!icon) return c.json({ error: /svg/i.test(body.mime) ? "That SVG can't be used. It must be under 100 KB, with no script and nothing loaded from outside the file." : "That file could not be read as a PNG, JPEG or WebP image." }, 400);
-  // The admin's role or the group can be gone by the time the image is decoded.
-  const still = verifiedHuman(c);
-  if (!still || still.role !== "admin") return c.json({ error: "admin required" }, 403);
-  if (!channelGroup(slug)) return c.json({ error: "project not found" }, 404);
-  storeUploadedGroupIcon(slug, icon, still.nick);
-  return c.json({ group: forAdmin(channelGroup(slug)!) });
-});
-
-// Remove icon: drop the uploaded icon and look the favicon up again, as for a new group.
-groups.delete("/api/admin/groups/:slug/icon", async (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const group = channelGroup(c.req.param("slug"));
-  if (!group) return c.json({ error: "project not found" }, 404);
-  forgetGroupIcon(group.slug);
-  const found = await refreshIcon(group.slug);
-  return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
-});
-
 // Refresh README: read it from GitHub again now, and answer with the group as it then is.
 groups.post("/api/admin/groups/:slug/readme", async (c) => {
   const refused = admin(c, true);
@@ -289,8 +170,6 @@ groups.post("/api/admin/groups/:slug/readme", async (c) => {
   const group = channelGroup(c.req.param("slug"));
   if (!group) return c.json({ error: "project not found" }, 404);
   const found = await refreshReadme(group.slug);
-  // The same press fills a blank description and website from the repository.
-  await fillBlanks(group.slug);
   return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
 });
 
@@ -382,47 +261,6 @@ groups.get("/api/admin/groups/:slug/export", async (c) => {
 // Tests swap the builder to export without Ergo.
 let buildExport: typeof buildGroupExport = buildGroupExport;
 export function setGroupExportBuilder(builder: typeof buildGroupExport | null): void { buildExport = builder ?? buildGroupExport; }
-
-groups.post("/api/admin/groups/:slug/channels", bodyLimit({ maxSize: 4_096 }), async (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const group = channelGroup(c.req.param("slug"));
-  if (!group) return c.json({ error: "project not found" }, 404);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  try {
-    const channel = await addChannel(group, body.name, verifiedHuman(c)!.nick);
-    await applyTopics(group.slug, channel);
-    return c.json({ group: forAdmin(channelGroup(group.slug)!) }, 201);
-  } catch (error) {
-    return failed(c, error, "Could not add the channel.");
-  }
-});
-
-// The channel's heading and link. Both empty goes back to the default for that channel name.
-groups.patch("/api/admin/groups/:slug/channels/:channel", bodyLimit({ maxSize: 4_096 }), async (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const group = channelGroup(c.req.param("slug"));
-  const channel = `#${c.req.param("channel").replace(/^#+/, "").toLowerCase()}`;
-  if (!group || !group.channels.some((item) => item.channel === channel)) return c.json({ error: "channel not found" }, 404);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const heading = cleanLine(body.heading ?? "", 140);
-  if (heading === null) return c.json({ error: "Keep the heading to one line of up to 140 characters." }, 400);
-  const link = cleanLink(body.link);
-  if (link === null) return c.json({ error: "Use a web address like example.com/page. Only web addresses can be saved." }, 400);
-  setGroupChannelHeading(group.slug, channel, heading, link);
-  await applyTopics(group.slug, channel);
-  return c.json({ group: forAdmin(channelGroup(group.slug)!) });
-});
-
-// Takes the channel out of the group. The channel itself stays.
-groups.delete("/api/admin/groups/:slug/channels/:channel", (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const channel = `#${c.req.param("channel").replace(/^#+/, "").toLowerCase()}`;
-  if (!removeGroupChannel(c.req.param("slug"), channel)) return c.json({ error: "channel not found" }, 404);
-  return c.json({ group: forAdmin(channelGroup(c.req.param("slug"))!) });
-});
 
 // What the group's public page (/g/<slug>) shows a signed-out visitor: the group, its channels
 // with their headings, and which channel the page may preview. Only active groups on the public
