@@ -197,11 +197,9 @@
 .admission-dismiss { justify-self: start; }
 /* Channel groups on the Channels page, and their editor in Admin. */
 .channel-groups { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
-.channel-groups h3, .channel-groups > p, .admin-group .irc-device-form h4 { margin: 0; }
+.channel-groups h3, .channel-groups > p { margin: 0; }
 .channel-group-row { align-items: center; }
 .channel-group-row small a { color: var(--brand); }
-.admin-crumb { display: flex; align-items: baseline; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
-.admin-crumb strong { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .admin-group-export { text-decoration: none; }
 /* A row's overflow menu: the three dots, and the list that opens under them. */
 .row-menu { position: relative; flex-shrink: 0; align-self: center; }
@@ -218,10 +216,13 @@
 .row-menu .row-menu-list > :disabled, .row-menu .row-menu-list > .disabled { opacity: var(--disabled-opacity); pointer-events: none; }
 .admin-group-block { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
 .admin-group-block input { width: auto; margin-top: .2rem; }
-/* The channels Approve makes for a pending group, as a row of checkboxes under its name. */
-.admin-group-pick { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); font-size: var(--text-sm); }
-.admin-group-pick label { display: inline-flex; align-items: center; gap: var(--space-1); }
-.admin-group-pick input { width: auto; margin: 0; }
+/* Manage on the Channels page: each of a group's five channels is one switch row, name over heading. */
+.group-manage-copy { display: grid; gap: .125rem; min-width: 0; }
+.group-manage-copy strong { font-family: var(--mono); overflow-wrap: anywhere; }
+.group-manage-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-manage .settings-toggle small::before { content: none; }
+.group-manage-heading { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.group-manage-heading legend { padding: 0; margin-bottom: var(--space-1); font: 700 var(--text-sm)/1.25 var(--mono); }
 /* A channel group's icon: this instance's copy of the project's favicon, or the GitHub mark.
    14px beside the name in the sidebar header, larger in lists. The chevron keeps its own place,
    so group headers line up with the built-in section headers. */

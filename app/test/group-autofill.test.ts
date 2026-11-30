@@ -275,19 +275,4 @@ describe("one description", () => {
     expect(await plan({ description: "New export.", readmeIntro: "", website: "https://halloy.example" })).toMatchObject({ description: "New export.", website: "https://halloy.example" });
     expect(await plan({ website: "javascript:alert(1)" })).toMatchObject({ description: "", website: "" });
   });
-
-  test("the forms show one Description, repository first, with the hint", async () => {
-    const shell = await Bun.file(new URL("../public/index.html", import.meta.url)).text();
-    const start = shell.indexOf('x-on:submit.prevent="adminStatus.groups.create()"');
-    const form = shell.slice(start, shell.indexOf("</form>", start));
-    expect(form.indexOf("GitHub repository")).toBeLessThan(form.indexOf(">Name<"));
-    expect(form).toContain("Paste a GitHub link and leave the rest blank.");
-    expect(form).toContain(':disabled="!!adminStatus.groups.busy || !adminStatus.groups.canCreate()"');
-    const editStart = shell.indexOf('x-on:submit.prevent="adminStatus.groups.saveEdit(group)"');
-    const edit = shell.slice(editStart, shell.indexOf("</form>", editStart));
-    expect(edit.match(/<label>Description</g)).toHaveLength(1);
-    expect(edit).not.toContain(">Intro<");
-    expect(shell).not.toContain("peekGroup.intro");
-    expect(form + edit).not.toContain("—");
-  });
 });

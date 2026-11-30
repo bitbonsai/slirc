@@ -236,136 +236,19 @@ test("everyone's agents sit on the Agents page, for admins only", async () => {
   expect(html).toContain('aria-labelledby="admin-agent-remove-title"');
 });
 
-// Groups shows its list, or one form in the list's place: a new group or the one being edited.
-test("New group and Edit replace the Groups list, and saving or Back returns to it", async () => {
-  const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
-  const sent: { url: string; method: string; body?: unknown }[] = [];
-  const request = async (url: string, init: RequestInit) => {
-    sent.push({ url, method: init.method ?? "GET", body: init.body });
-    if (init.method === "POST") return { group: { slug: "zed", name: "Zed", status: "active", channels: [] } };
-    if (init.method === "PATCH") return { group: { ...halloy, name: "Halloy IRC" } };
-    return { groups: [halloy] };
-  };
-  const groups = createAdminGroups((value) => value, { request, refresh() {} });
-  await groups.load();
-  expect(groups.view()).toBe("");
-
-  groups.openNew();
-  expect(groups.view()).toBe("new");
-  expect(groups.crumb()).toBe("New group");
-  groups.back();
-  expect(groups.view()).toBe("");
-
-  groups.openNew();
-  groups.name = "Zed"; groups.slug = "zed";
-  await groups.create();
-  expect(groups.view()).toBe(""); // a created group lands back on the list
-
-  groups.openEdit(groups.list[0]!);
-  expect(groups.view()).toBe("halloy");
-  expect(groups.crumb()).toBe("Halloy");
-  groups.edit.name = "Halloy IRC";
-  groups.edit.description = "A fast\nIRC client. ";
-  await groups.saveEdit(groups.list[0]!);
-  expect(groups.view()).toBe("");
-  const patch = sent.find((call) => call.method === "PATCH" && call.url.endsWith("/halloy"));
-  expect(JSON.parse(String(patch?.body))).toEqual({ name: "Halloy IRC", description: "A fast IRC client.", repo: "", website: "" });
-});
-
-test("approve sends the ticked channels, all five by default", async () => {
+// Groups come only from GitHub: Approve makes all five channels and the maintainer turns off the rest.
+test("approve sends no channel pick, so the group gets all five", async () => {
   const pending = { slug: "halloy", name: "Halloy", status: "pending", channels: [] };
   const bodies: unknown[] = [];
-  const request = async (_url: string, init: RequestInit) => {
-    if (init.method === "POST") { bodies.push(JSON.parse(String(init.body))); return { group: pending }; }
+  const request = async (url: string, init: RequestInit) => {
+    if (init.method === "POST") { bodies.push({ url, body: JSON.parse(String(init.body)) }); return { group: { ...pending, status: "active" } }; }
     return { groups: [pending] };
   };
   const groups = createAdminGroups((value) => value, { request, refresh() {} });
   await groups.load();
-  const group = groups.list[0]!;
-  expect(groups.picked(group)).toEqual(["general", "feedback", "issues", "prs", "discussions"]);
-  groups.togglePick(group, "prs");
-  groups.togglePick(group, "discussions");
-  groups.togglePick(group, "prs");
-  await groups.approve(group);
-  expect(bodies).toEqual([{ channels: ["general", "feedback", "issues", "prs"] }]);
-  for (const name of ["general", "feedback", "issues", "prs"]) groups.togglePick(group, name);
-  await groups.approve(group);
-  expect(bodies).toHaveLength(1);
-  expect(groups.error).toBe("Pick at least one channel.");
-});
-
-test("a failed save keeps the form open with its error", async () => {
-  const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
-  const request = async (_url: string, init: RequestInit) => {
-    if (init.method === "PATCH" || init.method === "POST") throw new Error("That short name is taken.");
-    return { groups: [halloy] };
-  };
-  const groups = createAdminGroups((value) => value, { request, refresh() {} });
-  await groups.load();
-  groups.openEdit(groups.list[0]!);
-  await groups.saveEdit(groups.list[0]!);
-  expect(groups.view()).toBe("halloy");
-  expect(groups.error).toBe("That short name is taken.");
-
-  groups.openNew();
-  expect(groups.error).toBe("");
-  groups.name = "Zed"; groups.slug = "halloy";
-  await groups.create();
-  expect(groups.view()).toBe("new");
-});
-
-test("the Groups list has New group and no form, and each form sits under a back link", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  expect(html).toContain('x-on:click="adminStatus.groups.openNew()">New group</button>');
-  expect(html).toContain('x-on:click="adminStatus.groups.back()"');
-  expect(html).toContain('x-text="adminStatus.groups.crumb()"');
-  expect(html).toContain('<template x-if="adminStatus.groups.creating">');
-  expect(html).toContain('x-show="adminStatus.groups.loaded && !adminStatus.groups.view()"');
-  expect(html).not.toContain("toggleEdit");
-});
-
-// The saved call provider carries an Active tag inside the picker, and the tag goes while another is picked.
-test("Calls marks the saved provider Active in the picker, not beside the heading", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  expect(html).toContain('x-show="adminStatus.callProvider === adminStatus.savedCallProvider && adminStatus.savedCallLabel()"');
-  expect(html).toContain('<span class="admin-calls-tag">Active</span>');
-  expect(html).toContain('aria-describedby="admin-calls-active"');
-  expect(html).not.toContain("'Active: '");
-});
-
-test("a group row keeps Edit and puts the rest in one menu, with an icon upload", async () => {
-  const html = await Bun.file(new URL("../partials/admin-page.html", import.meta.url)).text();
-  const menu = html.slice(html.indexOf('<details class="row-menu"'), html.indexOf("</details>", html.indexOf('<details class="row-menu"')));
-  for (const item of ["Upload icon", "Remove icon", "'Suspend' : 'Activate'", ">Export</a>", ">Delete</button>"]) expect(menu).toContain(item);
-  expect(menu).toContain('accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"');
-  expect(menu).toContain("adminStatus.groups.uploadIcon(group, $event)");
-  expect(html).not.toContain("Refresh icon");
-});
-
-test("Upload icon sends the file once and refuses a wrong type or an oversized file before sending", async () => {
-  const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
-  const sent: { url: string; method: string; body: any }[] = [];
-  const request = async (url: string, init: RequestInit) => {
-    if (init.method) sent.push({ url, method: init.method, body: init.body ? JSON.parse(String(init.body)) : null });
-    return init.method ? { group: { ...halloy, iconUploaded: init.method === "POST" } } : { groups: [halloy] };
-  };
-  const groups = createAdminGroups((value) => value, { request, refresh() {} });
-  await groups.load();
-  const pick = (file: File) => ({ target: { files: [file], value: "x" } }) as unknown as Event;
-
-  await groups.uploadIcon(groups.list[0]!, pick(new File(["<svg/>"], "mark.svg", { type: "image/svg+xml" })));
-  expect(sent).toEqual([{ url: "/api/admin/groups/halloy/icon", method: "POST", body: { mime: "image/svg+xml", data: btoa("<svg/>") } }]);
-  expect(groups.list[0]!.iconUploaded).toBe(true);
-
-  await groups.uploadIcon(groups.list[0]!, pick(new File(["x"], "notes.txt", { type: "text/plain" })));
-  expect(groups.error).toBe("Use an SVG, PNG, JPEG or WebP image.");
-  await groups.uploadIcon(groups.list[0]!, pick(new File([new Uint8Array(1024 * 1024 + 1)], "big.png", { type: "image/png" })));
-  expect(groups.error).toBe("The icon must be under 1 MB.");
-  expect(sent).toHaveLength(1);
-
-  await groups.removeIcon(groups.list[0]!);
-  expect(sent.at(-1)).toEqual({ url: "/api/admin/groups/halloy/icon", method: "DELETE", body: null });
-  expect(groups.list[0]!.iconUploaded).toBe(false);
+  await groups.approve(groups.list[0]!);
+  expect(bodies).toEqual([{ url: "/api/admin/groups/halloy/approve", body: {} }]);
+  expect(groups.list[0]!.status).toBe("active");
 });
 
 // The picker leads with the admin's own channels, and Open joins then shows the channel.

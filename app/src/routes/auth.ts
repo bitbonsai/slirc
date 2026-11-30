@@ -12,7 +12,7 @@ import { mailLimit, sendMagicLink, codeHash } from "../http/mail.ts";
 import { reserveSignup } from "../mail-count.ts";
 import { sendOnboarding } from "../http/onboarding.ts";
 import { onboardingDestination } from "../onboarding.ts";
-import { channelGroups, groupMemberCount } from "../channel-groups.ts";
+import { canManageGroup, channelGroups, groupMemberCount } from "../channel-groups.ts";
 import { githubAppEnabled } from "../github-app.ts";
 import { isValidNext, directConversations, memberChannels, visibleChannels, sharedContacts, openChannels, defaultChannel } from "../rooms.ts";
 import { isPublicRoomNext } from "../http/public-rooms.ts";
@@ -390,7 +390,7 @@ auth.get("/auth/me", (c) => {
     // Active channel groups: the sidebar's group headers, each channel's heading, and the join list.
     // True when this instance has the GitHub App set up, so the Channels page offers to connect a repository.
     githubConnect: githubAppEnabled(),
-    channelGroups: channelGroups("active").map((group) => ({ ...group, memberCount: groupMemberCount(group.slug) })),
+    channelGroups: channelGroups("active").map((group) => ({ ...group, memberCount: groupMemberCount(group.slug), canManage: canManageGroup(group.slug, account) })),
     avatarUrl: profileJson(account.nick).avatarUrl,
     profile: { ...profileJson(account.nick), email: account.email },
     role: account.role,

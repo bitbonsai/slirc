@@ -413,6 +413,65 @@ describe("webhook", () => {
     expect((await deliver("issues", issue)).status).toBe(202);
     expect(posted).toEqual([]);
   });
+
+  // The member who connected the group runs its five channels; nobody else but an admin may.
+  const manage = (token: string, method: string, path: string, body?: unknown) =>
+    app.request(path, { method, headers: method === "GET" ? cookie(token) : write(token, "X-Slirc-Groups"), body: body === undefined ? undefined : JSON.stringify(body) });
+
+  test("the maintainer switches a channel off and on, and its events are dropped while it's off", async () => {
+    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    const me = ((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups[0];
+    expect(me.canManage).toBe(true);
+    expect(((await (await app.request("/auth/me", { headers: cookie("eve-session") })).json()) as any).channelGroups[0].canManage).toBe(false);
+    expect((await manage("eve-session", "GET", "/api/groups/halloy/manage")).status).toBe(404);
+    expect((await manage("eve-session", "PUT", "/api/groups/halloy/channels/issues", { on: false })).status).toBe(404);
+
+    const view = ((await (await manage("ada-session", "GET", "/api/groups/halloy/manage")).json()) as any).group;
+    expect(view.channels.map((row: any) => [row.name, row.on])).toEqual([["general", true], ["feedback", true], ["issues", true], ["prs", true], ["discussions", true]]);
+
+    const off = await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: false });
+    expect(off.status).toBe(200);
+    expect(((await off.json()) as any).group.channels.find((row: any) => row.name === "issues")).toMatchObject({ on: false, defaultHeading: "Issues from squidowl/halloy, posted here as they change." });
+    // The channel itself stays, as a plain public channel.
+    expect(db.query("SELECT channel FROM channels WHERE channel = '#halloy-issues'").get()).toEqual({ channel: "#halloy-issues" });
+    expect((await deliver("issues", issue)).status).toBe(202);
+    expect(posted).toEqual([]);
+
+    created.length = 0;
+    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: true })).status).toBe(200);
+    expect(created).toEqual([]); // taken back, not made again
+    await deliver("issues", issue);
+    expect(posted.map((item) => item.channel)).toEqual(["#halloy-issues"]);
+
+    // Only the five names, and on must be a boolean.
+    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/dev", { on: true })).status).toBe(404);
+    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: "yes" })).status).toBe(400);
+    // A write without the header is refused.
+    expect((await app.request("/api/groups/halloy/channels/prs", { method: "PUT", headers: { ...cookie("ada-session"), "Content-Type": "application/json" }, body: JSON.stringify({ on: false }) })).status).toBe(403);
+  });
+
+  test("the maintainer never takes over a channel someone else made under the group's name", async () => {
+    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: false });
+    db.query("UPDATE channels SET owner = 'eve' WHERE channel = '#halloy-prs'").run();
+    const response = await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: true });
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as any).error).toContain("belongs to someone else");
+    // An admin may.
+    expect((await app.request("/api/groups/halloy/channels/prs", { method: "PUT", headers: write("admin-session", "X-Slirc-Groups"), body: JSON.stringify({ on: true }) })).status).toBe(200);
+  });
+
+  test("the maintainer writes a heading, and empty fields go back to the default", async () => {
+    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    const saved = await manage("ada-session", "PATCH", "/api/groups/halloy/channels/general", { heading: "Say hi.", link: "halloy.example" });
+    expect(((await saved.json()) as any).group.channels[0]).toMatchObject({ heading: "Say hi.", link: "https://halloy.example", written: true });
+    expect((await manage("ada-session", "PATCH", "/api/groups/halloy/channels/general", { heading: "two\nlines" })).status).toBe(400);
+    expect((await manage("ada-session", "PATCH", "/api/groups/halloy/channels/general", { link: "javascript:alert(1)" })).status).toBe(400);
+    const back = await manage("ada-session", "PATCH", "/api/groups/halloy/channels/general", { heading: "", link: "" });
+    expect(((await back.json()) as any).group.channels[0]).toMatchObject({ heading: "General chat about squidowl/halloy.", written: false });
+    await manage("ada-session", "PUT", "/api/groups/halloy/channels/feedback", { on: false });
+    expect((await manage("ada-session", "PATCH", "/api/groups/halloy/channels/feedback", { heading: "x" })).status).toBe(404);
+  });
 });
 
 describe("the GitHub module", () => {

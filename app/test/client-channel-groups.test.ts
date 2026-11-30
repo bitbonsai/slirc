@@ -196,3 +196,70 @@ test("Connect a GitHub repo leaves only for GitHub's app page, and shows what ca
     expect(env.view.connectError).toBe("Could not start the connection.");
   } finally { env.restore(); }
 });
+
+// Manage: the maintainer's five channels. The server answers every write with the group as it now is.
+const row = (name: string, on: boolean, extra: Record<string, unknown> = {}) => ({ name, channel: `#halloy-${name}`, on, heading: `Default ${name}.`, link: "", defaultHeading: `Default ${name}.`, defaultLink: "", written: false, ...extra });
+const managed = (rows: ReturnType<typeof row>[]) => ({ group: { slug: "halloy", name: "Halloy", channels: rows } });
+
+function managePage(answers: (path: string, init: RequestInit) => Response) {
+  const sent: { path: string; method: string; body: unknown }[] = [];
+  let connected = 0;
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+  Object.defineProperty(globalThis, "fetch", { configurable: true, value: async (path: string, init: RequestInit = {}) => {
+    sent.push({ path, method: init.method || "GET", body: init.body ? JSON.parse(String(init.body)) : undefined });
+    return answers(path, init);
+  } });
+  const view = createChannelsPage((value) => value, {
+    core: { authenticated: true, account: "ada", channels: [room("#lobby")] },
+    session: { scope: () => ({ instance: "https://slirc.example.test", account: "ada", accountId: "ada-id" }), key: () => "ada-id", stopped: () => false, signingOut: () => false },
+    connect: async () => { connected += 1; },
+    openRoom: () => {},
+  });
+  return { view, sent, connected: () => connected,
+    restore: () => { if (saved) Object.defineProperty(globalThis, "fetch", saved); else Reflect.deleteProperty(globalThis, "fetch"); } };
+}
+
+test("a switch sends the opposite state once and re-reads access; a refusal keeps the list and shows why", async () => {
+  let refuse = false;
+  const env = managePage((_path, init) => {
+    if (!init.method) return Response.json(managed([row("general", true), row("issues", true)]));
+    if (refuse) return Response.json({ error: "#halloy-issues already exists and belongs to someone else. Ask an admin." }, { status: 409 });
+    return Response.json(managed([row("general", true), row("issues", false)]));
+  });
+  try {
+    await env.view.openManage({ ...halloy, canManage: true });
+    expect(env.view.manage!.channels.map((item) => item.on)).toEqual([true, true]);
+
+    await env.view.toggleChannel(env.view.manage!.channels[1]!);
+    expect(env.sent.at(-1)).toEqual({ path: "/api/groups/halloy/channels/issues", method: "PUT", body: { on: false } });
+    expect(env.view.manage!.channels[1]!.on).toBe(false);
+    expect(env.connected()).toBe(1);
+
+    refuse = true;
+    await env.view.toggleChannel(env.view.manage!.channels[1]!);
+    expect(env.sent.at(-1)!.body).toEqual({ on: true });
+    expect(env.view.manage!.channels[1]!.on).toBe(false);
+    expect(env.view.manageError).toContain("belongs to someone else");
+    expect(env.connected()).toBe(1);
+    expect(env.view.manageBusy).toBe("");
+  } finally { env.restore(); }
+});
+
+test("Save headings sends only the channels that changed, and clearing a written one sends it empty", async () => {
+  const env = managePage((path, init) => {
+    if (!init.method) return Response.json(managed([row("general", true), row("feedback", true, { heading: "Ideas here.", written: true }), row("issues", false)]));
+    return Response.json(managed([row("general", true), row("feedback", true), row("issues", false)]));
+  });
+  try {
+    await env.view.openManage({ ...halloy, canManage: true });
+    env.view.openHeadings();
+    // A default starts empty, so its placeholder shows; a written heading starts as written. Off channels get no field.
+    expect(env.view.drafts).toEqual({ general: { heading: "", link: "" }, feedback: { heading: "Ideas here.", link: "" } });
+
+    env.view.drafts.feedback!.heading = "  ";
+    await env.view.saveHeadings();
+    expect(env.sent.filter((call) => call.method === "PATCH")).toEqual([{ path: "/api/groups/halloy/channels/feedback", method: "PATCH", body: { heading: "", link: "" } }]);
+    expect(env.view.headingsOpen).toBe(false);
+    expect(env.view.manage!.channels[1]!.written).toBe(false);
+  } finally { env.restore(); }
+});

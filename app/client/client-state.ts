@@ -34,6 +34,8 @@ export interface ChannelGroupInfo {
   readmeVersion?: number;
   memberCount: number;
   channels: { channel: string; name: string; heading: string; link: string }[];
+  // True for the member who connected the group, and for admins: they get Manage on the Channels page.
+  canManage?: boolean;
 }
 
 // Shared account and conversation projection. Feature-only state belongs to its component.

@@ -8,6 +8,25 @@ import { type ChannelGroupInfo, type ClientSession, type ClientState } from "@cl
 // parts them all.
 const GROUP_WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Groups": "1" } } as const;
 
+// Manage, for the maintainer of a group: its five channels, each on or off, and their headings.
+export interface ManageChannel { name: string; channel: string; on: boolean; heading: string; link: string; defaultHeading: string; defaultLink: string; written: boolean }
+export interface ManageGroup { slug: string; name: string; channels: ManageChannel[] }
+
+export function cleanManageGroup(value: unknown): ManageGroup | null {
+  const item = value as Partial<ManageGroup> | null;
+  if (!item || typeof item.slug !== "string" || typeof item.name !== "string" || !Array.isArray(item.channels)) return null;
+  return {
+    slug: item.slug, name: item.name,
+    channels: item.channels.filter((row) => typeof row?.name === "string" && typeof row?.channel === "string").map((row) => ({
+      name: row.name, channel: row.channel, on: row.on === true, heading: String(row.heading ?? ""), link: String(row.link ?? ""),
+      defaultHeading: String(row.defaultHeading ?? ""), defaultLink: String(row.defaultLink ?? ""), written: row.written === true,
+    })),
+  };
+}
+
+// What a heading field starts with: the maintainer's own text, or empty so the default shows as the placeholder.
+const startDraft = (row: ManageChannel) => row.written ? { heading: row.heading, link: row.link } : { heading: "", link: "" };
+
 export function groupSubtitle(group: Pick<ChannelGroupInfo, "description" | "memberCount" | "channels">): string {
   const size = `${group.channels.length} ${group.channels.length === 1 ? "channel" : "channels"} · ${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`;
   return group.description ? `${group.description} · ${size}` : size;
@@ -35,6 +54,12 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     connectBusy: false,
     connectError: "",
     connectNote: "",
+    // The group open in Manage, and its heading form.
+    manage: null as ManageGroup | null,
+    manageBusy: "",
+    manageError: "",
+    headingsOpen: false,
+    drafts: {} as Record<string, { heading: string; link: string }>,
   });
 
   function scope() {
@@ -95,6 +120,77 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     } finally { if (owner.current()) local.groupBusy = ""; }
   }
 
+  async function manageRequest(url: string, init: RequestInit, fallback: string): Promise<ManageGroup> {
+    const response = await fetch(url, init);
+    const result = await response.json().catch(() => ({}));
+    const group = response.ok ? cleanManageGroup(result.group) : null;
+    if (!group) throw new Error(result.error || fallback);
+    return group;
+  }
+
+  async function openManage(group: ChannelGroupInfo): Promise<void> {
+    const owner = scope();
+    if (!owner || local.manageBusy) return;
+    local.manageBusy = "open"; local.manageError = ""; local.headingsOpen = false;
+    try {
+      const manage = await manageRequest(`/api/groups/${encodeURIComponent(group.slug)}/manage`, { credentials: "same-origin", cache: "no-store" }, "Could not open the group.");
+      if (owner.current()) local.manage = manage;
+    } catch (error) {
+      if (owner.current()) local.groupError = error instanceof Error ? error.message : "Could not open the group.";
+    } finally { if (owner.current()) local.manageBusy = ""; }
+  }
+
+  function closeManage(): void { local.manage = null; local.manageError = ""; local.headingsOpen = false; local.drafts = {}; }
+
+  // One switch: on makes the channel or takes it back with its messages, off takes it out of the
+  // group and keeps it. Neither asks first, since nothing is lost.
+  async function toggleChannel(row: ManageChannel): Promise<void> {
+    const owner = scope();
+    const group = local.manage;
+    if (!owner || !group || local.manageBusy) return;
+    local.manageBusy = row.name; local.manageError = ""; local.headingsOpen = false;
+    try {
+      const path = `/api/groups/${encodeURIComponent(group.slug)}/channels/${encodeURIComponent(row.name)}`;
+      const next = await manageRequest(path, { ...GROUP_WRITE, method: "PUT", body: JSON.stringify({ on: !row.on }) }, "Could not change the channel.");
+      if (!owner.current()) return;
+      local.manage = next;
+      // Re-read server access so the sidebar's group header follows.
+      await connect();
+    } catch (error) {
+      if (owner.current()) local.manageError = error instanceof Error ? error.message : "Could not change the channel.";
+    } finally { if (owner.current()) local.manageBusy = ""; }
+  }
+
+  function openHeadings(): void {
+    if (!local.manage) return;
+    local.drafts = Object.fromEntries(local.manage.channels.filter((row) => row.on).map((row) => [row.name, startDraft(row)]));
+    local.manageError = ""; local.headingsOpen = true;
+  }
+
+  // Only changed channels are sent. Empty fields go back to the default, which follows the repo.
+  async function saveHeadings(): Promise<void> {
+    const owner = scope();
+    const group = local.manage;
+    if (!owner || !group || local.manageBusy) return;
+    local.manageBusy = "headings"; local.manageError = "";
+    try {
+      let next = group;
+      for (const row of group.channels.filter((item) => item.on)) {
+        const draft = local.drafts[row.name];
+        const start = startDraft(row);
+        if (!draft || (draft.heading.trim() === start.heading && draft.link.trim() === start.link)) continue;
+        const path = `/api/groups/${encodeURIComponent(group.slug)}/channels/${encodeURIComponent(row.name)}`;
+        next = await manageRequest(path, { ...GROUP_WRITE, method: "PATCH", body: JSON.stringify({ heading: draft.heading.trim(), link: draft.link.trim() }) }, "Could not save the heading.");
+        if (!owner.current()) return;
+        local.manage = next;
+      }
+      local.headingsOpen = false;
+      await connect();
+    } catch (error) {
+      if (owner.current()) local.manageError = error instanceof Error ? error.message : "Could not save the heading.";
+    } finally { if (owner.current()) local.manageBusy = ""; }
+  }
+
   // Connect a GitHub repo: the server makes a one-time state for this session and names the
   // GitHub page to open. The browser leaves for GitHub and comes back to this page.
   async function connectRepo(leave: (url: string) => void = (url) => location.assign(url)): Promise<void> {
@@ -136,7 +232,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else browse();
   }
 
-  function reset(): void { epoch += 1; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
 
-  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), reset, destroy: reset });
+  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
 }

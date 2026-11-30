@@ -187,6 +187,11 @@ export function groupOrigin(slug: string): { githubId: string; githubLogin: stri
   return { githubId: row?.github_owner_id ?? "", githubLogin: row?.github_login ?? "", createdBy: row?.created_by ?? "" };
 }
 
+// Who runs a live group's five channels: the member who connected it, and any admin.
+export function canManageGroup(slug: string, account: { id: string; role: string }): boolean {
+  return account.role === "admin" || (!!account.id && groupOrigin(slug).createdBy === account.id);
+}
+
 export function groupByRepo(repo: string): ChannelGroup | null {
   const row = db.query(`SELECT ${COLUMNS} FROM channel_groups WHERE repo_full_name = ? COLLATE NOCASE AND repo_full_name <> ''`).get(repo) as GroupRow | null;
   return row ? withChannels(row) : null;

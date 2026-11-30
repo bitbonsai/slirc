@@ -1901,10 +1901,37 @@
                 <span class="group-icon large" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span class="agent-copy"><strong x-text="group.name"></strong><small x-text="channelCreate.groupSubtitle(group)"></small><small x-show="group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="group.repo"></a></small></span>
                 <button type="button" class="btn-primary" x-show="!channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Join ' + group.name" x-on:click="channelCreate.joinGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Joining…' : 'Join'"></button>
                 <button type="button" class="link-button danger" x-show="channelCreate.groupJoined(group)" :disabled="!!channelCreate.groupBusy" :aria-label="'Leave ' + group.name" x-on:click="channelCreate.leaveGroup(group)" x-text="channelCreate.groupBusy === group.slug ? 'Leaving…' : 'Leave group'"></button>
+                <button type="button" class="link-button" x-show="group.canManage" :disabled="!!channelCreate.manageBusy" :aria-label="'Manage ' + group.name" x-on:click="channelCreate.openManage(group)">Manage</button>
               </div>
             </template>
           </div>
         </section>
+        <!-- Manage: the maintainer's five channels, each one a switch, and one form for their headings. -->
+        <template x-if="channelCreate.manage">
+          <section class="channel-groups group-manage" aria-labelledby="group-manage-title" x-init="$nextTick(() => $el.scrollIntoView({ block: 'nearest' }))">
+            <div class="admin-status-head"><h3 id="group-manage-title" x-text="channelCreate.manage.name + ' channels'"></h3><button type="button" class="link-button" x-on:click="channelCreate.closeManage()">Done</button></div>
+            <p class="profile-note">Turning a channel off takes it out of the group. Its messages stay, and turning it back on brings them back. GitHub updates for a channel that's off are dropped.</p>
+            <p class="profile-error" role="alert" x-show="channelCreate.manageError" x-text="channelCreate.manageError"></p>
+            <div class="admin-stack">
+              <template x-for="row in channelCreate.manage.channels" :key="row.name">
+                <button type="button" class="settings-toggle" role="switch" :aria-checked="row.on ? 'true' : 'false'" :aria-label="row.channel" :disabled="!!channelCreate.manageBusy" x-on:click="channelCreate.toggleChannel(row)"><span><span class="group-manage-copy"><strong x-text="row.channel"></strong><small x-text="channelCreate.manageBusy === row.name ? 'Saving…' : row.on ? (row.heading || 'No heading') : 'Off'"></small></span></span><span></span></button>
+              </template>
+            </div>
+            <div class="profile-actions" x-show="!channelCreate.headingsOpen"><button type="button" class="btn-secondary" :disabled="!!channelCreate.manageBusy || !channelCreate.manage.channels.some((row) => row.on)" x-on:click="channelCreate.openHeadings()">Edit headings</button></div>
+            <template x-if="channelCreate.headingsOpen">
+              <form class="admin-stack" x-on:submit.prevent="channelCreate.saveHeadings()" x-on:keydown.escape.stop="channelCreate.headingsOpen = false">
+                <p class="field-hint">A heading shows under the channel name and is also its IRC topic. Leave both fields empty to keep the default.</p>
+                <template x-for="row in channelCreate.manage.channels.filter((item) => item.on)" :key="row.name">
+                  <fieldset class="group-manage-heading"><legend x-text="row.channel"></legend>
+                    <label>Heading<input type="text" maxlength="140" autocomplete="off" :placeholder="row.defaultHeading" x-model="channelCreate.drafts[row.name].heading" /></label>
+                    <label>Link<input type="text" inputmode="url" maxlength="200" autocomplete="off" spellcheck="false" :placeholder="row.defaultLink || 'example.com/page'" x-model="channelCreate.drafts[row.name].link" /></label>
+                  </fieldset>
+                </template>
+                <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="!!channelCreate.manageBusy" x-on:click="channelCreate.headingsOpen = false">Cancel</button><button type="submit" class="btn-primary" :disabled="!!channelCreate.manageBusy" x-text="channelCreate.manageBusy === 'headings' ? 'Saving…' : 'Save headings'"></button></div>
+              </form>
+            </template>
+          </section>
+        </template>
       </section>
     </div>
   </div>
@@ -2751,25 +2778,21 @@
           </div>
         </section>
         <section class="irc-settings admin-groups" id="admin-groups" aria-labelledby="admin-groups-title" x-show="page === 'groups'">
-          <!-- The list, or one form in its place: a new group, or the group being edited. -->
-          <div class="admin-status-head" x-show="!adminStatus.groups.view()"><h3 id="admin-groups-title">Groups</h3><button type="button" class="btn-secondary admin-group-new" x-show="adminStatus.groups.loaded" x-on:click="adminStatus.groups.openNew()">New group</button></div>
-          <nav class="admin-crumb" aria-label="Breadcrumb" x-show="adminStatus.groups.view()"><button type="button" class="link-button" x-effect="adminStatus.groups.view() && $nextTick(() => $el.focus())" x-on:click="adminStatus.groups.back()"><span aria-hidden="true">←</span> Groups</button><span aria-hidden="true">/</span><strong aria-current="page" x-text="adminStatus.groups.crumb()"></strong></nav>
-          <p class="profile-note" x-show="!adminStatus.groups.view()">A group puts one project's channels under a single sidebar header. Its channels are public and start with the group's short name, like #halloy-general. <a href="/docs/channels#channel-groups" target="_blank" rel="noopener">Group guide</a></p>
+          <!-- Groups come only from maintainers connecting a GitHub repo. An admin approves, suspends or deletes. -->
+          <div class="admin-status-head"><h3 id="admin-groups-title">Groups</h3></div>
+          <p class="profile-note">A group is one open-source project's channels, under one header in the sidebar. A maintainer connects their GitHub repo from the Channels page, and you approve it here. After that, the maintainer chooses which channels it has. <a href="/docs/channels#channel-groups" target="_blank" rel="noopener">Group guide</a></p>
           <p class="profile-error" role="alert" x-show="adminStatus.groups.error && !adminStatus.groups.removeTarget" x-text="adminStatus.groups.error"></p>
-          <div class="agent-list" x-show="adminStatus.groups.loaded && !adminStatus.groups.view()">
+          <div class="agent-list" x-show="adminStatus.groups.loaded">
             <p class="profile-note" x-show="!adminStatus.groups.list.length">No groups yet.</p>
             <template x-for="group in adminStatus.groups.list" :key="group.slug">
               <div class="agent-row admin-bot-row">
-              <span class="group-icon large" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small><small x-show="group.githubId"><a x-show="group.githubLogin" :href="'https://github.com/' + group.githubLogin" target="_blank" rel="noopener noreferrer" x-text="adminStatus.groups.origin(group)"></a><span x-show="!group.githubLogin" x-text="adminStatus.groups.origin(group)"></span></small><small x-show="group.status === 'pending' && group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="'github.com/' + group.repo"></a></small><span class="admin-group-pick" role="group" :aria-label="'Channels to create for ' + group.name" x-show="group.status === 'pending'"><template x-for="name in adminStatus.groups.channelChoices" :key="name"><label><input type="checkbox" :checked="adminStatus.groups.picked(group).includes(name)" :disabled="!!adminStatus.groups.busy" x-on:change="adminStatus.groups.togglePick(group, name)" /><span x-text="'#' + name"></span></label></template></span></span>
-              <button type="button" class="btn-primary" x-show="group.status === 'pending'" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.picked(group).length" :aria-label="'Approve ' + group.name" x-on:click="adminStatus.groups.approve(group)" x-text="adminStatus.groups.busy === 'approve:' + group.slug ? 'Approving…' : 'Approve'"></button>
-              <button type="button" class="link-button" :disabled="!!adminStatus.groups.busy" :aria-label="'Edit ' + group.name" x-on:click="adminStatus.groups.openEdit(group)">Edit</button>
+              <span class="group-icon large" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small><small x-show="group.githubId"><a x-show="group.githubLogin" :href="'https://github.com/' + group.githubLogin" target="_blank" rel="noopener noreferrer" x-text="adminStatus.groups.origin(group)"></a><span x-show="!group.githubLogin" x-text="adminStatus.groups.origin(group)"></span></small><small x-show="group.status === 'pending' && group.repo"><a :href="'https://github.com/' + group.repo" target="_blank" rel="noopener noreferrer" x-text="'github.com/' + group.repo"></a></small></span>
+              <button type="button" class="btn-primary" x-show="group.status === 'pending'" :disabled="!!adminStatus.groups.busy" :aria-label="'Approve ' + group.name" x-on:click="adminStatus.groups.approve(group)" x-text="adminStatus.groups.busy === 'approve:' + group.slug ? 'Approving…' : 'Approve'"></button>
               <button type="button" class="link-button danger agent-remove" x-show="group.status === 'pending'" :disabled="!!adminStatus.groups.busy" :aria-label="'Reject ' + group.name" x-on:click="adminStatus.groups.askRemove(group, $el)">Reject</button>
-              <!-- Everything past Edit sits in one menu, so a row stays short. -->
+              <!-- Everything else sits in one menu, so a row stays short. -->
               <details class="row-menu" x-on:click.outside="$el.open = false" x-on:keydown.escape.stop="$el.open = false; $el.querySelector('summary').focus()">
                 <summary :aria-label="'More for ' + group.name"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('ellipsis')"></span></summary>
                 <div class="row-menu-list">
-                  <label :class="adminStatus.groups.busy && 'disabled'"><span x-text="adminStatus.groups.busy === 'icon:' + group.slug ? 'Working…' : 'Upload icon'">Upload icon</span><input class="sr-only" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" :disabled="!!adminStatus.groups.busy" :aria-label="'Upload an icon for ' + group.name" x-on:change="$el.closest('details').open = false; adminStatus.groups.uploadIcon(group, $event)" /></label>
-                  <button type="button" x-show="group.iconUploaded" :disabled="!!adminStatus.groups.busy" x-on:click="$el.closest('details').open = false; adminStatus.groups.removeIcon(group)">Remove icon</button>
                   <button type="button" x-show="group.repo" :disabled="!!adminStatus.groups.busy" x-on:click="$el.closest('details').open = false; adminStatus.groups.refreshReadme(group)">Refresh README</button>
                   <button type="button" x-show="group.status !== 'pending'" :disabled="!!adminStatus.groups.busy" x-on:click="$el.closest('details').open = false; adminStatus.groups.setStatus(group)" x-text="group.status === 'active' ? 'Suspend' : 'Activate'"></button>
                   <a class="admin-group-export" x-show="group.status !== 'pending'" target="_blank" rel="noopener" :href="'/api/admin/groups/' + encodeURIComponent(group.slug) + '/export'" x-on:click="$el.closest('details').open = false">Export</a>
@@ -2779,50 +2802,6 @@
               </div>
             </template>
           </div>
-          <template x-if="adminStatus.groups.creating">
-            <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.create()">
-            <label>GitHub repository<input type="text" maxlength="140" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
-            <p class="field-hint">Paste a GitHub link and leave the rest blank. Slirc fills it in from the repository. No repository? Type a name and a short name.</p>
-            <label>Name<input type="text" maxlength="40" placeholder="Halloy" autocomplete="off" x-model="adminStatus.groups.name" /></label>
-            <label>Short name<input type="text" maxlength="16" placeholder="halloy" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.slug" /></label>
-            <p class="field-hint">Channel names start with it. It can't change later.</p>
-            <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.description" /></label>
-            <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="example.com" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.website" /></label>
-            <p class="field-hint">The group starts with #general, #feedback, #issues, #prs and #discussions. What you type here is kept as you typed it.</p>
-            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.canCreate()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
-            </form>
-          </template>
-          <template x-for="group in adminStatus.groups.list.filter((item) => item.slug === adminStatus.groups.editing)" :key="group.slug">
-            <div class="admin-stack admin-group">
-              <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveEdit(group)">
-                <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
-                <label>GitHub repository<input type="text" maxlength="140" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
-                <label>Description<textarea rows="3" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description"></textarea></label>
-                <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="example.com" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.website" /></label>
-                <p class="field-hint">Shown on the group's page and in the list of groups. Slirc fills a blank one from GitHub when the repository changes or you press Refresh README, and never changes what you wrote. Saving a blank one keeps it blank.</p>
-                <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
-              </form>
-              <template x-for="channel in group.channels" :key="channel.channel">
-                <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveHeading(group, channel)">
-                  <h4 x-text="channel.channel"></h4>
-                  <template x-if="adminStatus.groups.drafts[channel.channel]">
-                    <div class="admin-stack">
-                      <label>Heading<input type="text" maxlength="140" autocomplete="off" x-model="adminStatus.groups.drafts[channel.channel].heading" /></label>
-                      <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="example.com/page" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
-                    </div>
-                  </template>
-                  <p class="field-hint">One line under the channel name, also set as the IRC topic. Leave both empty for the default.</p>
-                  <div class="profile-actions"><button type="button" class="link-button danger" :disabled="!!adminStatus.groups.busy" :aria-label="'Remove ' + channel.channel + ' from ' + group.name" x-on:click="adminStatus.groups.removeChannel(group, channel)">Remove from group</button><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.headingChanged(channel)" x-text="adminStatus.groups.busy === 'heading:' + channel.channel ? 'Saving…' : 'Save'"></button></div>
-                </form>
-              </template>
-              <form class="irc-device-form" x-show="group.channels.length < adminStatus.groups.channelLimit" x-on:submit.prevent="adminStatus.groups.addChannel(group)">
-                <label>Add a channel<input type="text" maxlength="30" placeholder="dev" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.channelName" /></label>
-                <p class="field-hint" x-text="'Becomes #' + group.slug + '-' + (adminStatus.groups.channelName.trim().replace(/^#+/, '').toLowerCase() || 'dev') + '. A new name is created as a public channel.'"></p>
-                <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.channelName.trim()" x-text="adminStatus.groups.busy === 'add:' + group.slug ? 'Adding…' : 'Add channel'"></button></div>
-              </form>
-              <p class="profile-note" x-show="group.channels.length >= adminStatus.groups.channelLimit" x-text="'This group has ' + adminStatus.groups.channelLimit + ' channels, the limit.'"></p>
-            </div>
-          </template>
         </section>
         </div>
       </section>

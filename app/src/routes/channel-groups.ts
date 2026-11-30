@@ -22,7 +22,7 @@ import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-s
 import {
   DEFAULT_GROUP_CHANNELS, DESCRIPTION_MAX, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink, cleanRepo,
   createGroup, deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, removeGroupChannel,
-  setGroupChannelHeading, updateGroup, validGroupSlug, type ChannelGroup,
+  setGroupChannelHeading, updateGroup, validGroupSlug, canManageGroup, defaultHeading, type ChannelGroup,
 } from "../channel-groups.ts";
 
 export const groups = new Hono();
@@ -512,4 +512,98 @@ groups.delete("/api/groups/:slug/membership", async (c) => {
   } catch (error) {
     return appError(c, error, "Could not leave the group.", { channels: left });
   }
+});
+
+
+// A maintainer's own page for a live group: the five channels, each on or off, and their headings.
+// The member who connected the group runs it; an admin may too. Writes need same Origin, JSON and
+// the X-Slirc-Groups header.
+function manager(c: any, write: boolean): { group: ChannelGroup; nick: string; admin: boolean } | Response {
+  c.header("Cache-Control", "no-store");
+  const account = verifiedHuman(c);
+  if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
+  if (write && !sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
+  const group = channelGroup(c.req.param("slug"));
+  // Someone who can't manage the group learns nothing about it here.
+  if (!group || group.status !== "active" || !canManageGroup(group.slug, account)) return c.json({ error: "group not found" }, 404);
+  return { group, nick: account.nick, admin: account.role === "admin" };
+}
+
+// One of the five standard names, or null.
+const standardName = (value: string): string | null => {
+  const name = value.replace(/^#+/, "").toLowerCase();
+  return DEFAULT_GROUP_CHANNELS.includes(name) ? name : null;
+};
+
+// The five channels in their fixed order. A channel that is off still has its default heading, so
+// the page can show what turning it on brings. "written" means the maintainer changed the heading.
+export function manageView(group: ChannelGroup) {
+  return {
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl,
+    channels: DEFAULT_GROUP_CHANNELS.map((name) => {
+      const channel = groupChannelName(group.slug, name)!;
+      const member = group.channels.find((item) => item.channel === channel);
+      const fallback = defaultHeading(group.repo, name);
+      return {
+        name, channel, on: !!member,
+        heading: member?.heading ?? fallback.heading, link: member?.link ?? fallback.link,
+        defaultHeading: fallback.heading, defaultLink: fallback.link,
+        written: !!member && (member.heading !== fallback.heading || member.link !== fallback.link),
+      };
+    }),
+  };
+}
+
+groups.get("/api/groups/:slug/manage", (c) => {
+  const found = manager(c, false);
+  if (found instanceof Response) return found;
+  return c.json({ group: manageView(found.group) });
+});
+
+// On puts #<slug>-<name> in the group: made fresh, or taken back with its members and messages
+// when it was switched off before. Off takes it out of the group and keeps it as a plain public
+// channel, so nothing is lost. GitHub events for a channel that is off are dropped, not queued
+// (routes/projects.ts finds no channel for them).
+groups.put("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 1_024 }), async (c) => {
+  const found = manager(c, true);
+  if (found instanceof Response) return found;
+  const { group, nick, admin: isAdmin } = found;
+  const name = standardName(c.req.param("name"));
+  if (!name) return c.json({ error: "channel not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  if (typeof body.on !== "boolean") return c.json({ error: "Send on as true or false." }, 400);
+  const channel = groupChannelName(group.slug, name)!;
+  const inGroup = group.channels.some((item) => item.channel === channel);
+  try {
+    if (body.on && !inGroup) {
+      // A channel someone else made under this name is never taken over by a maintainer.
+      const info = channelInfo(channel);
+      if (info && !isAdmin && info.owner.toLowerCase() !== nick.toLowerCase()) throw new GroupError(`${channel} already exists and belongs to someone else. Ask an admin.`, 409);
+      await addChannel(group, name, nick);
+      await applyTopics(group.slug, channel);
+    } else if (!body.on && inGroup) {
+      removeGroupChannel(group.slug, channel);
+    }
+    return c.json({ group: manageView(channelGroup(group.slug)!) });
+  } catch (error) {
+    return failed(c, error, "Could not change the channel.");
+  }
+});
+
+// The heading and link of a channel that is on. Both empty goes back to the default.
+groups.patch("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 4_096 }), async (c) => {
+  const found = manager(c, true);
+  if (found instanceof Response) return found;
+  const { group } = found;
+  const name = standardName(c.req.param("name"));
+  const channel = name ? groupChannelName(group.slug, name)! : "";
+  if (!name || !group.channels.some((item) => item.channel === channel)) return c.json({ error: "channel not found" }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const heading = cleanLine(body.heading ?? "", 140);
+  if (heading === null) return c.json({ error: "Keep the heading to one line of up to 140 characters." }, 400);
+  const link = cleanLink(body.link);
+  if (link === null) return c.json({ error: "Use a web address like example.com/page. Only web addresses can be saved." }, 400);
+  setGroupChannelHeading(group.slug, channel, heading, link);
+  await applyTopics(group.slug, channel);
+  return c.json({ group: manageView(channelGroup(group.slug)!) });
 });

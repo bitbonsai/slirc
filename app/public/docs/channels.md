@@ -80,7 +80,7 @@ On the public Slirc, each group also has a page at `/g/<short name>` that a proj
 
 Groups are listed under **Groups** on the page that **+** beside **Channels** opens, with each group's description, repository, and number of channels and members. **Join** adds all of a group's channels to your sidebar at once. **Leave group** takes them all out again.
 
-A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub. An admin can upload a different icon: in **Admin**, in **Groups**, open the menu at the end of the group's row and choose **Upload icon**. It takes an SVG, PNG, JPEG or WebP file, and Slirc keeps its own copy of that too. **Remove icon** in the same menu goes back to the website's icon.
+A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.
 
 When the repository has a README, the group's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with **Refresh README** in the group's menu in **Admin**, in **Groups**.
 
@@ -88,12 +88,12 @@ A channel in a group can show a one-line heading under its name, with a link bes
 
 ### Connecting a GitHub repository
 
-On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. It gives an open-source project a group without an admin making it by hand.
+On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. This is the only way to get a group: a maintainer connects the project's repository, and an admin approves it.
 
 1. Press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
 2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository the group is for.
 3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there.
-4. An admin reviews the request. Once it is approved, the group appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, or the ones the admin picked, and you own those channels.
+4. An admin reviews the request. Once it is approved, the group appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
 
 A repository can be connected when all of these hold:
 
@@ -107,17 +107,25 @@ The app reads the repository; it cannot change it. Slirc uses your GitHub sign-i
 
 After approval, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
 
+### Running your group
+
+The member who connected the group sees **Manage** beside it in the list of groups. Admins see it too. **Manage** shows the group's five channels, each with a switch:
+
+- Turning a channel off takes it out of the group. It stays as an ordinary open channel with all its messages, and turning it back on brings it back into the group. Neither asks first, since nothing is lost.
+- GitHub updates for a channel that's off are dropped, not saved for later. Releases go to `#general`, so they are dropped while `#general` is off.
+- **Edit headings** opens one form for the channels that are on. A field left empty keeps the default, which follows the repository. Clear a heading you wrote to go back to the default.
+
+If someone else made a channel with one of the group's names while it was off, only an admin can turn it on.
+
 Admins manage groups under **Admin**, in **Groups**:
 
-- **Create group** needs only a GitHub repository: paste its link or type `owner/repo` and leave the rest blank. Slirc reads the repository and fills in the name, the short name, the description (the repository's own, or the first paragraph of its README) and the website. Anything you type is kept as you typed it. If the short name from the repository is taken or can't be used, Slirc asks you to type one. If GitHub can't be reached, type a name and a short name and the group is created without the rest. A group without a repository takes a name and a short name. The group gets `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, each named after the short name, which can't change later.
-- **Edit** changes the name, description, website and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels. The description is shown on the group's page and in the list of groups. Slirc fills a blank description or website from GitHub when the repository changes or you press **Refresh README**, and never changes one you wrote. Saving a field blank keeps it blank.
 - A website or a channel's link can be typed without `https://`: `example.com/docs` is saved as `https://example.com/docs`, and an `http://` address is saved as `https://`. Only web addresses are accepted.
 - **Suspend** hides the group from the list and from sidebars until an admin activates it again. Its channels stay.
-- A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. Tick the channels it should get, all five by default, then **Approve** creates them and makes it live. **Reject** removes the request. Until then the group has no channels and no public page.
-- **Delete** deletes the group, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, remove it from the group before deleting: a removed channel stays as an ordinary channel. For a group connected from GitHub, **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
+- A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. **Reject** removes the request. Until then the group has no channels and no public page.
+- **Delete** deletes the group, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, turn it off in **Manage** before deleting: a channel that's off stays as an ordinary channel. For a group connected from GitHub, **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
 - **Export** downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip. A self-hosted Slirc loads it with `slirc import-group`, described under [self-hosting](/docs/setup#importing-a-group-export).
 
-Every channel in a group is open. A channel can't be renamed or made invite-only while it is in a group; remove it from the group first.
+Every channel in a group is open. A channel can't be renamed or made invite-only while it is in a group; turn it off in **Manage** first.
 
 ## Creating a channel
 
