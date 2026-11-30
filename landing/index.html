@@ -193,12 +193,13 @@
     .move > svg { width: 100%; max-width: 26rem; height: auto; overflow: visible; }
     .move-wire { fill: none; stroke: url(#move-grad); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; }
     .move-src { fill: var(--muted); }
-    .move-ring { fill: none; stroke: var(--brand); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: move-ring 3.6s ease-out infinite; }
+    .move-ring { fill: none; stroke: var(--brand); stroke-width: 1.5; opacity: 0; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; will-change: transform, opacity; animation: move-ring-grow 3.6s linear infinite, move-ring-fade 3.6s linear infinite; }
     .move-ring-b { animation-delay: 1.8s; }
     .move-mark { transform-box: fill-box; transform-origin: center; animation: move-breathe 3.6s ease-in-out infinite; filter: drop-shadow(0 0 1.2rem color-mix(in srgb, var(--brand) 35%, transparent)); }
     .move-bob { animation: move-bob 5s ease-in-out infinite; }
     .move-bob-b { animation-delay: -2.5s; }
-    @keyframes move-ring { 0% { opacity: .03; transform: scale(.9); } 35% { opacity: .03; transform: scale(1.2); } 50% { opacity: .45; transform: scale(1.33); } 100% { opacity: 0; transform: scale(1.75); } }
+    @keyframes move-ring-grow { from { transform: scale(.9); } to { transform: scale(1.75); } }
+    @keyframes move-ring-fade { 0%, 32% { opacity: .03; } 52% { opacity: .42; } 100% { opacity: 0; } }
     @keyframes move-breathe { 50% { transform: scale(1.05); } }
     @keyframes move-bob { 50% { translate: 0 -5px; } }
     @supports (animation-timeline: view()) {
