@@ -188,7 +188,8 @@
           <button type="button" class="room-title"><span class="room-mark channel" aria-hidden="true" data-mark>#</span><span class="room-title-text"><span>${title(ROOM)}</span><small class="room-subtitle">${TOPIC}</small></span></button>
         </div></div>
         <div class="header-dms"></div>
-        <button type="button" class="members-toggle active" aria-label="Members"><span class="members-icon"></span></button>
+        <button type="button" class="header-icon channel-search-toggle" tabindex="-1" aria-label="Search messages"><span class="menu-icon">${svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/>')}</span></button>
+        <button type="button" class="header-icon members-toggle active" aria-label="Members"><span class="members-icon"></span></button>
       </header>
       <aside class="rooms-sheet" aria-hidden="true">
         <div class="section-row"><button type="button" class="section-title">${chevron}<span>Channels</span></button><button type="button" class="section-add"><img src="/img/ui/plus.svg" alt=""></button></div>
@@ -216,11 +217,7 @@
         <div class="members-head"><strong>Members</strong><small>4 members</small></div>
         <div class="members-group"><p class="members-label"><span>Online</span><span>4</span></p><div class="member-list"></div></div>
       </aside>
-      <nav class="mobile-nav" aria-hidden="true">
-        <button type="button" class="active"><img class="menu-icon" src="/img/ui/nav-home.svg" alt=""><span class="nav-label">Home</span></button>
-        <button type="button"><img class="menu-icon" src="/img/ui/nav-dms.svg" alt=""><span class="nav-label">DMs</span></button>
-        <button type="button"><img class="menu-icon" src="/img/ui/nav-more.svg" alt=""><span class="nav-label">More</span></button>
-      </nav>`;
+      ${phone ? '<div class="iphone-home" aria-hidden="true"></div>' : ""}`;
 
     frame.querySelector("[data-avatar]").replaceWith(avatar("bitbonsai", "profile-avatar"));
     for (const nick of ["claude-issues", "lewis", "ricardo"]) {

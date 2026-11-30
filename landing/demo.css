@@ -3,7 +3,8 @@
    position: fixed -> absolute, viewport media queries -> .frame--phone / .frame--desktop,
    env(safe-area-inset-*) -> 0. Sources by app/public/style.css line:
    tokens 1-17 · header 87-150 · desktop docked 271-341 · rooms 344-433 · chat 441-700
-   composer 869-980 · mobile nav 547-556 · agent-mark 1057 · message grids 1218-1254 · members 1438-1456
+   composer 869-980 · agent-mark 1057 · message grids 1218-1254 · members 1438-1456
+   phone: tokens 17-27 · tab bar rule 935-938 · narrow rows 1926-1947 · touch header, rows, composer 1977-2043
    When the app UI changes, re-check those ranges. */
 
 .frame {
@@ -46,15 +47,21 @@
 .frame img { max-width: none; }
 
 /* Phone frame: a 9:19.5 iPhone shell. Desktop frame: 16:9.5, laid out at 64rem and zoomed to fit. */
-.frame--phone { width: 19.5rem; max-width: 100%; aspect-ratio: 9 / 19.5; --header-h: 6.25rem; --nav-lift: 1.15rem; --composer-bottom: calc(var(--nav-h) + var(--nav-lift) + .5rem); border: 7px solid #090a0e; border-radius: 2.5rem; background: #11111b; box-shadow: 0 1.5rem 3.5rem #000a, inset 0 0 0 1px #000; }
+/* In a conversation the app hides the tab bar and the composer takes its place, lifted by --nav-lift
+   (the 34px home-indicator inset minus .75rem). The touch composer is 2.75rem buttons + .5rem padding. */
+/* Laid out at a real iPhone's 390px, then zoomed to the old 19.5rem frame, so the header, pill and
+   composer keep the app's proportions instead of crowding a 300px screen. */
+.frame--phone { width: calc(24.375rem + 18px); max-width: 130.7%; aspect-ratio: 9 / 19.5; zoom: .765; --header-h: 6.5rem; --nav-lift: 1.375rem; --composer-bottom: var(--nav-lift); --composer-h: 3.85rem; border: 9px solid #090a0e; border-radius: 3.1rem; background: #11111b; box-shadow: 0 1.5rem 3.5rem #000a, inset 0 0 0 1px #000; }
 .frame--desktop { width: 64rem; aspect-ratio: 16 / 9.5; zoom: var(--frame-scale, 1); --rail-w: 3.5rem; }
 .frame .iphone-status { display: none; }
-.frame--phone .iphone-status { position: absolute; z-index: 30; top: .95rem; left: 1.35rem; right: 1.35rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; color: #f5f5f7; font: 700 .82rem/1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; pointer-events: none; }
+.frame--phone .iphone-status { position: absolute; z-index: 30; top: 1.2rem; left: 1.7rem; right: 1.7rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; color: #f5f5f7; font: 700 1.02rem/1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif; pointer-events: none; }
 .frame--phone .iphone-time { padding-left: .15rem; }
-.frame--phone .iphone-island { width: 6.4rem; height: 1.55rem; border-radius: 999px; background: #050506; box-shadow: inset 0 0 0 1px #17171b; }
-.frame--phone .iphone-icons { display: flex; align-items: center; justify-content: end; gap: .28rem; }
-.frame--phone .iphone-icons img { display: block; width: auto; height: .6rem; }
-.frame--phone .iphone-icons img:last-child { height: .65rem; }
+.frame--phone .iphone-island { width: 8rem; height: 1.95rem; border-radius: 999px; background: #050506; box-shadow: inset 0 0 0 1px #17171b; }
+.frame--phone .iphone-icons { display: flex; align-items: center; justify-content: end; gap: .35rem; }
+.frame--phone .iphone-icons img { display: block; width: auto; height: .75rem; }
+.frame--phone .iphone-icons img:last-child { height: .8rem; }
+.frame .iphone-home { display: none; }
+.frame--phone .iphone-home { position: absolute; z-index: 31; left: 50%; bottom: .5rem; display: block; width: 8.4rem; height: .32rem; border-radius: 999px; background: #f5f5f7; opacity: .9; translate: -50% 0; pointer-events: none; }
 
 /* Header (style.css:87-124, docked 271-341) */
 .frame header {
@@ -91,8 +98,27 @@
 .frame .header-dm:first-child { margin-left: 0; }
 .frame .header-dm img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 
-.frame--phone header { gap: .5rem; padding-top: 1.75rem; padding-inline: 12px; }
-.frame--phone .header-logo, .frame--phone .rooms-toggle, .frame--phone .members-toggle, .frame--phone .header-dms { display: none; }
+.frame .channel-search-toggle { display: none; }
+/* Touch header (style.css:1979-2003, ghost icons 404-413): back, identity pill with the topic, search, members. */
+.frame--phone header { gap: .5rem; padding-top: 2.9rem; padding-inline: 12px; }
+.frame--phone .header-logo, .frame--phone .rooms-toggle, .frame--phone .header-dms { display: none; }
+.frame--phone .mobile-back { flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; }
+.frame--phone header button svg { width: 1.5rem; height: 1.5rem; stroke-width: 2; }
+.frame--phone .room-heading { flex: 0 1 auto; min-width: 0; margin-left: auto; justify-items: end; }
+.frame--phone .room-heading-main { align-items: center; }
+.frame--phone .room-title { min-height: 2.75rem; max-width: 100%; min-width: 0; padding: .3rem .55rem .3rem .35rem; border-radius: 999px; background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); gap: .55rem; }
+.frame--phone .room-title .room-mark { width: 2.1rem; height: 2.1rem; font-size: 1rem; background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); }
+.frame--phone .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: flex-start; }
+.frame--phone .room-title-text { align-self: center; text-align: left; line-height: 1.15; }
+.frame--phone .room-title-text > span { overflow: hidden; font: 650 1rem/1.15 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.frame--phone .room-subtitle { display: block; max-width: 11.2rem; overflow: hidden; color: var(--muted); font: 500 .75rem/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.frame--phone .channel-search-toggle { display: grid; place-items: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: .55rem; background: transparent; color: var(--muted); }
+.frame--phone .channel-search-toggle .menu-icon { display: grid; }
+.frame--phone .channel-search-toggle svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.frame--phone .members-toggle { position: relative; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; color: var(--text); }
+.frame--phone .members-toggle.active { color: var(--text); }
+.frame--phone .members-toggle::before { content: ""; position: absolute; inset: 0; margin: auto; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
+.frame--phone .members-toggle .members-icon { position: relative; width: 1.05rem; height: .7rem; -webkit-mask-image: url(/img/ui/members-glyph.svg?v=1); mask-image: url(/img/ui/members-glyph.svg?v=1); }
 .frame--desktop header { z-index: 22; padding-inline: calc(var(--rail-w) + var(--rail) + var(--gutter)) var(--gutter); }
 .frame--desktop .mobile-back { display: none; }
 .frame--desktop .room-heading { order: -1; margin-left: 0; margin-right: auto; justify-items: start; }
@@ -284,6 +310,11 @@
 .frame--phone .message-avatar { display: grid; grid-column: 2; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
 .frame--phone .mobile-time { display: inline; grid-column: 4; grid-row: 1; align-self: baseline; }
 .frame--phone .msg .body { grid-column: 3; grid-row: 1; }
+/* Touch rows (style.css:1992-2009): 44px rows, chips and thread links; smaller phone timestamps. */
+.frame--phone .msg { min-height: 2.75rem; padding: .35rem .25rem; }
+.frame--phone .mobile-time { font-size: .6875rem; }
+.frame--phone .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: 1rem; }
+.frame--phone .thread-link { min-height: 2.75rem; gap: .35rem; margin-top: .25rem; font: 600 .75rem/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: nowrap; }
 
 /* Desktop message row (style.css:1228-1254, nick sans 289, mention 293) */
 .frame--desktop .msg { grid-template-columns: 2rem 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: 1px .25rem 1.5rem; }
@@ -318,7 +349,8 @@
   -webkit-backdrop-filter: var(--blur-medium) saturate(1.2) brightness(.75);
   translate: -50% 0;
 }
-.frame--phone .composer { width: calc(100% - 2rem); gap: .25rem; }
+/* Touch composer (style.css:2011-2027, tokens 20-22): the tab bar's floating glass, no border. */
+.frame--phone .composer { left: 1rem; right: 1rem; width: auto; gap: .25rem; padding: .5rem; border-color: transparent; border-radius: calc(1.375rem + .5rem + 1px); background: rgb(49 50 68 / .28); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 0 0 1px rgb(255 255 255 / .04), 0 .5rem 1.5rem -.6rem rgb(0 0 0 / .45); backdrop-filter: var(--blur-medium) saturate(1.6); -webkit-backdrop-filter: var(--blur-medium) saturate(1.6); translate: none; }
 .frame--desktop .composer { border-radius: 18px; left: calc(var(--rail-w) + var(--rail) + var(--gutter)); right: calc(var(--rail) + var(--gutter)); width: auto; translate: none; }
 .frame .composer-editor { position: relative; flex: 1; min-width: 0; min-height: 1.5rem; }
 .frame .composer-input { display: block; width: 100%; height: 1.5rem; padding: 0 .25rem; color: var(--muted); opacity: .78; font: 1rem/1.5 ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, monospace; white-space: nowrap; overflow: hidden; }
@@ -330,7 +362,7 @@
 .frame .composer-send { background: var(--brand); color: #11111b; transition: opacity .15s ease, filter .15s ease; }
 .frame .composer-send:disabled { opacity: .5; filter: saturate(0); }
 .frame .composer-plus svg, .frame .composer-send svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.frame--phone .composer-plus, .frame--phone .composer-send { width: 2.5rem; height: 2.5rem; }
+.frame--phone .composer-plus, .frame--phone .composer-send { width: 2.75rem; height: 2.75rem; }
 .frame--desktop .composer-plus, .frame--desktop .composer-send { border-radius: .75rem; }
 .frame--desktop .composer-send:disabled { opacity: .12; }
 /* Agent mention chip and typing row (style.css:1033-1034, 1406-1417) */
@@ -352,14 +384,6 @@
 .frame .thinking-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes thinking { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
 @keyframes thinking-in { from { opacity: 0; } }
-
-/* Mobile nav (style.css:547-556) */
-.frame .mobile-nav { position: absolute; z-index: 30; inset: auto 1rem var(--nav-lift); height: var(--nav-h); display: grid; grid-template-columns: repeat(3, 1fr); padding: .3rem .5rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--panel) 62%, transparent); backdrop-filter: var(--blur-medium) saturate(1.2); -webkit-backdrop-filter: var(--blur-medium) saturate(1.2); }
-.frame--desktop .mobile-nav { display: none; }
-.frame .mobile-nav button { position: relative; display: grid; place-items: center; justify-items: center; gap: .2rem; min-height: 3.4rem; padding: .45rem 0 .5rem; border: 0; background: transparent; color: var(--muted); font: 650 .78rem/1 system-ui, sans-serif; }
-.frame .mobile-nav button .menu-icon { display: block; width: 2.1rem; height: 1.6rem; object-fit: contain; filter: grayscale(1) opacity(.62); }
-.frame .mobile-nav button.active .menu-icon { filter: none; }
-.frame .mobile-nav button.active .nav-label { color: var(--brand); }
 
 /* Members rail, desktop only (style.css:1438-1456, docked 318-325, agent-mark 1057) */
 .frame .members-panel { position: absolute; z-index: 19; top: var(--header-h); right: 0; bottom: 0; width: var(--rail); overflow: hidden; padding: .75rem .6rem 1.5rem; background: color-mix(in srgb, var(--panel) 62%, transparent); backdrop-filter: var(--blur-medium) saturate(1.2); -webkit-backdrop-filter: var(--blur-medium) saturate(1.2); }
