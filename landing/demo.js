@@ -126,7 +126,12 @@
   function segsHtml(segs) {
     return segs.map((s) => {
       if (s.t === "code") return `<span class="body-seg"><code>${escape(s.v)}</code></span>`;
-      if (s.t === "mention") return `<span class="body-seg"><button type="button" class="mention">${escape(s.v)}</button></span>`;
+      if (s.t === "mention") {
+        // An agent's mention is a chip with its mark and name, as in the app.
+        const who = PEOPLE[s.v.slice(1)];
+        if (who?.kind === "agent") return `<span class="body-seg"><button type="button" class="mention agent-mention"><img class="agent-mention-mark" src="${who.avatar}" alt="">${escape(who.name || s.v.slice(1))}</button></span>`;
+        return `<span class="body-seg"><button type="button" class="mention">${escape(s.v)}</button></span>`;
+      }
       if (s.t === "link") return `<span class="body-seg"><a class="message-link" href="${escape(s.v)}" target="_blank" rel="noopener">${s.label === s.v ? escape(s.label) : `<strong>${escape(s.label)}</strong>`}</a></span>`;
       if (s.t === "gif") return `<span class="body-seg"><span>[Giphy: ${escape(s.query)}]</span><img src="${escape(s.v)}" alt=""></span>`;
       return `<span class="body-seg"><span>${escape(s.v)}</span></span>`;
@@ -389,6 +394,9 @@
       status(id, label) {
         const m = byId.get(id);
         if (!m) return;
+        // While the agent works, its mark and three dots sit above the composer.
+        composer.querySelector(".typing-row")?.remove();
+        if (label === "Working") composer.prepend(el("div", "typing-row", `<span class="typing-avatars"><span class="typing-avatar"><img src="${PEOPLE["claude-issues"].avatar}" alt=""></span></span><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>`));
         let node = m.body.querySelector(".agent-request-status");
         if (!label) { node?.remove(); return; }
         if (!node) { node = el("span", "agent-request-status"); node.setAttribute("role", "status"); m.body.querySelector(".message-copy").append(node); }
