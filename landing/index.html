@@ -169,8 +169,8 @@
     /* A fan of three cards: the chosen view upright in front, the other two tilted out behind it, one to each side. */
     .switcher .stage > .frame { position: absolute; top: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; }
     .switcher .stage > .frame[data-depth="0"] { z-index: 3; clip-path: inset(-6rem); opacity: 1; scale: 1; rotate: 0deg; }
-    .switcher .stage > .frame[data-depth="1"] { z-index: 2; clip-path: inset(-6rem 50% -6rem -6rem); opacity: .2; translate: calc(-50% - 7rem) 1.5rem; scale: .92; rotate: -8deg; pointer-events: none; }
-    .switcher .stage > .frame[data-depth="2"] { z-index: 1; clip-path: inset(-6rem -6rem -6rem 50%); opacity: .2; translate: calc(-50% + 7rem) 1.5rem; scale: .92; rotate: 8deg; pointer-events: none; }
+    .switcher .stage > .frame[data-depth="1"] { z-index: 2; clip-path: inset(-6rem 38% -6rem -6rem); opacity: .2; translate: calc(-50% - 7rem) 1.5rem; scale: .92; rotate: -8deg; pointer-events: none; }
+    .switcher .stage > .frame[data-depth="2"] { z-index: 1; clip-path: inset(-6rem -6rem -6rem 38%); opacity: .2; translate: calc(-50% + 7rem) 1.5rem; scale: .92; rotate: 8deg; pointer-events: none; }
     /* Phones: no deck, the cards just crossfade in place. */
     @media (max-width: 759px) {
       .switcher .stage > .frame[data-depth="1"], .switcher .stage > .frame[data-depth="2"] { opacity: 0; translate: -50% 0; scale: 1; rotate: 0deg; }
