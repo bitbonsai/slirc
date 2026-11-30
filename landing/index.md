@@ -1,8 +1,14 @@
 # Slirc
 
-## Chat for open-source projects, with no login wall.
+## Chat for your open-source project.
 
-Project chat anyone can read before signing up. Connect GitHub repos, bring your coding agents, and keep full access over Ergo IRC. Like Slack, but yours.
+Connect a GitHub repo and your project gets its own channels, with issues and PRs flowing in, and a badge for your README. Anyone who clicks it can read before signing up. Built on Ergo IRC. Like Slack, but yours.
+
+[Add your project](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects). Free for open-source projects. People read `#general` first, then sign in to post.
+
+## Coming from Discord?
+
+Your chat stops being a locked door. People read `#general` before they make an account, and joining takes only an email. Issues, PRs and discussions arrive in their own channels, so the conversation sits next to the work.
 
 [Peek #open-chat](https://app.slirc.org/open-chat) or [self-host](https://docs.slirc.org/setup). Slirc is source-available on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0. Our public instance at `app.slirc.org` is free forever, and anyone can read `#open-chat` before creating an account. [Managed hosting](https://slirc.app) provides a private instance for your team.
 
