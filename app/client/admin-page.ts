@@ -703,8 +703,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     if (page === "general") return core.calls?.enabled ? `Calls: ${core.calls.label}` : core.calls ? "Calls are off" : "";
     if (page === "groups") {
       if (!groups.loaded) return "";
-      const waiting = groups.list.filter((group) => group.status === "pending").length;
-      return waiting ? `${waiting} waiting for approval` : groups.list.length ? count(groups.list.length, "project") : "No projects yet";
+      return groups.list.length ? count(groups.list.length, "project") : "No projects yet";
     }
     if (page === "bots") return local.botsLoaded && local.hooksLoaded ? `${count(local.bots.length, "bot")}, ${count(local.hooks.length, "webhook")}` : "";
     if (page === "status") return local.error ? "Could not load" : local.view?.updated.text ?? "";

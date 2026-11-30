@@ -1,5 +1,4 @@
-// Admin > Groups: approve or reject a group a maintainer connected from GitHub, and suspend,
-// export or delete a live one. Groups come only from the GitHub App, and the maintainer runs the
+// Admin > Groups: suspend, export or delete a group a maintainer connected from GitHub. Groups come only from the GitHub App, and the maintainer runs the
 // channels (channels-page.ts). The server owns every rule; this shows the server's answer.
 
 export interface AdminGroupChannel { channel: string; name: string; heading: string; link: string }
@@ -22,7 +21,7 @@ export function cleanAdminGroup(value: unknown): AdminGroup | null {
 export function adminGroupSubtitle(group: AdminGroup): string {
   const channels = `${group.channels.length} ${group.channels.length === 1 ? "channel" : "channels"}`;
   const members = `${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`;
-  return [group.status === "active" ? "" : group.status === "suspended" ? "Suspended" : "Waiting for approval", group.repo, group.status === "pending" ? "" : channels, group.status === "pending" ? "" : members].filter(Boolean).join(" · ");
+  return [group.status === "active" ? "" : group.status === "suspended" ? "Suspended" : "Not live", group.repo, group.status === "pending" ? "" : channels, group.status === "pending" ? "" : members].filter(Boolean).join(" · ");
 }
 
 // Who proved they administer the repository on GitHub. An export of the group goes to them only.
@@ -86,13 +85,6 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
-  // Approve turns on all five channels; the maintainer switches off the ones they don't want.
-  function approve(group: AdminGroup): Promise<void> {
-    return run(`approve:${group.slug}`, "Could not approve the project.", async () => {
-      apply(await request(path(group, "/approve"), { ...WRITE, method: "POST", body: "{}" }, "Could not approve the project."));
-    });
-  }
-
   // Read the repository's README from GitHub again, for the intro card in the group's #general.
   function refreshReadme(group: AdminGroup): Promise<void> {
     return run(`readme:${group.slug}`, "Could not refresh the README.", async () => {
@@ -136,5 +128,5 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     Object.assign(local, { list: [], loaded: false, error: "", busy: "", removeTarget: null, removeBlock: false });
   }
 
-  return Object.assign(local, { load, setStatus, approve, refreshReadme, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
+  return Object.assign(local, { load, setStatus, refreshReadme, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
 }

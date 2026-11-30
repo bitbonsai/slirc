@@ -208,21 +208,10 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 </ul>
 <p>Then set:</p>
 <ul>
-<li>
-<p><code>GITHUB_APP_SLUG</code>: the app's name in its address, <code>github.com/apps/&lt;slug&gt;</code>.</p>
-</li>
-<li>
-<p><code>GITHUB_APP_CLIENT_ID</code> and <code>GITHUB_APP_CLIENT_SECRET</code>: used once per connection, to learn which GitHub account is connecting. Slirc does not store the user's token.</p>
-</li>
-<li>
-<p><code>GITHUB_APP_WEBHOOK_SECRET</code>: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the project's channels. Unset, the webhook URL answers 404.</p>
-</li>
-<li>
-<p><code>GITHUB_APP_ID</code> and <code>GITHUB_APP_PRIVATE_KEY</code>: not read yet. Slirc makes no calls as the app itself.</p>
-</li>
-<li>
-<p><code>SLIRC_GROUP_APPROVAL</code>: <code>admin</code> (the default) makes each connected project wait in <strong>Admin</strong>, in <strong>Projects</strong>, until an admin approves it. <code>auto</code> makes it live as soon as it passes the checks; admins can still suspend or delete it.</p>
-</li>
+<li><code>GITHUB_APP_SLUG</code>: the app's name in its address, <code>github.com/apps/&lt;slug&gt;</code>.</li>
+<li><code>GITHUB_APP_CLIENT_ID</code> and <code>GITHUB_APP_CLIENT_SECRET</code>: used once per connection, to learn which GitHub account is connecting. Slirc does not store the user's token.</li>
+<li><code>GITHUB_APP_WEBHOOK_SECRET</code>: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the project's channels. Unset, the webhook URL answers 404.</li>
+<li><code>GITHUB_APP_ID</code> and <code>GITHUB_APP_PRIVATE_KEY</code>: not read yet. Slirc makes no calls as the app itself.</li>
 </ul>
 <p>All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log.</p>
 <h2 id="history-retention">History retention</h2>
@@ -323,6 +312,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=0b3d8333"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=cd64a335"></script>
 </body>
 </html>

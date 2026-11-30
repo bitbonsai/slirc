@@ -172,9 +172,9 @@ export function createGroup(input: { slug: string; name: string; description: st
     .run(input.slug, input.name, input.description, input.repo, input.website ?? "", input.createdBy, Date.now());
 }
 
-// A group a member asked for by connecting a GitHub repository. It waits as pending, without
-// channels, until an admin approves it. The GitHub id is the account that proved it administers
-// the repository.
+// A group a member asked for by connecting a GitHub repository. It starts pending, without
+// channels, and activateGroup (routes/channel-groups.ts) makes it live in the same request. The
+// GitHub id is the account that proved it administers the repository.
 export function createPendingGroup(input: { slug: string; name: string; description: string; repo: string; iconUrl: string; githubId: string; githubLogin: string; createdBy: string }): void {
   db.query(`INSERT INTO channel_groups (slug, name, description, repo_full_name, icon_url, github_owner_id, github_login, status, created_by, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)

@@ -213,8 +213,8 @@ test("the phone list says what each page holds once it has loaded", async () => 
   expect(admin.pageSummary("bots")).toBe("1 bot, 0 webhooks");
   admin.groups.loaded = true;
   expect(admin.pageSummary("groups")).toBe("No projects yet");
-  admin.groups.list = [{ status: "pending" }, { status: "active" }] as any;
-  expect(admin.pageSummary("groups")).toBe("1 waiting for approval");
+  admin.groups.list = [{ status: "active" }, { status: "suspended" }] as any;
+  expect(admin.pageSummary("groups")).toBe("2 projects");
 });
 
 test("every section belongs to one page, and the menu and the phone list reach each page", async () => {
@@ -236,22 +236,6 @@ test("everyone's agents sit on the Agents page, for admins only", async () => {
   expect(html).toContain('aria-labelledby="admin-agent-remove-title"');
 });
 
-// Groups come only from GitHub: Approve makes all five channels and the maintainer turns off the rest.
-test("approve sends no channel pick, so the group gets all five", async () => {
-  const pending = { slug: "halloy", name: "Halloy", status: "pending", channels: [] };
-  const bodies: unknown[] = [];
-  const request = async (url: string, init: RequestInit) => {
-    if (init.method === "POST") { bodies.push({ url, body: JSON.parse(String(init.body)) }); return { group: { ...pending, status: "active" } }; }
-    return { groups: [pending] };
-  };
-  const groups = createAdminGroups((value) => value, { request, refresh() {} });
-  await groups.load();
-  await groups.approve(groups.list[0]!);
-  expect(bodies).toEqual([{ url: "/api/admin/groups/halloy/approve", body: {} }]);
-  expect(groups.list[0]!.status).toBe("active");
-});
-
-// The picker leads with the admin's own channels, and Open joins then shows the channel.
 test("webhook channels group the admin's own first and default to one of them", async () => {
   expect(webhookChannelGroups(["#alerts", "#ops", "#zoo"], ["#zoo"])).toEqual([
     { label: "Your channels", channels: ["#zoo"] },

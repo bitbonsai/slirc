@@ -322,29 +322,8 @@ groups.get("/api/groups/:slug/icon", (c) => {
   return new Response(icon.data as BodyInit, { headers });
 });
 
-// Which channels Approve makes: the admin's pick, or all the defaults when none is sent. Names
-// are short names like "issues"; duplicates count once.
-export function approveChannels(slug: string, value: unknown): string[] | string {
-  if (value === undefined) return DEFAULT_GROUP_CHANNELS;
-  if (!Array.isArray(value)) return "Pick the channels as a list of names.";
-  const names: string[] = [];
-  for (const item of value) {
-    const channel = groupChannelName(slug, item);
-    if (!channel) return "Use letters, numbers, dashes, or underscores. The full channel name can be up to 32 characters.";
-    const name = channel.slice(slug.length + 2);
-    if (!names.includes(name)) names.push(name);
-  }
-  if (!names.length) return "Pick at least one channel.";
-  if (names.length > GROUP_CHANNEL_LIMIT) return `A project can have up to ${GROUP_CHANNEL_LIMIT} channels.`;
-  return names;
-}
-
-// Approve a group a member connected from GitHub: its channels are created now, owned by that
-// member, and the group goes live. Until here it held no channels at all. The admin can pick which
-// channels it gets with { channels: ["general", "issues"] }; without that it gets all five.
-// Makes a pending group live: its channels are created, owned by the member who connected it.
-// Approve calls it, and so does connecting when SLIRC_GROUP_APPROVAL is auto. A failure leaves the
-// group pending with the channels made so far, so running it again finishes the work.
+// Makes a connected group live: its five channels are created, owned by the member who connected
+// it. A failure leaves the group not live, with the channels made so far.
 export async function activateGroup(slug: string, names: string[] = DEFAULT_GROUP_CHANNELS): Promise<void> {
   const group = channelGroup(slug);
   if (!group) throw new GroupError("project not found", 409);
@@ -363,24 +342,6 @@ export async function activateGroup(slug: string, names: string[] = DEFAULT_GROU
   iconLater(group.slug);
   await applyTopics(group.slug);
 }
-
-groups.post("/api/admin/groups/:slug/approve", bodyLimit({ maxSize: 4_096 }), async (c) => {
-  const refused = admin(c, true);
-  if (refused) return refused;
-  const group = channelGroup(c.req.param("slug"));
-  if (!group) return c.json({ error: "project not found" }, 404);
-  if (group.status !== "pending") return c.json({ error: "This project is not waiting for approval." }, 409);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const names = approveChannels(group.slug, body.channels);
-  if (typeof names === "string") return c.json({ error: names }, 400);
-  try {
-    await activateGroup(group.slug, names);
-    return c.json({ group: forAdmin(channelGroup(group.slug)!) });
-  } catch (error) {
-    // The group stays pending with the channels made so far; approving again finishes it.
-    return failed(c, error, "Could not create every channel. Approve again to finish.");
-  }
-});
 
 // Export one group as a zip (group-export.ts). Admin only. It is a plain GET so the browser
 // downloads it as a file, which is why a request another site started is refused here: an export

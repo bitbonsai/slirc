@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 // Connecting a GitHub repository. GitHub is a fake fetch and Ergo is stubbed, so this proves the
-// state, the checks, the pending group, approval and the webhook, not the real App.
+// state, the checks, the live project and the webhook, not the real App.
 const created: string[] = [];
 const posted: { channel: string; text: string }[] = [];
 const grants = await import("../src/grants.ts");
@@ -12,6 +12,8 @@ mock.module("../src/grants.ts", () => ({
   ...grants,
   createChannel: async (channel: string, owner: string, visibility: string) => { created.push(`${channel} ${owner} ${visibility}`); },
   setChannelTopic: async () => {},
+  purgeChannelHistory: async () => {},
+  unregisterChannel: async () => {},
 }));
 const adminOps = await import("../src/admin-ops.ts");
 mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {} }));
@@ -245,18 +247,17 @@ describe("checks", () => {
   });
 });
 
-describe("the pending group", () => {
-  test("a good repository becomes a pending group with no channels, and the token is kept nowhere", async () => {
+describe("the project", () => {
+  test("a good repository goes live with five channels for that member, and the token is kept nowhere", async () => {
     const outcome = await attempt();
-    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is connected. An admin will review it, and its channels appear once it is approved.", slug: "halloy", badge: false, location: "/channels" });
+    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is live. Its channels are in your sidebar.", slug: "halloy", badge: true, location: "/channels" });
     expect(await result()).toBeNull();
     const row = db.query("SELECT slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status FROM channel_groups").get();
     expect(row).toEqual({
       slug: "halloy", name: "halloy", description: "An IRC client <b>in</b> Rust", repo_full_name: "squidowl/halloy", icon_url: "",
-      readme_intro: "", github_owner_id: "4242", github_login: "casperstorm", status: "pending",
+      readme_intro: "", github_owner_id: "4242", github_login: "casperstorm", status: "active",
     });
-    expect(created).toEqual([]);
-    expect(db.query("SELECT COUNT(*) AS n FROM channels").get()).toEqual({ n: 0 });
+    expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace"]);
 
     // The code went to GitHub once with the client secret; the token only ever rode in a header.
     expect(calls.map((call) => call.url.replace(/\?.*/, ""))).toEqual([
@@ -268,11 +269,8 @@ describe("the pending group", () => {
     const stored = JSON.stringify([db.query("SELECT * FROM channel_groups").all(), db.query("SELECT * FROM meta").all(), db.query("SELECT * FROM github_connect_states").all()]);
     for (const secret of [USER_TOKEN, CLIENT_SECRET, "abc123"]) expect(stored).not.toContain(secret);
 
-    // Waiting for review it is nowhere: not in the list members get, not joinable, no public page.
-    expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups).toEqual([]);
-    expect((await app.request("/api/groups/halloy/join", { method: "POST", headers: write("ada-session", "X-Slirc-Groups"), body: "{}" })).status).toBe(404);
-    expect((await app.request("/g/halloy")).status).toBe(404);
-    expect((await app.request("/api/groups/halloy/public")).status).toBe(404);
+    expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups[0]).toMatchObject({ slug: "halloy", canManage: true });
+    expect((await app.request("/g/halloy")).status).toBe(200);
   });
 
   test("a taken name gets a digit, and an existing channel is never taken over", async () => {
@@ -284,21 +282,12 @@ describe("the pending group", () => {
     expect(await connect.freeGroupSlug("...")).toBeNull();
   });
 
-  test("an admin sees who connected it, approves it, and the channels are made for that member", async () => {
+  test("an admin sees who connected it, and members never do", async () => {
     await attempt();
-    expect((await app.request("/api/admin/groups/halloy/approve", { method: "POST", headers: write("ada-session", "X-Slirc-Admin"), body: "{}" })).status).toBe(403);
+    expect((await app.request("/api/admin/groups", { headers: cookie("ada-session") })).status).toBe(403);
     const listed = ((await (await adminCall("GET", "/api/admin/groups", undefined)).json()) as any).groups[0];
-    expect(listed).toMatchObject({ slug: "halloy", status: "pending", repo: "squidowl/halloy", githubId: "4242", githubLogin: "casperstorm", requestedBy: "ada", channels: [] });
-    expect((await adminCall("PATCH", "/api/admin/groups/halloy", { status: "active" })).status).toBe(409);
-
-    const response = await adminCall("POST", "/api/admin/groups/halloy/approve");
-    expect(response.status).toBe(200);
-    const group = ((await response.json()) as any).group;
-    expect(group.status).toBe("active");
-    expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace"]);
-    expect(group.channels.find((channel: any) => channel.name === "issues")).toMatchObject({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
-    expect((await adminCall("POST", "/api/admin/groups/halloy/approve")).status).toBe(409);
-    expect((await adminCall("POST", "/api/admin/groups/nope/approve")).status).toBe(404);
+    expect(listed).toMatchObject({ slug: "halloy", status: "active", repo: "squidowl/halloy", githubId: "4242", githubLogin: "casperstorm", requestedBy: "ada" });
+    expect(listed.channels.find((channel: any) => channel.name === "issues")).toMatchObject({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
     // Members never get the GitHub identity; the public page gets the README's opening.
     const mine = ((await (await app.request("/auth/me", { headers: cookie("eve-session") })).json()) as any).channelGroups[0];
     expect(mine.slug).toBe("halloy");
@@ -317,15 +306,14 @@ describe("the pending group", () => {
     expect(((await (await pick("squidowl/other", "eve-session")).json()) as any).result.ok).toBe(false);
     const chosen = ((await (await pick("SQUIDOWL/other")).json()) as any).result;
     expect(chosen).toMatchObject({ ok: true, slug: "other" });
-    expect(groups.channelGroup("other")).toMatchObject({ repo: "squidowl/other", status: "pending" });
+    expect(groups.channelGroup("other")).toMatchObject({ repo: "squidowl/other", status: "active" });
     // The list ends once it made a project.
     expect(((await (await pick("squidowl/halloy")).json()) as any).result.message).toContain("expired");
   });
 
-  test("a live project's badge counts its people for shields.io; a pending, suspended or private one has none", async () => {
+  test("a live project's badge counts its people for shields.io; a suspended or private one has none", async () => {
     await attempt();
-    expect((await app.request("/api/groups/halloy/badge")).status).toBe(404);
-    await adminCall("POST", "/api/admin/groups/halloy/approve");
+   
     const response = await app.request("/api/groups/halloy/badge");
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
@@ -340,9 +328,9 @@ describe("the pending group", () => {
   });
 
   test("live projects are listed for anyone, and the projects page escapes what they say", async () => {
-    await attempt();
     expect(((await (await app.request("/api/groups")).json()) as any).projects).toEqual([]);
-    await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await attempt();
+   
     groups.updateGroup("halloy", { name: "Halloy <script>", description: "IRC & more" });
     const listed = ((await (await app.request("/api/groups")).json()) as any).projects;
     expect(listed).toEqual([{ slug: "halloy", name: "Halloy <script>", description: "IRC & more", repo: "squidowl/halloy", website: "", iconUrl: "", memberCount: 1, url: "/g/halloy" }]);
@@ -361,43 +349,7 @@ describe("the pending group", () => {
     } finally { process.env.SLIRC_MODE = "public_playground"; }
   });
 
-  test("with approval off, a connected repository goes live at once with its five channels", async () => {
-    process.env.SLIRC_GROUP_APPROVAL = "auto";
-    try {
-      const outcome = await attempt();
-      expect(outcome).toMatchObject({ ok: true, message: "squidowl/halloy is live. Its channels are in your sidebar." });
-      expect(groups.channelGroup("halloy")!.status).toBe("active");
-      expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace"]);
-      expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups[0]).toMatchObject({ slug: "halloy", canManage: true });
-      // Admins can still suspend it.
-      expect((await adminCall("PATCH", "/api/admin/groups/halloy", { status: "suspended" })).status).toBe(200);
-    } finally { delete process.env.SLIRC_GROUP_APPROVAL; }
-  });
-
-  test("approval refuses a channel made in the meantime", async () => {
-    await attempt();
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#halloy-prs', 'eve', 'workspace', 1)").run();
-    const response = await adminCall("POST", "/api/admin/groups/halloy/approve");
-    expect(response.status).toBe(409);
-    expect(((await response.json()) as any).error).toContain("#halloy-prs already exists");
-    expect(groups.channelGroup("halloy")!.status).toBe("pending");
-  });
-
-  test("an admin picks which channels approval makes", async () => {
-    await attempt();
-    for (const channels of [[], ["general", "bad name"], ["#"], "general", Array.from({ length: 9 }, (_, n) => `c${n}`)]) {
-      expect((await adminCall("POST", "/api/admin/groups/halloy/approve", { channels })).status).toBe(400);
-    }
-    expect(created).toEqual([]);
-    expect(groups.channelGroup("halloy")!.status).toBe("pending");
-    const response = await adminCall("POST", "/api/admin/groups/halloy/approve", { channels: ["general", "#Issues", "issues", "dev"] });
-    expect(response.status).toBe(200);
-    expect(created).toEqual(["#halloy-general ada workspace", "#halloy-issues ada workspace", "#halloy-dev ada workspace"]);
-    expect(groups.channelGroup("halloy")!.channels.map((channel) => channel.name)).toEqual(["general", "issues", "dev"]);
-    expect(groups.channelGroup("halloy")!.status).toBe("active");
-  });
-
-  test("reject removes it; with block, the repository and the GitHub account cannot come back", async () => {
+  test("delete removes it; with block, the repository and the GitHub account cannot come back", async () => {
     await attempt();
     expect((await adminCall("DELETE", "/api/admin/groups/halloy", { block: true })).status).toBe(204);
     expect(groups.channelGroup("halloy")).toBeNull();
@@ -409,13 +361,13 @@ describe("the pending group", () => {
     fake.repos = [repo({ full_name: "SquidOwl/Halloy" })]; fake.user = { ...fake.user, id: 99, login: "someone" };
     expect((await attempt()).message).toBe("This repository can't be connected here.");
 
-    // Without block, a rejected repository may ask again.
+    // Without block, a deleted repository may connect again.
     db.exec("DELETE FROM group_blocklist");
     await attempt();
     expect((await adminCall("DELETE", "/api/admin/groups/halloy", {})).status).toBe(204);
     expect((await attempt()).ok).toBe(true);
-    // Suspending an approved group can block too.
-    await adminCall("POST", "/api/admin/groups/halloy/approve");
+    // Suspending can block too.
+   
     expect((await adminCall("PATCH", "/api/admin/groups/halloy", { status: "suspended", block: true })).status).toBe(200);
     expect(db.query("SELECT COUNT(*) AS n FROM group_blocklist").get()).toEqual({ n: 2 });
   });
@@ -431,7 +383,7 @@ describe("webhook", () => {
   const issue = { action: "opened", repository, issue: { number: 12, title: "Crash on start", html_url: "https://github.com/squidowl/halloy/issues/12", user: { login: "octocat" } } };
 
   test("only a correctly signed delivery is read", async () => {
-    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await attempt();
     expect((await deliver("issues", issue, { signature: sign(JSON.stringify(issue), "wrong-secret") })).status).toBe(401);
     expect((await deliver("issues", issue, { signature: "" })).status).toBe(401);
     expect((await deliver("issues", issue, { signature: "sha256=zz" })).status).toBe(401);
@@ -445,7 +397,7 @@ describe("webhook", () => {
   });
 
   test("each event goes to its channel", async () => {
-    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await attempt();
     await deliver("pull_request", { action: "closed", repository, pull_request: { number: 7, title: "Fix crash", merged: true, user: { login: "ada" } } });
     await deliver("discussion", { action: "created", repository, discussion: { number: 3, title: "Roadmap?", html_url: "https://github.com/squidowl/halloy/discussions/3", user: { login: "bob" } } });
     await deliver("release", { action: "published", repository, release: { tag_name: "v1.2.0", name: "Spring release", html_url: "https://github.com/squidowl/halloy/releases/tag/v1.2.0", author: { login: "casperstorm" } } });
@@ -468,15 +420,13 @@ describe("webhook", () => {
   test("a repository without an active group is ignored", async () => {
     expect((await deliver("issues", issue)).status).toBe(202);
     await attempt();
-    expect((await deliver("issues", issue)).status).toBe(202);
-    await adminCall("POST", "/api/admin/groups/halloy/approve");
     await adminCall("PATCH", "/api/admin/groups/halloy", { status: "suspended" });
     expect((await deliver("issues", issue)).status).toBe(202);
     expect((await deliver("issues", { ...issue, repository: { full_name: "someone/else" } })).status).toBe(202);
     expect(posted).toEqual([]);
     // A group that dropped the channel gets nothing for that event.
     await adminCall("PATCH", "/api/admin/groups/halloy", { status: "active" });
-    await adminCall("DELETE", "/api/admin/groups/halloy/channels/halloy-issues");
+    await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: false });
     expect((await deliver("issues", issue)).status).toBe(202);
     expect(posted).toEqual([]);
   });
@@ -484,7 +434,7 @@ describe("webhook", () => {
   // The member who connected the group runs its five channels; nobody else but an admin may.
 
   test("the maintainer switches a channel off and on, and its events are dropped while it's off", async () => {
-    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await attempt();
     const me = ((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups[0];
     expect(me.canManage).toBe(true);
     expect(((await (await app.request("/auth/me", { headers: cookie("eve-session") })).json()) as any).channelGroups[0].canManage).toBe(false);
@@ -516,7 +466,7 @@ describe("webhook", () => {
   });
 
   test("the maintainer never takes over a channel someone else made under the group's name", async () => {
-    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await attempt();
     await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: false });
     db.query("UPDATE channels SET owner = 'eve' WHERE channel = '#halloy-prs'").run();
     const response = await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: true });
@@ -527,7 +477,7 @@ describe("webhook", () => {
   });
 
   test("the maintainer writes a heading, and empty fields go back to the default", async () => {
-    await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");
+    await attempt();
     const saved = await manage("ada-session", "PATCH", "/api/groups/halloy/channels/general", { heading: "Say hi.", link: "halloy.example" });
     expect(((await saved.json()) as any).group.channels[0]).toMatchObject({ heading: "Say hi.", link: "https://halloy.example", written: true });
     expect((await manage("ada-session", "PATCH", "/api/groups/halloy/channels/general", { heading: "two\nlines" })).status).toBe(400);

@@ -90,12 +90,12 @@ A channel in a project can show a one-line heading under its name, with a link b
 
 ### Connecting a GitHub repository
 
-On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. This is the only way to add a project: a maintainer connects its repository. On the public Slirc it goes live at once; on a server that asks for approval, an admin approves it first.
+On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. This is the only way to add a project: a maintainer connects its repository, and the project goes live at once.
 
 1. Open `/new`, or the page that **+** beside **Channels** opens, and press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
 2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository for the project.
 3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, pick one from the list.
-4. The project appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels. On a server that asks for approval, it appears once an admin approves it.
+4. The project appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
 
 A repository can be connected when all of these hold:
 
@@ -107,7 +107,7 @@ A repository can be connected when all of these hold:
 
 The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the project. The project's short name comes from the repository name, and its description and website are shown with it. A repository without a description gets the opening of its README instead.
 
-After approval, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
+Once it is live, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
 
 ### Running your project
 
@@ -123,7 +123,6 @@ On the public Slirc, **Manage** also shows a badge for the project's README, and
 
 Admins look after projects under **Admin**, in **Projects**:
 
-- On a server that asks for approval, a project that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. **Reject** removes the request. Until then the project has no channels and no public page.
 - **Suspend** hides the project from the list and from sidebars until an admin activates it again. Its channels stay.
 - **Delete** deletes the project, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the project stays so you can try again. To keep a channel, turn it off in **Manage** before deleting: a channel that's off stays as an ordinary channel. **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
 - **Export** downloads one zip of the project, so it can take its history elsewhere. The zip holds the project's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large project takes a while to build before the download starts. Only admins can export, so a maintainer asks an admin for the zip. A self-hosted Slirc loads it with `slirc import-group`, described under [self-hosting](/docs/setup#importing-a-project-export).

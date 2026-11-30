@@ -4,7 +4,6 @@ import { sameOriginJson, sessionOrBearer, verifiedHuman, currentUser } from "../
 import { appError } from "../http/common.ts";
 import { createLimiter } from "../request-security.ts";
 import { db } from "../db.ts";
-import { groupApproval } from "../config.ts";
 import { authorizeUrl, githubAppEnabled, installUrl, type GithubFetch } from "../github-app.ts";
 import { activateGroup, publicGroup } from "./channel-groups.ts";
 import { connectPicked, connectRepository, newConnectState, takeConnectState } from "../github-connect.ts";
@@ -67,16 +66,15 @@ github.get("/api/github/callback", async (c) => {
   }
 });
 
-// A connected project either waits for an admin or, with SLIRC_GROUP_APPROVAL=auto, goes live
-// now. If going live fails part way, it waits like any other and an admin can approve it.
+// A connected project goes live at once. If that fails part way, it stays as it is, not live,
+// and an admin can delete it.
 async function connectedMessage(slug: string, repo: string): Promise<string> {
-  if (groupApproval() !== "auto") return `${repo} is connected. An admin will review it, and its channels appear once it is approved.`;
   try {
     await activateGroup(slug);
     return `${repo} is live. Its channels are in your sidebar.`;
   } catch (error) {
     console.error(`going live failed for ${slug}:`, error instanceof Error ? error.message : error);
-    return `${repo} is connected, but its channels could not be made yet. An admin will finish it.`;
+    return `${repo} is connected, but its channels could not be made. Ask an admin to delete it and connect again.`;
   }
 }
 
