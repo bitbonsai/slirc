@@ -46,7 +46,7 @@
   </script>
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6c12c17478724839b7e28ee45ce832e3"}'></script>
   <link rel="stylesheet" href="/demo.css?v=13">
-  <link rel="stylesheet" href="/motion.css">
+  <link rel="stylesheet" href="/motion.css?v=2">
   <style>
     :root {
       color-scheme: dark;
@@ -168,8 +168,8 @@
     /* A deck of three cards: the chosen view on top, the other two dimmed behind it. */
     .switcher .stage > .frame { position: absolute; top: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; }
     .switcher .stage > .frame[data-depth="0"] { z-index: 3; opacity: 1; scale: 1; rotate: 0deg; }
-    .switcher .stage > .frame[data-depth="1"] { z-index: 2; opacity: .2; translate: -50% 2rem; scale: .95; rotate: -1.5deg; pointer-events: none; }
-    .switcher .stage > .frame[data-depth="2"] { z-index: 1; opacity: .1; translate: -50% 4rem; scale: .9; rotate: 1.5deg; pointer-events: none; }
+    .switcher .stage > .frame[data-depth="1"] { z-index: 2; filter: brightness(.38) saturate(.7); translate: -50% 2rem; scale: .95; rotate: -1.5deg; pointer-events: none; }
+    .switcher .stage > .frame[data-depth="2"] { z-index: 1; filter: brightness(.24) saturate(.6); translate: -50% 4rem; scale: .9; rotate: 1.5deg; pointer-events: none; }
     /* Phones: no deck, the cards just crossfade in place. */
     @media (max-width: 759px) {
       .switcher .stage > .frame[data-depth="1"], .switcher .stage > .frame[data-depth="2"] { opacity: 0; translate: -50% 0; scale: 1; rotate: 0deg; }
