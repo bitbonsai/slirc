@@ -58,9 +58,9 @@ Connect a GitHub repository to a channel with signed webhooks so pull requests, 
 
 ## Own your community chat.
 
-Peek into `#open-chat` on our public instance, free forever, or self-host your own under the Elastic License 2.0.
+Add your project to our public instance, or run Slirc yourself. Both are free forever.
 
-[Peek #open-chat](https://app.slirc.org/open-chat) · [Self-host](https://github.com/bitbonsai/slirc).
+[Add your project](https://app.slirc.org/new) · [Self-host](https://docs.slirc.org/setup).
 
 Prefer hosted? [Managed hosting from €29/month](https://slirc.app) gives your team a separate **Slirc** instance, hosted in Europe.
 
