@@ -23,7 +23,7 @@ const CONTROL = /[\x00-\x1f\x7f]/g;
 export type PlanChannel = { source: string; target: string; name: string; heading: string; link: string; topic: string; file: ZipEntry };
 export type PlanThread = { channel: string; parent: string; root: string; title: string; rootNick: string; rootText: string; rootTime: string; createdAt: number; file: ZipEntry };
 export type ImportPlan = {
-  group: { slug: string; name: string; description: string; repo: string };
+  group: { slug: string; name: string; description: string; repo: string; website: string };
   keepNames: boolean;
   channels: PlanChannel[];
   threads: PlanThread[];
@@ -92,7 +92,8 @@ export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } 
   }
 
   return {
-    group: { slug, name: text(manifest.group.name, 40) || slug, description: text(manifest.group.description, 200), repo: /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(manifest.group.repo ?? "") ? manifest.group.repo : "" },
+    group: { slug, name: text(manifest.group.name, 40) || slug, // Older exports kept a second text, readmeIntro; it stands in when there is no description.
+      description: text(manifest.group.description, 200) || text(manifest.group.readmeIntro, 200), website: link(manifest.group.website), repo: /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(manifest.group.repo ?? "") ? manifest.group.repo : "" },
     keepNames, channels, threads,
     target: (channel) => targets.get(channel) ?? null,
   };

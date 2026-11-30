@@ -6,7 +6,10 @@
 //
 //   manifest.json               Written last. { format: "slirc-group-export", version: 1,
 //                               source: { host }, exportedAt (ISO 8601),
-//                               group: { slug, name, description, repo, iconUrl, readmeIntro, status, sortOrder, createdAt },
+//                               group: { slug, name, description, repo, iconUrl, readmeIntro, website, status, sortOrder, createdAt },
+//                               A group has one text, `description`. `readmeIntro` is always "" now; exports made
+//                               before the two were joined can carry text there, and an importer uses it when
+//                               `description` is empty. `website` is absent from those older exports.
 //                               channels: [{ channel, name, heading, link, topic, file, messages }],
 //                               threads:  [{ channel, parent, root, title, rootNick, rootText, rootTime, createdAt, file, messages }],
 //                               uploads: { file, count, bytes }, replyThreads: { roots, messages },
@@ -250,10 +253,10 @@ export async function buildGroupExport(slug: string, options: { host: string; re
     }
     zip.end();
 
-    const row = db.query("SELECT readme_intro, created_at FROM channel_groups WHERE slug = ?").get(slug) as { readme_intro: string; created_at: number };
+    const row = db.query("SELECT created_at FROM channel_groups WHERE slug = ?").get(slug) as { created_at: number };
     const manifest = {
       format: EXPORT_FORMAT, version: EXPORT_VERSION, source: { host: options.host }, exportedAt: new Date(now()).toISOString(),
-      group: { slug: group.slug, name: group.name, description: group.description, repo: group.repo, iconUrl: group.iconUrl, readmeIntro: row.readme_intro, status: group.status, sortOrder: group.sortOrder, createdAt: row.created_at },
+      group: { slug: group.slug, name: group.name, description: group.description, repo: group.repo, iconUrl: group.iconUrl, readmeIntro: "", website: group.website, status: group.status, sortOrder: group.sortOrder, createdAt: row.created_at },
       channels, threads,
       uploads: { file: "uploads/index.jsonl", count: uploads.length, bytes: uploads.reduce((sum, item) => sum + item.bytes, 0) },
       replyThreads: { roots, messages: replies },

@@ -26,6 +26,8 @@ mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
+// GitHub is never asked from this file: the routes get a fetch that is always offline.
+(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
 const { buildGroupExport } = await import("../src/group-export.ts");
 const { importGroupChannels } = await import("../src/group-import.ts");
 const { importHistory, goTime, nanotimeOf, openHistoryDb } = await import("../src/group-import-history.ts");

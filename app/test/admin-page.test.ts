@@ -265,11 +265,11 @@ test("New group and Edit replace the Groups list, and saving or Back returns to 
   expect(groups.view()).toBe("halloy");
   expect(groups.crumb()).toBe("Halloy");
   groups.edit.name = "Halloy IRC";
-  groups.edit.intro = "A fast\nIRC client. ";
+  groups.edit.description = "A fast\nIRC client. ";
   await groups.saveEdit(groups.list[0]!);
   expect(groups.view()).toBe("");
   const patch = sent.find((call) => call.method === "PATCH" && call.url.endsWith("/halloy"));
-  expect(JSON.parse(String(patch?.body)).intro).toBe("A fast IRC client.");
+  expect(JSON.parse(String(patch?.body))).toEqual({ name: "Halloy IRC", description: "A fast IRC client.", repo: "", website: "" });
 });
 
 test("approve sends the ticked channels, all five by default", async () => {

@@ -22,6 +22,8 @@ for (const name of ["GITHUB_APP_ID", "GITHUB_APP_SLUG", "GITHUB_APP_CLIENT_ID", 
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
+// GitHub is never asked from this file: the routes get a fetch that is always offline.
+(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
 const { setGithubFetch } = await import("../src/routes/github.ts");
 const { resetRateLimits } = await import("../src/request-security.ts");
 const githubApp = await import("../src/github-app.ts");
@@ -251,7 +253,7 @@ describe("the pending group", () => {
     const row = db.query("SELECT slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status FROM channel_groups").get();
     expect(row).toEqual({
       slug: "halloy", name: "halloy", description: "An IRC client <b>in</b> Rust", repo_full_name: "squidowl/halloy", icon_url: "",
-      readme_intro: "Halloy Halloy is an IRC client alert(1) written in Rust.", github_owner_id: "4242", github_login: "casperstorm", status: "pending",
+      readme_intro: "", github_owner_id: "4242", github_login: "casperstorm", status: "pending",
     });
     expect(created).toEqual([]);
     expect(db.query("SELECT COUNT(*) AS n FROM channels").get()).toEqual({ n: 0 });
@@ -302,7 +304,7 @@ describe("the pending group", () => {
     const mine = ((await (await app.request("/auth/me", { headers: cookie("eve-session") })).json()) as any).channelGroups[0];
     expect(mine.slug).toBe("halloy");
     expect(JSON.stringify(mine)).not.toContain("casperstorm");
-    expect(((await (await app.request("/api/groups/halloy/public")).json()) as any).group.intro).toContain("Halloy is an IRC client");
+    expect(((await (await app.request("/api/groups/halloy/public")).json()) as any).group.description).toBe("An IRC client <b>in</b> Rust");
   });
 
   test("approval refuses a channel made in the meantime", async () => {

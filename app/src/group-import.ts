@@ -153,7 +153,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
 
     if (plan.keepNames) {
       // With its names kept, the group itself comes along, so the sidebar shows it as one.
-      if (!channelGroup(plan.group.slug)) createGroup({ slug: plan.group.slug, name: plan.group.name, description: plan.group.description, repo: plan.group.repo, createdBy: owner.id });
+      if (!channelGroup(plan.group.slug)) createGroup({ slug: plan.group.slug, name: plan.group.name, description: plan.group.description, repo: plan.group.repo, website: plan.group.website, createdBy: owner.id });
       for (const channel of plan.channels) {
         if (!groupOfChannel(channel.target)) {
           addGroupChannel(plan.group.slug, channel.target);

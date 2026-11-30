@@ -18,13 +18,13 @@ const CONTROL = /[\x00-\x1f\x7f]/;
 export type GroupStatus = "pending" | "active" | "suspended";
 export type GroupChannel = { channel: string; name: string; heading: string; link: string };
 export type ChannelGroup = {
-  slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string; website: string;
+  slug: string; name: string; description: string; repo: string; iconUrl: string; website: string;
   // When the stored README was fetched, or 0 without one (group-readme.ts).
   readmeVersion: number;
   status: GroupStatus; sortOrder: number; channels: GroupChannel[];
 };
 
-type GroupRow = { slug: string; name: string; description: string; repo_full_name: string; icon_url: string; readme_intro: string; website: string; status: GroupStatus; sort_order: number };
+type GroupRow = { slug: string; name: string; description: string; repo_full_name: string; icon_url: string; website: string; status: GroupStatus; sort_order: number };
 type MemberRow = { channel: string; heading: string; link_url: string };
 
 export function validGroupSlug(value: unknown): string | null {
@@ -46,11 +46,36 @@ export function cleanRepo(value: unknown): string | null {
   return repo ? repoLabel(repo) : null;
 }
 
-// Headings link out, so only plain https addresses are kept.
+// One rule for every web address an admin types or GitHub hands over: a group's website and a
+// channel's link. "" (or nothing) clears it; null means it is refused.
+//   - "mcpvault.org" and "www.mcpvault.org/docs" get https:// in front.
+//   - http:// is saved as https://. Links here are https only (the header link, the README card),
+//     and nearly every site that answers on http answers on https too.
+//   - Every other scheme is refused: javascript:, data:, vbscript:, file:, mailto:, ftp: and the rest.
+//   - Also refused: spaces or control characters anywhere, a name and password in the address,
+//     a host with no dot or one that is a bare number (an IP address), and anything over 200
+//     characters once written out.
+// The address is parsed with URL and written back from the parsed parts, never pieced together.
 export function cleanLink(value: unknown): string | null {
-  if (value === "" || value === undefined || value === null) return "";
-  if (typeof value !== "string" || value.length > 200 || /[\s\x00-\x1f\x7f]/.test(value)) return null;
-  try { return new URL(value).protocol === "https:" ? value : null; } catch { return null; }
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") return null;
+  const typed = value.trim();
+  if (!typed) return "";
+  if (typed.length > 300 || /[\s\x00-\x1f\x7f\\]/.test(typed)) return null;
+  let address = typed;
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(typed)?.[1]?.toLowerCase();
+  if (/^https?:\/\//i.test(typed)) address = typed.replace(/^http:/i, "https:");
+  // "example.com:8443/x" starts like a scheme but is a host and a port.
+  else if (scheme && !/^[^/:@]+:\d{1,5}(?:[/?#]|$)/.test(typed)) return null;
+  else if (typed.startsWith("/")) return null;
+  else address = `https://${typed}`;
+  let url: URL;
+  try { url = new URL(address); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  // A real site name: at least two labels, the last one letters. No "localhost", no IP address.
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/i.test(url.hostname)) return null;
+  const clean = url.pathname === "/" && !url.search && !url.hash ? url.origin : url.href;
+  return clean.length <= 200 ? clean : null;
 }
 
 // "#halloy-general" for ("halloy", "general"), or null when the name cannot be a channel.
@@ -83,7 +108,7 @@ function withChannels(row: GroupRow): ChannelGroup {
   return {
     slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name,
     // Only this instance's own copy (group-icon.ts) is ever handed to a browser.
-    iconUrl: row.icon_url.startsWith(`/api/groups/${row.slug}/icon`) ? row.icon_url : "", intro: row.readme_intro, website: row.website,
+    iconUrl: row.icon_url.startsWith(`/api/groups/${row.slug}/icon`) ? row.icon_url : "", website: row.website,
     readmeVersion: (db.query("SELECT fetched_at FROM group_readmes WHERE slug = ? AND repo = ? COLLATE NOCASE").get(row.slug, row.repo_full_name) as { fetched_at: number } | null)?.fetched_at ?? 0,
     status: row.status, sortOrder: row.sort_order,
     channels: members.map((member) => {
@@ -96,7 +121,7 @@ function withChannels(row: GroupRow): ChannelGroup {
   };
 }
 
-const COLUMNS = "slug, name, description, repo_full_name, icon_url, readme_intro, website, status, sort_order";
+const COLUMNS = "slug, name, description, repo_full_name, icon_url, website, status, sort_order";
 
 export function channelGroups(status?: GroupStatus): ChannelGroup[] {
   const rows = (status
@@ -141,19 +166,19 @@ export function groupMemberCount(slug: string): number {
   return row.total;
 }
 
-export function createGroup(input: { slug: string; name: string; description: string; repo: string; createdBy: string }): void {
+export function createGroup(input: { slug: string; name: string; description: string; repo: string; website?: string; createdBy: string }): void {
   // An admin makes the group, so it needs no approval and starts active.
-  db.query("INSERT INTO channel_groups (slug, name, description, repo_full_name, status, created_by, created_at) VALUES (?, ?, ?, ?, 'active', ?, ?)")
-    .run(input.slug, input.name, input.description, input.repo, input.createdBy, Date.now());
+  db.query("INSERT INTO channel_groups (slug, name, description, repo_full_name, website, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)")
+    .run(input.slug, input.name, input.description, input.repo, input.website ?? "", input.createdBy, Date.now());
 }
 
 // A group a member asked for by connecting a GitHub repository. It waits as pending, without
 // channels, until an admin approves it. The GitHub id is the account that proved it administers
 // the repository.
-export function createPendingGroup(input: { slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string; githubId: string; githubLogin: string; createdBy: string }): void {
-  db.query(`INSERT INTO channel_groups (slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status, created_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
-    .run(input.slug, input.name, input.description, input.repo, input.iconUrl, input.intro, input.githubId, input.githubLogin, input.createdBy, Date.now());
+export function createPendingGroup(input: { slug: string; name: string; description: string; repo: string; iconUrl: string; githubId: string; githubLogin: string; createdBy: string }): void {
+  db.query(`INSERT INTO channel_groups (slug, name, description, repo_full_name, icon_url, github_owner_id, github_login, status, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`)
+    .run(input.slug, input.name, input.description, input.repo, input.iconUrl, input.githubId, input.githubLogin, input.createdBy, Date.now());
 }
 
 // Who connected the group, for admins only: the verified GitHub account and the member who asked.
@@ -184,10 +209,24 @@ export function blockGroupOrigin(slug: string): void {
   if (githubId) add.run("github_user", githubId, Date.now());
 }
 
-export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; intro?: string; website?: string; status?: GroupStatus }): void {
-  const current = db.query("SELECT name, description, repo_full_name, readme_intro, website, status FROM channel_groups WHERE slug = ?").get(slug) as { name: string; description: string; repo_full_name: string; readme_intro: string; website: string; status: string };
-  db.query("UPDATE channel_groups SET name = ?, description = ?, repo_full_name = ?, readme_intro = ?, website = ?, status = ? WHERE slug = ?")
-    .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.intro ?? current.readme_intro, patch.website ?? current.website, patch.status ?? current.status, slug);
+export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; website?: string; status?: GroupStatus }): void {
+  const current = db.query("SELECT name, description, repo_full_name, website, status FROM channel_groups WHERE slug = ?").get(slug) as { name: string; description: string; repo_full_name: string; website: string; status: string };
+  db.query("UPDATE channel_groups SET name = ?, description = ?, repo_full_name = ?, website = ?, status = ? WHERE slug = ?")
+    .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.website ?? current.website, patch.status ?? current.status, slug);
+}
+
+export const DESCRIPTION_MAX = 200;
+
+// Text from GitHub as a description: one line, no control characters, cut to fit.
+export function descriptionFrom(value: unknown): string {
+  const text = typeof value === "string" ? value.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim() : "";
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1).trimEnd()}…` : text;
+}
+
+// A description from GitHub lands only where there is none. What an admin wrote is never replaced.
+export function fillGroupDescription(slug: string, text: string): void {
+  const description = descriptionFrom(text);
+  if (description) db.query("UPDATE channel_groups SET description = ? WHERE slug = ? AND description = ''").run(description, slug);
 }
 
 // The repository's homepage becomes the group's website when it has none yet. An admin's own

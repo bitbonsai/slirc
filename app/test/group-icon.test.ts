@@ -14,6 +14,8 @@ delete process.env.EMBED_ALLOW_PRIVATE;
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
+// GitHub is never asked from this file: the routes get a fetch that is always offline.
+(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
 const icons = await import("../src/group-icon.ts");
 const { fetchPublic, ResponseTooLarge } = await import("../src/safe-fetch.ts");
 const { repoHomepage } = await import("../src/github-app.ts");
@@ -282,9 +284,9 @@ describe("a group's icon", () => {
     const website = () => groups().website;
     const groups = () => (db.query("SELECT website FROM channel_groups WHERE slug = 'halloy'").get() as { website: string });
     await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example/"), fetcher: sites().fetcher });
-    expect(website()).toBe("https://halloy.example/");
+    expect(website()).toBe("https://halloy.example");
     await icons.refreshGroupIcon("halloy", { github: github("https://other.example/"), fetcher: sites().fetcher });
-    expect(website()).toBe("https://halloy.example/");
+    expect(website()).toBe("https://halloy.example");
     expect((await adminCall("PATCH", "/api/admin/groups/halloy", { website: "https://mine.example" })).status).toBe(200);
     await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example/"), fetcher: sites().fetcher });
     expect(website()).toBe("https://mine.example");
@@ -292,7 +294,7 @@ describe("a group's icon", () => {
     await adminCall("PATCH", "/api/admin/groups/halloy", { website: "" });
     await upload("image/svg+xml", SVG);
     expect(await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example/"), fetcher: sites().fetcher })).toBe(true);
-    expect(website()).toBe("https://halloy.example/");
+    expect(website()).toBe("https://halloy.example");
     expect((await app.request("/api/groups/halloy/icon")).headers.get("Content-Type")).toBe("image/svg+xml");
   });
 

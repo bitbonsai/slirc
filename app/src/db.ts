@@ -662,6 +662,14 @@ db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_group_members_channel ON chan
 try { db.exec("ALTER TABLE channel_groups ADD COLUMN github_login TEXT NOT NULL DEFAULT ''"); } catch {}
 // The project's own site, from the repository's homepage on GitHub or typed by an admin.
 try { db.exec("ALTER TABLE channel_groups ADD COLUMN website TEXT NOT NULL DEFAULT ''"); } catch {}
+// A group has one description. It used to have a second text, readme_intro, shown beside it.
+// A group with no description takes its intro as the description (cut to fit); a group that has
+// both keeps its description. The readme_intro column stays so an older build still starts on
+// this database, but nothing reads it any more.
+for (const row of db.query("SELECT slug, readme_intro FROM channel_groups WHERE description = '' AND readme_intro <> ''").all() as { slug: string; readme_intro: string }[]) {
+  const text = row.readme_intro.replace(/\s+/g, " ").trim();
+  db.query("UPDATE channel_groups SET description = ? WHERE slug = ? AND description = ''").run(text.length > 200 ? `${text.slice(0, 199).trimEnd()}…` : text, row.slug);
+}
 // A group's README for the intro card in #<slug>-general: the source as GitHub returned it, and
 // the safe HTML this server rendered from it (readme-render.ts), which is all a browser ever gets.
 // See group-readme.ts.

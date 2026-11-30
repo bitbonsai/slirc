@@ -8,7 +8,7 @@ import { db } from "./db.ts";
 import { ircChannelExists } from "./accounts.ts";
 import { channelInfo } from "./rooms.ts";
 import {
-  DEFAULT_GROUP_CHANNELS, channelGroup, cleanLine, createPendingGroup, groupByRepo, groupChannelName, groupsOfGithubUser, isBlocked, validGroupSlug,
+  DEFAULT_GROUP_CHANNELS, channelGroup, cleanLine, createPendingGroup, descriptionFrom, groupByRepo, groupChannelName, groupsOfGithubUser, isBlocked, validGroupSlug,
 } from "./channel-groups.ts";
 import { GithubError, exchangeCode, githubUser, installationRepos, readmeIntro, userInstallations, type GithubFetch, type GithubRepo, type GithubUser } from "./github-app.ts";
 
@@ -103,8 +103,9 @@ export async function connectRepository(input: { code: string; verifier: string;
     const slug = await freeGroupSlug(repo.name);
     if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin to create the group.` };
     createPendingGroup({
-      slug, name: cleanLine(repo.name, 40) || slug, description: cleanLine(repo.description.replace(/[\x00-\x1f\x7f]+/g, " "), 200) ?? "",
-      repo: repo.fullName, iconUrl: "", intro: intro ?? "", githubId: user.id, githubLogin: user.login, createdBy: input.accountId,
+      // One description: the repository's own, or the opening of its README when it has none.
+      slug, name: cleanLine(repo.name, 40) || slug, description: descriptionFrom(repo.description) || descriptionFrom(intro ?? ""),
+      repo: repo.fullName, iconUrl: "", githubId: user.id, githubLogin: user.login, createdBy: input.accountId,
     });
     return { ok: true, slug, repo: repo.fullName };
   } catch (error) {

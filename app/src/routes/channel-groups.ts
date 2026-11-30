@@ -10,7 +10,8 @@ import { channelDeleteRefusal, deleteChannelForGood } from "../channel-delete.ts
 import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
-import { README_INTRO_LENGTH } from "../github-app.ts";
+import { type GithubFetch } from "../github-app.ts";
+import { fillGroupBlanks, repoDetails } from "../group-autofill.ts";
 import { db } from "../db.ts";
 import { ircChannelExists } from "../accounts.ts";
 import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChannel } from "../rooms.ts";
@@ -19,7 +20,7 @@ import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
 import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import {
-  DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink, cleanRepo,
+  DEFAULT_GROUP_CHANNELS, DESCRIPTION_MAX, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink, cleanRepo,
   createGroup, deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, removeGroupChannel,
   setGroupChannelHeading, updateGroup, validGroupSlug, type ChannelGroup,
 } from "../channel-groups.ts";
@@ -41,10 +42,17 @@ function admin(c: any, write: boolean): Response | null {
 // never waits for another site, and a failed lookup just leaves the GitHub mark. Tests swap it.
 let refreshIcon: typeof refreshGroupIcon = refreshGroupIcon;
 export function setGroupIconRefresher(next: typeof refreshGroupIcon | null): void { refreshIcon = next ?? refreshGroupIcon; }
-const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); void refreshReadme(slug).catch(() => {}); };
+const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); void refreshReadme(slug).catch(() => {}); void fillBlanks(slug).catch(() => {}); };
+// Blank description and website are filled from the repository at those same moments
+// (group-autofill.ts). Tests answer GitHub's side through setGroupGithubFetch.
+let githubFetch: GithubFetch | undefined;
+export function setGroupGithubFetch(next: GithubFetch | undefined): void { githubFetch = next; }
+const fillBlanks = (slug: string) => fillGroupBlanks(slug, { github: githubFetch });
 // The README for #general's intro card is read the same way, at the same moments.
 let refreshReadme: typeof refreshGroupReadme = refreshGroupReadme;
 export function setGroupReadmeRefresher(next: typeof refreshGroupReadme | null): void { refreshReadme = next ?? refreshGroupReadme; }
+
+const WEBSITE_ERROR = "Use a website address like example.com. Only web addresses can be saved.";
 
 class GroupError extends Error {
   constructor(message: string, readonly status: 400 | 409) { super(message); }
@@ -117,16 +125,38 @@ groups.post("/api/admin/groups", bodyLimit({ maxSize: 8_192 }), async (c) => {
   if (refused) return refused;
   const account = verifiedHuman(c)!;
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const slug = validGroupSlug(body.slug);
-  if (!slug) return c.json({ error: "Use 2 to 16 lowercase letters, numbers, or dashes for the short name." }, 400);
-  const name = cleanLine(body.name, 40);
-  if (!name) return c.json({ error: "Give the group a name of up to 40 characters." }, 400);
-  const description = cleanLine(body.description ?? "", 200);
-  if (description === null) return c.json({ error: "Keep the description to one line of up to 200 characters." }, 400);
+  // The repository comes first: with one, every other field may be left blank and is read from
+  // GitHub. Whatever the admin typed wins; GitHub only fills what is blank.
   const repo = cleanRepo(body.repo);
-  if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
+  if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo, or paste its GitHub link." }, 400);
+  const blank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && !value.trim());
+  let name = blank(body.name) ? "" : cleanLine(body.name, 40);
+  if (name === null) return c.json({ error: "Give the group a name of up to 40 characters." }, 400);
+  let slug = blank(body.slug) ? "" : validGroupSlug(body.slug);
+  if (slug === null) return c.json({ error: "Use 2 to 16 lowercase letters, numbers, or dashes for the short name." }, 400);
+  let description = cleanLine(body.description ?? "", DESCRIPTION_MAX);
+  if (description === null) return c.json({ error: `Keep the description to one line of up to ${DESCRIPTION_MAX} characters.` }, 400);
+  let website = cleanLink(body.website);
+  if (website === null) return c.json({ error: WEBSITE_ERROR }, 400);
+  if (repo && (!name || !slug || !description || !website)) {
+    const details = await repoDetails(repo, { github: githubFetch, wantDescription: !description });
+    // Without an answer the group can still be made, as long as it has its two names.
+    if (!details && (!name || !slug)) return c.json({ error: `GitHub could not be reached for ${repo}, or it is not a public repository. Type a Name and a Short name to create the group anyway.` }, 502);
+    if (details) {
+      name ||= details.name;
+      if (!slug) {
+        if (!details.slug) return c.json({ error: `${details.name || repo} can't be used as a short name. Type a Short name of 2 to 16 lowercase letters, numbers, or dashes.` }, 400);
+        if (channelGroup(details.slug)) return c.json({ error: `The short name ${details.slug} is taken. Type another Short name.` }, 409);
+        slug = details.slug;
+      }
+      description ||= details.description;
+      website ||= details.website;
+    }
+  }
+  if (!name) return c.json({ error: "Give the group a name of up to 40 characters." }, 400);
+  if (!slug) return c.json({ error: "Use 2 to 16 lowercase letters, numbers, or dashes for the short name." }, 400);
   if (channelGroup(slug)) return c.json({ error: "That short name is taken." }, 409);
-  createGroup({ slug, name, description, repo, createdBy: account.id });
+  createGroup({ slug, name, description, repo, website, createdBy: account.id });
   try {
     iconLater(slug);
     for (const channel of DEFAULT_GROUP_CHANNELS) await addChannel(channelGroup(slug)!, channel, account.nick);
@@ -151,8 +181,8 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
     patch.name = name;
   }
   if (body.description !== undefined) {
-    const description = cleanLine(body.description, 200);
-    if (description === null) return c.json({ error: "Keep the description to one line of up to 200 characters." }, 400);
+    const description = cleanLine(body.description, DESCRIPTION_MAX);
+    if (description === null) return c.json({ error: `Keep the description to one line of up to ${DESCRIPTION_MAX} characters.` }, 400);
     patch.description = description;
   }
   if (body.repo !== undefined) {
@@ -160,17 +190,11 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
     if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
     patch.repo = repo;
   }
-  // The intro on the group's public page. Connecting from GitHub fills it from the README; an admin
-  // can rewrite or clear it here. It is plain text on one line, like the description.
-  if (body.intro !== undefined) {
-    const intro = cleanLine(body.intro, README_INTRO_LENGTH);
-    if (intro === null) return c.json({ error: `Keep the intro to plain text of up to ${README_INTRO_LENGTH} characters.` }, 400);
-    patch.intro = intro;
-  }
-  // The project's own site, shown on the group's public page. "" clears it.
+  // The project's own site, shown on the group's public page. "" clears it. "example.com" is
+  // saved as https://example.com (cleanLink has the whole rule).
   if (body.website !== undefined) {
     const website = cleanLink(body.website);
-    if (website === null) return c.json({ error: "Use a website address that starts with https://." }, 400);
+    if (website === null) return c.json({ error: WEBSITE_ERROR }, 400);
     patch.website = website;
   }
   if (body.status !== undefined) {
@@ -265,6 +289,8 @@ groups.post("/api/admin/groups/:slug/readme", async (c) => {
   const group = channelGroup(c.req.param("slug"));
   if (!group) return c.json({ error: "group not found" }, 404);
   const found = await refreshReadme(group.slug);
+  // The same press fills a blank description and website from the repository.
+  await fillBlanks(group.slug);
   return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
 });
 
@@ -413,7 +439,7 @@ groups.patch("/api/admin/groups/:slug/channels/:channel", bodyLimit({ maxSize: 4
   const heading = cleanLine(body.heading ?? "", 140);
   if (heading === null) return c.json({ error: "Keep the heading to one line of up to 140 characters." }, 400);
   const link = cleanLink(body.link);
-  if (link === null) return c.json({ error: "Use a link that starts with https://." }, 400);
+  if (link === null) return c.json({ error: "Use a web address like example.com/page. Only web addresses can be saved." }, 400);
   setGroupChannelHeading(group.slug, channel, heading, link);
   await applyTopics(group.slug, channel);
   return c.json({ group: forAdmin(channelGroup(group.slug)!) });
@@ -438,7 +464,7 @@ export function publicGroup(slug: string) {
   const group = channelGroup(slug);
   if (!group || group.status !== "active") return null;
   return {
-    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro, website: group.website, iconUrl: group.iconUrl, readmeVersion: group.readmeVersion,
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl, readmeVersion: group.readmeVersion,
     channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
     preview: groupPreviewChannel(group.slug),
   };

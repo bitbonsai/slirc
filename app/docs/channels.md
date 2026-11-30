@@ -103,14 +103,15 @@ A repository can be connected when all of these hold:
 - Your GitHub account is at least 90 days old.
 - Your GitHub account has connected fewer than two repositories here.
 
-The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the group. The group's short name comes from the repository name, and its description, website and the opening of its README are shown with it.
+The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the group. The group's short name comes from the repository name, and its description and website are shown with it. A repository without a description gets the opening of its README instead.
 
 After approval, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
 
 Admins manage groups under **Admin**, in **Groups**:
 
-- **Create group** takes a name, a short name and an optional `owner/repo`. It creates `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, each named after the short name. The short name can't change later.
-- **Edit** changes the name, description, website, intro and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.
+- **Create group** needs only a GitHub repository: paste its link or type `owner/repo` and leave the rest blank. Slirc reads the repository and fills in the name, the short name, the description (the repository's own, or the first paragraph of its README) and the website. Anything you type is kept as you typed it. If the short name from the repository is taken or can't be used, Slirc asks you to type one. If GitHub can't be reached, type a name and a short name and the group is created without the rest. A group without a repository takes a name and a short name. The group gets `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, each named after the short name, which can't change later.
+- **Edit** changes the name, description, website and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels. The description is shown on the group's page and in the list of groups. Slirc fills a blank description or website from GitHub when the repository changes or you press **Refresh README**, and never changes one you wrote. Saving a field blank keeps it blank.
+- A website or a channel's link can be typed without `https://`: `example.com/docs` is saved as `https://example.com/docs`, and an `http://` address is saved as `https://`. Only web addresses are accepted.
 - **Suspend** hides the group from the list and from sidebars until an admin activates it again. Its channels stay.
 - A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. Tick the channels it should get, all five by default, then **Approve** creates them and makes it live. **Reject** removes the request. Until then the group has no channels and no public page.
 - **Delete** deletes the group, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, remove it from the group before deleting: a removed channel stays as an ordinary channel. For a group connected from GitHub, **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.

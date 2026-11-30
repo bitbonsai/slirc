@@ -2781,24 +2781,25 @@
           </div>
           <template x-if="adminStatus.groups.creating">
             <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.create()">
+            <label>GitHub repository<input type="text" maxlength="140" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
+            <p class="field-hint">Paste a GitHub link and leave the rest blank. Slirc fills it in from the repository. No repository? Type a name and a short name.</p>
             <label>Name<input type="text" maxlength="40" placeholder="Halloy" autocomplete="off" x-model="adminStatus.groups.name" /></label>
             <label>Short name<input type="text" maxlength="16" placeholder="halloy" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.slug" /></label>
             <p class="field-hint">Channel names start with it. It can't change later.</p>
             <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.description" /></label>
-            <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
-            <p class="field-hint">Optional. The group starts with #general, #feedback, #issues, #prs and #discussions, and a repository gives each a heading that links to GitHub.</p>
-            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.name.trim() || !adminStatus.groups.slug.trim()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
+            <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="example.com" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.website" /></label>
+            <p class="field-hint">The group starts with #general, #feedback, #issues, #prs and #discussions. What you type here is kept as you typed it.</p>
+            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.canCreate()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
             </form>
           </template>
           <template x-for="group in adminStatus.groups.list.filter((item) => item.slug === adminStatus.groups.editing)" :key="group.slug">
             <div class="admin-stack admin-group">
               <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveEdit(group)">
                 <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
-                <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description" /></label>
-                <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
-                <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.website" /></label>
-                <label>Intro<textarea rows="3" maxlength="400" autocomplete="off" x-model="adminStatus.groups.edit.intro"></textarea></label>
-                <p class="field-hint">Shown on the group's public page. Connecting from GitHub fills it from the README.</p>
+                <label>GitHub repository<input type="text" maxlength="140" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
+                <label>Description<textarea rows="3" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description"></textarea></label>
+                <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="example.com" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.website" /></label>
+                <p class="field-hint">Shown on the group's page and in the list of groups. Slirc fills a blank one from GitHub when the repository changes or you press Refresh README, and never changes what you wrote. Saving a blank one keeps it blank.</p>
                 <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
               </form>
               <template x-for="channel in group.channels" :key="channel.channel">
@@ -2807,7 +2808,7 @@
                   <template x-if="adminStatus.groups.drafts[channel.channel]">
                     <div class="admin-stack">
                       <label>Heading<input type="text" maxlength="140" autocomplete="off" x-model="adminStatus.groups.drafts[channel.channel].heading" /></label>
-                      <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
+                      <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="example.com/page" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
                     </div>
                   </template>
                   <p class="field-hint">One line under the channel name, also set as the IRC topic. Leave both empty for the default.</p>
@@ -3126,7 +3127,6 @@
         <template x-if="peekGroup"><div class="peek-group-info">
 <span class="group-icon large" aria-hidden="true"><img x-show="groupIconUrl(peekGroup)" :src="groupIconUrl(peekGroup) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(peekGroup)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>
 <p x-show="peekGroup.description" x-text="peekGroup.description"></p>
-<p x-show="peekGroup.intro" x-text="peekGroup.intro"></p>
 <p x-show="peekGroup.website"><a :href="peekGroup.website || null" target="_blank" rel="noopener noreferrer" x-text="peekGroup.website.replace(/^https:\/\//, '').replace(/\/$/, '')"></a></p>
 <p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
 <ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>
@@ -3147,7 +3147,6 @@
       <summary x-text="'About ' + peekGroup.name"></summary>
 <span class="group-icon large" aria-hidden="true"><img x-show="groupIconUrl(peekGroup)" :src="groupIconUrl(peekGroup) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(peekGroup)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>
 <p x-show="peekGroup.description" x-text="peekGroup.description"></p>
-<p x-show="peekGroup.intro" x-text="peekGroup.intro"></p>
 <p x-show="peekGroup.website"><a :href="peekGroup.website || null" target="_blank" rel="noopener noreferrer" x-text="peekGroup.website.replace(/^https:\/\//, '').replace(/\/$/, '')"></a></p>
 <p x-show="peekGroup.repo"><a :href="'https://github.com/' + peekGroup.repo" target="_blank" rel="noopener noreferrer" x-text="peekGroup.repo"></a></p>
 <ul><template x-for="channel in peekGroup.channels" :key="channel.channel"><li><strong x-text="'#' + channel.name"></strong><span x-show="channel.heading" x-text="channel.heading"></span></li></template></ul>

@@ -20,6 +20,8 @@ mock.module("../src/admin-ops.ts", () => ({ ...adminOps, opAdmins: async () => {
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
+// GitHub is never asked from this file: the routes get a fetch that is always offline.
+(await import("../src/routes/channel-groups.ts")).setGroupGithubFetch((async () => { throw new Error("offline"); }) as never);
 const { buildGroupExport, exportLine, exportScope, readHistoryPages } = await import("../src/group-export.ts");
 const { setGroupExportBuilder } = await import("../src/routes/channel-groups.ts");
 const { parseLine } = await import("../src/irc.ts");
@@ -135,7 +137,8 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
       group: { slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy", status: "active" },
       uploads: { file: "uploads/index.jsonl", count: 2, bytes: 6 }, replyThreads: { roots: 1, messages: 1 }, skippedEvents: 2,
     });
-    expect(Object.keys(manifest.group).sort()).toEqual(["createdAt", "description", "iconUrl", "name", "readmeIntro", "repo", "slug", "sortOrder", "status"]);
+    expect(Object.keys(manifest.group).sort()).toEqual(["createdAt", "description", "iconUrl", "name", "readmeIntro", "repo", "slug", "sortOrder", "status", "website"]);
+    expect(manifest.group.readmeIntro).toBe("");
     expect(manifest.channels).toHaveLength(5);
     expect(manifest.channels[0]).toEqual({
       channel: "#halloy-general", name: "general", heading: "General chat about squidowl/halloy.", link: "https://github.com/squidowl/halloy",

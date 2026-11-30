@@ -169,24 +169,25 @@
           </div>
           <template x-if="adminStatus.groups.creating">
             <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.create()">
+            <label>GitHub repository<input type="text" maxlength="140" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
+            <p class="field-hint">Paste a GitHub link and leave the rest blank. Slirc fills it in from the repository. No repository? Type a name and a short name.</p>
             <label>Name<input type="text" maxlength="40" placeholder="Halloy" autocomplete="off" x-model="adminStatus.groups.name" /></label>
             <label>Short name<input type="text" maxlength="16" placeholder="halloy" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.slug" /></label>
             <p class="field-hint">Channel names start with it. It can't change later.</p>
             <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.description" /></label>
-            <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.repo" /></label>
-            <p class="field-hint">Optional. The group starts with #general, #feedback, #issues, #prs and #discussions, and a repository gives each a heading that links to GitHub.</p>
-            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.name.trim() || !adminStatus.groups.slug.trim()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
+            <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="example.com" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.website" /></label>
+            <p class="field-hint">The group starts with #general, #feedback, #issues, #prs and #discussions. What you type here is kept as you typed it.</p>
+            <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.canCreate()" x-text="adminStatus.groups.busy === 'create' ? 'Creating…' : 'Create group'"></button></div>
             </form>
           </template>
           <template x-for="group in adminStatus.groups.list.filter((item) => item.slug === adminStatus.groups.editing)" :key="group.slug">
             <div class="admin-stack admin-group">
               <form class="irc-device-form" x-on:submit.prevent="adminStatus.groups.saveEdit(group)">
                 <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
-                <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description" /></label>
-                <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
-                <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.website" /></label>
-                <label>Intro<textarea rows="3" maxlength="400" autocomplete="off" x-model="adminStatus.groups.edit.intro"></textarea></label>
-                <p class="field-hint">Shown on the group's public page. Connecting from GitHub fills it from the README.</p>
+                <label>GitHub repository<input type="text" maxlength="140" placeholder="github.com/owner/repo" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
+                <label>Description<textarea rows="3" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description"></textarea></label>
+                <label>Website<input type="text" inputmode="url" maxlength="200" placeholder="example.com" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.website" /></label>
+                <p class="field-hint">Shown on the group's page and in the list of groups. Slirc fills a blank one from GitHub when the repository changes or you press Refresh README, and never changes what you wrote. Saving a blank one keeps it blank.</p>
                 <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
               </form>
               <template x-for="channel in group.channels" :key="channel.channel">
@@ -195,7 +196,7 @@
                   <template x-if="adminStatus.groups.drafts[channel.channel]">
                     <div class="admin-stack">
                       <label>Heading<input type="text" maxlength="140" autocomplete="off" x-model="adminStatus.groups.drafts[channel.channel].heading" /></label>
-                      <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
+                      <label>Link<input type="text" inputmode="url" maxlength="200" placeholder="example.com/page" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.drafts[channel.channel].link" /></label>
                     </div>
                   </template>
                   <p class="field-hint">One line under the channel name, also set as the IRC topic. Leave both empty for the default.</p>

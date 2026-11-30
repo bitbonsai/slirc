@@ -165,6 +165,37 @@ export async function repoHomepage(fullName: string, fetcher: GithubFetch = fetc
   }
 }
 
+// What a public repository says about itself, read without signing in: its name as GitHub
+// writes it, its one-line description and its homepage. null when GitHub cannot be reached, the
+// repository is not found or not public, or the call was refused (they are limited per address).
+// Every field is text from outside: the caller cleans and cuts it before keeping any of it.
+export async function repoFacts(fullName: string, fetcher: GithubFetch = fetch): Promise<{ name: string; description: string; homepage: string } | null> {
+  const repo = parseRepo(fullName);
+  if (!repo) return null;
+  try {
+    const { status, text } = await call(fetcher, `${API}/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`, { headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": API_VERSION, "User-Agent": "slirc" } });
+    const body = status === 200 ? json(text) : null;
+    if (!body || typeof body !== "object") return null;
+    const field = (value: unknown) => (typeof value === "string" ? value.slice(0, 2_000) : "");
+    // The name must be this repository's own, whatever else the answer holds.
+    const name = field(body.name);
+    return { name: parseRepo(`${repo.owner}/${name}`) ? name : repo.name, description: field(body.description), homepage: field(body.homepage) };
+  } catch {
+    return null;
+  }
+}
+
+// The README's first real paragraph as plain text: headings, badges, pictures and one-word
+// lines are passed over. "" when there is none.
+export function readmeFirstParagraph(readme: string, max = 200): string {
+  for (const block of readme.replace(/\r\n?/g, "\n").replace(/<!--[\s\S]*?-->/g, "").replace(/```[\s\S]*?(?:```|$)/g, "\n\n").split(/\n\s*\n/)) {
+    const lines = block.split("\n").filter((line) => !/^\s{0,3}#{1,6}\s/.test(line) && !/^\s*<h[1-6]\b/i.test(line) && !/^\s*(=+|-+)\s*$/.test(line));
+    const text = plainIntro(lines.join(" "), max);
+    if (text.length >= 20 && /\s/.test(text)) return text;
+  }
+  return "";
+}
+
 export const README_MAX_BYTES = 200 * 1024;
 
 // A public repository's README as its raw text, read without signing in, or null: no README, a
