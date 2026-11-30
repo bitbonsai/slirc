@@ -42,7 +42,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-spacer { margin-top: auto; min-height: 2rem; }
 /* The Home, DMs and More lists scroll under their heads, glass like the conversation header. */
 .mobile-screen-head.tab-screen-head { position: absolute; inset: 0 0 auto; }
-.tab-screen-head + .mobile-screen-body { padding-top: calc(4.6rem + env(safe-area-inset-top, 0px)); }
+.tab-screen-head ~ .mobile-screen-body { padding-top: calc(4.6rem + env(safe-area-inset-top, 0px)); }
 .mobile-row { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.15rem; padding: .58rem .65rem; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; font: var(--text-base)/1.1 var(--ui); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .mobile-row:active { background: color-mix(in srgb, var(--panel-hi) 72%, transparent); }
 .mobile-row, .mobile-row:hover { text-decoration: none; }
