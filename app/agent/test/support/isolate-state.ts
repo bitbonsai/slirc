@@ -1,4 +1,4 @@
-import { mock } from "bun:test";
+import { mock, setDefaultTimeout } from "bun:test";
 import * as live from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -31,3 +31,8 @@ const writers = {
 };
 mock.module("node:fs", () => ({ ...fs, ...writers, default: { ...fs, ...writers } }));
 mock.module("fs", () => ({ ...fs, ...writers, default: { ...fs, ...writers } }));
+
+// Many tests here spawn the CLI or a listener and poll for its output with their own deadline (up
+// to 8 s). Bun's 5 s default cut those off first whenever the full suite loaded the machine, so a
+// slow run failed as a timeout instead of at the wait that ran out.
+setDefaultTimeout(30_000);
