@@ -2137,6 +2137,9 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .auth-card > .auth-denied-signout { margin-top: 1.25rem; }
 .auth-divider { display: flex; align-items: center; gap: .6rem; margin: 1.4rem 0 1.3rem; color: var(--muted); font: 650 var(--text-2xs)/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; }
 .auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: color-mix(in srgb, var(--line) 80%, transparent); }
+/* Continue with GitHub: the first way in when the instance has the GitHub app. */
+.auth-github-button { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 2.5rem; text-decoration: none; }
+.auth-github-button .github-mark { width: 1.1rem; height: 1.1rem; fill: currentColor; stroke: none; }
 .auth-secondary { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 2.5rem; padding: 0 .9rem; border: 1px solid color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--brand) 6%, transparent); color: var(--text); font: 700 var(--text-sm)/1 var(--ui); cursor: pointer; transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
 .auth-secondary .menu-icon { color: var(--brand); }
 .auth-secondary:not(:disabled):hover, .auth-secondary:focus-visible { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); outline: none; }

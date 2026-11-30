@@ -201,9 +201,9 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 </ul>
 <h3 id="github-app-for-projects">GitHub app for projects</h3>
 <p>Optional. With these set, verified members see <strong>Connect a GitHub repo</strong> on the Channels page and can add a <a href="/docs/channels#connecting-a-github-repository">project</a> for a repository they administer. Unset, nothing changes and the routes answer 404.</p>
-<p>Register a GitHub App with read-only <strong>Metadata</strong>, <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Discussions</strong> and <strong>Contents</strong> permissions, and turn on <strong>Request user authorization (OAuth) during installation</strong>.</p>
+<p>Register a GitHub App with read-only <strong>Metadata</strong>, <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Discussions</strong> and <strong>Contents</strong> repository permissions and the read-only <strong>Email addresses</strong> account permission, and turn on <strong>Request user authorization (OAuth) during installation</strong>. The same app gives the sign-in card <strong>Continue with GitHub</strong>.</p>
 <ul>
-<li>Callback URL: <code>https://&lt;your host&gt;/api/github/callback</code></li>
+<li>Callback URL: <code>https://&lt;your host&gt;/api/github/callback</code>, for both connecting a repository and signing in.</li>
 <li>Webhook URL: <code>https://&lt;your host&gt;/api/github/app-webhook</code>, with the events <code>issues</code>, <code>pull_request</code>, <code>discussion</code> and <code>release</code>. Webhooks are optional.</li>
 </ul>
 <p>Then set:</p>
@@ -312,6 +312,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=79840653"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=93744a6e"></script>
 </body>
 </html>

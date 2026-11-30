@@ -114,7 +114,9 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
       if (!join && channels.length) part(channels);
       // Re-read server access so the sidebar and the connection match the new memberships.
       await connect();
-      if (join && owner.current() && channels[0]) openRoom(channels[0]);
+      // A visitor who joins from a badge lands in the project's #general, ready to post.
+      const general = `#${group.slug}-general`;
+      if (join && owner.current() && channels[0]) openRoom(channels.includes(general) ? general : channels[0]);
     } catch (error) {
       if (owner.current()) local.groupError = error instanceof Error ? error.message : fallback;
     } finally { if (owner.current()) local.groupBusy = ""; }

@@ -1,11 +1,18 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { sameOriginJson, sessionOrBearer, verifiedHuman, currentUser } from "../http/session.ts";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { randomBytes } from "node:crypto";
+import { sameOriginJson, sessionOrBearer, verifiedHuman, currentUser, sessionCookie, completeFirstVerification, startSession } from "../http/session.ts";
 import { appError } from "../http/common.ts";
-import { createLimiter } from "../request-security.ts";
+import { createLimiter, peerKey } from "../request-security.ts";
 import { db } from "../db.ts";
-import { authorizeUrl, githubAppEnabled, installUrl, type GithubFetch } from "../github-app.ts";
-import { connectRepository, newConnectState, takeConnectState } from "../github-connect.ts";
+import { slircMode } from "../config.ts";
+import { accountByEmail, provisionAccount, validEmail } from "../accounts.ts";
+import { isValidNext } from "../rooms.ts";
+import { sendOnboarding } from "../http/onboarding.ts";
+import { onboardingDestination } from "../onboarding.ts";
+import { GithubError, authorizeUrl, exchangeCode, githubAppEnabled, githubPrimaryEmail, githubUser, installUrl, type GithubFetch } from "../github-app.ts";
+import { connectRepository, connectStateKind, newConnectState, newSignInState, takeConnectState } from "../github-connect.ts";
 
 export const github = new Hono();
 
@@ -35,6 +42,86 @@ github.post("/api/github/connect", bodyLimit({ maxSize: 1_024 }), (c) => {
   return c.json({ url: authorizeUrl(state, challenge) });
 });
 
+// Signing in with GitHub. GitHub's verified primary email finds the Slirc account, so a person who
+// signed up by email and later taps GitHub is the same account. An address GitHub has not
+// verified is refused: anyone can type any address into GitHub. On the public playground an
+// unknown address gets a new account named after the GitHub login, as email sign-up would; a
+// private workspace only lets in accounts it already has. Only people sign in this way, never an
+// agent or bot.
+const signInLimit = createLimiter({ limit: 20, windowMs: 60 * 60_000 });
+const SIGNIN_COOKIE = "slirc_gh";
+const NEXT_COOKIE = "slirc_gh_next";
+// Why the last GitHub sign-in failed, for the sign-in card. /auth/me hands it over once.
+export const SIGNIN_ERROR_COOKIE = "slirc_gh_error";
+const tripCookie = { ...sessionCookie, path: "/api/github", maxAge: 15 * 60 };
+
+export type GithubSignIn = { ok: true; nick: string; firstVerification: boolean } | { ok: false; reason: string };
+
+export async function githubSignIn(input: { code: string; verifier: string; fetcher?: GithubFetch }): Promise<GithubSignIn> {
+  try {
+    const token = await exchangeCode(input.code, input.verifier, input.fetcher);
+    const user = await githubUser(token, input.fetcher);
+    const primary = await githubPrimaryEmail(token, input.fetcher);
+    if (!primary || !primary.verified || !validEmail(primary.email)) {
+      return { ok: false, reason: "Your primary email on GitHub isn't verified. Verify it on GitHub, or sign in with email." };
+    }
+    let account = accountByEmail(primary.email);
+    if (account && account.kind !== "human") return { ok: false, reason: "That email can't sign in with GitHub. Sign in with email instead." };
+    if (!account) {
+      if (slircMode() !== "public_playground") return { ok: false, reason: `No account here uses ${primary.email}. Ask an admin for an invite.` };
+      account = await provisionAccount(user.login, primary.email);
+    }
+    // GitHub has verified the mailbox, which is what the emailed link proves.
+    const firstVerification = !account.verifiedAt;
+    if (firstVerification) completeFirstVerification(account.nick);
+    return { ok: true, nick: account.nick, firstVerification };
+  } catch (error) {
+    if (error instanceof GithubError) return { ok: false, reason: error.message };
+    // provisionAccount explains a removed or reserved address in words.
+    if (error instanceof Error && /removed|reserved/i.test(error.message)) return { ok: false, reason: error.message };
+    throw error;
+  }
+}
+
+github.get("/auth/github", (c) => {
+  c.header("Cache-Control", "no-store");
+  if (!githubAppEnabled()) return c.notFound();
+  const next = isValidNext(c.req.query("next")) ? c.req.query("next")! : "/";
+  if (!signInLimit.check(peerKey(c))) {
+    setCookie(c, SIGNIN_ERROR_COOKIE, "Too many tries. Wait an hour and try again.", { ...sessionCookie, maxAge: 300 });
+    return c.redirect(next, 302);
+  }
+  const nonce = randomBytes(32).toString("base64url");
+  const { state, challenge } = newSignInState(nonce);
+  setCookie(c, SIGNIN_COOKIE, nonce, tripCookie);
+  setCookie(c, NEXT_COOKIE, next, tripCookie);
+  return c.redirect(authorizeUrl(state, challenge)!, 302);
+});
+
+async function signInCallback(c: any, state: string): Promise<Response> {
+  const nonce = getCookie(c, SIGNIN_COOKIE) || "";
+  const savedNext = getCookie(c, NEXT_COOKIE);
+  const next = isValidNext(savedNext) ? savedNext! : "/";
+  deleteCookie(c, SIGNIN_COOKIE, { path: "/api/github" });
+  deleteCookie(c, NEXT_COOKIE, { path: "/api/github" });
+  const fail = (message: string) => { setCookie(c, SIGNIN_ERROR_COOKIE, message, { ...sessionCookie, maxAge: 300 }); return c.redirect(next, 302); };
+  // The state works once, and only in the browser that started it.
+  const verifier = nonce ? takeConnectState(state, "", nonce) : null;
+  if (!verifier) return fail("That sign-in expired or was already used. Try again.");
+  const code = c.req.query("code") || "";
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(code)) return fail("GitHub did not confirm your account. Try again.");
+  try {
+    const result = await githubSignIn({ code, verifier, fetcher });
+    if (!result.ok) return fail(result.reason);
+    startSession(c, result.nick);
+    const provisioned = await sendOnboarding(result.nick);
+    return c.redirect(onboardingDestination(next, result.firstVerification, provisioned), 302);
+  } catch (error) {
+    console.error("GitHub sign-in failed:", error instanceof Error ? error.message : error);
+    return fail("Could not sign in with GitHub. Try again, or sign in with email.");
+  }
+}
+
 // Step two: GitHub sends the browser back here. Nothing happens without a state this same
 // session started, and that state works once. Every outcome goes back to the Channels page,
 // which reads it from /api/github/connect-result, except one: when the app is on no repository
@@ -44,6 +131,8 @@ github.get("/api/github/callback", async (c) => {
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "no-referrer");
   if (!githubAppEnabled()) return c.json({ error: "not found" }, 404);
+  // Sign-in and connect share GitHub's one callback address; the state says which this is.
+  if (connectStateKind(c.req.query("state") || "") === "signin") return signInCallback(c, c.req.query("state")!);
   const account = verifiedHuman(c);
   if (!account) return c.redirect("/", 302);
   const finish = (ok: boolean, message: string) => { saveResult(account.id, { ok, message }); return c.redirect("/channels", 302); };

@@ -38,6 +38,24 @@ export function takeConnectState(state: string, accountId: string, sessionToken:
   return row && row.account_id === accountId && row.session_hash === sha(sessionToken) && row.expires_at >= now ? row.verifier : null;
 }
 
+// A state for signing in with GitHub. Nobody is signed in yet, so the row carries no account and
+// is bound to a random value kept in a cookie of this browser instead. Other people's sign-ins
+// are left alone; only expired rows go.
+export function newSignInState(browserNonce: string, now = Date.now()): { state: string; challenge: string } {
+  db.query("DELETE FROM github_connect_states WHERE expires_at < ?").run(now);
+  const state = randomBytes(32).toString("base64url");
+  const verifier = randomBytes(48).toString("base64url");
+  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at) VALUES (?, '', ?, ?, ?)").run(sha(state), sha(browserNonce), verifier, now + STATE_TTL_MS);
+  return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
+}
+
+// Whether a state is a sign-in (no account) or a connect (an account), without spending it.
+export function connectStateKind(state: string): "signin" | "connect" | null {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(state)) return null;
+  const row = db.query("SELECT account_id FROM github_connect_states WHERE state_hash = ?").get(sha(state)) as { account_id: string } | null;
+  return row ? (row.account_id ? "connect" : "signin") : null;
+}
+
 // Why a repository cannot have a group, in words for the person who asked. null means it can.
 export function connectRefusal(repo: GithubRepo, user: GithubUser, hasReadme: boolean, now = Date.now()): string | null {
   if (isBlocked("repo", repo.fullName) || isBlocked("github_user", user.id)) return "This repository can't be connected here.";
