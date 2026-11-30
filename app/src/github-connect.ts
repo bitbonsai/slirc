@@ -20,13 +20,13 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
 // A random state for one trip to GitHub. Only its hash is kept, with the account and session that
 // started it, so a state seen in a log or a referrer is useless to anyone else.
-export function newConnectState(accountId: string, sessionToken: string, now = Date.now()): { state: string; challenge: string } {
+export function newConnectState(accountId: string, sessionToken: string, now = Date.now(), native = false): { state: string; challenge: string } {
   db.query("DELETE FROM github_connect_states WHERE expires_at < ? OR account_id = ?").run(now, accountId);
   const state = randomBytes(32).toString("base64url");
   // PKCE: GitHub gets the hash now and wants the verifier with the code, so a code lifted from
   // the address bar is worth nothing without this row.
   const verifier = randomBytes(48).toString("base64url");
-  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at) VALUES (?, ?, ?, ?, ?)").run(sha(state), accountId, sha(sessionToken), verifier, now + STATE_TTL_MS);
+  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at, native) VALUES (?, ?, ?, ?, ?, ?)").run(sha(state), accountId, sha(sessionToken), verifier, now + STATE_TTL_MS, native ? 1 : 0);
   return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
 
@@ -41,19 +41,20 @@ export function takeConnectState(state: string, accountId: string, sessionToken:
 // A state for signing in with GitHub. Nobody is signed in yet, so the row carries no account and
 // is bound to a random value kept in a cookie of this browser instead. Other people's sign-ins
 // are left alone; only expired rows go.
-export function newSignInState(browserNonce: string, now = Date.now()): { state: string; challenge: string } {
+export function newSignInState(browserNonce: string, now = Date.now(), native = false): { state: string; challenge: string } {
   db.query("DELETE FROM github_connect_states WHERE expires_at < ?").run(now);
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
-  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at) VALUES (?, '', ?, ?, ?)").run(sha(state), sha(browserNonce), verifier, now + STATE_TTL_MS);
+  db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at, native) VALUES (?, '', ?, ?, ?, ?)").run(sha(state), sha(browserNonce), verifier, now + STATE_TTL_MS, native ? 1 : 0);
   return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
 
-// Whether a state is a sign-in (no account) or a connect (an account), without spending it.
-export function connectStateKind(state: string): "signin" | "connect" | null {
+// Whether a state is a sign-in (no account) or a connect (an account), and whether it started in
+// the Mac or iOS app, without spending it.
+export function connectStateKind(state: string): { kind: "signin" | "connect"; native: boolean } | null {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(state)) return null;
-  const row = db.query("SELECT account_id FROM github_connect_states WHERE state_hash = ?").get(sha(state)) as { account_id: string } | null;
-  return row ? (row.account_id ? "connect" : "signin") : null;
+  const row = db.query("SELECT account_id, native FROM github_connect_states WHERE state_hash = ?").get(sha(state)) as { account_id: string; native: number } | null;
+  return row ? { kind: row.account_id ? "connect" : "signin", native: row.native === 1 } : null;
 }
 
 // Why a repository cannot have a group, in words for the person who asked. null means it can.

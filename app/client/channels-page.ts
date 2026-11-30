@@ -1,4 +1,5 @@
 import { type ChannelGroupInfo, type ClientSession, type ClientState } from "@client/client-state.ts";
+import { githubFinishUrl, shellGithubAuth } from "@client/native-shell.ts";
 
 // Create-channel form. The page only collects input; provisioning stays on the server
 // (`POST /api/channels` real Ergo membership + modes + metadata). After a 201 the socket is
@@ -209,15 +210,23 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
 
   // Connect a GitHub repo: the server makes a one-time state for this session and names the
   // GitHub page to open. The browser leaves for GitHub and comes back to this page.
-  async function connectRepo(leave: (url: string) => void = (url) => location.assign(url)): Promise<void> {
+  // In the Mac and iOS apps the trip runs in the system sign-in sheet, which hands the code back here,
+  // and the page then finishes it in its own web view (native-shell.ts).
+  async function connectRepo(leave: (url: string) => void = (url) => location.assign(url), sheet = shellGithubAuth()): Promise<void> {
     const owner = scope();
     if (!owner || local.connectBusy) return;
     local.connectBusy = true; local.connectError = ""; local.connectNote = "";
     try {
-      const response = await fetch("/api/github/connect", { ...GROUP_WRITE, method: "POST", body: "{}" });
+      const response = await fetch("/api/github/connect", { ...GROUP_WRITE, method: "POST", body: JSON.stringify(sheet ? { native: true } : {}) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || typeof result.url !== "string" || !result.url.startsWith("https://github.com/login/oauth/authorize?")) throw new Error(result.error || "Could not start the connection.");
-      if (owner.current()) leave(result.url);
+      if (!owner.current()) return;
+      if (!sheet) return leave(result.url);
+      const handoff = await sheet(result.url);
+      if (!owner.current()) return;
+      if (!handoff) { local.connectBusy = false; return; }
+      if ("error" in handoff) { local.connectError = handoff.error; local.connectBusy = false; return; }
+      leave(githubFinishUrl(handoff));
     } catch (error) {
       if (owner.current()) { local.connectError = error instanceof Error ? error.message : "Could not start the connection."; local.connectBusy = false; }
     }

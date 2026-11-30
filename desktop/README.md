@@ -6,6 +6,10 @@ The picker draws its rows with the web client's workspace marks. `desktop/picker
 
 The app sets the `mac-shell` class on the page. Under that class, `app/public/style.css` shrinks the header to the 52 pt title bar and makes room for the window controls. The page can ask the app for three things, a window drag, a zoom and the workspace picker, and only from the workspace's own top-level page. The app also hides CSS anchor positioning from the page, because WebKit places anchored popups too low in a scrolled transcript.
 
+## GitHub sign-in
+
+Connect a GitHub repo and Continue with GitHub run in the system sign-in sheet (ASWebAuthenticationSession), which shares Safari's GitHub sign-in. The default browser would come back to the workspace without the app's cookies. The page asks through the `slircGithubAuth` message handler, for GitHub's authorize page only. The workspace sends the sheet to `slirc-auth://github` with the code and state, the sheet closes, and the page opens the workspace's callback in its own web view, where the session and the one-use state are checked as in a browser. The PKCE verifier never leaves the server.
+
 ## Updates
 
 Sparkle 2, added through Swift Package Manager, checks the feed set in `SPARKLE_FEED_URL` every 3 hours (`SUScheduledCheckInterval` is 10800 seconds, where Sparkle defaults to once a day) and on "Check for Updates…" in the Slirc menu. `desktop/Info.plist` holds the Sparkle keys, merged into the generated Info.plist: the feed URL (`$(SPARKLE_FEED_URL)`), automatic checks, the check interval, a signed feed (`SURequireSignedFeed`), verification before extraction, and the EdDSA public key (`$(SPARKLE_PUBLIC_ED_KEY)`). Local builds without a feed URL and public key skip starting Sparkle.

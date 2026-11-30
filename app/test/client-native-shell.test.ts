@@ -1,6 +1,7 @@
 // "Switch workspace" belongs to the iOS shell and the Mac app. Browsers, the installed Home Screen
 // app, iOS builds without the SlircShell plugin and Mac builds without the handler never see it.
 import { expect, test } from "bun:test";
+import { githubFinishUrl, readGithubHandoff, shellGithubAuth } from "../client/native-shell.ts";
 import { readShellState, readWorkspaceUnread, reportUnread, watchWorkspaceUnread, shellNotifications, showShellNotification } from "../client/native-shell.ts";
 import { aboutLabel, canSwitchWorkspace, exposeWorkspaceDialog, openWorkspace, openWorkspaceLink, shellListsWorkspaces, shellOwnsStart, shellReady, shellVersion, shellWorkspaces, signedOut, switchWorkspace } from "../client/native-shell.ts";
 
@@ -249,4 +250,26 @@ test("the page reads the shell's counts at once and again on each update", () =>
   expect(seen).toEqual([{}, { "https://a.example.test": 2 }]);
   // A browser has no such events and nothing to read.
   expect(() => watchWorkspaceUnread(() => {}, {})()).not.toThrow();
+});
+
+test("the sign-in sheet's answer becomes a code and state, an error, or nothing", () => {
+  const state = "s".repeat(24);
+  expect(readGithubHandoff({ callback: `slirc-auth://github?code=abc123&state=${state}` })).toEqual({ code: "abc123", state });
+  expect(readGithubHandoff(`slirc-auth://github?state=${state}&error=access_denied`)).toEqual({ error: "GitHub sign-in was cancelled." });
+  expect(readGithubHandoff({ callback: `https://evil.example/?code=abc123&state=${state}` })).toBeNull();
+  expect(readGithubHandoff({ callback: `slirc-auth://other?code=abc123&state=${state}` })).toBeNull();
+  expect(readGithubHandoff(null)).toBeNull();
+  expect(githubFinishUrl({ code: "abc123", state })).toBe(`/api/github/callback?code=abc123&state=${state}&in_app=1`);
+});
+
+test("only app builds with the sheet get it: iOS through SlircShell, the Mac through slircGithubAuth", async () => {
+  expect(shellGithubAuth({})).toBeNull();
+  const asked: unknown[] = [];
+  const ios = shellGithubAuth({ Capacitor: { isNativePlatform: () => true, isPluginAvailable: () => true, Plugins: { SlircShell: { githubAuth: async (options) => { asked.push(options); return { callback: `slirc-auth://github?code=c1&state=${"t".repeat(24)}` }; } } } } });
+  expect(await ios!("https://github.com/login/oauth/authorize?x=1")).toEqual({ code: "c1", state: "t".repeat(24) });
+  expect(asked).toEqual([{ url: "https://github.com/login/oauth/authorize?x=1" }]);
+  // An older iOS build without githubAuth keeps the browser trip.
+  expect(shellGithubAuth({ Capacitor: { isNativePlatform: () => true, isPluginAvailable: () => true, Plugins: { SlircShell: {} } } })).toBeNull();
+  const mac = shellGithubAuth({ webkit: { messageHandlers: { slircGithubAuth: { postMessage: async () => { throw new Error("Cancelled."); } } } } });
+  expect(await mac!("https://github.com/login/oauth/authorize")).toBeNull();
 });
