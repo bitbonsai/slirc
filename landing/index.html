@@ -199,7 +199,7 @@
     .move-ring { fill: none; stroke: var(--brand); stroke-width: 1.5; opacity: 0; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; animation: move-ring-grow 3.6s linear infinite, move-ring-fade 3.6s linear infinite; }
     .move-ring-b { animation-delay: 1.8s; }
     .move-mark { transform-box: fill-box; transform-origin: center; animation: move-breathe 3.6s ease-in-out infinite; }
-    .move-bob { animation: move-bob 5s ease-in-out infinite; }
+    .move-bob { opacity: .5; animation: move-bob 5s ease-in-out infinite; }
     .move-bob-b { animation-delay: -2.5s; }
     @keyframes move-ring-grow { from { transform: scale(.9); } to { transform: scale(1.75); } }
     @keyframes move-ring-fade { 0%, 32% { opacity: .03; } 52% { opacity: .42; } 100% { opacity: 0; } }
