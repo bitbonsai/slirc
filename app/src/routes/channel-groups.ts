@@ -493,6 +493,68 @@ groups.get("/api/groups/:slug/badge", (c) => {
   return c.json({ schemaVersion: 1, label: "chat on Slirc", message: `${members} ${members === 1 ? "member" : "members"}`, color: "62f6a7", cacheSeconds: 300 });
 });
 
+// Every project with a public page, busiest first: for the projects page and anyone listing them.
+// It holds only what each /g/<slug> page already shows signed out, plus the member count.
+export function publicGroups() {
+  if (slircMode() !== "public_playground") return [];
+  return channelGroups("active")
+    .map((group) => ({ slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl, memberCount: groupMemberCount(group.slug), url: `/g/${group.slug}` }))
+    .sort((a, b) => b.memberCount - a.memberCount || a.name.localeCompare(b.name));
+}
+
+groups.get("/api/groups", (c) => {
+  if (!publicLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
+  if (slircMode() !== "public_playground") return c.json({ error: "not found" }, 404);
+  c.header("Cache-Control", "public, max-age=60");
+  return c.json({ projects: publicGroups() });
+});
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+
+// The projects page: one plain list, drawn here so it needs no script and loads fast from a link.
+groups.get("/projects", (c) => {
+  if (!publicLimit.check(peerKey(c))) return c.text("Too many requests. Try again later.", 429);
+  if (slircMode() !== "public_playground") return c.notFound();
+  c.header("Cache-Control", "public, max-age=60");
+  const rows = publicGroups().map((group) => {
+    const icon = group.iconUrl ? `<img src="${escapeHtml(group.iconUrl)}" alt="" width="32" height="32">` : `<span class="mark" aria-hidden="true"></span>`;
+    const members = `${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`;
+    return `<li><a href="${escapeHtml(group.url)}">${icon}<span><strong>${escapeHtml(group.name)}</strong><small>${escapeHtml([group.description, group.repo, members].filter(Boolean).join(" · "))}</small></span></a></li>`;
+  }).join("\n");
+  return c.html(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projects on Slirc</title>
+  <meta name="description" content="Open-source projects that chat on Slirc.">
+  <style>
+    :root { color-scheme: light dark; --bg: #0f0f1a; --text: #cdd6f4; --muted: #969db8; --line: #262637; --brand: #62f6a7; }
+    @media (prefers-color-scheme: light) { :root { --bg: #f8f8fb; --text: #1e1e2e; --muted: #5c5f77; --line: #dcdce6; --brand: #12804a; } }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
+    main { width: min(40rem, calc(100% - 2rem)); margin: 3rem auto; }
+    h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+    p { margin: 0 0 1.5rem; color: var(--muted); }
+    a { color: var(--brand); }
+    ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+    li a { display: flex; gap: .75rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+    li a:hover strong, li a:focus-visible strong { color: var(--brand); }
+    li img, .mark { flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: .4rem; object-fit: contain; }
+    .mark { background: var(--line); }
+    li span { display: grid; min-width: 0; }
+    small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Projects on Slirc</h1>
+    <p>Open-source projects that chat here. Have one? <a href="/new">Add your project</a>.</p>
+    ${rows ? `<ul>${rows}</ul>` : "<p>No projects yet.</p>"}
+  </main>
+</body>
+</html>`);
+});
+
 groups.get("/api/groups/:slug/public", (c) => {
   c.header("Cache-Control", "no-store");
   if (!publicLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);

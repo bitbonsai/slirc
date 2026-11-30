@@ -78,6 +78,8 @@ A project is an open-source project's channels under a single header in the side
 
 On the public Slirc, each project also has a page at `/g/<short name>` that it can link from its README. The page shows the project's name, description, repository and channels, and a read-only view of `#general`, without signing in. **Join** there asks the visitor to sign in and then adds the project's channels. Suspended projects have no page, and a private workspace has none at all.
 
+On the public Slirc, `/projects` lists every live project for anyone, busiest first, each linking to its page.
+
 Projects are listed under **Projects** on the page that **+** beside **Channels** opens, with each one's description, repository, and number of channels and members. **Join** adds all of a project's channels to your sidebar at once. **Leave project** takes them all out again.
 
 A project shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.

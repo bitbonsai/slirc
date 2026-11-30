@@ -343,6 +343,28 @@ describe("the pending group", () => {
     expect((await app.request("/api/groups/halloy/badge")).status).toBe(404);
   });
 
+  test("live projects are listed for anyone, and the projects page escapes what they say", async () => {
+    await attempt();
+    expect(((await (await app.request("/api/groups")).json()) as any).projects).toEqual([]);
+    await adminCall("POST", "/api/admin/groups/halloy/approve");
+    groups.updateGroup("halloy", { name: "Halloy <script>", description: "IRC & more" });
+    const listed = ((await (await app.request("/api/groups")).json()) as any).projects;
+    expect(listed).toEqual([{ slug: "halloy", name: "Halloy <script>", description: "IRC & more", repo: "squidowl/halloy", website: "", iconUrl: "", memberCount: 1, url: "/g/halloy" }]);
+    const page = await app.request("/projects");
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('<a href="/g/halloy">');
+    expect(html).toContain("Halloy &lt;script&gt;");
+    expect(html).toContain("IRC &amp; more · squidowl/halloy · 1 member");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain('<a href="/new">Add your project</a>');
+    process.env.SLIRC_MODE = "private_workspace";
+    try {
+      expect((await app.request("/api/groups")).status).toBe(404);
+      expect((await app.request("/projects")).status).toBe(404);
+    } finally { process.env.SLIRC_MODE = "public_playground"; }
+  });
+
   test("with approval off, a connected repository goes live at once with its five channels", async () => {
     process.env.SLIRC_GROUP_APPROVAL = "auto";
     try {
