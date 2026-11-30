@@ -701,10 +701,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS github_connect_states (
   expires_at INTEGER NOT NULL
 )`);
 
-// native: the trip started inside the Mac or iOS app, whose system sign-in sheet hands the code back
-// to the app's web view instead of finishing in the sheet (routes/github.ts).
-try { db.exec("ALTER TABLE github_connect_states ADD COLUMN native INTEGER NOT NULL DEFAULT 0"); } catch {}
-
 // Incoming webhooks: one secret URL per row posts into one channel. Only the SHA-256 of the secret
 // is kept; the URL is shown once on create or rotate. See webhooks.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS webhooks (

@@ -6,7 +6,7 @@ import { workspaceOrigin } from "@client/workspace-mark.ts";
 // have only slircShell, so the handler itself is the test, not html.mac-shell. Browsers and the
 // installed Home Screen app have neither, so "Switch workspace" shows only where the call works.
 type Win = {
-  webkit?: { messageHandlers?: { slircSwitchWorkspace?: { postMessage: (body: unknown) => void }; slircNotify?: { postMessage: (body: unknown) => Promise<unknown> }; slircUnread?: { postMessage: (body: unknown) => void }; slircGithubAuth?: { postMessage: (body: unknown) => Promise<unknown> } } };
+  webkit?: { messageHandlers?: { slircSwitchWorkspace?: { postMessage: (body: unknown) => void }; slircNotify?: { postMessage: (body: unknown) => Promise<unknown> }; slircUnread?: { postMessage: (body: unknown) => void } } };
   location?: { assign: (url: string) => void };
   SlircShellInfo?: { version?: unknown; build?: unknown };
   SlircWorkspaces?: unknown;
@@ -18,7 +18,7 @@ type Win = {
     isNativePlatform?: () => boolean;
     isPluginAvailable?: (name: string) => boolean;
     Plugins?: { SlircShell?: { ready?: () => Promise<unknown>; switchWorkspace?: (options?: { link: string }) => Promise<unknown>; workspaces?: () => Promise<{ workspaces?: unknown }>;
-      notificationStatus?: () => Promise<unknown>; enableNotifications?: () => Promise<unknown>; githubAuth?: (options: { url: string }) => Promise<unknown> } };
+      notificationStatus?: () => Promise<unknown>; enableNotifications?: () => Promise<unknown> } };
   };
 };
 
@@ -212,32 +212,3 @@ function onScreen(url: string): boolean {
   if (typeof document === "undefined" || !document.hasFocus() || url === "/") return false;
   return location.pathname + location.hash === url;
 }
-
-// GitHub in the system sign-in sheet (ASWebAuthenticationSession), for the Mac and iOS apps. Their
-// web view keeps its own cookies, so a GitHub trip in the default browser came back to a browser
-// that had none of them. The sheet shares Safari's GitHub sign-in and ends at slirc-auth://github,
-// which the server sends it to for a trip the app started (routes/github.ts). The page then opens
-// the callback itself, where the server spends the state with the web view's own session. Builds
-// from before the sheet get null and keep the browser trip. A cancelled sheet answers null.
-export type GithubHandoff = { code: string; state: string } | { error: string };
-export function readGithubHandoff(value: unknown): GithubHandoff | null {
-  const raw = typeof value === "string" ? value : typeof (value as { callback?: unknown })?.callback === "string" ? (value as { callback: string }).callback : "";
-  let url: URL;
-  try { url = new URL(raw); } catch { return null; }
-  if (url.protocol !== "slirc-auth:" || url.hostname !== "github") return null;
-  const code = url.searchParams.get("code") || "", state = url.searchParams.get("state") || "";
-  if (/^[A-Za-z0-9_-]{1,200}$/.test(code) && /^[A-Za-z0-9_-]{20,100}$/.test(state)) return { code, state };
-  return { error: url.searchParams.get("error") === "access_denied" ? "GitHub sign-in was cancelled." : "GitHub did not confirm your account. Try again." };
-}
-
-export function shellGithubAuth(win: Win = globalThis as Win): ((url: string) => Promise<GithubHandoff | null>) | null {
-  const plugin = win.Capacitor?.Plugins?.SlircShell;
-  if (iosShell(win) && typeof plugin?.githubAuth === "function") return async (url) => readGithubHandoff(await plugin.githubAuth!({ url }).catch(() => null));
-  const mac = win.webkit?.messageHandlers?.slircGithubAuth;
-  if (typeof mac?.postMessage === "function") return async (url) => readGithubHandoff(await Promise.resolve(mac.postMessage({ url })).catch(() => null));
-  return null;
-}
-
-// The address the web view opens to finish a trip the sheet handed back.
-export const githubFinishUrl = (handoff: { code: string; state: string }) =>
-  `/api/github/callback?${new URLSearchParams({ code: handoff.code, state: handoff.state, in_app: "1" })}`;

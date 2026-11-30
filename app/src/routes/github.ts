@@ -32,15 +32,14 @@ function saveResult(accountId: string, result: { ok: boolean; message: string; s
 }
 
 // Step one: a state bound to this session, and GitHub's authorize page to take it to.
-github.post("/api/github/connect", bodyLimit({ maxSize: 1_024 }), async (c) => {
+github.post("/api/github/connect", bodyLimit({ maxSize: 1_024 }), (c) => {
   c.header("Cache-Control", "no-store");
   if (!githubAppEnabled()) return c.json({ error: "not found" }, 404);
   const account = verifiedHuman(c);
   if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
   if (!sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
   if (!connectLimit.check(account.id)) return c.json({ error: "Too many tries. Wait an hour and connect again." }, 429);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const { state } = newConnectState(account.id, sessionOrBearer(c)?.token ?? "", Date.now(), body.native === true);
+  const { state } = newConnectState(account.id, sessionOrBearer(c)?.token ?? "");
   return c.json({ url: authorizeUrl(state) });
 });
 
@@ -85,15 +84,6 @@ export async function githubSignIn(input: { code: string; fetcher?: GithubFetch 
   }
 }
 
-// Binds a new sign-in to this browser's cookies and returns GitHub's page for it.
-function beginSignIn(c: any, next: string, native: boolean): string {
-  const nonce = randomBytes(32).toString("base64url");
-  const { state } = newSignInState(nonce, Date.now(), native);
-  setCookie(c, SIGNIN_COOKIE, nonce, tripCookie);
-  setCookie(c, NEXT_COOKIE, next, tripCookie);
-  return authorizeUrl(state)!;
-}
-
 github.get("/auth/github", (c) => {
   c.header("Cache-Control", "no-store");
   if (!githubAppEnabled()) return c.notFound();
@@ -102,34 +92,12 @@ github.get("/auth/github", (c) => {
     setCookie(c, SIGNIN_ERROR_COOKIE, "Too many tries. Wait an hour and try again.", { ...sessionCookie, maxAge: 300 });
     return c.redirect(next, 302);
   }
-  return c.redirect(beginSignIn(c, next, false), 302);
+  const nonce = randomBytes(32).toString("base64url");
+  const { state } = newSignInState(nonce);
+  setCookie(c, SIGNIN_COOKIE, nonce, tripCookie);
+  setCookie(c, NEXT_COOKIE, next, tripCookie);
+  return c.redirect(authorizeUrl(state)!, 302);
 });
-
-// The same start for the Mac and iOS apps, which open GitHub in the system sign-in sheet. The
-// web view sets the cookies here, so the finish in the web view (in_app=1 below) finds them.
-github.post("/auth/github/start", bodyLimit({ maxSize: 1_024 }), async (c) => {
-  c.header("Cache-Control", "no-store");
-  if (!githubAppEnabled()) return c.json({ error: "not found" }, 404);
-  if (!sameOriginJson(c, "X-Slirc-Github")) return c.json({ error: "same-origin request required" }, 403);
-  if (!signInLimit.check(peerKey(c))) return c.json({ error: "Too many tries. Wait an hour and try again." }, 429);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const next = typeof body.next === "string" && isValidNext(body.next) ? body.next : "/";
-  return c.json({ url: beginSignIn(c, next, body.native === true) });
-});
-
-// GitHub sends the system sign-in sheet of the Mac or iOS app here, which has none of the app's
-// cookies. The state is not spent: the code and state go back to the app as slirc-auth://github,
-// which only that sheet catches, and the app's web view opens this callback again with in_app=1,
-// where the usual checks run with its own session and cookie. The code is useless without the
-// state bound to that web view, and spending it needs the client secret, which stays here.
-function handBackToApp(c: any): Response {
-  const query = new URLSearchParams();
-  const code = c.req.query("code") || "", state = c.req.query("state") || "", error = c.req.query("error") || "";
-  if (/^[A-Za-z0-9_-]{1,200}$/.test(code)) query.set("code", code);
-  query.set("state", state);
-  if (/^[a-z_]{1,40}$/.test(error)) query.set("error", error);
-  return new Response(null, { status: 302, headers: { Location: `slirc-auth://github?${query}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
-}
 
 async function signInCallback(c: any, state: string): Promise<Response> {
   const nonce = getCookie(c, SIGNIN_COOKIE) || "";
@@ -163,11 +131,8 @@ github.get("/api/github/callback", async (c) => {
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "no-referrer");
   if (!githubAppEnabled()) return c.json({ error: "not found" }, 404);
-  // Sign-in and connect share GitHub's one callback address; the state says which this is, and
-  // whether the trip began in the Mac or iOS app.
-  const trip = connectStateKind(c.req.query("state") || "");
-  if (trip?.native && c.req.query("in_app") !== "1") return handBackToApp(c);
-  if (trip?.kind === "signin") return signInCallback(c, c.req.query("state")!);
+  // Sign-in and connect share GitHub's one callback address; the state says which this is.
+  if (connectStateKind(c.req.query("state") || "") === "signin") return signInCallback(c, c.req.query("state")!);
   const account = verifiedHuman(c);
   if (!account) return c.redirect("/", 302);
   const finish = (ok: boolean, message: string, slug?: string) => { saveResult(account.id, { ok, message, slug, badge: slug ? !!publicGroup(slug) : undefined }); return c.redirect("/channels", 302); };

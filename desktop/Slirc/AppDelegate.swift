@@ -3,7 +3,6 @@
 // browser tab can't: its own window and menu bar, the window controls over the web header, and
 // links that leave the workspace opening in the default browser. See desktop/README.md.
 import AppKit
-import AuthenticationServices
 import UserNotifications
 import WebKit
 
@@ -528,7 +527,7 @@ enum Workspace {
 /// clickable, since WKWebView has no `-webkit-app-region`. The page's "Switch workspace" button can
 /// also open the workspace picker, its workspace dialog can open a workspace, and Settings can turn on
 /// notifications, which the page then hands to the app to show. The page can tell the app nothing else.
-final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, ASWebAuthenticationPresentationContextProviding {
+final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     /// Marks the Edit menu, whose shortcuts go to the page first. See performKeyEquivalent.
     static let editMenu = NSUserInterfaceItemIdentifier("edit")
     var onUnreachable: (() -> Void)?
@@ -541,8 +540,6 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     /// then lets clicks through to the page.
     private(set) var pointerOnControl = false
     private let workspace: URL
-    /// The GitHub sign-in sheet while it is open. It must stay referenced until it ends.
-    private var githubSession: ASWebAuthenticationSession?
 
     // Runs at the start of every main-frame page. It hides CSS anchor positioning: WebKit places an
     // anchored popup as far below its button as the transcript has scrolled, and the web client
@@ -582,8 +579,6 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         content.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "slircNotify")
         // The page's own unread count, for the other workspaces' rails.
         content.add(WeakHandler(self), name: "slircUnread")
-        // GitHub in the system sign-in sheet. Its presence tells the web client this build has it.
-        content.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "slircGithubAuth")
         // The workspaces opened on this Mac, for the page's workspace dialog. The app refreshes it
         // on every switch, since a pooled page outlives the list it was built with.
         let known = (try? JSONSerialization.data(withJSONObject: Workspace.known.map(\.absoluteString))).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
@@ -671,7 +666,6 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     /// denied or default, and request shows the system prompt once. { action: "show", title, body,
     /// tag, path } posts a notification; clicking it opens this workspace on path (AppDelegate).
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-        if message.name == "slircGithubAuth" { return githubAuth(message, replyHandler: replyHandler) }
         guard fromWorkspace(message) else { return replyHandler(nil, "This page can't use notifications.") }
         let body = message.body as? [String: Any] ?? [:]
         let center = UNUserNotificationCenter.current()
@@ -701,48 +695,6 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         default:
             replyHandler(nil, "Unknown action.")
         }
-    }
-
-    // MARK: GitHub sign-in
-
-    /// slircGithubAuth: { url } opens GitHub's authorize page in the system sign-in sheet, which
-    /// shares Safari's GitHub sign-in, and answers { callback } with the slirc-auth://github address
-    /// the workspace sends the sheet to at the end. The page then finishes the trip in this web view,
-    /// whose cookies the sheet never had (app/client/native-shell.ts). Only the workspace's own page
-    /// may ask, and only for GitHub's authorize page.
-    private func githubAuth(_ message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-        guard fromWorkspace(message),
-              let raw = (message.body as? [String: Any])?["url"] as? String,
-              let url = URL(string: raw),
-              url.scheme == "https", url.host?.lowercased() == "github.com", url.path == "/login/oauth/authorize" else {
-            return replyHandler(nil, "Not a GitHub sign-in.")
-        }
-        githubSession?.cancel()
-        let done: (URL?, Error?) -> Void = { [weak self] callback, error in
-            DispatchQueue.main.async {
-                self?.githubSession = nil
-                if let callback { replyHandler(["callback": callback.absoluteString], nil) }
-                else { replyHandler(nil, error?.localizedDescription ?? "Cancelled.") }
-            }
-        }
-        let session: ASWebAuthenticationSession
-        if #available(macOS 14.4, *) {
-            session = ASWebAuthenticationSession(url: url, callback: .customScheme("slirc-auth"), completionHandler: done)
-        } else {
-            session = ASWebAuthenticationSession(url: url, callbackURLScheme: "slirc-auth", completionHandler: done)
-        }
-        session.presentationContextProvider = self
-        // Shares Safari's cookies, so someone signed in to GitHub there taps once.
-        session.prefersEphemeralWebBrowserSession = false
-        githubSession = session
-        if !session.start() {
-            githubSession = nil
-            replyHandler(nil, "Could not open GitHub.")
-        }
-    }
-
-    nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated { window ?? NSApp.keyWindow ?? ASPresentationAnchor() }
     }
 
     private static func permission(_ settings: UNNotificationSettings) -> String {

@@ -121,12 +121,12 @@
 <p>When the repository has a README, the project's <code>#general</code> opens with it: a card at the top of the channel shows the first lines, and <strong>Read more</strong> opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with <strong>Refresh README</strong> in the project's menu in <strong>Admin</strong>, in <strong>Projects</strong>.</p>
 <p>A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. <code>#issues</code>, <code>#prs</code> and <code>#discussions</code> link to that page on GitHub, and <code>#general</code> and <code>#feedback</code> link to the repository.</p>
 <h3 id="connecting-a-github-repository">Connecting a GitHub repository</h3>
-<p>On a Slirc that has its GitHub app set up, the same page offers <strong>Connect a GitHub repo</strong>. This is the only way to add a project: a maintainer connects its repository. On the public Slirc it goes live at once; on an instance that asks for approval, an admin approves it first.</p>
+<p>On a Slirc that has its GitHub app set up, the same page offers <strong>Connect a GitHub repo</strong>. This is the only way to add a project: a maintainer connects its repository. On the public Slirc it goes live at once; on a server that asks for approval, an admin approves it first.</p>
 <ol>
 <li>Open <code>/new</code>, or the page that <strong>+</strong> beside <strong>Channels</strong> opens, and press <strong>Connect a GitHub repo</strong>. GitHub opens and asks you to confirm your account.</li>
 <li>The first time, GitHub then asks where to install the Slirc app. Choose <strong>Only select repositories</strong> and pick the one repository for the project.</li>
 <li>Back on the Channels page, press <strong>Connect a GitHub repo</strong> once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, pick one from the list.</li>
-<li>The project appears with <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, and you own those channels. On an instance that asks for approval, it appears once an admin approves it.</li>
+<li>The project appears with <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, and you own those channels. On a server that asks for approval, it appears once an admin approves it.</li>
 </ol>
 <p>A repository can be connected when all of these hold:</p>
 <ul>
@@ -149,7 +149,7 @@
 <p>On the public Slirc, <strong>Manage</strong> also shows a badge for the project's README, and so does the Channels page right after the project goes live. <strong>Copy badge</strong> copies it as Markdown. shields.io draws it, as &quot;chat on Slirc&quot; with the number of people in the project's channels, and it opens the project's page. The number can be up to five minutes old.</p>
 <p>Admins look after projects under <strong>Admin</strong>, in <strong>Projects</strong>:</p>
 <ul>
-<li>On an instance that asks for approval, a project that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. <strong>Approve</strong> creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. <strong>Reject</strong> removes the request. Until then the project has no channels and no public page.</li>
+<li>On a server that asks for approval, a project that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. <strong>Approve</strong> creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. <strong>Reject</strong> removes the request. Until then the project has no channels and no public page.</li>
 <li><strong>Suspend</strong> hides the project from the list and from sidebars until an admin activates it again. Its channels stay.</li>
 <li><strong>Delete</strong> deletes the project, all of its channels and every message in them. It cannot be undone, so use <strong>Export</strong> first if you want a copy. If one channel can't be deleted, the rest of the project stays so you can try again. To keep a channel, turn it off in <strong>Manage</strong> before deleting: a channel that's off stays as an ordinary channel. <strong>Reject</strong> and <strong>Delete</strong> can also block the repository and that GitHub account from connecting again.</li>
 <li><strong>Export</strong> downloads one zip of the project, so it can take its history elsewhere. The zip holds the project's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large project takes a while to build before the download starts. Only admins can export, so a maintainer asks an admin for the zip. A self-hosted Slirc loads it with <code>slirc import-group</code>, described under <a href="/docs/setup#importing-a-project-export">self-hosting</a>.</li>
@@ -223,6 +223,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=ad769ec2"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=28031e51"></script>
 </body>
 </html>

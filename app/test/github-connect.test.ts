@@ -361,20 +361,6 @@ describe("the pending group", () => {
     } finally { process.env.SLIRC_MODE = "public_playground"; }
   });
 
-  test("connecting from the Mac or iOS app hands the code back to the app, and its web view finishes", async () => {
-    const response = await app.request("/api/github/connect", { method: "POST", headers: write("ada-session", "X-Slirc-Groups"), body: JSON.stringify({ native: true }) });
-    const state = new URL(((await response.json()) as any).url).searchParams.get("state")!;
-    // The sheet, signed in to nothing here.
-    const sheet = await app.request(`/api/github/callback?code=abc123&state=${state}`);
-    expect(sheet.headers.get("Location")).toBe(`slirc-auth://github?code=abc123&state=${state}`);
-    expect(groups.channelGroups()).toEqual([]);
-    // The starter's web view finishes it, once.
-    expect((await callback(state, "ada-session", "code=abc123&in_app=1")).headers.get("Location")).toBe("/channels");
-    expect(groups.channelGroup("halloy")).toMatchObject({ repo: "squidowl/halloy", status: "pending" });
-    await callback(state, "ada-session", "code=abc123&in_app=1");
-    expect(((await result()) as any).message).toContain("expired or was already used");
-  });
-
   test("with approval off, a connected repository goes live at once with its five channels", async () => {
     process.env.SLIRC_GROUP_APPROVAL = "auto";
     try {

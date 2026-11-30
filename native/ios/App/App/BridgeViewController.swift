@@ -1,4 +1,3 @@
-import AuthenticationServices
 import Capacitor
 import UserNotifications
 import WebKit
@@ -14,7 +13,6 @@ let workspaceBridgeMethods: Set<String> = [
     "SlircShell.workspaces",
     "SlircShell.notificationStatus",
     "SlircShell.enableNotifications",
-    "SlircShell.githubAuth",
 ]
 
 // Tracks the verified workspace origin currently loaded in the WebView. Only the bundled picker
@@ -407,7 +405,7 @@ func hideFormAccessoryBar(in webView: WKWebView) {
 // under its usual host checks, saving that workspace. The web client shows "Switch workspace" only
 // when this plugin is there.
 @objc(SlircShellPlugin)
-class SlircShellPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding {
+class SlircShellPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "SlircShellPlugin"
     let jsName = "SlircShell"
     let pluginMethods: [CAPPluginMethod] = [
@@ -417,10 +415,7 @@ class SlircShellPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresenta
         CAPPluginMethod(name: "workspaces", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notificationStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "enableNotifications", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "githubAuth", returnType: CAPPluginReturnPromise),
     ]
-    /// The GitHub sign-in sheet while it is open. It must stay referenced until it ends.
-    private var githubSession: ASWebAuthenticationSession?
     private let workspaceState: WorkspaceNavigationState
     private let loadWatch: WorkspaceLoadWatch
     private let startCover: StartCover
@@ -514,47 +509,6 @@ class SlircShellPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresenta
         case .denied: return "denied"
         default: return "default"
         }
-    }
-
-    // GitHub in the system sign-in sheet, which shares Safari's GitHub sign-in. { url } must be
-    // GitHub's authorize page; it answers { callback }, the slirc-auth://github address the
-    // workspace sends the sheet to at the end. The page then finishes the trip in this web view,
-    // whose cookies the sheet never had (app/client/native-shell.ts). BridgeGuard lets only the
-    // active workspace's own page call it.
-    @objc func githubAuth(_ call: CAPPluginCall) {
-        guard let raw = call.getString("url"), let url = URL(string: raw),
-              url.scheme == "https", url.host?.lowercased() == "github.com", url.path == "/login/oauth/authorize" else {
-            call.reject("Not a GitHub sign-in.")
-            return
-        }
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.githubSession?.cancel()
-            let done: (URL?, Error?) -> Void = { [weak self] callback, error in
-                DispatchQueue.main.async {
-                    self?.githubSession = nil
-                    if let callback = callback { call.resolve(["callback": callback.absoluteString]) }
-                    else { call.reject(error?.localizedDescription ?? "Cancelled.") }
-                }
-            }
-            let session: ASWebAuthenticationSession
-            if #available(iOS 17.4, *) {
-                session = ASWebAuthenticationSession(url: url, callback: .customScheme("slirc-auth"), completionHandler: done)
-            } else {
-                session = ASWebAuthenticationSession(url: url, callbackURLScheme: "slirc-auth", completionHandler: done)
-            }
-            session.presentationContextProvider = self
-            session.prefersEphemeralWebBrowserSession = false
-            self.githubSession = session
-            if !session.start() {
-                self.githubSession = nil
-                call.reject("Could not open GitHub.")
-            }
-        }
-    }
-
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        bridge?.webView?.window ?? ASPresentationAnchor()
     }
 
     @objc func switchWorkspace(_ call: CAPPluginCall) {

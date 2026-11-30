@@ -33,7 +33,8 @@
               <div class="agent-row"><span class="agent-copy"><strong x-text="repo"></strong></span><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" :aria-label="'Connect ' + repo" x-on:click="channelCreate.pickRepo(repo)">Connect</button></div>
             </template>
           </div>
-          <div class="profile-actions"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
+          <p class="profile-note" x-show="channelCreate.inApp">To connect a repo, open <strong x-text="location.origin + '/new'"></strong> in your browser and sign in there.</p>
+          <div class="profile-actions" x-show="!channelCreate.inApp"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
         </section>
         <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
           <h3 id="channel-groups-title">Projects</h3>

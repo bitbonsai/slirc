@@ -125,40 +125,6 @@ describe("signing in with GitHub", () => {
     expect(new URL(start.headers.get("Location")!).searchParams.get("redirect_uri")).toBe("https://app.example.test/api/github/callback");
   });
 
-  test("in the Mac or iOS app, the sheet gets the code back and the web view finishes the sign-in once", async () => {
-    const origin = "https://app.example.test";
-    const start = await app.request("/auth/github/start", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "X-Slirc-Github": "1" }, body: JSON.stringify({ next: "/g/halloy", native: true }) });
-    expect(start.status).toBe(200);
-    const { url } = await start.json() as { url: string };
-    const state = new URL(url).searchParams.get("state")!;
-    const trip = cookiesOf(start);
-    // The system sheet has none of the app's cookies: it is sent back to the app, and nothing is spent.
-    const sheet = await app.request(`/api/github/callback?code=abc123&state=${state}`);
-    expect(sheet.status).toBe(302);
-    expect(sheet.headers.get("Location")).toBe(`slirc-auth://github?code=abc123&state=${state}`);
-    expect(cookiesOf(sheet).slirc_session).toBeUndefined();
-    // The web view opens the callback with its own cookies.
-    const cookie = `slirc_gh=${trip.slirc_gh}; slirc_gh_next=${encodeURIComponent(trip.slirc_gh_next!)}`;
-    const finish = await app.request(`/api/github/callback?code=abc123&state=${state}&in_app=1`, { headers: { Cookie: cookie } });
-    expect(finish.headers.get("Location")).toBe("/g/halloy");
-    expect(cookiesOf(finish).slirc_session).toBeTruthy();
-    expect(cookiesOf(await app.request(`/api/github/callback?code=abc123&state=${state}&in_app=1`, { headers: { Cookie: cookie } })).slirc_session).toBeUndefined();
-    // A refused GitHub page goes back to the app too, so the sheet closes.
-    const again = await (await app.request("/auth/github/start", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "X-Slirc-Github": "1" }, body: JSON.stringify({ native: true }) })).json() as { url: string };
-    const denied = await app.request(`/api/github/callback?error=access_denied&state=${new URL(again.url).searchParams.get("state")}`);
-    expect(denied.headers.get("Location")).toStartWith("slirc-auth://github?state=");
-    expect(denied.headers.get("Location")).toContain("error=access_denied");
-  });
-
-  test("the app's start needs this site's own request, and a browser trip never goes to the app", async () => {
-    expect((await app.request("/auth/github/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status).toBe(403);
-    const start = await app.request("/auth/github");
-    const state = new URL(start.headers.get("Location")!).searchParams.get("state")!;
-    const back = await app.request(`/api/github/callback?code=abc123&state=${state}`, { headers: { Cookie: `slirc_gh=${cookiesOf(start).slirc_gh}` } });
-    expect(back.headers.get("Location")).toBe("/");
-    expect(cookiesOf(back).slirc_session).toBeTruthy();
-  });
-
   test("a next that isn't a path on this site is dropped", async () => {
     expect((await signIn("https://evil.example/x")).location).toBe("/");
   });

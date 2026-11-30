@@ -267,21 +267,3 @@ test("Save headings sends only the channels that changed, and clearing a written
 test("the badge snippet asks shields.io for our endpoint and links to the project's page", () => {
   expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://img.shields.io/endpoint?url=https%3A%2F%2Fslirc.example%2Fapi%2Fgroups%2Fhalloy%2Fbadge)](https://slirc.example/g/halloy)");
 });
-
-test("in the apps, Connect runs the sign-in sheet and finishes in the web view; a closed sheet does nothing", async () => {
-  const env = page();
-  try {
-    env.respond(Response.json({ url: "https://github.com/login/oauth/authorize?client_id=x&state=s" }));
-    const left: string[] = [];
-    const sent: unknown[] = [];
-    await env.view.connectRepo((url) => left.push(url), async (url) => { sent.push(url); return { code: "abc123", state: "s".repeat(24) }; });
-    expect(sent).toEqual(["https://github.com/login/oauth/authorize?client_id=x&state=s"]);
-    expect(left).toEqual([`/api/github/callback?code=abc123&state=${"s".repeat(24)}&in_app=1`]);
-    // The page is leaving, so it stays busy; a fresh page starts free.
-    env.view.connectBusy = false;
-    env.respond(Response.json({ url: "https://github.com/login/oauth/authorize?client_id=x&state=s" }));
-    await env.view.connectRepo((url) => left.push(url), async () => null);
-    expect(left).toHaveLength(1);
-    expect(env.view.connectBusy).toBe(false);
-  } finally { env.restore(); }
-});

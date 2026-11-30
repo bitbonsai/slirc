@@ -1,7 +1,6 @@
 import { type ClientState } from "@client/client-state.ts";
 import { validSignInEmail } from "@client/pairing.ts";
 import { routeFromMount, signInNext } from "@client/presentation.ts";
-import { githubFinishUrl, shellGithubAuth } from "@client/native-shell.ts";
 
 // Same rule as the server's isValidNext: a plain same-site path. A backslash or a second slash
 // would let the browser leave the site.
@@ -19,7 +18,6 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
     code: "",
     codeBusy: false,
     codeError: "",
-    githubBusy: false,
   });
   // Set by requestLink; /auth/code returns the same validated target.
   let codeNext = "/";
@@ -93,33 +91,6 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
       local.codeBusy = false;
     }
   }
-  // Continue with GitHub, back to the page this started on. A browser goes to GitHub and back.
-  // The Mac and iOS apps use the system sign-in sheet: the server sets this web view's cookies
-  // first, and the page finishes the trip here with the code the sheet hands back.
-  async function continueWithGithub(sheet = shellGithubAuth()): Promise<void> {
-    const next = signInNext(routeFromMount(location.pathname, location.hash, location.search), location.origin);
-    if (!sheet) { navigate(`/auth/github?next=${encodeURIComponent(next)}`); return; }
-    if (local.githubBusy) return;
-    local.githubBusy = true;
-    core.error = "";
-    try {
-      const response = await fetch("/auth/github/start", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-Slirc-Github": "1" },
-        body: JSON.stringify({ next, native: true }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { url?: unknown; error?: string };
-      if (!response.ok || typeof body.url !== "string" || !body.url.startsWith("https://github.com/login/oauth/authorize?")) throw new Error(body.error || "Could not start GitHub sign-in.");
-      const handoff = await sheet(body.url);
-      if (!handoff) { local.githubBusy = false; return; }
-      if ("error" in handoff) throw new Error(handoff.error);
-      navigate(githubFinishUrl(handoff));
-    } catch (error) {
-      core.error = error instanceof Error ? error.message : "Could not sign in with GitHub.";
-      local.githubBusy = false;
-    }
-  }
   function reset(): void {
     local.linkSent = false;
     local.devLink = "";
@@ -129,6 +100,6 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
   }
   // A good code leaves the form busy until the page unloads. A page restored from the back/forward
   // cache never unloaded, so free the form again.
-  function restored(): void { local.codeBusy = false; local.githubBusy = false; }
-  return Object.assign(local, { requestLink, codeInput, submitCode, continueWithGithub, reset, restored });
+  function restored(): void { local.codeBusy = false; }
+  return Object.assign(local, { requestLink, codeInput, submitCode, reset, restored });
 }
