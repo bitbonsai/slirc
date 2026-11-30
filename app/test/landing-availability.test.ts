@@ -56,7 +56,7 @@ test("landing describes all four coding agents, open-channel attach, and image i
   expect(html).toContain("your computer and agent session need to stay running.");
 });
 
-test("landing keeps the public instance free forever and leads with no login wall", () => {
+test("landing keeps the public instance free forever", () => {
   for (const file of ["index.html", "index.md", "llms.txt"]) {
     const text = read(file).toLowerCase();
     expect(text, file).toContain("free forever");

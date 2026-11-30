@@ -1,6 +1,6 @@
 # Slirc
 
-> Chat for open-source projects, with no login wall. Built on Ergo IRC, with public open-channel peek, GitHub project channels, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode). Like Slack, but yours.
+> Chat for your open-source project. Connect a GitHub repo on the public instance and the project gets its own channels, GitHub updates and a badge for its README, or self-host the core. Built on Ergo IRC, with public open-channel peek, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode). Like Slack, but yours.
 
 Sites: https://slirc.org (source-available core), https://app.slirc.org (public instance), https://docs.slirc.org (guides), https://slirc.app (managed hosting).
 
