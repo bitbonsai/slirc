@@ -129,30 +129,30 @@ slirc auto-update status    # inspect or toggle nightly automatic updates
 slirc backup [dest]         # create a consistent tar.gz backup (excludes irc-key)
 slirc env [--compose]       # edit app.env (or .env with --compose) and recreate
 slirc login-link [nick]     # mint a one-time 15-minute sign-in link on the server
-slirc export-group &lt;slug&gt;   # write a group export zip (same as Admin, Groups, Export)
-slirc import-group &lt;zip&gt;    # load a group export from another Slirc (stops Ergo briefly)
+slirc export-group &lt;slug&gt;   # write a project export zip (same as Admin, Projects, Export)
+slirc import-group &lt;zip&gt;    # load a project export from another Slirc (stops Ergo briefly)
 slirc sync-certs            # sync Caddy's TLS cert to Ergo (for public :6697)
 slirc uninstall             # stop and remove Slirc (asks before deleting data)
 </code></pre>
 <p><code>slirc backup</code> takes transactionally consistent SQLite snapshots (<code>chat.sqlite</code> and <code>ergo_history.db</code>), verifies them with <code>PRAGMA integrity_check</code>, includes <code>ircd.db</code>, avatars, and config, and leaves <code>/var/lib/slirc-keys/irc-key</code> out of the archive. Copy archives off the server on a schedule.</p>
 <p>To restore a backup on a new server, place your saved <code>irc-key</code> at <code>/var/lib/slirc-keys/irc-key</code> (mode <code>0600</code>), stop the stack, extract <code>config/*</code> to <code>/opt/slirc/</code>, <code>app/*</code> to <code>/var/lib/slirc/app/</code>, and <code>ergo/*</code> to <code>/var/lib/slirc/ergo/</code>, remove any leftover <code>-wal</code>/<code>-shm</code> files, and start the stack again with <code>docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d</code>.</p>
 <p>If you enabled direct IRC TLS on port <code>6697</code>, the installer sets <code>SLIRC_IRC_HOST</code> in <code>app.env</code> so the in-app <strong>IRC clients</strong> tab fills in your server address, and adds <code>/etc/cron.daily/slirc-sync-certs</code> so renewed Let's Encrypt certificates reload into Ergo via <code>SIGHUP</code> without dropping connections. To turn <code>:6697</code> on later, set <code>ERGO_TLS_BIND=0.0.0.0</code> via <code>slirc env --compose</code>, uncomment <code>SLIRC_IRC_HOST</code> via <code>slirc env</code>, and run <code>slirc sync-certs</code>.</p>
-<h3 id="exporting-a-group-from-the-command-line">Exporting a group from the command line</h3>
-<p><code>slirc export-group &lt;slug&gt;</code> writes the same zip as <strong>Export</strong> under <strong>Admin</strong>, in <strong>Groups</strong>, without a browser. The slug is the group's short name.</p>
+<h3 id="exporting-a-project-from-the-command-line">Exporting a project from the command line</h3>
+<p><code>slirc export-group &lt;slug&gt;</code> writes the same zip as <strong>Export</strong> under <strong>Admin</strong>, in <strong>Projects</strong>, without a browser. The slug is the project's short name.</p>
 <pre><code class="language-bash">slirc export-group halloy                        # into /var/lib/slirc/backups/
 slirc export-group halloy --out /root/halloy.zip
 </code></pre>
 <p>The file is readable by its owner only, and the command never replaces a file that already exists. It prints the number of messages in each channel. On the manual setup, run it in the app container, where the path is inside the container:</p>
 <pre><code class="language-bash">bun scripts/export-group.ts &lt;slug&gt; --out &lt;path&gt;
 </code></pre>
-<h3 id="importing-a-group-export">Importing a group export</h3>
-<p>A project that had a channel group on another Slirc can bring it to its own server. An admin there makes the zip with <strong>Export</strong> under <strong>Admin</strong>, in <strong>Groups</strong> (see <a href="/docs/channels#channel-groups">channel groups</a>). On your server, run:</p>
+<h3 id="importing-a-project-export">Importing a project export</h3>
+<p>A project that lived on another Slirc can move to its own server. An admin there makes the zip with <strong>Export</strong> under <strong>Admin</strong>, in <strong>Projects</strong> (see <a href="/docs/channels#projects">projects</a>). On your server, run:</p>
 <pre><code class="language-bash">slirc backup
 slirc import-group halloy-export-2026-11-29.zip
 </code></pre>
 <p>The channels, their public threads, every message with its original time, reactions, edits and polls, the files posted there and the reply threads are loaded. Messages keep the nick they were written under. Accounts are not imported, so people sign up again on your server.</p>
 <ul>
-<li>Channel names lose the group's prefix, so <code>#halloy-general</code> becomes <code>#general</code>. Add <code>--keep-names</code> to keep the full names and the group itself.</li>
+<li>Channel names lose the project's prefix, so <code>#halloy-general</code> becomes <code>#general</code>. Add <code>--keep-names</code> to keep the full names and the project itself.</li>
 <li>The imported channels belong to the owner account. Pass <code>--owner &lt;nick&gt;</code> for someone else.</li>
 <li>A channel that already exists is used when it is open. If it is invite-only, the import stops before changing anything; rename that channel or use <code>--keep-names</code>. A fresh private workspace has an invite-only <code>#general</code>, so this applies there.</li>
 <li>Old messages can only be written into Ergo's history database while Ergo is stopped. The command stops Ergo for that step and starts it again, so people are disconnected for a moment. It keeps a copy of the history database from before as <code>ergo_history.db.before-import</code> in <code>/var/lib/slirc/ergo/</code>.</li>
@@ -199,8 +199,8 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 <li><code>TESTFLIGHT_URL</code>: public iPhone TestFlight link in the form <code>https://testflight.apple.com/join/&lt;code&gt;</code>. Signed-in, verified members see <strong>Get the iPhone app</strong> in More on a phone and in <strong>Devices -&gt; Add your phone</strong> on desktop. Unset, or any other URL, hides it.</li>
 <li><code>MAIL_DAILY_WARN</code> (default <code>80</code>) and <code>MAIL_DAILY_LIMIT</code> (default <code>100</code>): logs a warning and caps daily Resend volume for the instance. Bulk email invites stop at 75% of <code>MAIL_DAILY_LIMIT</code> so sign-in emails keep going through. When several instances share one Resend key, split the account's daily limit between them. Run <code>bun scripts/mail-count.ts</code> in the app container to print today, the last 7 days, and the month so far.</li>
 </ul>
-<h3 id="github-app-for-channel-groups">GitHub app for channel groups</h3>
-<p>Optional. With these set, verified members see <strong>Connect a GitHub repo</strong> on the Channels page and can ask for a <a href="/docs/channels#connecting-a-github-repository">channel group</a> for a repository they administer. Unset, nothing changes and the routes answer 404.</p>
+<h3 id="github-app-for-projects">GitHub app for projects</h3>
+<p>Optional. With these set, verified members see <strong>Connect a GitHub repo</strong> on the Channels page and can add a <a href="/docs/channels#connecting-a-github-repository">project</a> for a repository they administer. Unset, nothing changes and the routes answer 404.</p>
 <p>Register a GitHub App with read-only <strong>Metadata</strong>, <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Discussions</strong> and <strong>Contents</strong> permissions, and turn on <strong>Request user authorization (OAuth) during installation</strong>.</p>
 <ul>
 <li>Callback URL: <code>https://&lt;your host&gt;/api/github/callback</code></li>
@@ -210,10 +210,10 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 <ul>
 <li><code>GITHUB_APP_SLUG</code>: the app's name in its address, <code>github.com/apps/&lt;slug&gt;</code>.</li>
 <li><code>GITHUB_APP_CLIENT_ID</code> and <code>GITHUB_APP_CLIENT_SECRET</code>: used once per connection, to learn which GitHub account is connecting. Slirc does not store the user's token.</li>
-<li><code>GITHUB_APP_WEBHOOK_SECRET</code>: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the group's channels. Unset, the webhook URL answers 404.</li>
+<li><code>GITHUB_APP_WEBHOOK_SECRET</code>: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the project's channels. Unset, the webhook URL answers 404.</li>
 <li><code>GITHUB_APP_ID</code> and <code>GITHUB_APP_PRIVATE_KEY</code>: not read yet. Slirc makes no calls as the app itself.</li>
 </ul>
-<p>All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log. Each request waits in <strong>Admin</strong>, in <strong>Groups</strong>, until an admin approves it.</p>
+<p>All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log. Each request waits in <strong>Admin</strong>, in <strong>Projects</strong>, until an admin approves it.</p>
 <h2 id="history-retention">History retention</h2>
 <p>The supplied Ergo config uses <code>history.restrictions.expire-time: 0s</code>: persistent messages stay stored until someone explicitly deletes them. Existing installations must update their mounted <code>ergo.yaml</code> separately; changing the example file does not alter a running server. Ergo applies this setting on <code>SIGHUP</code> without restarting. Disabling expiry does not restore messages purged under an earlier policy. Monitor disk usage and keep backups.</p>
 <h2 id="advanced-manual-setup-rootless-podman-host-caddy-and-just">Advanced / manual setup (rootless Podman, host Caddy, and just)</h2>
@@ -312,6 +312,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=1f92ff8c"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=79840653"></script>
 </body>
 </html>

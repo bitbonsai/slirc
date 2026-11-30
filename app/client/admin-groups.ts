@@ -70,26 +70,26 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
   async function load(): Promise<void> {
     const revision = ++loads;
     try {
-      const body = await request("/api/admin/groups", { credentials: "same-origin", cache: "no-store" }, "Could not load groups.");
+      const body = await request("/api/admin/groups", { credentials: "same-origin", cache: "no-store" }, "Could not load projects.");
       if (revision !== loads) return;
       local.list = (Array.isArray(body.groups) ? body.groups : []).map(cleanAdminGroup).filter((group: AdminGroup | null): group is AdminGroup => group !== null);
       local.loaded = true; local.error = "";
     } catch (error) {
-      if (revision === loads) failed(error, "Could not load groups.");
+      if (revision === loads) failed(error, "Could not load projects.");
     }
   }
 
   function setStatus(group: AdminGroup): Promise<void> {
     const status = group.status === "active" ? "suspended" : "active";
-    return run(`status:${group.slug}`, "Could not change the group.", async () => {
-      apply(await request(path(group), { ...WRITE, method: "PATCH", body: JSON.stringify({ status }) }, "Could not change the group."));
+    return run(`status:${group.slug}`, "Could not change the project.", async () => {
+      apply(await request(path(group), { ...WRITE, method: "PATCH", body: JSON.stringify({ status }) }, "Could not change the project."));
     });
   }
 
   // Approve turns on all five channels; the maintainer switches off the ones they don't want.
   function approve(group: AdminGroup): Promise<void> {
-    return run(`approve:${group.slug}`, "Could not approve the group.", async () => {
-      apply(await request(path(group, "/approve"), { ...WRITE, method: "POST", body: "{}" }, "Could not approve the group."));
+    return run(`approve:${group.slug}`, "Could not approve the project.", async () => {
+      apply(await request(path(group, "/approve"), { ...WRITE, method: "POST", body: "{}" }, "Could not approve the project."));
     });
   }
 
@@ -114,9 +114,9 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
   function confirmRemove(): Promise<void> {
     const target = local.removeTarget;
     if (!target) return Promise.resolve();
-    return run(`delete:${target.slug}`, "Could not delete the group.", async () => {
+    return run(`delete:${target.slug}`, "Could not delete the project.", async () => {
       try {
-        await request(path(target), { ...WRITE, method: "DELETE", body: JSON.stringify({ block: local.removeBlock }) }, "Could not delete the group.");
+        await request(path(target), { ...WRITE, method: "DELETE", body: JSON.stringify({ block: local.removeBlock }) }, "Could not delete the project.");
       } catch (error) {
         // Deleting stops at the first channel that fails. The group is still here with what is
         // left, so show it as it now is, and let the sidebar drop the channels that did go.

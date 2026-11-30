@@ -95,13 +95,13 @@ export async function connectRepository(input: { code: string; verifier: string;
     if (!fresh.length) return { ok: false, install: true, reason: "Install the Slirc app on the repository you want to connect, then press Connect a GitHub repo again." };
     // With the app on several repositories, the one this person could connect is the one meant.
     const able = fresh.length > 1 ? fresh.filter((item) => item.admin && !item.isPrivate && !item.fork) : fresh;
-    if (able.length !== 1) return { ok: false, reason: "The app is installed on several repositories that have no group. In the app's settings on GitHub, limit it to the one you want to connect, then connect again." };
+    if (able.length !== 1) return { ok: false, reason: "The app is installed on several repositories that aren't projects here yet. In the app's settings on GitHub, limit it to the one you want to connect, then connect again." };
     const repo = able[0]!;
     const intro = await readmeIntro(token, repo.fullName, input.fetcher);
     const refusal = connectRefusal(repo, user, intro !== null, now);
     if (refusal) return { ok: false, reason: refusal };
     const slug = await freeGroupSlug(repo.name);
-    if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin to create the group.` };
+    if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin for help.` };
     createPendingGroup({
       // One description: the repository's own, or the opening of its README when it has none.
       slug, name: cleanLine(repo.name, 40) || slug, description: descriptionFrom(repo.description) || descriptionFrom(intro ?? ""),

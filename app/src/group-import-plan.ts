@@ -39,13 +39,13 @@ const link = (value: unknown): string => {
 };
 
 export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } = {}): Promise<ImportPlan> {
-  const manifestEntry = zip.entry("manifest.json") ?? fail("This zip has no manifest.json, so it is not a group export.");
+  const manifestEntry = zip.entry("manifest.json") ?? fail("This zip has no manifest.json, so it is not a project export.");
   let manifest: any;
   try { manifest = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await zip.bytes(manifestEntry, MAX_MANIFEST_BYTES))); } catch { fail("manifest.json is not readable."); }
-  if (manifest?.format !== IMPORT_FORMAT) fail("This zip is not a Slirc group export.");
+  if (manifest?.format !== IMPORT_FORMAT) fail("This zip is not a Slirc project export.");
   if (manifest.version !== IMPORT_VERSION) fail(`This export is format version ${JSON.stringify(manifest.version)}. This Slirc reads version ${IMPORT_VERSION}. Update Slirc and try again.`);
 
-  const slug = typeof manifest.group?.slug === "string" && SLUG.test(manifest.group.slug) ? manifest.group.slug as string : fail("The export's group name is not valid.");
+  const slug = typeof manifest.group?.slug === "string" && SLUG.test(manifest.group.slug) ? manifest.group.slug as string : fail("The export's project name is not valid.");
   const keepNames = options.keepNames === true;
   const used = new Set<string>(["manifest.json"]);
   const take = (name: unknown): ZipEntry => {
@@ -60,7 +60,7 @@ export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } 
   for (const item of manifest.channels) {
     const source = typeof item?.channel === "string" ? item.channel : "";
     const name = source.slice(slug.length + 2);
-    if (!CHANNEL.test(source) || !source.startsWith(`#${slug}-`) || !name || item.name !== name) fail(`Channel ${JSON.stringify(item?.channel)} is not a valid channel of this group.`);
+    if (!CHANNEL.test(source) || !source.startsWith(`#${slug}-`) || !name || item.name !== name) fail(`Channel ${JSON.stringify(item?.channel)} is not a valid channel of this project.`);
     if (item.file !== `channels/${source.slice(1)}.jsonl`) fail(`Channel ${source} points at an unexpected file.`);
     const target = keepNames ? source : `#${name}`;
     if (!CHANNEL.test(target) || RESERVED.test(target)) fail(`${source} cannot become ${target} here. Import with --keep-names.`);

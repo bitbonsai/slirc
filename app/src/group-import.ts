@@ -90,10 +90,10 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
       const existing = channelGroup(plan.group.slug);
       for (const channel of plan.channels) {
         const group = groupOfChannel(channel.target);
-        if (group && group !== plan.group.slug) throw new Error(`${channel.target} is already in another group here. Nothing was imported.`);
+        if (group && group !== plan.group.slug) throw new Error(`${channel.target} is already in another project here. Nothing was imported.`);
       }
       if (existing && existing.channels.some((item) => !plan.channels.some((channel) => channel.target === item.channel))) {
-        throw new Error(`A different group named ${plan.group.slug} already exists here. Nothing was imported.`);
+        throw new Error(`A different project named ${plan.group.slug} already exists here. Nothing was imported.`);
       }
     }
     const present = new Set<string>();

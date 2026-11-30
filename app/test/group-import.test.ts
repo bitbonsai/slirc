@@ -133,9 +133,9 @@ describe("reading the zip", () => {
   test("an unknown format, a newer version or an untidy zip is refused", async () => {
     const file = { "channels/halloy-general.jsonl": "" };
     await expect(planOf(await zipOf({ "hello.txt": "hi" }))).rejects.toThrow("no manifest.json");
-    await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ format: "something-else" }) }))).rejects.toThrow("not a Slirc group export");
+    await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ format: "something-else" }) }))).rejects.toThrow("not a Slirc project export");
     await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ version: 2 }) }))).rejects.toThrow("format version 2");
-    await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ group: { slug: "../etc" } }) }))).rejects.toThrow("group name is not valid");
+    await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ group: { slug: "../etc" } }) }))).rejects.toThrow("project name is not valid");
     await expect(planOf(await zipOf({ ...file, "manifest.json": manifest(), "../../etc/passwd": "x" }))).rejects.toThrow("does not name");
     await expect(planOf(await zipOf({ ...file, "manifest.json": manifest(), "uploads/../../x": "x" }))).rejects.toThrow("does not name");
     await expect(planOf(await zipOf({ ...file, "manifest.json": manifest(), "notes.txt": "x" }))).rejects.toThrow("does not name");

@@ -180,7 +180,7 @@ export type GroupExport = { path: string; filename: string; manifest: Record<str
 // then calls cleanup. Throws when the group is unknown or any channel could not be read in full.
 export async function buildGroupExport(slug: string, options: { host: string; read?: HistoryReader; now?: () => number } ): Promise<GroupExport> {
   const group = channelGroup(slug);
-  if (!group) throw new Error("group not found");
+  if (!group) throw new Error("project not found");
   const now = options.now ?? Date.now;
   const scope = exportScope(slug);
   const dir = await mkdtemp(join(tmpdir(), "slirc-group-export-"));

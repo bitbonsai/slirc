@@ -104,7 +104,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     const owner = scope();
     if (!owner || local.groupBusy) return;
     local.groupBusy = group.slug; local.groupError = "";
-    const fallback = join ? "Could not join the group." : "Could not leave the group.";
+    const fallback = join ? "Could not join the project." : "Could not leave the project.";
     try {
       const response = await fetch(`/api/groups/${encodeURIComponent(group.slug)}/${join ? "join" : "membership"}`, { ...GROUP_WRITE, method: join ? "POST" : "DELETE", body: "{}" });
       const result = await response.json().catch(() => ({}));
@@ -133,10 +133,10 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     if (!owner || local.manageBusy) return;
     local.manageBusy = "open"; local.manageError = ""; local.headingsOpen = false;
     try {
-      const manage = await manageRequest(`/api/groups/${encodeURIComponent(group.slug)}/manage`, { credentials: "same-origin", cache: "no-store" }, "Could not open the group.");
+      const manage = await manageRequest(`/api/groups/${encodeURIComponent(group.slug)}/manage`, { credentials: "same-origin", cache: "no-store" }, "Could not open the project.");
       if (owner.current()) local.manage = manage;
     } catch (error) {
-      if (owner.current()) local.groupError = error instanceof Error ? error.message : "Could not open the group.";
+      if (owner.current()) local.groupError = error instanceof Error ? error.message : "Could not open the project.";
     } finally { if (owner.current()) local.manageBusy = ""; }
   }
 

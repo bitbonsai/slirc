@@ -79,8 +79,8 @@ slirc auto-update status    # inspect or toggle nightly automatic updates
 slirc backup [dest]         # create a consistent tar.gz backup (excludes irc-key)
 slirc env [--compose]       # edit app.env (or .env with --compose) and recreate
 slirc login-link [nick]     # mint a one-time 15-minute sign-in link on the server
-slirc export-group <slug>   # write a group export zip (same as Admin, Groups, Export)
-slirc import-group <zip>    # load a group export from another Slirc (stops Ergo briefly)
+slirc export-group <slug>   # write a project export zip (same as Admin, Projects, Export)
+slirc import-group <zip>    # load a project export from another Slirc (stops Ergo briefly)
 slirc sync-certs            # sync Caddy's TLS cert to Ergo (for public :6697)
 slirc uninstall             # stop and remove Slirc (asks before deleting data)
 ```
@@ -91,9 +91,9 @@ To restore a backup on a new server, place your saved `irc-key` at `/var/lib/sli
 
 If you enabled direct IRC TLS on port `6697`, the installer sets `SLIRC_IRC_HOST` in `app.env` so the in-app **IRC clients** tab fills in your server address, and adds `/etc/cron.daily/slirc-sync-certs` so renewed Let's Encrypt certificates reload into Ergo via `SIGHUP` without dropping connections. To turn `:6697` on later, set `ERGO_TLS_BIND=0.0.0.0` via `slirc env --compose`, uncomment `SLIRC_IRC_HOST` via `slirc env`, and run `slirc sync-certs`.
 
-### Exporting a group from the command line
+### Exporting a project from the command line
 
-`slirc export-group <slug>` writes the same zip as **Export** under **Admin**, in **Groups**, without a browser. The slug is the group's short name.
+`slirc export-group <slug>` writes the same zip as **Export** under **Admin**, in **Projects**, without a browser. The slug is the project's short name.
 
 ```bash
 slirc export-group halloy                        # into /var/lib/slirc/backups/
@@ -106,9 +106,9 @@ The file is readable by its owner only, and the command never replaces a file th
 bun scripts/export-group.ts <slug> --out <path>
 ```
 
-### Importing a group export
+### Importing a project export
 
-A project that had a channel group on another Slirc can bring it to its own server. An admin there makes the zip with **Export** under **Admin**, in **Groups** (see [channel groups](/docs/channels#channel-groups)). On your server, run:
+A project that lived on another Slirc can move to its own server. An admin there makes the zip with **Export** under **Admin**, in **Projects** (see [projects](/docs/channels#projects)). On your server, run:
 
 ```bash
 slirc backup
@@ -117,7 +117,7 @@ slirc import-group halloy-export-2026-11-29.zip
 
 The channels, their public threads, every message with its original time, reactions, edits and polls, the files posted there and the reply threads are loaded. Messages keep the nick they were written under. Accounts are not imported, so people sign up again on your server.
 
-- Channel names lose the group's prefix, so `#halloy-general` becomes `#general`. Add `--keep-names` to keep the full names and the group itself.
+- Channel names lose the project's prefix, so `#halloy-general` becomes `#general`. Add `--keep-names` to keep the full names and the project itself.
 - The imported channels belong to the owner account. Pass `--owner <nick>` for someone else.
 - A channel that already exists is used when it is open. If it is invite-only, the import stops before changing anything; rename that channel or use `--keep-names`. A fresh private workspace has an invite-only `#general`, so this applies there.
 - Old messages can only be written into Ergo's history database while Ergo is stopped. The command stops Ergo for that step and starts it again, so people are disconnected for a moment. It keeps a copy of the history database from before as `ergo_history.db.before-import` in `/var/lib/slirc/ergo/`.
@@ -174,9 +174,9 @@ Add or change any of these in `/opt/slirc/app.env` using `slirc env` (or `~/.con
 - `TESTFLIGHT_URL`: public iPhone TestFlight link in the form `https://testflight.apple.com/join/<code>`. Signed-in, verified members see **Get the iPhone app** in More on a phone and in **Devices -> Add your phone** on desktop. Unset, or any other URL, hides it.
 - `MAIL_DAILY_WARN` (default `80`) and `MAIL_DAILY_LIMIT` (default `100`): logs a warning and caps daily Resend volume for the instance. Bulk email invites stop at 75% of `MAIL_DAILY_LIMIT` so sign-in emails keep going through. When several instances share one Resend key, split the account's daily limit between them. Run `bun scripts/mail-count.ts` in the app container to print today, the last 7 days, and the month so far.
 
-### GitHub app for channel groups
+### GitHub app for projects
 
-Optional. With these set, verified members see **Connect a GitHub repo** on the Channels page and can ask for a [channel group](/docs/channels#connecting-a-github-repository) for a repository they administer. Unset, nothing changes and the routes answer 404.
+Optional. With these set, verified members see **Connect a GitHub repo** on the Channels page and can add a [project](/docs/channels#connecting-a-github-repository) for a repository they administer. Unset, nothing changes and the routes answer 404.
 
 Register a GitHub App with read-only **Metadata**, **Issues**, **Pull requests**, **Discussions** and **Contents** permissions, and turn on **Request user authorization (OAuth) during installation**.
 
@@ -187,10 +187,10 @@ Then set:
 
 - `GITHUB_APP_SLUG`: the app's name in its address, `github.com/apps/<slug>`.
 - `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`: used once per connection, to learn which GitHub account is connecting. Slirc does not store the user's token.
-- `GITHUB_APP_WEBHOOK_SECRET`: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the group's channels. Unset, the webhook URL answers 404.
+- `GITHUB_APP_WEBHOOK_SECRET`: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the project's channels. Unset, the webhook URL answers 404.
 - `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`: not read yet. Slirc makes no calls as the app itself.
 
-All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log. Each request waits in **Admin**, in **Groups**, until an admin approves it.
+All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log. Each request waits in **Admin**, in **Projects**, until an admin approves it.
 
 ## History retention
 

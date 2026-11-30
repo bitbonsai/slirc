@@ -59,7 +59,7 @@ test("a failed export leaves no file, and an unwritable path cleans up", async (
   await expect(exportGroupToFile({ slug: "halloy", out: join(work, "no-such-dir", "x.zip") }, { host: "h", build: fake.build })).rejects.toThrow("Could not write");
   expect(fake.cleaned()).toBe(1);
   // The real builder refuses a group that does not exist.
-  await expect(exportGroupToFile({ slug: "nope", out: join(work, "nope.zip") }, { host: "h" })).rejects.toThrow("group not found");
+  await expect(exportGroupToFile({ slug: "nope", out: join(work, "nope.zip") }, { host: "h" })).rejects.toThrow("project not found");
   expect(existsSync(join(work, "nope.zip"))).toBe(false);
 });
 
@@ -69,6 +69,6 @@ test("the script itself exits 2 on a wrong command line, before touching anythin
   expect(run.stderr.toString()).toContain("usage: export-group.ts <slug> --out <path>");
   const missing = Bun.spawnSync(["bun", "scripts/export-group.ts", "nope", "--out", join(work, "script.zip")], { cwd: join(import.meta.dir, ".."), env: { ...process.env, DB_PATH: ":memory:" }, stderr: "pipe", stdout: "pipe" });
   expect(missing.exitCode).toBe(1);
-  expect(missing.stderr.toString()).toContain("export failed: group not found");
+  expect(missing.stderr.toString()).toContain("export failed: project not found");
   expect(existsSync(join(work, "script.zip"))).toBe(false);
 });

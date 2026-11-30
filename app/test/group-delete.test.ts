@@ -94,7 +94,7 @@ test("a failure on the second channel stops there: the group stays with what is 
   expect(response.status).toBe(409);
   const body = await response.json() as any;
   expect(body.channel).toBe("#halloy-feedback");
-  expect(body.error).toBe("Could not delete #halloy-feedback: ChanServ did not answer. The group still has the channels that are left. Try again.");
+  expect(body.error).toBe("Could not delete #halloy-feedback: ChanServ did not answer. The project still has the channels that are left. Try again.");
   expect(body.group.channels.map((item: any) => item.channel)).toEqual(FIVE.slice(1));
   // The first channel is gone; the failed one and those after it are untouched, and so is the group.
   expect(unregistered).toEqual(["#t-halloy1", "#halloy-general"]);
@@ -117,7 +117,7 @@ test("a channel that may not be deleted, or whose name is not the group's, stops
   db.query("UPDATE channel_group_members SET channel = '#lobby', sort_order = -1 WHERE channel = '#halloy-general'").run();
   const response = await call("DELETE", "/api/admin/groups/halloy");
   expect(response.status).toBe(409);
-  expect(((await response.json()) as any).error).toContain("Could not delete #lobby: it is not one of this group's channel names.");
+  expect(((await response.json()) as any).error).toContain("Could not delete #lobby: it is not one of this project's channel names.");
   expect(unregistered).toEqual([]);
   expect(channels()).toContain("#lobby");
   expect(groups.channelGroup("halloy")).not.toBeNull();
@@ -157,7 +157,7 @@ test("the dialog says what goes, and Cancel is where focus starts", async () => 
   const start = shell.indexOf('aria-labelledby="admin-group-remove-title"');
   const dialog = shell.slice(shell.lastIndexOf("<dialog", start), shell.indexOf("</dialog>", start));
   expect(dialog).toContain("' and every message in them. It cannot be undone.'");
-  expect(dialog).toContain("To keep a copy, cancel and use Export in the group's menu first.");
+  expect(dialog).toContain("To keep a copy, cancel and use Export in the project's menu first.");
   expect(dialog).not.toContain("stay as ordinary channels");
   expect(dialog).not.toContain("—");
   expect(dialog).toMatch(/<button type="button" class="btn-secondary" autofocus [^>]*>Cancel<\/button>/);

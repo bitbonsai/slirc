@@ -212,7 +212,7 @@ test("the phone list says what each page holds once it has loaded", async () => 
   admin.bots = [{ nick: "deploy", lastSeen: null }];
   expect(admin.pageSummary("bots")).toBe("1 bot, 0 webhooks");
   admin.groups.loaded = true;
-  expect(admin.pageSummary("groups")).toBe("No groups yet");
+  expect(admin.pageSummary("groups")).toBe("No projects yet");
   admin.groups.list = [{ status: "pending" }, { status: "active" }] as any;
   expect(admin.pageSummary("groups")).toBe("1 waiting for approval");
 });

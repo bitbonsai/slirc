@@ -181,7 +181,7 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
 test("a channel that cannot be read in full fails the whole export and leaves no file", async () => {
   const broken = (channel: string) => (async function* () { if (channel === "#halloy-prs") throw new Error("Reading #halloy-prs timed out."); yield* read(channel); })();
   await expect(buildGroupExport("halloy", { host: "chat.example.test", read: broken })).rejects.toThrow("Reading #halloy-prs timed out.");
-  await expect(buildGroupExport("nope", { host: "chat.example.test", read })).rejects.toThrow("group not found");
+  await expect(buildGroupExport("nope", { host: "chat.example.test", read })).rejects.toThrow("project not found");
 });
 
 test("only an admin downloads it, and never from another site", async () => {

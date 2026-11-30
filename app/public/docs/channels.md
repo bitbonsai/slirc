@@ -72,28 +72,28 @@ Admins also see **Delete channel** below. You type the channel name to confirm. 
 
 Open channels you haven't joined show up under **Browse channels** in the rooms panel. Pick one and join, no invite needed. Archived channels don't appear there.
 
-## Channel groups
+## Projects
 
-A group is one project's channels under a single header in the sidebar. The header collapses, and while it is collapsed it shows the unread count for all of its channels. Inside a group, channel names drop the group's prefix: `#halloy-general` shows as `general`. In IRC they stay ordinary channels with their full names.
+A project is an open-source project's channels under a single header in the sidebar. The header collapses, and while it is collapsed it shows the unread count for all of its channels. Inside a project, channel names drop the project's prefix: `#halloy-general` shows as `general`. In IRC they stay ordinary channels with their full names.
 
-On the public Slirc, each group also has a page at `/g/<short name>` that a project can link from its README. It shows the group's name, description, repository and channels, and a read-only view of `#general`, without signing in. **Join** there asks the visitor to sign in and then adds the group's channels. Suspended groups have no page, and a private workspace has none at all.
+On the public Slirc, each project also has a page at `/g/<short name>` that it can link from its README. The page shows the project's name, description, repository and channels, and a read-only view of `#general`, without signing in. **Join** there asks the visitor to sign in and then adds the project's channels. Suspended projects have no page, and a private workspace has none at all.
 
-Groups are listed under **Groups** on the page that **+** beside **Channels** opens, with each group's description, repository, and number of channels and members. **Join** adds all of a group's channels to your sidebar at once. **Leave group** takes them all out again.
+Projects are listed under **Projects** on the page that **+** beside **Channels** opens, with each one's description, repository, and number of channels and members. **Join** adds all of a project's channels to your sidebar at once. **Leave project** takes them all out again.
 
-A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.
+A project shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.
 
-When the repository has a README, the group's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with **Refresh README** in the group's menu in **Admin**, in **Groups**.
+When the repository has a README, the project's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with **Refresh README** in the project's menu in **Admin**, in **Projects**.
 
-A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
+A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
 
 ### Connecting a GitHub repository
 
-On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. This is the only way to get a group: a maintainer connects the project's repository, and an admin approves it.
+On a Slirc that has its GitHub app set up, the same page offers **Connect a GitHub repo**. This is the only way to add a project: a maintainer connects its repository, and an admin approves it.
 
 1. Press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
-2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository the group is for.
+2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository for the project.
 3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there.
-4. An admin reviews the request. Once it is approved, the group appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
+4. An admin reviews the request. Once it is approved, the project appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
 
 A repository can be connected when all of these hold:
 
@@ -103,29 +103,28 @@ A repository can be connected when all of these hold:
 - Your GitHub account is at least 90 days old.
 - Your GitHub account has connected fewer than two repositories here.
 
-The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the group. The group's short name comes from the repository name, and its description and website are shown with it. A repository without a description gets the opening of its README instead.
+The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the project. The project's short name comes from the repository name, and its description and website are shown with it. A repository without a description gets the opening of its README instead.
 
 After approval, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
 
-### Running your group
+### Running your project
 
-The member who connected the group sees **Manage** beside it in the list of groups. Admins see it too. **Manage** shows the group's five channels, each with a switch:
+The member who connected the project sees **Manage** beside it in the list of projects. Admins see it too. **Manage** shows the project's five channels, each with a switch:
 
-- Turning a channel off takes it out of the group. It stays as an ordinary open channel with all its messages, and turning it back on brings it back into the group. Neither asks first, since nothing is lost.
+- Turning a channel off takes it out of the project. It stays as an ordinary open channel with all its messages, and turning it back on brings it back into the project. Neither asks first, since nothing is lost.
 - GitHub updates for a channel that's off are dropped, not saved for later. Releases go to `#general`, so they are dropped while `#general` is off.
-- **Edit headings** opens one form for the channels that are on. A field left empty keeps the default, which follows the repository. Clear a heading you wrote to go back to the default.
+- **Edit headings** opens one form for the channels that are on. A field left empty keeps the default, which follows the repository. Clear a heading you wrote to go back to the default. A link can be typed without `https://`: `example.com/docs` is saved as `https://example.com/docs`, and an `http://` address is saved as `https://`. Only web addresses are accepted.
 
-If someone else made a channel with one of the group's names while it was off, only an admin can turn it on.
+If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.
 
-Admins manage groups under **Admin**, in **Groups**:
+Admins look after projects under **Admin**, in **Projects**:
 
-- A website or a channel's link can be typed without `https://`: `example.com/docs` is saved as `https://example.com/docs`, and an `http://` address is saved as `https://`. Only web addresses are accepted.
-- **Suspend** hides the group from the list and from sidebars until an admin activates it again. Its channels stay.
-- A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. **Reject** removes the request. Until then the group has no channels and no public page.
-- **Delete** deletes the group, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, turn it off in **Manage** before deleting: a channel that's off stays as an ordinary channel. For a group connected from GitHub, **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
-- **Export** downloads one zip of the group, so a project can take its history elsewhere. It holds the group's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large group takes a while to build before the download starts. Only admins can export, so a project asks an admin for its zip. A self-hosted Slirc loads it with `slirc import-group`, described under [self-hosting](/docs/setup#importing-a-group-export).
+- A project that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. **Reject** removes the request. Until then the project has no channels and no public page.
+- **Suspend** hides the project from the list and from sidebars until an admin activates it again. Its channels stay.
+- **Delete** deletes the project, all of its channels and every message in them. It cannot be undone, so use **Export** first if you want a copy. If one channel can't be deleted, the rest of the project stays so you can try again. To keep a channel, turn it off in **Manage** before deleting: a channel that's off stays as an ordinary channel. **Reject** and **Delete** can also block the repository and that GitHub account from connecting again.
+- **Export** downloads one zip of the project, so it can take its history elsewhere. The zip holds the project's details, every message in its channels and their public threads with reactions, edits and polls, and the files posted there. DMs, private channels, email addresses and passwords are never in it. A large project takes a while to build before the download starts. Only admins can export, so a maintainer asks an admin for the zip. A self-hosted Slirc loads it with `slirc import-group`, described under [self-hosting](/docs/setup#importing-a-project-export).
 
-Every channel in a group is open. A channel can't be renamed or made invite-only while it is in a group; turn it off in **Manage** first.
+Every channel in a project is open. A channel can't be renamed or made invite-only while it is in a project; turn it off in **Manage** first.
 
 ## Creating a channel
 

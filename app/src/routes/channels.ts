@@ -86,7 +86,7 @@ channels.patch("/api/channels/:channel", async (c) => {
   }
   // A group holds public channels named after it, so neither can change while the channel is in one.
   if ((action === "secret" || action === "rename") && manages && groupOfChannel(channel)) {
-    return c.json({ error: "This channel is in a group. Remove it from the group first." }, 409);
+    return c.json({ error: "This channel is in a project. Turn it off in Manage first." }, 409);
   }
   try {
     if (action === "rename" && manages) {

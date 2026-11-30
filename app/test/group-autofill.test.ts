@@ -188,7 +188,7 @@ describe("a new group from a GitHub link", () => {
       for (const body of [{ repo: "bitbonsai/MCPVault" }, { repo: "bitbonsai/MCPVault", name: "MCPVault" }, { repo: "bitbonsai/MCPVault", slug: "mcpvault" }]) {
         const refused = await create(body);
         expect(refused.status).toBe(502);
-        expect(refused.body.error).toBe("GitHub could not be reached for bitbonsai/MCPVault, or it is not a public repository. Type a Name and a Short name to create the group anyway.");
+        expect(refused.body.error).toBe("GitHub could not be reached for bitbonsai/MCPVault, or it is not a public repository. Type a Name and a Short name to create the project anyway.");
       }
       expect(groups.channelGroups()).toEqual([]);
     }
