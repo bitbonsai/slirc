@@ -20,14 +20,22 @@
           <h3 id="channel-connect-title">Connect a GitHub repo</h3>
           <p class="profile-note">Give your open-source project its own channels here. You install the Slirc app on one public repository you administer. The project goes live right away. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
           <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
-          <p class="profile-note" role="status" x-show="channelCreate.connectLoading || channelCreate.connectNote" x-text="channelCreate.connectLoading || channelCreate.connectNote"></p>
+          <p class="profile-note" role="status" x-show="channelCreate.connectLoading || (channelCreate.connectNote && !channelCreate.connectLive)" x-text="channelCreate.connectLoading || channelCreate.connectNote"></p>
           <p class="profile-note" x-show="channelCreate.connectInstall"><a :href="channelCreate.connectInstall || null" target="_blank" rel="noopener noreferrer">Install the Slirc app on GitHub</a>, then press Connect a GitHub repo again.</p>
-          <template x-if="channelCreate.connectBadge">
-          <div class="group-badge">
-            <p class="field-hint">Put this badge in your project's README. It shows how many people are here, and opens the project's page.</p>
-            <textarea readonly rows="3" spellcheck="false" aria-label="Badge for your README" :value="channelCreate.badge(channelCreate.connectSlug)" x-on:focus="$el.select()"></textarea>
-            <div class="profile-actions"><button type="button" class="btn-secondary" x-on:click="channelCreate.copyBadge(channelCreate.connectSlug)" x-text="channelCreate.badgeCopied === channelCreate.connectSlug ? 'Copied' : 'Copy badge'"></button></div>
-          </div>
+          <!-- The project just connected is live: where to go next, then its README badge. -->
+          <template x-if="channelCreate.connectLive">
+            <div class="connect-live">
+              <div class="connect-live-head" role="status">
+                <span class="connect-live-dot" aria-hidden="true"></span>
+                <div class="connect-live-copy"><strong x-text="channelCreate.connectRepoName + ' is live'"></strong><span>Its channels are in your sidebar.</span></div>
+              </div>
+              <div class="connect-live-links">
+                <button type="button" class="btn-primary" x-on:click="channelCreate.openLive()" x-text="'Open #' + channelCreate.connectSlug + '-general'"></button>
+                <a class="btn-secondary connect-live-page" :href="'/g/' + channelCreate.connectSlug" target="_blank" rel="noopener">Project page</a>
+              </div>
+              <template x-if="channelCreate.connectBadge"><!-- include: group-badge slug=channelCreate.connectSlug --></template>
+              <button type="button" class="link-button connect-live-again" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()">Connect another repo</button>
+            </div>
           </template>
           <!-- The repository to connect: one search field, a short list of matches, then Connect (repo-picker.ts). -->
           <div class="repo-combo" x-data="repoPicker" x-show="repos.length">
@@ -42,7 +50,7 @@
             <div class="profile-actions"><button type="button" class="btn-primary" :disabled="busy || !chosen" x-on:click="connect()" x-text="connecting ? 'Connecting…' : 'Connect'"></button></div>
           </div>
           <p class="profile-note" x-show="channelCreate.inApp">To connect a repo, open <strong x-text="location.origin + '/new'"></strong> in your browser and sign in there.</p>
-          <div class="profile-actions" x-show="!channelCreate.inApp"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy && !channelCreate.connectLoading ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
+          <div class="profile-actions" x-show="!channelCreate.inApp && !channelCreate.connectLive"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy && !channelCreate.connectLoading ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
         </section>
         <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
           <h3 id="channel-groups-title">Projects</h3>
@@ -71,13 +79,7 @@
               </template>
             </div>
             <div class="profile-actions" x-show="!channelCreate.headingsOpen"><button type="button" class="btn-secondary" :disabled="!!channelCreate.manageBusy || !channelCreate.manage.channels.some((row) => row.on)" x-on:click="channelCreate.openHeadings()">Edit headings</button></div>
-            <template x-if="channelCreate.manage.badge">
-            <div class="group-badge">
-            <p class="field-hint">Put this badge in your project's README. It shows how many people are here, and opens the project's page.</p>
-            <textarea readonly rows="3" spellcheck="false" aria-label="Badge for your README" :value="channelCreate.badge(channelCreate.manage.slug)" x-on:focus="$el.select()"></textarea>
-            <div class="profile-actions"><button type="button" class="btn-secondary" x-on:click="channelCreate.copyBadge(channelCreate.manage.slug)" x-text="channelCreate.badgeCopied === channelCreate.manage.slug ? 'Copied' : 'Copy badge'"></button></div>
-          </div>
-            </template>
+            <template x-if="channelCreate.manage.badge"><!-- include: group-badge slug=channelCreate.manage.slug --></template>
             <template x-if="channelCreate.headingsOpen">
               <form class="admin-stack" x-on:submit.prevent="channelCreate.saveHeadings()" x-on:keydown.escape.stop="channelCreate.headingsOpen = false">
                 <p class="field-hint">A heading shows under the channel name and is also its IRC topic. Leave both fields empty to keep the default.</p>

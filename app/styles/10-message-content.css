@@ -5,6 +5,10 @@
 .msg .body .mention.me { background: var(--mention-me-fill); color: var(--mine); }
 /* An agent mention shows its harness mark and display name; the nick is in the tooltip. */
 .msg .body .mention.agent-mention { white-space: nowrap; }
+/* A link to a channel here: the mention chip, with the project's icon or a # before the channel name. */
+.msg .body .channel-chip { white-space: nowrap; text-decoration: none; }
+.msg .body .channel-chip-icon { display: inline-block; width: 1em; height: 1em; margin-right: .3em; border-radius: var(--radius-xs); vertical-align: -.15em; object-fit: contain; }
+.msg .body .channel-chip-hash { margin-right: .15em; opacity: .7; }
 .msg .body .agent-mention-mark { display: inline-block; width: 1em; height: 1em; margin-right: .3em; vertical-align: -.15em; object-fit: contain; }
 .msg .body .message-link { display: inline-block; max-width: 100%; overflow: hidden; overflow-wrap: normal; word-break: normal; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 .message-link:hover { text-decoration: underline; }

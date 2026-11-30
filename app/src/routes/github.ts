@@ -20,7 +20,7 @@ export function setGithubFetch(next: GithubFetch | undefined): void { fetcher = 
 
 // The outcome of the last trip to GitHub, kept for the member until their page reads it once.
 const resultKey = (accountId: string) => `github-connect:${accountId}`;
-type Result = { ok: boolean; message: string; slug?: string; badge?: boolean; pick?: PickItem[]; install?: string } | { pending: true; at: number };
+type Result = { ok: boolean; message: string; slug?: string; repo?: string; live?: boolean; badge?: boolean; pick?: PickItem[]; install?: string } | { pending: true; at: number };
 function saveResult(accountId: string, result: Result): void {
   db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(resultKey(accountId), JSON.stringify(result));
 }
@@ -69,8 +69,7 @@ github.get("/api/github/callback", async (c) => {
     try {
       const result = await connectRepository({ code, accountId: account.id, fetcher });
       if (result.ok) {
-        const message = await connectedMessage(result.slug, result.repo);
-        saveResult(account.id, { ok: true, message, slug: result.slug, badge: !!publicGroup(result.slug) });
+        saveResult(account.id, { ok: true, ...await connectedMessage(result.slug, result.repo), slug: result.slug, repo: result.repo, badge: !!publicGroup(result.slug) });
       } else {
         saveResult(account.id, { ok: false, message: result.reason, pick: result.pick, install: result.install ? installUrl()! : undefined });
       }
@@ -88,13 +87,13 @@ const PENDING_MS = 2 * 60_000;
 
 // A connected project goes live at once. If that fails part way, it stays as it is, not live,
 // and an admin can delete it.
-async function connectedMessage(slug: string, repo: string): Promise<string> {
+async function connectedMessage(slug: string, repo: string): Promise<{ message: string; live: boolean }> {
   try {
     await activateGroup(slug);
-    return `${repo} is live. Its channels are in your sidebar.`;
+    return { message: `${repo} is live. Its channels are in your sidebar.`, live: true };
   } catch (error) {
     console.error(`going live failed for ${slug}:`, error instanceof Error ? error.message : error);
-    return `${repo} is connected, but its channels could not be made. Ask an admin to delete it and connect again.`;
+    return { message: `${repo} is connected, but its channels could not be made. Ask an admin to delete it and connect again.`, live: false };
   }
 }
 
@@ -114,7 +113,7 @@ github.get("/api/github/connect-result", (c) => {
     if (result?.pending === true) return c.json({ result: { ok: false, message: "Connecting took too long. Press Connect a GitHub repo again." } });
     return c.json({ result: result && typeof result.message === "string" ? {
       ok: result.ok === true, message: result.message,
-      ...(typeof result.slug === "string" ? { slug: result.slug, badge: result.badge === true } : {}),
+      ...(typeof result.slug === "string" ? { slug: result.slug, repo: typeof result.repo === "string" ? result.repo : result.slug, live: result.live === true, badge: result.badge === true } : {}),
       ...(Array.isArray(result.pick) ? { pick: result.pick.filter((item: any) => typeof item?.fullName === "string" && typeof item?.name === "string") } : {}),
       ...(typeof result.install === "string" && result.install.startsWith("https://github.com/") ? { install: result.install } : {}),
     } : null });
@@ -136,8 +135,7 @@ github.post("/api/github/connect/pick", bodyLimit({ maxSize: 1_024 }), async (c)
   try {
     const result = await connectPicked({ accountId: account.id, repo: body.repo, fetcher });
     if (!result.ok) return c.json({ result: { ok: false, message: result.reason } });
-    const message = await connectedMessage(result.slug, result.repo);
-    return c.json({ result: { ok: true, message, slug: result.slug, badge: !!publicGroup(result.slug) } });
+    return c.json({ result: { ok: true, ...await connectedMessage(result.slug, result.repo), slug: result.slug, repo: result.repo, badge: !!publicGroup(result.slug) } });
   } catch (error) {
     return appError(c, error, "Could not connect the repository.");
   }

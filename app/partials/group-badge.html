@@ -1,0 +1,19 @@
+<!-- The README badge: the image as shields.io draws it, then the snippet as Markdown or HTML with its own copy button (group-badge.ts). -->
+<div class="group-badge" x-data="groupBadge">
+  <div class="group-badge-head">
+    <span class="group-badge-title" :id="'group-badge-title-' + {{slug}}">README badge</span>
+    <div class="segmented group-badge-format" role="radiogroup" aria-label="Snippet format" x-on:keydown="formatKey($event)">
+      <button type="button" role="radio" :aria-checked="String(format === 'markdown')" :tabindex="format === 'markdown' ? 0 : -1" x-on:click="choose('markdown')">Markdown</button>
+      <button type="button" role="radio" :aria-checked="String(format === 'html')" :tabindex="format === 'html' ? 0 : -1" x-on:click="choose('html')">HTML</button>
+    </div>
+  </div>
+  <div class="group-badge-preview">
+    <a :href="page({{slug}})" target="_blank" rel="noopener" x-show="failed !== {{slug}}" aria-label="Open the project page"><img :src="image({{slug}})" alt="Chat on Slirc" height="20" x-on:error="failed = {{slug}}" /></a>
+    <span class="group-badge-missing" x-show="failed === {{slug}}">The preview didn't load. The badge still works in your README.</span>
+  </div>
+  <div class="group-badge-code">
+    <pre tabindex="0" :aria-labelledby="'group-badge-title-' + {{slug}}"><code x-text="snippet({{slug}})"></code></pre>
+    <button type="button" class="btn-secondary group-badge-copy" x-on:click="copy({{slug}})" :aria-label="copied === {{slug}} ? 'Copied' : 'Copy ' + (format === 'html' ? 'HTML' : 'Markdown')" x-text="copied === {{slug}} ? 'Copied' : 'Copy'"></button>
+  </div>
+  <p class="field-hint">Paste it into your README. It opens the project's page.</p>
+</div>

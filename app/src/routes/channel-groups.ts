@@ -11,6 +11,7 @@ import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
 import { db } from "../db.ts";
+import { BADGE_LOGO_SVG } from "../badge-logo.ts";
 import { ircChannelExists } from "../accounts.ts";
 import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChannel } from "../rooms.ts";
 import { createChannel, setChannelTopic } from "../grants.ts";
@@ -278,7 +279,8 @@ export function publicGroup(slug: string) {
   };
 }
 
-// The README badge, in shields.io's endpoint format: "chat on Slirc | 123 members". It answers for
+// The README badge, in shields.io's endpoint format: one green "chat on Slirc" with the Slirc mark,
+// and no count, like Discord's. It answers for
 // any project with a public page, so a private workspace has no badges. shields.io asks from its own
 // servers and keeps the answer for cacheSeconds, so the limit per address is generous.
 const badgeLimit = createLimiter({ limit: 3_000, windowMs: 10 * 60_000 });
@@ -287,9 +289,8 @@ groups.get("/api/groups/:slug/badge", (c) => {
   if (!badgeLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
   const group = publicGroup(c.req.param("slug").toLowerCase());
   if (!group) { c.header("Cache-Control", "no-store"); return c.json({ error: "project not found" }, 404); }
-  const members = groupMemberCount(group.slug);
   c.header("Cache-Control", "public, max-age=300");
-  return c.json({ schemaVersion: 1, label: "chat on Slirc", message: `${members} ${members === 1 ? "member" : "members"}`, color: "62f6a7", cacheSeconds: 300 });
+  return c.json({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", logoSvg: BADGE_LOGO_SVG, logoColor: "333333", cacheSeconds: 300 });
 });
 
 // Every project with a public page, busiest first: for the projects page and anyone listing them.

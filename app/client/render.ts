@@ -28,7 +28,7 @@ const QUOTE_LINK = /\s+(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>"']+
 
 const LIST_ITEM = /^([-*•]|\d{1,9}\.) +(?=\S)/;
 
-export type DisplaySegment<T extends TextSegment> = T & { quote?: boolean; route?: boolean; marker?: string; parts?: DisplaySegment<T>[] };
+export type DisplaySegment<T extends TextSegment> = T & { quote?: boolean; route?: boolean; chip?: string; marker?: string; parts?: DisplaySegment<T>[] };
 
 // Display only, on top of the inline segments. A line starting with "> " shows as a quote block, and
 // a link ending that line stays a link after the block, so a remembered message keeps its way back.
@@ -165,11 +165,29 @@ export function textSegments(text: string): TextSegment[] {
   return result.length ? result : [{ text }];
 }
 
+// The channel a bare link names when it is this instance's own address for one, like
+// https://app.slirc.org/#myarc-feedback, or "". Any other origin, path or query is not one.
+export function channelLinkTarget(href: string, origin: string): string {
+  try {
+    const url = new URL(href), home = new URL(origin);
+    if (url.origin !== home.origin || url.pathname !== "/" || url.search || url.username || url.password) return "";
+    const channel = decodeURIComponent(url.hash).toLowerCase();
+    return /^#[a-z][a-z0-9_-]{0,31}$/.test(channel) ? channel : "";
+  } catch {
+    return "";
+  }
+}
+
 // A #channel mention opens that channel when the reader has it, through the same in-app route a
 // message link uses; any other #word stays plain text, so a name nobody can open never looks
-// like a link.
+// like a link. A bare link to one of those channels on this instance shows as a chip with the
+// channel's name (`chip`); the message text keeps the URL, so IRC clients still see it.
 export function channelLinks<T extends TextSegment>(segments: T[], canOpen: (channel: string) => boolean, origin: string): T[] {
   return segments.map((segment) => {
+    if (segment.href && segment.raw === segment.text) {
+      const channel = channelLinkTarget(segment.href, origin);
+      return (channel && canOpen(channel) ? { ...segment, text: channel.slice(1), chip: channel, href: new URL(`/${channel}`, origin).href, route: true } : segment) as T;
+    }
     if (!segment.channel) return segment;
     const { channel, ...plain } = segment;
     return (canOpen(channel) ? { ...segment, href: new URL(`/${channel}`, origin).href, route: true } : plain) as T;

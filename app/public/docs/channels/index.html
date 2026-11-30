@@ -118,7 +118,7 @@
 <p>On the public Slirc, <code>/projects</code> lists every live project for anyone, busiest first, each linking to its page.</p>
 <p>Projects are listed under <strong>Projects</strong> on the page that <strong>+</strong> beside <strong>Channels</strong> opens, with each one's description, repository, and number of channels and members. <strong>Join</strong> adds all of a project's channels to your sidebar at once. <strong>Leave project</strong> takes them all out again.</p>
 <p>A project shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.</p>
-<p>When the repository has a README, the project's <code>#general</code> opens with it: a card at the top of the channel shows the first lines, and <strong>Read more</strong> opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with <strong>Refresh README</strong> in the project's menu in <strong>Admin</strong>, in <strong>Projects</strong>.</p>
+<p>When the repository has a README, the project's <code>#general</code> opens with it: a card at the top of the channel shows the first lines, and <strong>Read more</strong> opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped except for links to http or https addresses, pictures are not loaded, and links open in a new tab. The GitHub mark beside the card's title opens the repository. Admins can fetch it again with <strong>Refresh README</strong> in the project's menu in <strong>Admin</strong>, in <strong>Projects</strong>.</p>
 <p>A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. <code>#issues</code>, <code>#prs</code> and <code>#discussions</code> link to that page on GitHub, and <code>#general</code> and <code>#feedback</code> link to the repository.</p>
 <h3 id="connecting-a-github-repository">Connecting a GitHub repository</h3>
 <p>On a Slirc that has its GitHub app set up, the same page offers <strong>Connect a GitHub repo</strong>. This is the only way to add a project: a maintainer connects its repository, and the project goes live at once.</p>
@@ -146,7 +146,7 @@
 <li><strong>Edit headings</strong> opens one form for the channels that are on. A field left empty keeps the default, which follows the repository. Clear a heading you wrote to go back to the default. A link can be typed without <code>https://</code>: <code>example.com/docs</code> is saved as <code>https://example.com/docs</code>, and an <code>http://</code> address is saved as <code>https://</code>. Only web addresses are accepted.</li>
 </ul>
 <p>If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.</p>
-<p>On the public Slirc, <strong>Manage</strong> also shows a badge for the project's README, and so does the Channels page right after the project goes live. <strong>Copy badge</strong> copies it as Markdown. shields.io draws it, as &quot;chat on Slirc&quot; with the number of people in the project's channels, and it opens the project's page. The number can be up to five minutes old.</p>
+<p>On the public Slirc, <strong>Manage</strong> also shows a badge for the project's README, and so does the Channels page right after the project goes live. shields.io draws it in Slirc green, as the Slirc mark and &quot;chat on Slirc&quot;, and it opens the project's page. Pick Markdown or HTML above the snippet, then press <strong>Copy</strong>.</p>
 <p>Admins look after projects under <strong>Admin</strong>, in <strong>Projects</strong>:</p>
 <ul>
 <li><strong>Suspend</strong> hides the project from the list and from sidebars until an admin activates it again. Its channels stay.</li>
@@ -156,6 +156,7 @@
 <p>Every channel in a project is open. A channel can't be renamed or made invite-only while it is in a project; turn it off in <strong>Manage</strong> first.</p>
 <h2 id="creating-a-channel">Creating a channel</h2>
 <p>Verified members create either kind from the same form, with <strong>+</strong> beside <strong>Channels</strong> in the desktop sidebar or on phone Home. It defaults to invite-only.</p>
+<p>To point someone at a channel, paste its address, such as <code>https://app.slirc.org/#design</code>. In Slirc it shows as a chip with the channel's name, and the project's icon for a project channel, and opens the channel in place. IRC clients see the address as it was typed. It works for channels you're in.</p>
 <h2 id="inviting-people">Inviting people</h2>
 <p>In a channel, type <code>/invite @eve</code> to add someone who is already on Slirc. A note at the bottom of the channel says <code>Add @eve to #design?</code> with <strong>Add</strong> and <strong>Dismiss</strong>; <strong>Add</strong> adds them right away, and the note changes to <code>Added @eve.</code> If they're already a member, the note says so. Only you see these notes, and they go away when you reload. Channel permissions still apply: if you can't add people to the channel, the note says <code>@eve isn't in #design. You can't add people here.</code> and has no <strong>Add</strong>.</p>
 <p>Mentioning someone works the same way. If you @mention a person who isn't in an invite-only channel, a note under your message says <code>@eve isn't in #design.</code> with <strong>Add</strong> and <strong>Dismiss</strong>. Mentions in DMs, of bots, and of people who are already in the channel don't show a note.</p>
@@ -222,6 +223,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d42ad6ab"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=2ecb8a79"></script>
 </body>
 </html>

@@ -257,7 +257,7 @@ describe("checks", () => {
 describe("the project", () => {
   test("a good repository goes live with five channels for that member, and the token is kept nowhere", async () => {
     const outcome = await attempt();
-    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is live. Its channels are in your sidebar.", slug: "halloy", badge: true, location: "/channels" });
+    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is live. Its channels are in your sidebar.", slug: "halloy", repo: "squidowl/halloy", live: true, badge: true, location: "/channels" });
     expect(await result()).toBeNull();
     const row = db.query("SELECT slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status FROM channel_groups").get();
     expect(row).toEqual({
@@ -352,15 +352,17 @@ describe("the project", () => {
     expect(calls.filter((call) => call.url.includes("/repositories"))).toHaveLength(10);
   });
 
-  test("a live project's badge counts its people for shields.io; a suspended or private one has none", async () => {
+  test("a live project's badge is one green 'chat on Slirc' with the Slirc mark; a suspended or private one has none", async () => {
     await attempt();
-   
     const response = await app.request("/api/groups/halloy/badge");
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
-    expect(await response.json()).toEqual({ schemaVersion: 1, label: "chat on Slirc", message: "1 member", color: "62f6a7", cacheSeconds: 300 });
+    const body = await response.json() as any;
+    expect({ ...body, logoSvg: undefined }).toEqual({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", logoColor: "333333", cacheSeconds: 300, logoSvg: undefined });
+    expect(body.logoSvg).toStartWith("<svg ");
+    // No count: more people joining leaves the badge as it is.
     await app.request("/api/groups/halloy/join", { method: "POST", headers: write("eve-session", "X-Slirc-Groups"), body: "{}" });
-    expect(((await (await app.request("/api/groups/halloy/badge")).json()) as any).message).toBe("2 members");
+    expect(await (await app.request("/api/groups/halloy/badge")).json()).toEqual(body);
     expect(((await (await manage("ada-session", "GET", "/api/groups/halloy/manage")).json()) as any).group.badge).toBe(true);
     process.env.SLIRC_MODE = "private_workspace";
     try { expect((await app.request("/api/groups/halloy/badge")).status).toBe(404); } finally { process.env.SLIRC_MODE = "public_playground"; }

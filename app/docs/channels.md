@@ -84,7 +84,7 @@ Projects are listed under **Projects** on the page that **+** beside **Channels*
 
 A project shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.
 
-When the repository has a README, the project's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with **Refresh README** in the project's menu in **Admin**, in **Projects**.
+When the repository has a README, the project's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped except for links to http or https addresses, pictures are not loaded, and links open in a new tab. The GitHub mark beside the card's title opens the repository. Admins can fetch it again with **Refresh README** in the project's menu in **Admin**, in **Projects**.
 
 A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
 
@@ -119,7 +119,7 @@ The member who connected the project sees **Manage** beside it in the list of pr
 
 If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.
 
-On the public Slirc, **Manage** also shows a badge for the project's README, and so does the Channels page right after the project goes live. **Copy badge** copies it as Markdown. shields.io draws it, as "chat on Slirc" with the number of people in the project's channels, and it opens the project's page. The number can be up to five minutes old.
+On the public Slirc, **Manage** also shows a badge for the project's README, and so does the Channels page right after the project goes live. shields.io draws it in Slirc green, as the Slirc mark and "chat on Slirc", and it opens the project's page. Pick Markdown or HTML above the snippet, then press **Copy**.
 
 Admins look after projects under **Admin**, in **Projects**:
 
@@ -132,6 +132,8 @@ Every channel in a project is open. A channel can't be renamed or made invite-on
 ## Creating a channel
 
 Verified members create either kind from the same form, with **+** beside **Channels** in the desktop sidebar or on phone Home. It defaults to invite-only.
+
+To point someone at a channel, paste its address, such as `https://app.slirc.org/#design`. In Slirc it shows as a chip with the channel's name, and the project's icon for a project channel, and opens the channel in place. IRC clients see the address as it was typed. It works for channels you're in.
 
 ## Inviting people
 

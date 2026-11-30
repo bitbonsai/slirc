@@ -174,7 +174,22 @@ describe("rendering on the server", () => {
     expect(out).not.toMatch(/javascript:|data:text|mailto:/);
     expect(out).toContain("a b c d ");
     // Every link opens in a new tab and tells the other site nothing.
-    expect(out.match(/<a /g)!.length).toBe(out.match(/ target="_blank" rel="noopener noreferrer">/g)!.length);
+    expect(out.match(/<a /g)!.length).toBe(out.match(/ target="_blank" rel="noopener noreferrer nofollow ugc">/g)!.length);
+  });
+
+  test("an HTML <a> with an http or https href stays a link, with only our own attributes", () => {
+    expect(html('<p align="center"><a href="https://myarc.dev/download/"><b>Download beta</b></a> · <a href="http://plain.example/x?a=1&amp;b=2">Site</a></p>')).toBe(
+      '<p><a href="https://myarc.dev/download/" target="_blank" rel="noopener noreferrer nofollow ugc">Download beta</a> · <a href="http://plain.example/x?a=1&amp;b=2" target="_blank" rel="noopener noreferrer nofollow ugc">Site</a></p>');
+  });
+
+  test("an HTML <a> to javascript:, data: or a relative path is only its words", () => {
+    const out = html('<a href="javascript:alert(1)">one</a> <a href=" JaVaScRiPt:alert(1)">two</a> <a href="data:text/html,x">three</a> <a href="docs/x.md">four</a> <a href="//evil.example/">five</a> <a>six</a>');
+    expect(out).toBe("<p>one two three four five six</p>");
+  });
+
+  test("an HTML <a> loses every attribute but its href, and a badge inside one goes", () => {
+    const out = html('<a onclick="steal()" href="https://ok.example/" class="x" style="color:red" target="_self" rel="opener" id="y">ok</a>\n\n<a href="https://app.slirc.org/g/myarc"><img src="https://img.shields.io/x" alt="Chat"></a>');
+    expect(out).toBe('<p><a href="https://ok.example/" target="_blank" rel="noopener noreferrer nofollow ugc">ok</a></p>');
   });
 
   test("relative links and anchors point at the repository on GitHub, and cannot leave it", () => {
@@ -190,7 +205,7 @@ describe("rendering on the server", () => {
   test("images are never loaded: badges go, other images become a link named by their alt text", () => {
     const markdown = "[![CI](https://img.shields.io/ci.svg)](https://github.com/squidowl/halloy/actions) [![Chat](https://badge.example/b.svg)](https://chat.example)\n\n![Screenshot of Halloy](assets/shot.png)\n\n![](https://tracker.example/pixel.gif)\n\n![evil](javascript:alert(1))\n\n<img src=\"https://tracker.example/p.png\" alt=\"logo\">";
     const out = html(markdown);
-    expect(out).toBe('<p><a href="https://github.com/squidowl/halloy/blob/HEAD/assets/shot.png" target="_blank" rel="noopener noreferrer">Screenshot of Halloy (image)</a></p>\n<p>evil</p>');
+    expect(out).toBe('<p><a href="https://github.com/squidowl/halloy/blob/HEAD/assets/shot.png" target="_blank" rel="noopener noreferrer nofollow ugc">Screenshot of Halloy (image)</a></p>\n<p>evil</p>');
     expect(out).not.toMatch(/<img|shields|badge\.example|tracker\.example|src=/);
   });
 
@@ -204,10 +219,10 @@ describe("rendering on the server", () => {
   });
 
   test("the last check refuses anything that is not ours", () => {
-    for (const bad of ["<script>x</script>", "<p onclick=\"x()\">a</p>", "<img src=x>", '<a href="javascript:x" target="_blank" rel="noopener noreferrer">a</a>', '<a href="https://ok.example/">a</a>', '<p class="x">a</p>', "<p", '<ol start="1" onclick="x">', "<iframe>", "<P>shout</P>"]) {
+    for (const bad of ["<script>x</script>", "<p onclick=\"x()\">a</p>", "<img src=x>", '<a href="javascript:x" target="_blank" rel="noopener noreferrer nofollow ugc">a</a>', '<a href="https://ok.example/">a</a>', '<p class="x">a</p>', "<p", '<ol start="1" onclick="x">', "<iframe>", "<P>shout</P>"]) {
       expect(onlyAllowedHtml(bad)).toBe(false);
     }
-    expect(onlyAllowedHtml('<p>a &lt;b&gt; <a href="https://ok.example/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">x</a></p><ol start="3"><li>y</li></ol><hr>')).toBe(true);
+    expect(onlyAllowedHtml('<p>a &lt;b&gt; <a href="https://ok.example/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer nofollow ugc">x</a></p><ol start="3"><li>y</li></ol><hr>')).toBe(true);
   });
 
   test("the opening for the collapsed card is whole blocks, and what is clipped holds no link", () => {
