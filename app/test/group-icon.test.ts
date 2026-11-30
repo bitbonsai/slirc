@@ -277,6 +277,25 @@ describe("a group's icon", () => {
     expect((await app.request("/api/groups/halloy/icon")).headers.get("Content-Type")).toBe("image/webp");
   });
 
+  test("the homepage fills an empty website once, beside an uploaded icon too, and never over an admin's", async () => {
+    await make();
+    const website = () => groups().website;
+    const groups = () => (db.query("SELECT website FROM channel_groups WHERE slug = 'halloy'").get() as { website: string });
+    await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example/"), fetcher: sites().fetcher });
+    expect(website()).toBe("https://halloy.example/");
+    await icons.refreshGroupIcon("halloy", { github: github("https://other.example/"), fetcher: sites().fetcher });
+    expect(website()).toBe("https://halloy.example/");
+    expect((await adminCall("PATCH", "/api/admin/groups/halloy", { website: "https://mine.example" })).status).toBe(200);
+    await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example/"), fetcher: sites().fetcher });
+    expect(website()).toBe("https://mine.example");
+    // Cleared, with an uploaded icon: the homepage is still read for the website, the icon stays.
+    await adminCall("PATCH", "/api/admin/groups/halloy", { website: "" });
+    await upload("image/svg+xml", SVG);
+    expect(await icons.refreshGroupIcon("halloy", { github: github("https://halloy.example/"), fetcher: sites().fetcher })).toBe(true);
+    expect(website()).toBe("https://halloy.example/");
+    expect((await app.request("/api/groups/halloy/icon")).headers.get("Content-Type")).toBe("image/svg+xml");
+  });
+
   test("an address on another site is never handed to a browser, and deleting the group drops the icon", async () => {
     await make();
     db.query("UPDATE channel_groups SET icon_url = 'https://avatars.githubusercontent.com/u/1?v=4' WHERE slug = 'halloy'").run();

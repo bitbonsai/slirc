@@ -167,6 +167,12 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
     if (intro === null) return c.json({ error: `Keep the intro to plain text of up to ${README_INTRO_LENGTH} characters.` }, 400);
     patch.intro = intro;
   }
+  // The project's own site, shown on the group's public page. "" clears it.
+  if (body.website !== undefined) {
+    const website = cleanLink(body.website);
+    if (website === null) return c.json({ error: "Use a website address that starts with https://." }, 400);
+    patch.website = website;
+  }
   if (body.status !== undefined) {
     if (body.status !== "active" && body.status !== "suspended") return c.json({ error: "Status must be active or suspended." }, 400);
     // A group still waiting for review has no channels; only Approve makes it active.
@@ -432,7 +438,7 @@ export function publicGroup(slug: string) {
   const group = channelGroup(slug);
   if (!group || group.status !== "active") return null;
   return {
-    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro, iconUrl: group.iconUrl, readmeVersion: group.readmeVersion,
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro, website: group.website, iconUrl: group.iconUrl, readmeVersion: group.readmeVersion,
     channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
     preview: groupPreviewChannel(group.slug),
   };

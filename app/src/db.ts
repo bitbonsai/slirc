@@ -642,6 +642,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS channel_groups (
   repo_full_name TEXT NOT NULL DEFAULT '',
   icon_url TEXT NOT NULL DEFAULT '',
   readme_intro TEXT NOT NULL DEFAULT '',
+  website TEXT NOT NULL DEFAULT '',
   github_owner_id TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
   sort_order INTEGER NOT NULL DEFAULT 0,
@@ -659,6 +660,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS channel_group_members (
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_group_members_channel ON channel_group_members(channel)`);
 // The GitHub login that connected a group, beside github_owner_id, so an admin can see who it is.
 try { db.exec("ALTER TABLE channel_groups ADD COLUMN github_login TEXT NOT NULL DEFAULT ''"); } catch {}
+// The project's own site, from the repository's homepage on GitHub or typed by an admin.
+try { db.exec("ALTER TABLE channel_groups ADD COLUMN website TEXT NOT NULL DEFAULT ''"); } catch {}
 // A group's README for the intro card in #<slug>-general: the source as GitHub returned it, and
 // the safe HTML this server rendered from it (readme-render.ts), which is all a browser ever gets.
 // See group-readme.ts.

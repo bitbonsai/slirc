@@ -18,13 +18,13 @@ const CONTROL = /[\x00-\x1f\x7f]/;
 export type GroupStatus = "pending" | "active" | "suspended";
 export type GroupChannel = { channel: string; name: string; heading: string; link: string };
 export type ChannelGroup = {
-  slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string;
+  slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string; website: string;
   // When the stored README was fetched, or 0 without one (group-readme.ts).
   readmeVersion: number;
   status: GroupStatus; sortOrder: number; channels: GroupChannel[];
 };
 
-type GroupRow = { slug: string; name: string; description: string; repo_full_name: string; icon_url: string; readme_intro: string; status: GroupStatus; sort_order: number };
+type GroupRow = { slug: string; name: string; description: string; repo_full_name: string; icon_url: string; readme_intro: string; website: string; status: GroupStatus; sort_order: number };
 type MemberRow = { channel: string; heading: string; link_url: string };
 
 export function validGroupSlug(value: unknown): string | null {
@@ -83,7 +83,7 @@ function withChannels(row: GroupRow): ChannelGroup {
   return {
     slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name,
     // Only this instance's own copy (group-icon.ts) is ever handed to a browser.
-    iconUrl: row.icon_url.startsWith(`/api/groups/${row.slug}/icon`) ? row.icon_url : "", intro: row.readme_intro,
+    iconUrl: row.icon_url.startsWith(`/api/groups/${row.slug}/icon`) ? row.icon_url : "", intro: row.readme_intro, website: row.website,
     readmeVersion: (db.query("SELECT fetched_at FROM group_readmes WHERE slug = ? AND repo = ? COLLATE NOCASE").get(row.slug, row.repo_full_name) as { fetched_at: number } | null)?.fetched_at ?? 0,
     status: row.status, sortOrder: row.sort_order,
     channels: members.map((member) => {
@@ -96,7 +96,7 @@ function withChannels(row: GroupRow): ChannelGroup {
   };
 }
 
-const COLUMNS = "slug, name, description, repo_full_name, icon_url, readme_intro, status, sort_order";
+const COLUMNS = "slug, name, description, repo_full_name, icon_url, readme_intro, website, status, sort_order";
 
 export function channelGroups(status?: GroupStatus): ChannelGroup[] {
   const rows = (status
@@ -184,10 +184,17 @@ export function blockGroupOrigin(slug: string): void {
   if (githubId) add.run("github_user", githubId, Date.now());
 }
 
-export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; intro?: string; status?: GroupStatus }): void {
-  const current = db.query("SELECT name, description, repo_full_name, readme_intro, status FROM channel_groups WHERE slug = ?").get(slug) as { name: string; description: string; repo_full_name: string; readme_intro: string; status: string };
-  db.query("UPDATE channel_groups SET name = ?, description = ?, repo_full_name = ?, readme_intro = ?, status = ? WHERE slug = ?")
-    .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.intro ?? current.readme_intro, patch.status ?? current.status, slug);
+export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; intro?: string; website?: string; status?: GroupStatus }): void {
+  const current = db.query("SELECT name, description, repo_full_name, readme_intro, website, status FROM channel_groups WHERE slug = ?").get(slug) as { name: string; description: string; repo_full_name: string; readme_intro: string; website: string; status: string };
+  db.query("UPDATE channel_groups SET name = ?, description = ?, repo_full_name = ?, readme_intro = ?, website = ?, status = ? WHERE slug = ?")
+    .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.intro ?? current.readme_intro, patch.website ?? current.website, patch.status ?? current.status, slug);
+}
+
+// The repository's homepage becomes the group's website when it has none yet. An admin's own
+// choice, including one they typed over the homepage, is never replaced.
+export function fillGroupWebsite(slug: string, homepage: string): void {
+  const website = cleanLink(homepage);
+  if (website) db.query("UPDATE channel_groups SET website = ? WHERE slug = ? AND website = ''").run(website, slug);
 }
 
 // The group's own rows: its channel list, icon and README. Its channels are deleted first, by

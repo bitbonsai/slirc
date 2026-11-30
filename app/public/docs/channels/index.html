@@ -135,12 +135,12 @@
 <li>Your GitHub account is at least 90 days old.</li>
 <li>Your GitHub account has connected fewer than two repositories here.</li>
 </ul>
-<p>The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the group. The group's short name comes from the repository name, and its description and the opening of its README are shown with it.</p>
+<p>The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the group. The group's short name comes from the repository name, and its description, website and the opening of its README are shown with it.</p>
 <p>After approval, new and closed issues, pull requests and discussions are posted in their channels, and published releases in <code>#general</code>, when the instance has GitHub's webhook turned on.</p>
 <p>Admins manage groups under <strong>Admin</strong>, in <strong>Groups</strong>:</p>
 <ul>
 <li><strong>Create group</strong> takes a name, a short name and an optional <code>owner/repo</code>. It creates <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, each named after the short name. The short name can't change later.</li>
-<li><strong>Edit</strong> changes the name, description, intro and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.</li>
+<li><strong>Edit</strong> changes the name, description, website, intro and repository, adds or removes channels, and sets each channel's heading and link. A group holds up to 8 channels.</li>
 <li><strong>Suspend</strong> hides the group from the list and from sidebars until an admin activates it again. Its channels stay.</li>
 <li>A group that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. Tick the channels it should get, all five by default, then <strong>Approve</strong> creates them and makes it live. <strong>Reject</strong> removes the request. Until then the group has no channels and no public page.</li>
 <li><strong>Delete</strong> deletes the group, all of its channels and every message in them. It cannot be undone, so use <strong>Export</strong> first if you want a copy. If one channel can't be deleted, the rest of the group stays so you can try again. To keep a channel, remove it from the group before deleting: a removed channel stays as an ordinary channel. For a group connected from GitHub, <strong>Reject</strong> and <strong>Delete</strong> can also block the repository and that GitHub account from connecting again.</li>
@@ -215,6 +215,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=cad074bc"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=5485b300"></script>
 </body>
 </html>

@@ -19,6 +19,7 @@ import { db } from "./db.ts";
 import { IMAGE_LIMITS, withDecodeTurn } from "./photo.ts";
 import { fetchPublic, type FetchPublicOptions, type SafeResponse } from "./safe-fetch.ts";
 import { repoHomepage, type GithubFetch } from "./github-app.ts";
+import { fillGroupWebsite } from "./channel-groups.ts";
 
 export const ICON_MAX_BYTES = 100 * 1024;
 export const ICON_SIZE = 64;
@@ -195,14 +196,17 @@ export function forgetGroupIcon(slug: string): void {
 // An icon an admin uploaded is left alone.
 export async function refreshGroupIcon(slug: string, options: { github?: GithubFetch; fetcher?: IconFetcher; now?: number } = {}): Promise<boolean> {
   try {
-    const row = db.query("SELECT repo_full_name FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string } | null;
+    const row = db.query("SELECT repo_full_name, website FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string; website: string } | null;
     if (!row) return false;
-    if (storedGroupIcon(slug)?.uploaded) return true;
+    // The same homepage also fills an empty website, so it is read even beside an uploaded icon.
+    const uploaded = !!storedGroupIcon(slug)?.uploaded;
+    if (uploaded && row.website) return true;
     const homepage = row.repo_full_name ? await repoHomepage(row.repo_full_name, options.github) : null;
-    const icon = homepage ? await fetchFavicon(homepage, options.fetcher) : null;
+    const icon = homepage && !uploaded ? await fetchFavicon(homepage, options.fetcher) : null;
     // The group can be gone, or point at another repository, by the time the fetch is back.
     const current = db.query("SELECT repo_full_name FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string } | null;
     if (!current || current.repo_full_name !== row.repo_full_name) return false;
+    if (homepage) fillGroupWebsite(slug, homepage);
     // An admin can have uploaded one while the fetch was out.
     if (storedGroupIcon(slug)?.uploaded) return true;
     if (!icon) { forgetGroupIcon(slug); return false; }
