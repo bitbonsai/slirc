@@ -65,7 +65,6 @@ test("landing keeps the public instance free forever and leads with no login wal
     expect(text, file).not.toMatch(/free (?:only )?during (?:invite-only )?pre-launch/);
   }
   const lede = read("index.html").match(/<p class="lede">([^<]+)<\/p>/)?.[1];
-  expect(lede).toContain("Ergo IRC");
   expect(lede).toContain("GitHub");
   expect(lede).toEndWith("Like Slack, but yours.");
 });

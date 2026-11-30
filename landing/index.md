@@ -2,7 +2,7 @@
 
 ## Chat for your open-source project.
 
-Connect a GitHub repo and your project gets its own channels, with issues and PRs flowing in, and a badge for your README. Anyone who clicks it can read before signing up. Built on Ergo IRC. Like Slack, but yours.
+Connect a GitHub repo and your project gets its own channels and a badge for your README. Like Slack, but yours.
 
 [Add your project](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects). Free forever. Use our public instance or [host your own](https://docs.slirc.org/setup).
 
