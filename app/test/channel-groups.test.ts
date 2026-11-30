@@ -250,3 +250,22 @@ describe("join and leave", () => {
     expect((await member("POST", "/api/groups/halloy/join")).status).toBe(200);
   });
 });
+
+describe("intro", () => {
+  test("an admin sets, clears and is refused a bad intro", async () => {
+    await halloy();
+    let response = await call("PATCH", "/api/admin/groups/halloy", { intro: "  A fast IRC client.  " });
+    expect(response.status).toBe(200);
+    expect((await response.json() as any).group.intro).toBe("A fast IRC client.");
+    expect(groups.channelGroup("halloy")!.intro).toBe("A fast IRC client.");
+    for (const bad of ["x".repeat(401), "two\nlines", "tab\there", 7]) {
+      expect((await call("PATCH", "/api/admin/groups/halloy", { intro: bad })).status).toBe(400);
+    }
+    expect(groups.channelGroup("halloy")!.intro).toBe("A fast IRC client.");
+    // Other fields leave it alone; "" clears it.
+    await call("PATCH", "/api/admin/groups/halloy", { name: "Halloy IRC" });
+    expect(groups.channelGroup("halloy")!.intro).toBe("A fast IRC client.");
+    expect((await call("PATCH", "/api/admin/groups/halloy", { intro: "" })).status).toBe(200);
+    expect(groups.channelGroup("halloy")!.intro).toBe("");
+  });
+});

@@ -10,6 +10,7 @@ import { channelDeleteRefusal, deleteChannelForGood } from "../channel-delete.ts
 import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
+import { README_INTRO_LENGTH } from "../github-app.ts";
 import { db } from "../db.ts";
 import { ircChannelExists } from "../accounts.ts";
 import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChannel } from "../rooms.ts";
@@ -158,6 +159,13 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 8_192 }), async (c)
     const repo = cleanRepo(body.repo);
     if (repo === null) return c.json({ error: "Use a GitHub repository as owner/repo." }, 400);
     patch.repo = repo;
+  }
+  // The intro on the group's public page. Connecting from GitHub fills it from the README; an admin
+  // can rewrite or clear it here. It is plain text on one line, like the description.
+  if (body.intro !== undefined) {
+    const intro = cleanLine(body.intro, README_INTRO_LENGTH);
+    if (intro === null) return c.json({ error: `Keep the intro to plain text of up to ${README_INTRO_LENGTH} characters.` }, 400);
+    patch.intro = intro;
   }
   if (body.status !== undefined) {
     if (body.status !== "active" && body.status !== "suspended") return c.json({ error: "Status must be active or suspended." }, 400);

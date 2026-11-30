@@ -3,7 +3,7 @@
 // this holds the forms and shows the server's answer.
 
 export interface AdminGroupChannel { channel: string; name: string; heading: string; link: string }
-export interface AdminGroup { slug: string; name: string; description: string; repo: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; iconUrl: string; iconUploaded: boolean; channels: AdminGroupChannel[] }
+export interface AdminGroup { slug: string; name: string; description: string; repo: string; intro: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; iconUrl: string; iconUploaded: boolean; channels: AdminGroupChannel[] }
 
 const WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Admin": "1" } } as const;
 
@@ -11,7 +11,7 @@ export function cleanAdminGroup(value: unknown): AdminGroup | null {
   const item = value as Partial<AdminGroup> | null;
   if (!item || typeof item.slug !== "string" || typeof item.name !== "string" || !Array.isArray(item.channels)) return null;
   return {
-    slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""),
+    slug: item.slug, name: item.name, description: String(item.description ?? ""), repo: String(item.repo ?? ""), intro: String(item.intro ?? ""),
     status: String(item.status ?? "active"), memberCount: Number(item.memberCount) || 0,
     githubLogin: String(item.githubLogin ?? ""), githubId: String(item.githubId ?? ""), requestedBy: String(item.requestedBy ?? ""), iconUrl: String(item.iconUrl ?? ""), iconUploaded: item.iconUploaded === true,
     channels: item.channels.filter((channel) => typeof channel?.channel === "string")
@@ -52,7 +52,7 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     // What the Groups page shows in place of the list: the form for a new group, or the group being edited.
     creating: false,
     editing: "",
-    edit: { name: "", description: "", repo: "" },
+    edit: { name: "", description: "", repo: "", intro: "" },
     drafts: {} as Record<string, { heading: string; link: string }>,
     channelName: "",
     removeTarget: null as AdminGroup | null,
@@ -127,13 +127,14 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
 
   function openEdit(group: AdminGroup): void {
     local.error = ""; local.channelName = ""; local.creating = false;
-    local.edit = { name: group.name, description: group.description, repo: group.repo };
+    local.edit = { name: group.name, description: group.description, repo: group.repo, intro: group.intro };
     syncDrafts(group);
     local.editing = group.slug;
   }
 
   function saveEdit(group: AdminGroup): Promise<void> {
-    const body = { name: local.edit.name.trim(), description: local.edit.description.trim(), repo: local.edit.repo.trim() };
+    // The intro is one line on the server, so line breaks typed in the box become spaces.
+    const body = { name: local.edit.name.trim(), description: local.edit.description.trim(), repo: local.edit.repo.trim(), intro: local.edit.intro.replace(/\s+/g, " ").trim() };
     return run(`edit:${group.slug}`, "Could not save the group.", async () => {
       apply(await request(path(group), { ...WRITE, method: "PATCH", body: JSON.stringify(body) }, "Could not save the group."));
       local.editing = "";

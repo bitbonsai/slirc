@@ -184,6 +184,8 @@
                 <label>Name<input type="text" maxlength="40" autocomplete="off" x-model="adminStatus.groups.edit.name" /></label>
                 <label>Description<input type="text" maxlength="200" autocomplete="off" x-model="adminStatus.groups.edit.description" /></label>
                 <label>GitHub repository<input type="text" maxlength="140" placeholder="owner/repo or its GitHub link" autocomplete="off" spellcheck="false" x-model="adminStatus.groups.edit.repo" /></label>
+                <label>Intro<textarea rows="3" maxlength="400" autocomplete="off" x-model="adminStatus.groups.edit.intro"></textarea></label>
+                <p class="field-hint">Shown on the group's public page. Connecting from GitHub fills it from the README.</p>
                 <div class="profile-actions"><button type="submit" class="btn-primary" :disabled="!!adminStatus.groups.busy || !adminStatus.groups.edit.name.trim()" x-text="adminStatus.groups.busy === 'edit:' + group.slug ? 'Saving…' : 'Save'"></button></div>
               </form>
               <template x-for="channel in group.channels" :key="channel.channel">

@@ -239,9 +239,9 @@ test("everyone's agents sit on the Agents page, for admins only", async () => {
 // Groups shows its list, or one form in the list's place: a new group or the one being edited.
 test("New group and Edit replace the Groups list, and saving or Back returns to it", async () => {
   const halloy = { slug: "halloy", name: "Halloy", status: "active", channels: [] };
-  const sent: { url: string; method: string }[] = [];
+  const sent: { url: string; method: string; body?: unknown }[] = [];
   const request = async (url: string, init: RequestInit) => {
-    sent.push({ url, method: init.method ?? "GET" });
+    sent.push({ url, method: init.method ?? "GET", body: init.body });
     if (init.method === "POST") return { group: { slug: "zed", name: "Zed", status: "active", channels: [] } };
     if (init.method === "PATCH") return { group: { ...halloy, name: "Halloy IRC" } };
     return { groups: [halloy] };
@@ -265,9 +265,11 @@ test("New group and Edit replace the Groups list, and saving or Back returns to 
   expect(groups.view()).toBe("halloy");
   expect(groups.crumb()).toBe("Halloy");
   groups.edit.name = "Halloy IRC";
+  groups.edit.intro = "A fast\nIRC client. ";
   await groups.saveEdit(groups.list[0]!);
   expect(groups.view()).toBe("");
-  expect(sent.some((call) => call.method === "PATCH" && call.url.endsWith("/halloy"))).toBe(true);
+  const patch = sent.find((call) => call.method === "PATCH" && call.url.endsWith("/halloy"));
+  expect(JSON.parse(String(patch?.body)).intro).toBe("A fast IRC client.");
 });
 
 test("a failed save keeps the form open with its error", async () => {

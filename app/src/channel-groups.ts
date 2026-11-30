@@ -184,10 +184,10 @@ export function blockGroupOrigin(slug: string): void {
   if (githubId) add.run("github_user", githubId, Date.now());
 }
 
-export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; status?: GroupStatus }): void {
-  const current = db.query("SELECT name, description, repo_full_name, status FROM channel_groups WHERE slug = ?").get(slug) as { name: string; description: string; repo_full_name: string; status: string };
-  db.query("UPDATE channel_groups SET name = ?, description = ?, repo_full_name = ?, status = ? WHERE slug = ?")
-    .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.status ?? current.status, slug);
+export function updateGroup(slug: string, patch: { name?: string; description?: string; repo?: string; intro?: string; status?: GroupStatus }): void {
+  const current = db.query("SELECT name, description, repo_full_name, readme_intro, status FROM channel_groups WHERE slug = ?").get(slug) as { name: string; description: string; repo_full_name: string; readme_intro: string; status: string };
+  db.query("UPDATE channel_groups SET name = ?, description = ?, repo_full_name = ?, readme_intro = ?, status = ? WHERE slug = ?")
+    .run(patch.name ?? current.name, patch.description ?? current.description, patch.repo ?? current.repo_full_name, patch.intro ?? current.readme_intro, patch.status ?? current.status, slug);
 }
 
 // The group's own rows: its channel list, icon and README. Its channels are deleted first, by
