@@ -201,6 +201,7 @@
         <div class="channel-row"><button type="button" class="room" data-badge="prs"><span class="room-mark channel">#</span><span><span class="room-name">prs</span></span><span class="unread-badge" hidden></span></button></div>
         <div class="channel-row"><button type="button" class="room"><span class="room-mark channel">#</span><span><span class="room-name">discussions</span></span></button></div>
         <div class="section-row"><button type="button" class="section-title">${svg('<path d="m9 6 6 6-6 6"/>')}<span>Direct messages</span></button></div>
+        <div class="channel-row" data-dm="claude-issues"></div>
         <div class="channel-row" data-dm="lewis"></div>
         <div class="channel-row" data-dm="ricardo"></div>
         <div class="panel-footer"><div class="profile-card"><button type="button" class="profile-main"><span class="profile-avatar" data-avatar="bitbonsai"></span><div class="profile-copy"><strong><span>Wolff</span>${ICON.admin}</strong><small>@bitbonsai</small></div></button></div></div>
@@ -222,7 +223,7 @@
       </nav>`;
 
     frame.querySelector("[data-avatar]").replaceWith(avatar("bitbonsai", "profile-avatar"));
-    for (const nick of ["lewis", "ricardo"]) {
+    for (const nick of ["claude-issues", "lewis", "ricardo"]) {
       const row = frame.querySelector(`[data-dm="${nick}"]`);
       const btn = el("button", "room");
       btn.type = "button";
