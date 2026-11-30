@@ -26,7 +26,7 @@
   --composer-bottom: 1rem;
   --rail: 15rem;
   --rail-w: 0px;
-  --gutter: 3rem;
+  --gutter: 1rem;
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -154,7 +154,10 @@
 .frame--phone .rooms-sheet { display: none; }
 .frame .section-row { display: flex; align-items: center; margin: 14px 0 5px; }
 .frame .section-title { position: relative; display: flex; align-items: center; gap: .25rem; flex: 1; min-width: 0; margin: 0; padding: 0 10px 0 1.55rem; border: 0; background: transparent; color: var(--muted); font: 650 .75rem/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: left; text-transform: uppercase; letter-spacing: .09em; }
-.frame .section-title svg { position: absolute; left: .5rem; top: 50%; translate: 0 -50%; width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); }
+.frame--live .section-title { cursor: pointer; }
+.frame .section-title.collapsed svg { transform: none; }
+.frame .rooms-sheet .section-folded { display: none; }
+.frame .section-title svg { position: absolute; left: .5rem; top: 50%; translate: 0 -50%; transition: transform .12s ease; width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); }
 .frame .section-add { flex: 0 0 auto; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 8px; padding: 0; border: 0; border-radius: .4rem; background: transparent; }
 .frame .section-add img { width: 1rem; aspect-ratio: 1; opacity: .5; }
 .frame .channel-row { position: relative; display: flex; align-items: center; border-radius: 6px; }

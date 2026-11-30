@@ -245,6 +245,14 @@
     };
     fillMembers(ROOM);
 
+    // Section titles fold and unfold the rows under them, as in the app.
+    for (const title of frame.querySelectorAll(".rooms-sheet .section-title")) {
+      title.addEventListener("click", () => {
+        const folded = title.classList.toggle("collapsed");
+        for (let row = title.parentElement.nextElementSibling; row && row.classList.contains("channel-row"); row = row.nextElementSibling) row.classList.toggle("section-folded", folded);
+      });
+    }
+
     const messages = frame.querySelector(".messages");
     const composer = frame.querySelector(".composer");
     const input = frame.querySelector(".composer-input");
