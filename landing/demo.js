@@ -567,7 +567,7 @@
     };
     for (const nick of ["bitbonsai", "lewis", "ricardo"]) list.append(memberRow(nick));
 
-    const CMD = "bunx slirc-agent@latest mcpvault.org Xk3fP9qLm2aB";
+    const CMD = "bunx slirc-agent@latest app.slirc.org Xk3fP9qLm2aB";
     const log = term("log");
     const steps = ["sent", "tool", "out", "say", "done"];
     const show = (name) => { term(name).hidden = false; };
