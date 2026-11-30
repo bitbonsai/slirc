@@ -115,8 +115,6 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     peekPending: false,
     // The public playground signs up new addresses, so its sign-in form also asks a newcomer's name.
     signupOpen: false,
-    // Signed out: this instance offers Continue with GitHub on the sign-in card.
-    githubSignIn: false,
     admissionRoute: false,
     admissionToken: "",
     admissionSignIn: false,

@@ -331,18 +331,11 @@ auth.get("/auth/me", (c) => {
     return c.json({ authenticated: false, expired: true, email: row.email, serviceNicks: serviceNicks() });
   }
   // The public playground's sign-in form also asks a newcomer's name (it signs up new addresses).
-  if (!account) {
-    // Why the last GitHub sign-in failed, shown once on the sign-in card.
-    const githubError = getCookie(c, "slirc_gh_error");
-    if (githubError) deleteCookie(c, "slirc_gh_error", { path: "/" });
-    return c.json({
-      authenticated: false,
-      serviceNicks: serviceNicks(),
-      githubSignIn: githubAppEnabled(),
-      ...(githubError ? { githubError: githubError.slice(0, 300) } : {}),
-      ...(slircMode() === "public_playground" ? { signup: true, openRoom: openRoom() } : {}),
-    });
-  }
+  if (!account) return c.json({
+    authenticated: false,
+    serviceNicks: serviceNicks(),
+    ...(slircMode() === "public_playground" ? { signup: true, openRoom: openRoom() } : {}),
+  });
   if (!devUser && auth?.kind === "cookie") { setCookie(c, "slirc_session", auth.token, sessionCookie); setCookie(c, "slirc_acct", account.nick, acctCookie); }
   // A blocked person's DM is hidden from the blocker; the conversation itself is untouched.
   const blocked = blockedNicks(account.nick);

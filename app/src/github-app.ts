@@ -11,8 +11,7 @@
 // GitHub endpoints used, as GitHub documents them (read 29 Nov 2026, API version 2026-03-10):
 // github.com/login/oauth/authorize with state, the code exchange at
 // github.com/login/oauth/access_token, GET /user, GET /user/installations,
-// GET /user/installations/{installation_id}/repositories, GET /user/emails (the App needs the
-// "Email addresses" read permission for sign-in) and GET /repos/{owner}/{repo}/readme.
+// GET /user/installations/{installation_id}/repositories and GET /repos/{owner}/{repo}/readme.
 // Not documented, so nothing depends on them: the install page address carrying a state, and
 // installation_id or setup_action arriving at the callback.
 
@@ -126,16 +125,6 @@ export async function githubUser(token: string, fetcher: GithubFetch = fetch): P
     throw new GithubError("GitHub did not say who you are. Try connecting again.");
   }
   return { id: String(body.id), login: body.login, createdAt };
-}
-
-// The person's primary email on GitHub and whether GitHub has verified it, or null when GitHub
-// lists none. Sign-in links a Slirc account by this address, so only a verified one is ever used.
-export async function githubPrimaryEmail(token: string, fetcher: GithubFetch = fetch): Promise<{ email: string; verified: boolean } | null> {
-  const { status, text } = await call(fetcher, `${API}/user/emails?per_page=100`, { headers: apiHeaders(token) });
-  const body = json(text);
-  if (status !== 200 || !Array.isArray(body)) throw new GithubError("GitHub did not share your email address. Try signing in again.");
-  const primary = body.find((item: any) => item?.primary === true && typeof item.email === "string");
-  return primary ? { email: primary.email.trim().toLowerCase(), verified: primary.verified === true } : null;
 }
 
 // The installations of this App that this person can reach, as ids.

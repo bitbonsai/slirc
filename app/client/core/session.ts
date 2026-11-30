@@ -46,7 +46,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "githubSignIn" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -240,13 +240,9 @@ export function createSession(deps: SessionDeps) {
         ui.me = "";
         ui.phase = "signin";
         ui.signupOpen = (me as { signup?: unknown })?.signup === true;
-        ui.githubSignIn = (me as { githubSignIn?: unknown })?.githubSignIn === true;
         // An invitation or admission link is opened signed out on purpose: its own screen says
         // what to do, so "Sign in to open the client." would be a wrong instruction there.
         ui.note = ui.joinRoute || ui.admissionRoute ? "" : access.reason;
-        // Back from a GitHub sign-in that failed: say why on the sign-in card.
-        const githubError = (me as { githubError?: unknown })?.githubError;
-        if (typeof githubError === "string") ui.error = githubError;
         const openRoom = typeof (me as { openRoom?: unknown })?.openRoom === "string" ? (me as { openRoom: string }).openRoom : undefined;
         controllers().peek.signedOut(ui.signupOpen, openRoom);
       } else {

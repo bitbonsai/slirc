@@ -396,10 +396,10 @@ describe("browser session pairing", () => {
     ]));
     const desktop = sessions.find((item) => item.device === "Chrome · macOS")!;
     expect((await app.request(`/api/sessions/${desktop.id}`, { method: "DELETE", headers: auth() })).status).toBe(204);
-    expect(await (await app.request("/auth/me", { headers: auth(desktopCookie) })).json()).toEqual({ authenticated: false, serviceNicks: ["slirc", "slirc-org"], githubSignIn: false, signup: true, openRoom: "#open-chat" });
+    expect(await (await app.request("/auth/me", { headers: auth(desktopCookie) })).json()).toEqual({ authenticated: false, serviceNicks: ["slirc", "slirc-org"], signup: true, openRoom: "#open-chat" });
     const current = sessions.find((item) => item.current)!;
     expect((await app.request(`/api/sessions/${current.id}`, { method: "DELETE", headers: auth() })).status).toBe(204);
-    expect(await (await app.request("/auth/me", { headers: auth() })).json()).toEqual({ authenticated: false, serviceNicks: ["slirc", "slirc-org"], githubSignIn: false, signup: true, openRoom: "#open-chat" });
+    expect(await (await app.request("/auth/me", { headers: auth() })).json()).toEqual({ authenticated: false, serviceNicks: ["slirc", "slirc-org"], signup: true, openRoom: "#open-chat" });
   });
 
   test("not me blocks another session request from same IP", async () => {

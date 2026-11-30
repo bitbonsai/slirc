@@ -7,8 +7,6 @@ lead: Sign up on a public instance or join from an invite email, and start chatt
 
 On a public instance, open [#open-chat](/open-chat) and read along. When you want to post, tap the message box or choose **Sign in to post**. Type your email and, if you're new, what we should call you. Then open the link in the email, or type its code; pasting the code with its space works. You land in `#open-chat`.
 
-When the instance has its GitHub app set up, the sign-in card also offers **Continue with GitHub**. Slirc uses your primary email on GitHub, so it's the same account as signing in with that email. GitHub must have verified that address; if it hasn't, sign in with email instead. On a private workspace, GitHub only signs in accounts the workspace already has.
-
 Your nick comes from the name you typed, without spaces or symbols. Staff names like `admin` aren't available. A new account belongs to `#open-chat` and `#help` only, plus its DM with help, until someone invites it somewhere else. A signup nobody confirms within two hours is dropped.
 
 ## Join from your invite
