@@ -682,7 +682,7 @@
     const layout = matchMedia("(max-width: 759px)").matches ? "phone" : "desktop";
     const live = layout === "desktop";
     const r = mountPwa(hero, layout, live);
-    if (live) { fit(hero, () => 64 * 16); for (const ev of ISSUES) apply([r], ev); r.unread("issues", 2); }
+    if (live) { fit(hero, () => 70 * 16); for (const ev of ISSUES) apply([r], ev); r.unread("issues", 2); }
     play(hero, [r]);
   }
 
