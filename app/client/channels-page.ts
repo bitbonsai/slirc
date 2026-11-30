@@ -10,18 +10,25 @@ const GROUP_WRITE = { credentials: "same-origin", headers: { "Content-Type": "ap
 
 // Manage, for the maintainer of a group: its five channels, each on or off, and their headings.
 export interface ManageChannel { name: string; channel: string; on: boolean; heading: string; link: string; defaultHeading: string; defaultLink: string; written: boolean }
-export interface ManageGroup { slug: string; name: string; channels: ManageChannel[] }
+export interface ManageGroup { slug: string; name: string; badge: boolean; channels: ManageChannel[] }
 
 export function cleanManageGroup(value: unknown): ManageGroup | null {
   const item = value as Partial<ManageGroup> | null;
   if (!item || typeof item.slug !== "string" || typeof item.name !== "string" || !Array.isArray(item.channels)) return null;
   return {
-    slug: item.slug, name: item.name,
+    slug: item.slug, name: item.name, badge: item.badge === true,
     channels: item.channels.filter((row) => typeof row?.name === "string" && typeof row?.channel === "string").map((row) => ({
       name: row.name, channel: row.channel, on: row.on === true, heading: String(row.heading ?? ""), link: String(row.link ?? ""),
       defaultHeading: String(row.defaultHeading ?? ""), defaultLink: String(row.defaultLink ?? ""), written: row.written === true,
     })),
   };
+}
+
+// The README badge for a project: shields.io draws it from our badge endpoint, and it links to the
+// project's public page.
+export function badgeSnippet(origin: string, slug: string): string {
+  const endpoint = `${origin}/api/groups/${slug}/badge`;
+  return `[![Chat on Slirc](https://img.shields.io/endpoint?url=${encodeURIComponent(endpoint)})](${origin}/g/${slug})`;
 }
 
 // What a heading field starts with: the maintainer's own text, or empty so the default shows as the placeholder.
@@ -56,8 +63,11 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     connectNote: "",
     // Several repositories the app is on could be the project: the page asks which.
     connectPick: [] as string[],
-    // The project the last connect made, for its badge.
+    // The project the last connect made, and whether it has a badge yet.
     connectSlug: "",
+    connectBadge: false,
+    // The slug whose badge was just copied, for a moment.
+    badgeCopied: "",
     // The group open in Manage, and its heading form.
     manage: null as ManageGroup | null,
     manageBusy: "",
@@ -229,9 +239,15 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
   function showConnect(result: { ok?: unknown; message: string; slug?: unknown; pick?: unknown }): void {
     local.connectPick = Array.isArray(result.pick) ? result.pick.filter((item): item is string => typeof item === "string") : [];
     local.connectSlug = result.ok === true && typeof result.slug === "string" ? result.slug : "";
+    local.connectBadge = !!local.connectSlug && result.badge === true;
     if (result.ok === true) { local.connectNote = result.message; local.connectError = ""; }
     else if (local.connectPick.length) { local.connectNote = result.message; local.connectError = ""; }
     else { local.connectError = result.message; local.connectNote = ""; }
+  }
+
+  const badge = (slug: string) => badgeSnippet(location.origin, slug);
+  async function copyBadge(slug: string): Promise<void> {
+    try { await navigator.clipboard.writeText(badge(slug)); local.badgeCopied = slug; setTimeout(() => { if (local.badgeCopied === slug) local.badgeCopied = ""; }, 2000); } catch { /* the text stays selectable */ }
   }
 
   // One of the listed repositories becomes the project. The sidebar follows once it is live.
@@ -262,7 +278,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else browse();
   }
 
-  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectSlug = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectSlug = ""; local.connectBadge = false; local.badgeCopied = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
 
-  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, pickRepo, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
+  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, pickRepo, badge, copyBadge, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
 }

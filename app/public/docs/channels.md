@@ -117,6 +117,8 @@ The member who connected the project sees **Manage** beside it in the list of pr
 
 If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.
 
+On the public Slirc, **Manage** also shows a badge for the project's README, and so does the Channels page right after the project goes live. **Copy badge** copies it as Markdown. shields.io draws it, as "chat on Slirc" with the number of people in the project's channels, and it opens the project's page. The number can be up to five minutes old.
+
 Admins look after projects under **Admin**, in **Projects**:
 
 - On a server that asks for approval, a project that a member connected from GitHub waits here first, with the repository and the GitHub account that connected it. **Approve** creates its five channels and makes it live. The maintainer turns off the ones the project doesn't use. **Reject** removes the request. Until then the project has no channels and no public page.

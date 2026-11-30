@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSidebarLists } from "@client/features/sidebar-lists.ts";
-import { createChannelsPage, groupSubtitle } from "@client/channels-page.ts";
+import { badgeSnippet, createChannelsPage, groupSubtitle } from "@client/channels-page.ts";
 
 // Channel groups in the client: which rows sit under a group header, what the header and heading
 // show, and that Join and Leave group call the server, part what was left, then re-read access.
@@ -262,4 +262,8 @@ test("Save headings sends only the channels that changed, and clearing a written
     expect(env.view.headingsOpen).toBe(false);
     expect(env.view.manage!.channels[1]!.written).toBe(false);
   } finally { env.restore(); }
+});
+
+test("the badge snippet asks shields.io for our endpoint and links to the project's page", () => {
+  expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://img.shields.io/endpoint?url=https%3A%2F%2Fslirc.example%2Fapi%2Fgroups%2Fhalloy%2Fbadge)](https://slirc.example/g/halloy)");
 });

@@ -479,6 +479,20 @@ export function publicGroup(slug: string) {
   };
 }
 
+// The README badge, in shields.io's endpoint format: "chat on Slirc | 123 members". It answers for
+// any project with a public page, so a private workspace has no badges. shields.io asks from its own
+// servers and keeps the answer for cacheSeconds, so the limit per address is generous.
+const badgeLimit = createLimiter({ limit: 3_000, windowMs: 10 * 60_000 });
+
+groups.get("/api/groups/:slug/badge", (c) => {
+  if (!badgeLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
+  const group = publicGroup(c.req.param("slug").toLowerCase());
+  if (!group) { c.header("Cache-Control", "no-store"); return c.json({ error: "project not found" }, 404); }
+  const members = groupMemberCount(group.slug);
+  c.header("Cache-Control", "public, max-age=300");
+  return c.json({ schemaVersion: 1, label: "chat on Slirc", message: `${members} ${members === 1 ? "member" : "members"}`, color: "62f6a7", cacheSeconds: 300 });
+});
+
 groups.get("/api/groups/:slug/public", (c) => {
   c.header("Cache-Control", "no-store");
   if (!publicLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
@@ -549,6 +563,8 @@ const standardName = (value: string): string | null => {
 export function manageView(group: ChannelGroup) {
   return {
     slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl,
+    // Only a project with a public page has a badge to show.
+    badge: !!publicGroup(group.slug),
     channels: DEFAULT_GROUP_CHANNELS.map((name) => {
       const channel = groupChannelName(group.slug, name)!;
       const member = group.channels.find((item) => item.channel === channel);

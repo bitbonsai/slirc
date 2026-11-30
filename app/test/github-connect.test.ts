@@ -96,6 +96,9 @@ async function attempt(token = "ada-session") {
   return { ...(await result(token))!, location: response.headers.get("Location") };
 }
 const INSTALL = "https://github.com/apps/slirc-test/installations/new";
+// The maintainer's own calls, as the Channels page makes them.
+const manage = (token: string, method: string, path: string, body?: unknown) =>
+  app.request(path, { method, headers: method === "GET" ? cookie(token) : write(token, "X-Slirc-Groups"), body: body === undefined ? undefined : JSON.stringify(body) });
 
 beforeEach(() => {
   configure();
@@ -248,7 +251,7 @@ describe("checks", () => {
 describe("the pending group", () => {
   test("a good repository becomes a pending group with no channels, and the token is kept nowhere", async () => {
     const outcome = await attempt();
-    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is connected. An admin will review it, and its channels appear once it is approved.", slug: "halloy", location: "/channels" });
+    expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is connected. An admin will review it, and its channels appear once it is approved.", slug: "halloy", badge: false, location: "/channels" });
     expect(await result()).toBeNull();
     const row = db.query("SELECT slug, name, description, repo_full_name, icon_url, readme_intro, github_owner_id, github_login, status FROM channel_groups").get();
     expect(row).toEqual({
@@ -321,6 +324,23 @@ describe("the pending group", () => {
     expect(groups.channelGroup("other")).toMatchObject({ repo: "squidowl/other", status: "pending" });
     // The list ends once it made a project.
     expect(((await (await pick("squidowl/halloy")).json()) as any).result.message).toContain("expired");
+  });
+
+  test("a live project's badge counts its people for shields.io; a pending, suspended or private one has none", async () => {
+    await attempt();
+    expect((await app.request("/api/groups/halloy/badge")).status).toBe(404);
+    await adminCall("POST", "/api/admin/groups/halloy/approve");
+    const response = await app.request("/api/groups/halloy/badge");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
+    expect(await response.json()).toEqual({ schemaVersion: 1, label: "chat on Slirc", message: "1 member", color: "62f6a7", cacheSeconds: 300 });
+    await app.request("/api/groups/halloy/join", { method: "POST", headers: write("eve-session", "X-Slirc-Groups"), body: "{}" });
+    expect(((await (await app.request("/api/groups/halloy/badge")).json()) as any).message).toBe("2 members");
+    expect(((await (await manage("ada-session", "GET", "/api/groups/halloy/manage")).json()) as any).group.badge).toBe(true);
+    process.env.SLIRC_MODE = "private_workspace";
+    try { expect((await app.request("/api/groups/halloy/badge")).status).toBe(404); } finally { process.env.SLIRC_MODE = "public_playground"; }
+    await adminCall("PATCH", "/api/admin/groups/halloy", { status: "suspended" });
+    expect((await app.request("/api/groups/halloy/badge")).status).toBe(404);
   });
 
   test("with approval off, a connected repository goes live at once with its five channels", async () => {
@@ -444,8 +464,6 @@ describe("webhook", () => {
   });
 
   // The member who connected the group runs its five channels; nobody else but an admin may.
-  const manage = (token: string, method: string, path: string, body?: unknown) =>
-    app.request(path, { method, headers: method === "GET" ? cookie(token) : write(token, "X-Slirc-Groups"), body: body === undefined ? undefined : JSON.stringify(body) });
 
   test("the maintainer switches a channel off and on, and its events are dropped while it's off", async () => {
     await attempt(); await adminCall("POST", "/api/admin/groups/halloy/approve");

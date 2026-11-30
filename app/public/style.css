@@ -2728,6 +2728,8 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .group-manage-copy strong { font-family: var(--mono); overflow-wrap: anywhere; }
 .group-manage-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-manage .settings-toggle small::before { content: none; }
+.group-badge { display: grid; gap: var(--space-2); }
+.group-badge textarea { width: 100%; font: var(--text-xs)/1.4 var(--mono); resize: none; }
 .group-manage-heading { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .group-manage-heading legend { padding: 0; margin-bottom: var(--space-1); font: 700 var(--text-sm)/1.25 var(--mono); }
 /* A channel group's icon: this instance's copy of the project's favicon, or the GitHub mark.

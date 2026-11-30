@@ -21,6 +21,13 @@
           <p class="profile-note">Give your open-source project its own channels here. You install the Slirc app on one public repository you administer. Depending on this server, the project goes live at once or after an admin approves it. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
           <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
           <p class="profile-note" role="status" x-show="channelCreate.connectNote" x-text="channelCreate.connectNote"></p>
+          <template x-if="channelCreate.connectBadge">
+          <div class="group-badge">
+            <p class="field-hint">Put this badge in your project's README. It shows how many people are here, and opens the project's page.</p>
+            <textarea readonly rows="3" spellcheck="false" aria-label="Badge for your README" :value="channelCreate.badge(channelCreate.connectSlug)" x-on:focus="$el.select()"></textarea>
+            <div class="profile-actions"><button type="button" class="btn-secondary" x-on:click="channelCreate.copyBadge(channelCreate.connectSlug)" x-text="channelCreate.badgeCopied === channelCreate.connectSlug ? 'Copied' : 'Copy badge'"></button></div>
+          </div>
+          </template>
           <div class="agent-list" x-show="channelCreate.connectPick.length">
             <template x-for="repo in channelCreate.connectPick" :key="repo">
               <div class="agent-row"><span class="agent-copy"><strong x-text="repo"></strong></span><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" :aria-label="'Connect ' + repo" x-on:click="channelCreate.pickRepo(repo)">Connect</button></div>
@@ -55,6 +62,13 @@
               </template>
             </div>
             <div class="profile-actions" x-show="!channelCreate.headingsOpen"><button type="button" class="btn-secondary" :disabled="!!channelCreate.manageBusy || !channelCreate.manage.channels.some((row) => row.on)" x-on:click="channelCreate.openHeadings()">Edit headings</button></div>
+            <template x-if="channelCreate.manage.badge">
+            <div class="group-badge">
+            <p class="field-hint">Put this badge in your project's README. It shows how many people are here, and opens the project's page.</p>
+            <textarea readonly rows="3" spellcheck="false" aria-label="Badge for your README" :value="channelCreate.badge(channelCreate.manage.slug)" x-on:focus="$el.select()"></textarea>
+            <div class="profile-actions"><button type="button" class="btn-secondary" x-on:click="channelCreate.copyBadge(channelCreate.manage.slug)" x-text="channelCreate.badgeCopied === channelCreate.manage.slug ? 'Copied' : 'Copy badge'"></button></div>
+          </div>
+            </template>
             <template x-if="channelCreate.headingsOpen">
               <form class="admin-stack" x-on:submit.prevent="channelCreate.saveHeadings()" x-on:keydown.escape.stop="channelCreate.headingsOpen = false">
                 <p class="field-hint">A heading shows under the channel name and is also its IRC topic. Leave both fields empty to keep the default.</p>
