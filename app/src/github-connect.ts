@@ -10,7 +10,7 @@ import { channelInfo } from "./rooms.ts";
 import {
   DEFAULT_GROUP_CHANNELS, channelGroup, cleanLine, createPendingGroup, descriptionFrom, groupByRepo, groupChannelName, groupsOfGithubUser, isBlocked, validGroupSlug,
 } from "./channel-groups.ts";
-import { GithubError, exchangeCode, githubUser, installationRepos, readmeIntro, userInstallations, type GithubFetch, type GithubRepo, type GithubUser } from "./github-app.ts";
+import { GithubError, exchangeCode, githubUser, installationRepos, plainIntro, readmeIntro, repoReadme, userInstallations, type GithubFetch, type GithubRepo, type GithubUser } from "./github-app.ts";
 
 export const STATE_TTL_MS = 15 * 60_000;
 export const MIN_ACCOUNT_AGE_MS = 90 * 24 * 60 * 60_000;
@@ -69,16 +69,17 @@ export async function freeGroupSlug(repoName: string): Promise<string | null> {
 
 // install: the App is on no repository this person could connect yet, so they go and install it.
 // pick: the app is on several repositories this person could connect, so the page asks which.
-export type ConnectResult = { ok: true; slug: string; repo: string } | { ok: false; reason: string; install?: true; pick?: string[] };
+// A repository the picker offers: what the page shows and searches, nothing more.
+export type PickItem = { name: string; fullName: string; description: string; pushedAt: string };
+export type ConnectResult = { ok: true; slug: string; repo: string } | { ok: false; reason: string; install?: true; pick?: PickItem[] };
 
 // The repositories offered to pick from, kept on the server for a few minutes with the GitHub
 // account they came from. They were listed with this person's own token, so a pick can only be
-// one of them. The token itself is not kept.
+// one of them. The token itself is not kept. Only the listing is done up front, one call per
+// installation; the README is read for the one repository picked.
 const PICK_TTL_MS = 15 * 60_000;
 const pickKey = (accountId: string) => `github-pick:${accountId}`;
-type Pick = { user: GithubUser; repos: (GithubRepo & { intro: string | null })[]; expiresAt: number };
-// The README is read for each repository offered, with the token while it is still here.
-const PICK_MAX = 10;
+type Pick = { user: GithubUser; repos: GithubRepo[]; expiresAt: number };
 
 // Makes the pending group for one repository, after the same checks whichever way it was chosen.
 function connectChosen(repo: GithubRepo, user: GithubUser, intro: string | null, accountId: string, now: number, slug: string | null): ConnectResult {
@@ -94,7 +95,8 @@ function connectChosen(repo: GithubRepo, user: GithubUser, intro: string | null,
 }
 
 // The repository picked on the page, from the list the last trip to GitHub kept for this account.
-// A refused pick leaves the list, so another can be picked; a project made from it ends it.
+// Its README is read now, without the token, which a public repository allows. A refused pick
+// leaves the list, so another can be picked; a project made from it ends it.
 export async function connectPicked(input: { accountId: string; repo: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
   const now = input.now ?? Date.now();
   const row = db.query("SELECT value FROM meta WHERE key = ?").get(pickKey(input.accountId)) as { value: string } | null;
@@ -104,7 +106,8 @@ export async function connectPicked(input: { accountId: string; repo: string; fe
   const repo = pick.repos.find((item) => item.fullName.toLowerCase() === input.repo.trim().toLowerCase());
   if (!repo) return { ok: false, reason: "Pick one of the repositories listed." };
   if (groupByRepo(repo.fullName)) return { ok: false, reason: `${repo.fullName} is already a project here.` };
-  const result = connectChosen(repo, pick.user, repo.intro, input.accountId, now, await freeGroupSlug(repo.name));
+  const readme = await repoReadme(repo.fullName, input.fetcher);
+  const result = connectChosen(repo, pick.user, readme === null ? null : plainIntro(readme) || null, input.accountId, now, await freeGroupSlug(repo.name));
   if (result.ok) db.query("DELETE FROM meta WHERE key = ?").run(pickKey(input.accountId));
   return result;
 }
@@ -130,16 +133,15 @@ export async function connectRepository(input: { code: string; accountId: string
       }
     }
     if (!fresh.length) return { ok: false, install: true, reason: "Install the Slirc app on the repository you want to connect, then press Connect a GitHub repo again." };
-    // With the app on several repositories, only the ones this person could connect are offered.
-    const able = fresh.length > 1 ? fresh.filter((item) => item.admin && !item.isPrivate && !item.fork) : fresh;
+    // With the app on several repositories, only the ones this person could connect are offered,
+    // straight from the listing (admin, public, not a fork), most recently pushed first.
+    const able = fresh.length > 1 ? fresh.filter((item) => item.admin && !item.isPrivate && !item.fork).sort((a, b) => b.pushedAt - a.pushedAt) : fresh;
     if (!able.length) return { ok: false, reason: "None of the repositories the app is on can be connected. You need admin permission on a public repository that isn't a fork." };
     if (able.length > 1) {
-      const offered = able.slice(0, PICK_MAX);
-      const repos = [];
-      for (const item of offered) repos.push({ ...item, intro: await readmeIntro(token, item.fullName, input.fetcher) });
-      const kept: Pick = { user, repos, expiresAt: now + PICK_TTL_MS };
+      const kept: Pick = { user, repos: able, expiresAt: now + PICK_TTL_MS };
       db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(pickKey(input.accountId), JSON.stringify(kept));
-      return { ok: false, reason: "Pick the repository for your project.", pick: offered.map((item) => item.fullName) };
+      const pick = able.map((item) => ({ name: item.name, fullName: item.fullName, description: descriptionFrom(item.description), pushedAt: item.pushedAt ? new Date(item.pushedAt).toISOString() : "" }));
+      return { ok: false, reason: "Pick the repository for your project.", pick };
     }
     const repo = able[0]!;
     const intro = await readmeIntro(token, repo.fullName, input.fetcher);

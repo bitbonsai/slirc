@@ -1,5 +1,6 @@
 import { type ChannelGroupInfo, type ClientSession, type ClientState } from "@client/client-state.ts";
 import { inIosApp, inMacApp } from "@client/native-shell.ts";
+import { type PickItem } from "@client/repo-picker.ts";
 
 // Create-channel form. The page only collects input; provisioning stays on the server
 // (`POST /api/channels` real Ergo membership + modes + metadata). After a 201 the socket is
@@ -65,8 +66,12 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     // The Mac and iOS apps keep their own cookies, so a trip to GitHub from there comes back to a
     // browser that isn't signed in. There the page sends the maintainer to /new in the browser.
     inApp: inMacApp() || inIosApp(),
-    // Several repositories the app is on could be the project: the page asks which.
-    connectPick: [] as string[],
+    // Several repositories the app is on could be the project: the picker (repo-picker.ts) shows them.
+    connectPick: [] as PickItem[],
+    // What the page is waiting on, shown as one line while the buttons are off.
+    connectLoading: "",
+    // GitHub's page to install the app, when it is on no repository this person could connect.
+    connectInstall: "",
     // The project the last connect made, and whether it has a badge yet.
     connectSlug: "",
     connectBadge: false,
@@ -227,21 +232,36 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     }
   }
 
-  // Back from GitHub: the server kept what happened, and hands it over once.
-  async function loadConnectResult(): Promise<void> {
+  // Back from GitHub: the server kept what happened, and hands it over once. While it is still
+  // listing the repositories it answers pending, and the page says so and asks again each second.
+  async function loadConnectResult(wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): Promise<void> {
     const owner = scope();
     if (!owner) return;
     try {
-      const response = await fetch("/api/github/connect-result", { credentials: "same-origin", cache: "no-store" });
-      const body = response.ok ? await response.json().catch(() => ({})) : {};
-      if (!owner.current() || typeof body.result?.message !== "string") return;
-      local.connectBusy = false;
-      showConnect(body.result);
-    } catch { /* nothing to show */ }
+      for (let tries = 0; tries < 150; tries++) {
+        const response = await fetch("/api/github/connect-result", { credentials: "same-origin", cache: "no-store" });
+        const body = response.ok ? await response.json().catch(() => ({})) : {};
+        if (!owner.current()) return;
+        if (body.pending === true) {
+          local.connectBusy = true; local.connectLoading = "Loading your repositories from GitHub…";
+          await wait(1000);
+          if (!owner.current()) return;
+          continue;
+        }
+        local.connectLoading = "";
+        if (typeof body.result?.message !== "string") { local.connectBusy = false; return; }
+        local.connectBusy = false;
+        showConnect(body.result);
+        return;
+      }
+      local.connectLoading = ""; local.connectBusy = false;
+      local.connectError = "GitHub is taking too long. Press Connect a GitHub repo again.";
+    } catch { if (owner.current()) { local.connectLoading = ""; local.connectBusy = false; } }
   }
 
-  function showConnect(result: { ok?: unknown; message: string; slug?: unknown; badge?: unknown; pick?: unknown }): void {
-    local.connectPick = Array.isArray(result.pick) ? result.pick.filter((item): item is string => typeof item === "string") : [];
+  function showConnect(result: { ok?: unknown; message: string; slug?: unknown; badge?: unknown; pick?: unknown; install?: unknown }): void {
+    local.connectPick = Array.isArray(result.pick) ? result.pick.filter((item): item is PickItem => typeof item?.fullName === "string" && typeof item?.name === "string") : [];
+    local.connectInstall = typeof result.install === "string" && result.install.startsWith("https://github.com/") ? result.install : "";
     local.connectSlug = result.ok === true && typeof result.slug === "string" ? result.slug : "";
     local.connectBadge = !!local.connectSlug && result.badge === true;
     if (result.ok === true) { local.connectNote = result.message; local.connectError = ""; }
@@ -258,17 +278,19 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
   async function pickRepo(repo: string): Promise<void> {
     const owner = scope();
     if (!owner || local.connectBusy) return;
-    local.connectBusy = true; local.connectError = "";
+    local.connectBusy = true; local.connectError = ""; local.connectLoading = `Connecting ${repo}…`;
     try {
       const response = await fetch("/api/github/connect/pick", { ...GROUP_WRITE, method: "POST", body: JSON.stringify({ repo }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok || typeof body.result?.message !== "string") throw new Error(body.error || "Could not connect the repository.");
       if (!owner.current()) return;
+      // A refused pick keeps the list, with the reason, so another one can be picked.
+      if (body.result.ok !== true) { local.connectError = body.result.message; return; }
       showConnect(body.result);
-      if (body.result.ok === true) await connect();
+      await connect();
     } catch (error) {
       if (owner.current()) local.connectError = error instanceof Error ? error.message : "Could not connect the repository.";
-    } finally { if (owner.current()) local.connectBusy = false; }
+    } finally { if (owner.current()) { local.connectBusy = false; local.connectLoading = ""; } }
   }
 
   // Arriving signed in from a group's public page: open the group if this person is in it, join it
@@ -282,7 +304,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else browse();
   }
 
-  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectSlug = ""; local.connectBadge = false; local.badgeCopied = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectLoading = ""; local.connectInstall = ""; local.connectSlug = ""; local.connectBadge = false; local.badgeCopied = ""; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
 
   return Object.assign(local, { createChannel, connectRepo, loadConnectResult, pickRepo, badge, copyBadge, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
 }

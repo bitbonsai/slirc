@@ -20,7 +20,8 @@
           <h3 id="channel-connect-title">Connect a GitHub repo</h3>
           <p class="profile-note">Give your open-source project its own channels here. You install the Slirc app on one public repository you administer. The project goes live right away. <a href="/docs/channels#connecting-a-github-repository" target="_blank" rel="noopener">How it works</a></p>
           <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
-          <p class="profile-note" role="status" x-show="channelCreate.connectNote" x-text="channelCreate.connectNote"></p>
+          <p class="profile-note" role="status" x-show="channelCreate.connectLoading || channelCreate.connectNote" x-text="channelCreate.connectLoading || channelCreate.connectNote"></p>
+          <p class="profile-note" x-show="channelCreate.connectInstall"><a :href="channelCreate.connectInstall || null" target="_blank" rel="noopener noreferrer">Install the Slirc app on GitHub</a>, then press Connect a GitHub repo again.</p>
           <template x-if="channelCreate.connectBadge">
           <div class="group-badge">
             <p class="field-hint">Put this badge in your project's README. It shows how many people are here, and opens the project's page.</p>
@@ -28,13 +29,20 @@
             <div class="profile-actions"><button type="button" class="btn-secondary" x-on:click="channelCreate.copyBadge(channelCreate.connectSlug)" x-text="channelCreate.badgeCopied === channelCreate.connectSlug ? 'Copied' : 'Copy badge'"></button></div>
           </div>
           </template>
-          <div class="agent-list" x-show="channelCreate.connectPick.length">
-            <template x-for="repo in channelCreate.connectPick" :key="repo">
-              <div class="agent-row"><span class="agent-copy"><strong x-text="repo"></strong></span><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" :aria-label="'Connect ' + repo" x-on:click="channelCreate.pickRepo(repo)">Connect</button></div>
-            </template>
+          <!-- The repository to connect: one search field, a short list of matches, then Connect (repo-picker.ts). -->
+          <div class="repo-combo" x-data="repoPicker" x-show="repos.length">
+            <label for="repo-picker-input">Repository</label>
+            <input id="repo-picker-input" type="text" role="combobox" aria-autocomplete="list" aria-controls="repo-picker-list" autocomplete="off" spellcheck="false" placeholder="Type to find your repository" x-model="query" x-bind="field" />
+            <div id="repo-picker-list" class="agent-list repo-combo-list" role="listbox" aria-label="Matching repositories" x-show="open && matches().length">
+              <template x-for="(repo, index) in matches()" :key="repo.fullName">
+                <div class="agent-row" role="option" x-bind="option(index, repo)"><span class="agent-copy"><strong x-text="repo.fullName"></strong><small x-show="repo.description" x-text="repo.description"></small></span></div>
+              </template>
+            </div>
+            <p class="profile-note" x-show="noMatch()">No repository matches.</p>
+            <div class="profile-actions"><button type="button" class="btn-primary" :disabled="busy || !chosen" x-on:click="connect()" x-text="connecting ? 'Connecting…' : 'Connect'"></button></div>
           </div>
           <p class="profile-note" x-show="channelCreate.inApp">To connect a repo, open <strong x-text="location.origin + '/new'"></strong> in your browser and sign in there.</p>
-          <div class="profile-actions" x-show="!channelCreate.inApp"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
+          <div class="profile-actions" x-show="!channelCreate.inApp"><button type="button" class="btn-secondary" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()" x-text="channelCreate.connectBusy && !channelCreate.connectLoading ? 'Opening GitHub…' : 'Connect a GitHub repo'"></button></div>
         </section>
         <section class="channel-groups" aria-labelledby="channel-groups-title" x-show="channelGroups.length">
           <h3 id="channel-groups-title">Projects</h3>

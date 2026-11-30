@@ -9,6 +9,7 @@ import { conversationRowsComponent } from "@client/conversation-rows.ts";
 import { helpDialogComponent, jumpDialogComponent, channelSearchDialogComponent } from "@client/palettes.ts";
 import { slashHelpPanelComponent, mentionPickerComponent } from "@client/composer-pickers.ts";
 import { pullRefreshComponent } from "@client/pull-refresh.ts";
+import { repoPickerComponent } from "@client/repo-picker.ts";
 
 // Every Alpine directive and component. `() => client.x` hands every mount the same object, so each
 // name may be mounted once in the shell and never inside a template.
@@ -32,6 +33,7 @@ export function registerComponents(Alpine: any, client: ReturnType<typeof create
   Alpine.data("conversationRows", conversationRowsComponent);
   Alpine.data("settingsPage", () => client.settings);
   Alpine.data("channelsPage", () => client.channelCreate);
+  Alpine.data("repoPicker", () => repoPickerComponent(client.channelCreate));
   Alpine.data("newConversation", () => client.newConversation);
   Alpine.data("invitationsPage", () => client.invitationsPage);
   Alpine.data("bulkInvite", () => client.bulkInvite);

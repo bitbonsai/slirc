@@ -23,6 +23,8 @@ export type GithubUser = { id: string; login: string; createdAt: number };
 export type GithubRepo = {
   fullName: string; name: string; description: string; isPrivate: boolean; fork: boolean; admin: boolean;
   license: boolean; avatarUrl: string;
+  // When something was last pushed, for sorting the picker; 0 when GitHub doesn't say.
+  pushedAt: number;
 };
 
 const API = "https://api.github.com";
@@ -32,7 +34,9 @@ const AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
 const MAX_INSTALLATIONS = 20;
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-const MAX_REPOS = 100;
+// The repositories of an installation come 100 to a page; past 10 pages (1,000) the rest are left out.
+const REPOS_PER_PAGE = 100;
+const MAX_REPO_PAGES = 10;
 export const README_INTRO_LENGTH = 400;
 
 export class GithubError extends Error {}
@@ -135,15 +139,22 @@ export async function userInstallations(token: string, fetcher: GithubFetch = fe
   return body.installations.map((item: any) => item?.id).filter((id: unknown) => Number.isSafeInteger(id) && (id as number) > 0).slice(0, MAX_INSTALLATIONS).map(String);
 }
 
-// The repositories of one installation that this person can reach. GitHub answers 404 for an
-// installation the token's owner has no access to, so someone else's installation id gets nothing.
+// The repositories of one installation that this person can reach, every page of them up to
+// MAX_REPO_PAGES. GitHub answers 404 for an installation the token's owner has no access to, so
+// someone else's installation id gets nothing.
 export async function installationRepos(token: string, installationId: string, fetcher: GithubFetch = fetch): Promise<GithubRepo[]> {
   if (!/^[0-9]{1,20}$/.test(installationId)) throw new GithubError("GitHub sent no installation.");
-  const { status, text } = await call(fetcher, `${API}/user/installations/${installationId}/repositories?per_page=${MAX_REPOS}`, { headers: apiHeaders(token) });
-  const body = json(text);
-  if (status !== 200 || !Array.isArray(body?.repositories)) throw new GithubError("GitHub did not list the repositories of that installation.");
+  const items: any[] = [];
+  for (let page = 1; page <= MAX_REPO_PAGES; page++) {
+    const { status, text } = await call(fetcher, `${API}/user/installations/${installationId}/repositories?per_page=${REPOS_PER_PAGE}&page=${page}`, { headers: apiHeaders(token) });
+    const body = json(text);
+    if (status !== 200 || !Array.isArray(body?.repositories)) throw new GithubError("GitHub did not list the repositories of that installation.");
+    items.push(...body.repositories.slice(0, REPOS_PER_PAGE));
+    // A short page is the last one, and so is reaching the count GitHub gave.
+    if (body.repositories.length < REPOS_PER_PAGE || (Number.isSafeInteger(body.total_count) && items.length >= body.total_count)) break;
+  }
   const repos: GithubRepo[] = [];
-  for (const item of body.repositories.slice(0, MAX_REPOS)) {
+  for (const item of items) {
     const repo = parseRepo(item?.full_name);
     if (!repo) continue;
     const avatar = typeof item.owner?.avatar_url === "string" && /^https:\/\/avatars[0-9]*\.githubusercontent\.com\/[A-Za-z0-9/_.?=&%-]{1,200}$/.test(item.owner.avatar_url) ? item.owner.avatar_url : "";
@@ -153,6 +164,7 @@ export async function installationRepos(token: string, installationId: string, f
       isPrivate: item.private !== false || (item.visibility !== undefined && item.visibility !== "public"),
       fork: item.fork !== false, admin: item.permissions?.admin === true,
       license: !!item.license && typeof item.license === "object", avatarUrl: avatar,
+      pushedAt: Date.parse(typeof item.pushed_at === "string" ? item.pushed_at : "") || 0,
     });
   }
   return repos;

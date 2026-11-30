@@ -24,7 +24,7 @@ for (const name of ["GITHUB_APP_ID", "GITHUB_APP_SLUG", "GITHUB_APP_CLIENT_ID", 
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-const { setGithubFetch } = await import("../src/routes/github.ts");
+const { setGithubFetch, settleConnects } = await import("../src/routes/github.ts");
 const { resetRateLimits } = await import("../src/request-security.ts");
 const githubApp = await import("../src/github-app.ts");
 const connect = await import("../src/github-connect.ts");
@@ -51,7 +51,7 @@ const write = (token: string, header: string) => ({ ...cookie(token), Origin: OR
 const adminCall = (method: string, path: string, body: unknown = {}) => app.request(path, { method, headers: write("admin-session", "X-Slirc-Admin"), body: JSON.stringify(body) });
 
 // GitHub's side of the conversation. Each test changes only what it is about.
-type Fake = { user: Record<string, unknown>; installations: number[]; repos: Record<string, unknown>[]; readme: string | null; reposStatus: number; tokenStatus: number; tokenForm: boolean; redirect: string };
+type Fake = { user: Record<string, unknown>; installations: number[]; repos: Record<string, unknown>[]; readme: string | null; reposStatus: number; tokenStatus: number; tokenForm: boolean; redirect: string; gate?: Promise<void> };
 const DAY = 24 * 60 * 60_000;
 const repo = (patch: Record<string, unknown> = {}) => ({
   full_name: "squidowl/halloy", description: "An IRC client <b>in</b> Rust", private: false, visibility: "public", fork: false,
@@ -63,16 +63,21 @@ const fakeFetch = async (url: string, init: RequestInit) => {
   const headers = init.headers as Record<string, string>;
   calls.push({ url, auth: headers.Authorization || "", body: String(init.body ?? "") });
   expect(init.redirect).toBe("manual");
+  if (fake.gate) await fake.gate;
   if (fake.redirect) return new Response(null, { status: 302, headers: { Location: fake.redirect } });
   if (url === "https://github.com/login/oauth/access_token") {
     if (fake.tokenStatus !== 200) return Response.json({ error: "bad_verification_code" });
     return fake.tokenForm ? new Response(`access_token=${USER_TOKEN}&token_type=bearer`) : Response.json({ access_token: USER_TOKEN, token_type: "bearer" });
   }
+  // A public repository's README is read with or without the token.
+  if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/readme$/.test(url)) return fake.readme === null ? Response.json({ message: "Not Found" }, { status: 404 }) : new Response(fake.readme);
   if (headers.Authorization !== `Bearer ${USER_TOKEN}`) return Response.json({ message: "Bad credentials" }, { status: 401 });
   if (url === "https://api.github.com/user") return Response.json(fake.user);
   if (url === "https://api.github.com/user/installations?per_page=100") return Response.json({ total_count: fake.installations.length, installations: fake.installations.map((id) => ({ id })) });
-  if (url.startsWith("https://api.github.com/user/installations/77/repositories")) return fake.reposStatus === 200 ? Response.json({ total_count: fake.repos.length, repositories: fake.repos }) : Response.json({ message: "Not Found" }, { status: 404 });
-  if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/readme$/.test(url)) return fake.readme === null ? Response.json({ message: "Not Found" }, { status: 404 }) : new Response(fake.readme);
+  if (url.startsWith("https://api.github.com/user/installations/77/repositories")) {
+    const page = Number(new URL(url).searchParams.get("page") || 1);
+    return fake.reposStatus === 200 ? Response.json({ total_count: fake.repos.length, repositories: fake.repos.slice((page - 1) * 100, page * 100) }) : Response.json({ message: "Not Found" }, { status: 404 });
+  }
   return Response.json({ message: "Not Found" }, { status: 404 });
 };
 
@@ -85,8 +90,12 @@ async function start(token = "ada-session"): Promise<string> {
   expect(Object.fromEntries(query)).toEqual({ client_id: "Iv1.testclient", redirect_uri: "https://app.example.test/api/github/callback", state: query.get("state")! });
   return query.get("state")!;
 }
-const callback = (state: string, token = "ada-session", query = "code=abc123") =>
-  app.request(`/api/github/callback?${query}&state=${encodeURIComponent(state)}`, { headers: cookie(token) });
+// The work with GitHub runs after the redirect; this waits for it, as the page's polling does.
+const callback = async (state: string, token = "ada-session", query = "code=abc123") => {
+  const response = await app.request(`/api/github/callback?${query}&state=${encodeURIComponent(state)}`, { headers: cookie(token) });
+  await settleConnects();
+  return response;
+};
 const result = async (token = "ada-session") => ((await (await app.request("/api/github/connect-result", { headers: cookie(token) })).json()) as any).result as { ok: boolean; message: string } | null;
 async function attempt(token = "ada-session") {
   const response = await callback(await start(token), token);
@@ -214,7 +223,7 @@ describe("checks", () => {
     for (const change of [(f: Fake) => { f.installations = []; }, (f: Fake) => { f.repos = []; }, (f: Fake) => { f.repos = [repo({ full_name: "../../etc/passwd" })]; }]) {
       change(fake);
       const outcome = await attempt();
-      expect(outcome.location).toBe(INSTALL);
+      expect(outcome).toMatchObject({ location: "/channels", install: INSTALL });
       expect(outcome.message).toContain("Install the Slirc app on the repository you want to connect");
     }
     expect(db.query("SELECT COUNT(*) AS n FROM channel_groups").get()).toEqual({ n: 0 });
@@ -237,7 +246,7 @@ describe("checks", () => {
 
   test("two groups per GitHub account, and a repository connects once", async () => {
     expect((await attempt()).ok).toBe(true);
-    expect((await attempt()).location).toBe(INSTALL);
+    expect((await attempt()).install).toBe(INSTALL);
     fake.repos = [repo({ full_name: "squidowl/second" })];
     expect((await attempt("eve-session")).ok).toBe(true);
     fake.repos = [repo({ full_name: "squidowl/third" })];
@@ -294,19 +303,53 @@ describe("the project", () => {
   });
 
   test("with several repositories, the page offers the ones allowed, and a pick becomes the project", async () => {
-    fake.repos = [repo(), repo({ full_name: "squidowl/other" }), repo({ full_name: "squidowl/fork", fork: true })];
+    fake.repos = [repo({ pushed_at: "2026-01-01T00:00:00Z" }), repo({ full_name: "squidowl/other", description: "Another one", pushed_at: "2026-11-01T00:00:00Z" }), repo({ full_name: "squidowl/fork", fork: true })];
     const outcome = await attempt() as any;
-    expect(outcome).toMatchObject({ ok: false, message: "Pick the repository for your project.", pick: ["squidowl/halloy", "squidowl/other"] });
+    // Most recently pushed first, forks left out, each with what the picker shows.
+    expect(outcome).toMatchObject({ ok: false, message: "Pick the repository for your project.", pick: [
+      { name: "other", fullName: "squidowl/other", description: "Another one", pushedAt: "2026-11-01T00:00:00.000Z" },
+      { name: "halloy", fullName: "squidowl/halloy", description: "An IRC client <b>in</b> Rust", pushedAt: "2026-01-01T00:00:00.000Z" },
+    ] });
+    // Only the listing was asked for: no README is read until a repository is picked.
+    expect(calls.some((call) => call.url.endsWith("/readme"))).toBe(false);
     expect(groups.channelGroups()).toEqual([]);
     const pick = (repoName: string, token = "ada-session") => app.request("/api/github/connect/pick", { method: "POST", headers: write(token, "X-Slirc-Groups"), body: JSON.stringify({ repo: repoName }) });
     // Only a listed repository, and only for the account it was listed for.
     expect(((await (await pick("squidowl/fork")).json()) as any).result).toEqual({ ok: false, message: "Pick one of the repositories listed." });
     expect(((await (await pick("squidowl/other", "eve-session")).json()) as any).result.ok).toBe(false);
+    // A picked repository gets the full checks, and the reason comes back when one fails.
+    fake.readme = null;
+    expect(((await (await pick("squidowl/other")).json()) as any).result).toEqual({ ok: false, message: "squidowl/other needs a README before it can be connected." });
+    fake.readme = "# Other";
     const chosen = ((await (await pick("SQUIDOWL/other")).json()) as any).result;
     expect(chosen).toMatchObject({ ok: true, slug: "other" });
     expect(groups.channelGroup("other")).toMatchObject({ repo: "squidowl/other", status: "active" });
     // The list ends once it made a project.
     expect(((await (await pick("squidowl/halloy")).json()) as any).result.message).toContain("expired");
+  });
+
+  test("while GitHub is still answering, the result says pending, then hands the outcome over once", async () => {
+    let open = () => {};
+    const state = await start();
+    fake.gate = new Promise<void>((done) => { open = done; });
+    const back = await app.request(`/api/github/callback?code=abc123&state=${state}`, { headers: cookie("ada-session") });
+    expect(back.headers.get("Location")).toBe("/channels");
+    expect(await (await app.request("/api/github/connect-result", { headers: cookie("ada-session") })).json()).toEqual({ result: null, pending: true });
+    open(); fake.gate = undefined;
+    await settleConnects();
+    expect((await result())!.ok).toBe(true);
+    expect(await result()).toBeNull();
+  });
+
+  test("every page of an installation's repositories is read, up to a thousand", async () => {
+    const many = (count: number) => Array.from({ length: count }, (_, n) => repo({ full_name: `squidowl/repo-${n}` }));
+    fake.repos = many(250);
+    expect(await githubApp.installationRepos(USER_TOKEN, "77", fakeFetch as never)).toHaveLength(250);
+    expect(calls.filter((call) => call.url.includes("/repositories")).map((call) => new URL(call.url).searchParams.get("page"))).toEqual(["1", "2", "3"]);
+    calls.length = 0;
+    fake.repos = many(1_500);
+    expect(await githubApp.installationRepos(USER_TOKEN, "77", fakeFetch as never)).toHaveLength(1_000);
+    expect(calls.filter((call) => call.url.includes("/repositories"))).toHaveLength(10);
   });
 
   test("a live project's badge counts its people for shields.io; a suspended or private one has none", async () => {

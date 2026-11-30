@@ -94,7 +94,7 @@ On a Slirc that has its GitHub app set up, the same page offers **Connect a GitH
 
 1. Open `/new`, or the page that **+** beside **Channels** opens, and press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
 2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository for the project.
-3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, pick one from the list.
+3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, type a few letters of the one you want in **Repository**, pick it from the matches with the mouse or the arrow keys and Enter, and press **Connect**. The matches show the most recently pushed first. Forks, private repositories and ones you don't administer are left out.
 4. The project appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
 
 A repository can be connected when all of these hold:

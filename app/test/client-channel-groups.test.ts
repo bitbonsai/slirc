@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createSidebarLists } from "@client/features/sidebar-lists.ts";
 import { badgeSnippet, createChannelsPage, groupSubtitle } from "@client/channels-page.ts";
+import { pickMatches, repoPickerComponent } from "@client/repo-picker.ts";
 
 // Channel groups in the client: which rows sit under a group header, what the header and heading
 // show, and that Join and Leave group call the server, part what was left, then re-read access.
@@ -266,4 +267,71 @@ test("Save headings sends only the channels that changed, and clearing a written
 
 test("the badge snippet asks shields.io for our endpoint and links to the project's page", () => {
   expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://img.shields.io/endpoint?url=https%3A%2F%2Fslirc.example%2Fapi%2Fgroups%2Fhalloy%2Fbadge)](https://slirc.example/g/halloy)");
+});
+
+const repos = Array.from({ length: 150 }, (_, n) => ({ name: `repo-${n}`, fullName: `mauricio/repo-${n}`, description: n === 42 ? "The vault server" : "", pushedAt: "" }));
+
+test("matching keeps the server's order, every typed word must match, and at most eight show", () => {
+  expect(pickMatches(repos, "").map((repo) => repo.name)).toEqual(["repo-0", "repo-1", "repo-2", "repo-3", "repo-4", "repo-5", "repo-6", "repo-7"]);
+  expect(pickMatches(repos, "repo-14").map((repo) => repo.name)).toEqual(["repo-14", "repo-140", "repo-141", "repo-142", "repo-143", "repo-144", "repo-145", "repo-146"]);
+  expect(pickMatches(repos, "VAULT server").map((repo) => repo.name)).toEqual(["repo-42"]);
+  expect(pickMatches(repos, "nothing like it")).toEqual([]);
+});
+
+test("the keyboard moves through matches, Enter picks then connects, Esc closes", async () => {
+  const picked: string[] = [];
+  const page = { connectPick: repos, connectBusy: false, connectLoading: "", pickRepo: async (repo: string) => { picked.push(repo); } };
+  const picker = repoPickerComponent(page);
+  const key = (name: string) => { const event = { key: name, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} }; picker.keydown(event as never); return event; };
+  picker.query = "repo-1"; picker.typed();
+  expect([picker.open, picker.active]).toEqual([true, 0]);
+  key("ArrowDown"); key("ArrowDown");
+  expect(picker.active).toBe(2);
+  key("ArrowUp"); key("ArrowUp"); key("ArrowUp");
+  expect(picker.active).toBe(7); // wraps to the last of the eight
+  expect(key("Escape").defaultPrevented).toBe(true);
+  expect(picker.open).toBe(false);
+  key("ArrowDown");
+  expect([picker.open, picker.active]).toEqual([true, 0]);
+  key("Enter");
+  expect([picker.chosen, picker.query, picker.open]).toEqual(["mauricio/repo-1", "mauricio/repo-1", false]);
+  // Typing again drops the choice, so Connect waits for a new one.
+  picker.query = "repo-2"; picker.typed();
+  expect(picker.chosen).toBe("");
+  key("Enter");
+  expect(picker.chosen).toBe("mauricio/repo-2");
+  key("Enter");
+  expect(picked).toEqual(["mauricio/repo-2"]);
+  // While the page is busy, Connect does nothing.
+  page.connectBusy = true;
+  picker.connect();
+  expect(picked).toHaveLength(1);
+  // The option binding highlights the active one and picks on press.
+  picker.active = 1;
+  const option = picker.option(1, repos[5]!);
+  expect([option.id, option[":class"](), option[":aria-selected"]()]).toEqual(["repo-picker-option-1", "active", "true"]);
+  option["@mousedown.prevent"]();
+  expect(picker.chosen).toBe("mauricio/repo-5");
+});
+
+test("back from GitHub, the page shows the loading line until the list arrives", async () => {
+  const env = page();
+  try {
+    const answers = [Response.json({ result: null, pending: true }), Response.json({ result: null, pending: true }), Response.json({ result: { ok: false, message: "Pick the repository for your project.", pick: repos.slice(0, 3) } })];
+    Object.defineProperty(globalThis, "fetch", { configurable: true, value: async () => answers.shift() });
+    const seen: string[] = [];
+    await env.view.loadConnectResult(async () => { seen.push(`${env.view.connectBusy} ${env.view.connectLoading}`); });
+    expect(seen).toEqual(["true Loading your repositories from GitHub…", "true Loading your repositories from GitHub…"]);
+    expect([env.view.connectBusy, env.view.connectLoading, env.view.connectPick.length]).toEqual([false, "", 3]);
+  } finally { env.restore(); }
+});
+
+test("a refused pick keeps the list and says why", async () => {
+  const env = page();
+  try {
+    env.view.connectPick = repos.slice(0, 3);
+    env.respond(Response.json({ result: { ok: false, message: "mauricio/repo-1 needs a README before it can be connected." } }));
+    await env.view.pickRepo("mauricio/repo-1");
+    expect([env.view.connectPick.length, env.view.connectError, env.view.connectBusy, env.view.connectLoading]).toEqual([3, "mauricio/repo-1 needs a README before it can be connected.", false, ""]);
+  } finally { env.restore(); }
 });
