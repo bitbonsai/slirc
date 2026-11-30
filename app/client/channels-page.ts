@@ -236,7 +236,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     } catch { /* nothing to show */ }
   }
 
-  function showConnect(result: { ok?: unknown; message: string; slug?: unknown; pick?: unknown }): void {
+  function showConnect(result: { ok?: unknown; message: string; slug?: unknown; badge?: unknown; pick?: unknown }): void {
     local.connectPick = Array.isArray(result.pick) ? result.pick.filter((item): item is string => typeof item === "string") : [];
     local.connectSlug = result.ok === true && typeof result.slug === "string" ? result.slug : "";
     local.connectBadge = !!local.connectSlug && result.badge === true;
