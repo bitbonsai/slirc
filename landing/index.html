@@ -198,7 +198,7 @@
     .move-mark { transform-box: fill-box; transform-origin: center; animation: move-breathe 3.6s ease-in-out infinite; filter: drop-shadow(0 0 1.2rem color-mix(in srgb, var(--brand) 35%, transparent)); }
     .move-bob { animation: move-bob 5s ease-in-out infinite; }
     .move-bob-b { animation-delay: -2.5s; }
-    @keyframes move-ring { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.75); } }
+    @keyframes move-ring { 0% { opacity: .03; transform: scale(.9); } 35% { opacity: .03; transform: scale(1.2); } 50% { opacity: .45; transform: scale(1.33); } 100% { opacity: 0; transform: scale(1.75); } }
     @keyframes move-breathe { 50% { transform: scale(1.05); } }
     @keyframes move-bob { 50% { translate: 0 -5px; } }
     @supports (animation-timeline: view()) {
