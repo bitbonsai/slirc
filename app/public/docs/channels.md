@@ -82,6 +82,8 @@ Groups are listed under **Groups** on the page that **+** beside **Channels** op
 
 A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub. An admin can upload a different icon: in **Admin**, in **Groups**, open the menu at the end of the group's row and choose **Upload icon**. It takes an SVG, PNG, JPEG or WebP file, and Slirc keeps its own copy of that too. **Remove icon** in the same menu goes back to the website's icon.
 
+When the repository has a README, the group's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with **Refresh README** in the group's menu in **Admin**, in **Groups**.
+
 A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
 
 ### Connecting a GitHub repository

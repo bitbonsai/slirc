@@ -4,6 +4,7 @@ import { createEmojiPicker } from "@client/emoji-picker.ts";
 import { emojiText, emojiTextSegments } from "@client/emoji.ts";
 import { createTranscript } from "@client/transcript.ts";
 import { createPeekView } from "@client/peek.ts";
+import { createReadmeCard } from "@client/readme-card.ts";
 import { createGiphyPicker } from "@client/giphy-picker.ts";
 import { createDevicePairing } from "@client/device-pairing.ts";
 import { createSignIn } from "@client/sign-in.ts";
@@ -611,6 +612,7 @@ export function createClient(Alpine: any) {
     serverIdFor: (messageId) => ui.messages.find((message: Message) => message.id === messageId)?.serverId,
     restoreFocus: () => { if (!COARSE) maybeFocusComposer(); } });
   const greetingNote = createGreetingNote(Alpine.reactive, { core: ui, session });
+  const readmeCard = createReadmeCard(Alpine.reactive, { core: ui, nextTick: (callback) => { void nextTick(callback); } });
   // The Links view of a channel that has the links helper in it.
   const library = createLinksView(Alpine.reactive, {
     core: ui,
@@ -628,7 +630,7 @@ export function createClient(Alpine: any) {
       return Number.isFinite(time) && time > 0 ? time : undefined;
     },
   });
-  Object.assign(ui, { greetingNote, library });
+  Object.assign(ui, { greetingNote, library, readmeCard });
   const messageView = createMessageView({ embeds: () => ui.embeds, linkSegments: ui.linkSegments, messageText: ui.messageText, isGiphyUrl, embedImageUrl, playerCard: mediaView.playerCard, isMediaError: mediaView.isMediaError, redactFor, stampedReaction: () => actions.stampedReaction });
   Object.assign(ui, { safety, polls, jobCards, notes, replyThreads, openNotes, addPrompts, transcript, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, settings, channelCreate, newConversation, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, branding, typing, members, callPanel, menus, channelDrag, channelPrefs, directDelete, people, mediaView, messageView, actions, editor, links });
 

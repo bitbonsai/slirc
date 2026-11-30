@@ -70,6 +70,8 @@ header > .channel-heading-link { border-radius: var(--radius-md); color: var(--m
 header > .channel-heading-link .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-heading-link .menu-icon svg { width: 1.15rem; height: 1.15rem; }
 header > .channel-heading-link .github-mark { width: 1.15rem; height: 1.15rem; fill: currentColor; stroke: none; }
+/* The group's own icon, for a link that is not on GitHub: the same box as the mark. */
+header > .channel-heading-link .channel-link-icon { width: 1.15rem; height: 1.15rem; border-radius: var(--radius-xs); object-fit: contain; }
 header > .channel-heading-link:hover, header > .channel-heading-link:focus-visible { color: var(--text); }
 header > .channel-search-toggle .menu-icon, header > .call-start .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-search-toggle .menu-icon svg, header > .call-start .menu-icon svg { width: 1.15rem; height: 1.15rem; }

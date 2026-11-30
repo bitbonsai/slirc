@@ -77,9 +77,15 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   }
 
   // The open channel's one-line heading and link, when it belongs to a channel group.
-  function channelHeading(): { heading: string; link: string; label: string } {
+  // `mark` says what the header's link button draws: the GitHub mark for a GitHub link, the
+  // group's own icon (this instance's copy) for any other link when the group has one, and the
+  // plain external-link glyph otherwise.
+  function channelHeading(): { heading: string; link: string; label: string; mark: "github" | "group" | "external"; iconUrl: string } {
     const found = ui.direct || ui.activeThread || ui.notesOpen ? null : groupChannel(String(ui.channel ?? ""));
-    return { heading: found?.heading ?? "", link: found?.link ?? "", label: (found?.link ?? "").replace(/^https:\/\/(?:www\.)?/, "") };
+    const link = found?.link ?? "";
+    const iconUrl = found ? groupIconUrl(found.group) : "";
+    const mark = /^https:\/\/github\.com(\/|$)/i.test(link) ? "github" : iconUrl ? "group" : "external";
+    return { heading: found?.heading ?? "", link, label: link.replace(/^https:\/\/(?:www\.)?/, ""), mark, iconUrl: mark === "group" ? iconUrl : "" };
   }
 
   function channelList(): AuthorizedConversation[] {

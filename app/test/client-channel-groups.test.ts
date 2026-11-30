@@ -50,10 +50,10 @@ test("collapsing is kept by slug", () => {
 
 test("the open group channel shows its heading and link; other places show none", () => {
   const { ui, lists } = sidebar({ channel: "#halloy-issues" });
-  expect(lists.channelHeading()).toEqual({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues", label: "github.com/squidowl/halloy/issues" });
+  expect(lists.channelHeading()).toEqual({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues", label: "github.com/squidowl/halloy/issues", mark: "github", iconUrl: "" });
   expect(lists.headerSubtitle()).toBe("Issues from squidowl/halloy, posted here as they change.");
   ui.channel = "#lobby";
-  expect(lists.channelHeading()).toEqual({ heading: "", link: "", label: "" });
+  expect(lists.channelHeading()).toEqual({ heading: "", link: "", label: "", mark: "external", iconUrl: "" });
   ui.channel = "#halloy-issues"; ui.direct = true;
   expect(lists.channelHeading().link).toBe("");
 });
@@ -124,7 +124,7 @@ test("only /g/<slug> is a group page", () => {
   expect(groupPath("/g/My-Proj/")).toBe("my-proj");
   for (const path of ["/g", "/g/", "/g/a", "/g/-ab", "/g/a/b", "/group/halloy", "/halloy"]) expect(groupPath(path)).toBe("");
   expect(cleanPeekGroup({ slug: "halloy", name: "Halloy", channels: [{ channel: "#halloy-general", name: "general" }, { nope: 1 }], preview: "#halloy-general" }))
-    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", intro: "", iconUrl: "", preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
+    .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", intro: "", iconUrl: "", readmeVersion: 0, preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
   expect(cleanPeekGroup({ slug: "halloy" })).toBeNull();
 });
 

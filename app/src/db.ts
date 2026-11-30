@@ -659,6 +659,18 @@ db.exec(`CREATE TABLE IF NOT EXISTS channel_group_members (
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_group_members_channel ON channel_group_members(channel)`);
 // The GitHub login that connected a group, beside github_owner_id, so an admin can see who it is.
 try { db.exec("ALTER TABLE channel_groups ADD COLUMN github_login TEXT NOT NULL DEFAULT ''"); } catch {}
+// A group's README for the intro card in #<slug>-general: the source as GitHub returned it, and
+// the safe HTML this server rendered from it (readme-render.ts), which is all a browser ever gets.
+// See group-readme.ts.
+db.exec(`CREATE TABLE IF NOT EXISTS group_readmes (
+  slug TEXT PRIMARY KEY,
+  repo TEXT NOT NULL,
+  markdown TEXT NOT NULL,
+  html TEXT NOT NULL,
+  preview_html TEXT NOT NULL,
+  more INTEGER NOT NULL DEFAULT 0,
+  fetched_at INTEGER NOT NULL
+)`);
 // Repositories and GitHub accounts an admin has barred from connecting a group. kind is 'repo'
 // (lowercase owner/name) or 'github_user' (the numeric id, which survives a rename).
 db.exec(`CREATE TABLE IF NOT EXISTS group_blocklist (

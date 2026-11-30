@@ -1,0 +1,10 @@
+      <section class="readme-card" x-cloak x-show="readmeCard.visible()" x-effect="readmeCard.sync()" :class="[readmeCard.open && 'open', readmeCard.more && 'has-more']" aria-labelledby="readme-card-title">
+        <p class="readme-card-title" id="readme-card-title"><span>README</span><span class="readme-card-repo" x-text="readmeCard.repo"></span></p>
+        <!-- The one place HTML is inserted: what this instance's server rendered from the README
+             (src/readme-render.ts), never the README's own text. -->
+        <div class="readme-body" id="readme-card-body" x-html="readmeCard.shownHtml()"></div>
+        <div class="readme-actions">
+          <button type="button" class="btn-secondary readme-toggle" data-peek-ok x-show="readmeCard.more || readmeCard.open" :aria-expanded="readmeCard.open ? 'true' : 'false'" aria-controls="readme-card-body" x-on:click="readmeCard.toggle($el)" x-text="readmeCard.open ? 'Show less' : 'Read more'">Read more</button>
+          <a class="message-link" x-show="readmeCard.open" :href="readmeCard.url() || null" target="_blank" rel="noopener noreferrer" data-peek-ok>README on GitHub</a>
+        </div>
+      </section>

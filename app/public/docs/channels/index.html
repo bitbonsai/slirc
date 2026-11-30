@@ -117,6 +117,7 @@
 <p>On the public Slirc, each group also has a page at <code>/g/&lt;short name&gt;</code> that a project can link from its README. It shows the group's name, description, repository and channels, and a read-only view of <code>#general</code>, without signing in. <strong>Join</strong> there asks the visitor to sign in and then adds the group's channels. Suspended groups have no page, and a private workspace has none at all.</p>
 <p>Groups are listed under <strong>Groups</strong> on the page that <strong>+</strong> beside <strong>Channels</strong> opens, with each group's description, repository, and number of channels and members. <strong>Join</strong> adds all of a group's channels to your sidebar at once. <strong>Leave group</strong> takes them all out again.</p>
 <p>A group shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub. An admin can upload a different icon: in <strong>Admin</strong>, in <strong>Groups</strong>, open the menu at the end of the group's row and choose <strong>Upload icon</strong>. It takes an SVG, PNG, JPEG or WebP file, and Slirc keeps its own copy of that too. <strong>Remove icon</strong> in the same menu goes back to the website's icon.</p>
+<p>When the repository has a README, the group's <code>#general</code> opens with it: a card at the top of the channel shows the first lines, and <strong>Read more</strong> opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped, pictures are not loaded, and links open in a new tab. Admins can fetch it again with <strong>Refresh README</strong> in the group's menu in <strong>Admin</strong>, in <strong>Groups</strong>.</p>
 <p>A channel in a group can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. When the group has a GitHub repository, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code> link to that page on GitHub, and <code>#general</code> and <code>#feedback</code> link to the repository.</p>
 <h3 id="connecting-a-github-repository">Connecting a GitHub repository</h3>
 <p>On a Slirc that has its GitHub app set up, the same page offers <strong>Connect a GitHub repo</strong>. It gives an open-source project a group without an admin making it by hand.</p>
@@ -214,6 +215,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=b401524d"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=9a75f17f"></script>
 </body>
 </html>

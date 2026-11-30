@@ -165,6 +165,23 @@ export async function repoHomepage(fullName: string, fetcher: GithubFetch = fetc
   }
 }
 
+export const README_MAX_BYTES = 200 * 1024;
+
+// A public repository's README as its raw text, read without signing in, or null: no README, a
+// refusal (these calls are limited per address), or one larger than README_MAX_BYTES. A README
+// is never cut short, since half a document could end in the middle of a code block.
+export async function repoReadme(fullName: string, fetcher: GithubFetch = fetch): Promise<string | null> {
+  const repo = parseRepo(fullName);
+  if (!repo) return null;
+  try {
+    const { status, text } = await call(fetcher, `${API}/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/readme`, { headers: { Accept: "application/vnd.github.raw+json", "X-GitHub-Api-Version": API_VERSION, "User-Agent": "slirc" } });
+    if (status !== 200 || !text.trim() || Buffer.byteLength(text, "utf8") > README_MAX_BYTES) return null;
+    return text.replace(/\x00/g, "");
+  } catch {
+    return null;
+  }
+}
+
 // Markdown and HTML down to one plain paragraph: the first words of the README, for the group.
 export function plainIntro(readme: string, max = README_INTRO_LENGTH): string {
   const text = readme

@@ -5,6 +5,7 @@
       <p x-text="error || sendError || threadError || capsNote || sendReason || draftNote"></p>
     </div>
     <div id="messages" aria-live="polite">
+<!-- include: readme-card -->
       <section class="channel-intro pending-intro" x-cloak x-show="pendingDm" role="status">
         <h2 x-text="roomLabel || channel"></h2>
         <p class="channel-intro-topic muted" x-show="pendingDmState !== 'failed'">Waiting for IRC server sync…</p>

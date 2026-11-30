@@ -6,6 +6,7 @@ import { createLimiter, peerKey } from "../request-security.ts";
 import { slircMode } from "../config.ts";
 import { forgetGroupIcon, refreshGroupIcon, storeUploadedGroupIcon, storedGroupIcon, uploadedIcon } from "../group-icon.ts";
 import { untrustedMediaHeaders } from "../http/media.ts";
+import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
 import { db } from "../db.ts";
@@ -38,7 +39,10 @@ function admin(c: any, write: boolean): Response | null {
 // never waits for another site, and a failed lookup just leaves the GitHub mark. Tests swap it.
 let refreshIcon: typeof refreshGroupIcon = refreshGroupIcon;
 export function setGroupIconRefresher(next: typeof refreshGroupIcon | null): void { refreshIcon = next ?? refreshGroupIcon; }
-const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); };
+const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); void refreshReadme(slug).catch(() => {}); };
+// The README for #general's intro card is read the same way, at the same moments.
+let refreshReadme: typeof refreshGroupReadme = refreshGroupReadme;
+export function setGroupReadmeRefresher(next: typeof refreshGroupReadme | null): void { refreshReadme = next ?? refreshGroupReadme; }
 
 class GroupError extends Error {
   constructor(message: string, readonly status: 400 | 409) { super(message); }
@@ -213,6 +217,31 @@ groups.delete("/api/admin/groups/:slug/icon", async (c) => {
   return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
 });
 
+// Refresh README: read it from GitHub again now, and answer with the group as it then is.
+groups.post("/api/admin/groups/:slug/readme", async (c) => {
+  const refused = admin(c, true);
+  if (refused) return refused;
+  const group = channelGroup(c.req.param("slug"));
+  if (!group) return c.json({ error: "group not found" }, 404);
+  const found = await refreshReadme(group.slug);
+  return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
+});
+
+// The README text for the intro card in the group's #general. It is the repository's public
+// README, so whoever may see the group may read it: a signed-in member, or anyone where the group
+// has a public page. What is sent is the HTML this server rendered (readme-render.ts), never the
+// README's own text, so the card can insert it as it is.
+groups.get("/api/groups/:slug/readme", (c) => {
+  const slug = c.req.param("slug");
+  const group = channelGroup(slug);
+  if (!group || group.status !== "active" || (!verifiedHuman(c) && !publicGroup(slug))) return c.json({ error: "group not found" }, 404);
+  const readme = storedGroupReadme(slug);
+  if (!readme) return c.json({ error: "no README" }, 404);
+  c.header("Cache-Control", "private, max-age=300");
+  c.header("X-Content-Type-Options", "nosniff");
+  return c.json({ slug, repo: readme.repo, version: readme.version, html: readme.html, preview: readme.preview, more: readme.more });
+});
+
 // The group's icon, this instance's own copy. Public like the workspace icon: it is a project's
 // favicon, and the group's public page shows it signed out.
 groups.get("/api/groups/:slug/icon", (c) => {
@@ -347,7 +376,7 @@ export function publicGroup(slug: string) {
   const group = channelGroup(slug);
   if (!group || group.status !== "active") return null;
   return {
-    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro, iconUrl: group.iconUrl,
+    slug: group.slug, name: group.name, description: group.description, repo: group.repo, intro: group.intro, iconUrl: group.iconUrl, readmeVersion: group.readmeVersion,
     channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
     preview: groupPreviewChannel(group.slug),
   };

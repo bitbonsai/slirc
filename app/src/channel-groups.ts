@@ -19,6 +19,8 @@ export type GroupStatus = "pending" | "active" | "suspended";
 export type GroupChannel = { channel: string; name: string; heading: string; link: string };
 export type ChannelGroup = {
   slug: string; name: string; description: string; repo: string; iconUrl: string; intro: string;
+  // When the stored README was fetched, or 0 without one (group-readme.ts).
+  readmeVersion: number;
   status: GroupStatus; sortOrder: number; channels: GroupChannel[];
 };
 
@@ -82,6 +84,7 @@ function withChannels(row: GroupRow): ChannelGroup {
     slug: row.slug, name: row.name, description: row.description, repo: row.repo_full_name,
     // Only this instance's own copy (group-icon.ts) is ever handed to a browser.
     iconUrl: row.icon_url.startsWith(`/api/groups/${row.slug}/icon`) ? row.icon_url : "", intro: row.readme_intro,
+    readmeVersion: (db.query("SELECT fetched_at FROM group_readmes WHERE slug = ? AND repo = ? COLLATE NOCASE").get(row.slug, row.repo_full_name) as { fetched_at: number } | null)?.fetched_at ?? 0,
     status: row.status, sortOrder: row.sort_order,
     channels: members.map((member) => {
       const name = member.channel.slice(row.slug.length + 2);
@@ -193,6 +196,7 @@ export function deleteGroup(slug: string): void {
     db.query("DELETE FROM channel_group_members WHERE group_slug = ?").run(slug);
     db.query("DELETE FROM channel_groups WHERE slug = ?").run(slug);
     db.query("DELETE FROM uploads WHERE channel = ?").run(`group-icon:${slug}`);
+    db.query("DELETE FROM group_readmes WHERE slug = ?").run(slug);
   })();
 }
 

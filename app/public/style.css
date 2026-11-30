@@ -417,6 +417,8 @@ header > .channel-heading-link { border-radius: var(--radius-md); color: var(--m
 header > .channel-heading-link .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-heading-link .menu-icon svg { width: 1.15rem; height: 1.15rem; }
 header > .channel-heading-link .github-mark { width: 1.15rem; height: 1.15rem; fill: currentColor; stroke: none; }
+/* The group's own icon, for a link that is not on GitHub: the same box as the mark. */
+header > .channel-heading-link .channel-link-icon { width: 1.15rem; height: 1.15rem; border-radius: var(--radius-xs); object-fit: contain; }
 header > .channel-heading-link:hover, header > .channel-heading-link:focus-visible { color: var(--text); }
 header > .channel-search-toggle .menu-icon, header > .call-start .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-search-toggle .menu-icon svg, header > .call-start .menu-icon svg { width: 1.15rem; height: 1.15rem; }
@@ -3631,3 +3633,31 @@ body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabl
 .call-card-text strong { font: 650 var(--text-sm)/1.25 var(--ui); }
 .call-card-text small { color: var(--muted); font: var(--text-xs)/1.3 var(--ui); overflow-wrap: anywhere; }
 .call-join { min-height: 2rem; padding-inline: .9rem; }
+/* The README intro card at the top of a channel group's #general (partials/readme-card.html).
+   A client card, not a message. Its body is HTML the server rendered from the README with a
+   fixed set of tags and no classes (src/readme-render.ts), so everything inside is styled by
+   element here. Colours come from the theme tokens, so light and dark both have a value. */
+.readme-card { align-self: stretch; margin: var(--space-3) var(--space-3) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--text); font: var(--text-sm)/1.5 var(--ui); overflow-wrap: anywhere; }
+.readme-card-title { display: flex; gap: var(--space-2); margin: 0 0 var(--space-2); color: var(--muted); font: 650 var(--text-xs)/1.3 var(--ui); letter-spacing: .04em; text-transform: uppercase; }
+.readme-card-repo { font-weight: 400; letter-spacing: 0; text-transform: none; }
+.readme-body { position: relative; display: grid; gap: var(--space-2); }
+/* Collapsed: about six lines, then a fade into the card. The server sends the opening as whole
+   blocks; this only stops a long block from running on. */
+.readme-card:not(.open) .readme-body { max-height: 9.5rem; overflow: hidden; }
+.readme-card.has-more:not(.open) .readme-body::after { content: ""; position: absolute; inset: auto 0 0; height: 2.5rem; background: linear-gradient(to bottom, transparent, var(--panel)); pointer-events: none; }
+.readme-body :is(h3, h4, h5, h6, p, ul, ol, blockquote, pre, table, hr) { margin: 0; }
+.readme-body :is(h3, h4, h5, h6) { font: 700 var(--text-sm)/1.35 var(--ui); }
+.readme-body h3 { font-size: var(--text-lg); }
+.readme-body h4 { font-size: var(--text-base); }
+.readme-body :is(ul, ol) { display: grid; gap: .15rem; padding-left: 1.25rem; }
+.readme-body li > :is(ul, ol) { margin-top: .15rem; }
+.readme-body blockquote { display: grid; gap: var(--space-2); padding-left: var(--space-3); border-left: 2px solid var(--brand); color: var(--muted); font-style: italic; }
+.readme-body pre { max-width: 100%; padding: var(--space-2) var(--space-3); overflow-x: auto; border-radius: var(--radius-md); background: var(--bg); font: var(--text-xs)/1.5 var(--mono); white-space: pre; }
+.readme-body :not(pre) > code { padding: .05rem .3rem; border-radius: var(--radius-xs); background: var(--bg); font: .9em var(--mono); }
+.readme-body a { color: var(--mine); text-decoration: underline; }
+.readme-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: var(--text-xs); }
+.readme-body :is(th, td) { padding: .25rem .6rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.readme-body hr { height: 1px; border: 0; background: var(--line); }
+.readme-actions { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.readme-actions .readme-toggle { width: auto; min-height: 2rem; padding: .25rem .8rem; }
+@media (pointer: coarse) { .readme-actions .readme-toggle { min-height: 2.75rem; } }

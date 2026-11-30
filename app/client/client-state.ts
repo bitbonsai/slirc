@@ -30,6 +30,8 @@ export interface ChannelGroupInfo {
   repo: string;
   // This instance's own copy of the project's favicon, or "" for the GitHub mark.
   iconUrl?: string;
+  // When the group's stored README was fetched; 0 or absent when it has none.
+  readmeVersion?: number;
   memberCount: number;
   channels: { channel: string; name: string; heading: string; link: string }[];
 }
@@ -105,7 +107,7 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // once the server returned messages; peekSignIn shows the sign-in card over it.
     peekRoom: "",
     // The channel group whose public page (/g/<slug>) is being read signed out.
-    peekGroup: null as { slug: string; name: string; description: string; repo: string; intro: string; iconUrl: string; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] } | null,
+    peekGroup: null as { slug: string; name: string; description: string; repo: string; intro: string; iconUrl: string; readmeVersion: number; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] } | null,
     peekSignIn: false,
     // A signed-out /open-chat read in flight: the sign-in card waits for it instead of flashing.
     peekPending: false,

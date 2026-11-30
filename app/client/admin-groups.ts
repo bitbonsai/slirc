@@ -170,6 +170,15 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
+  // Read the repository's README from GitHub again, for the intro card in the group's #general.
+  function refreshReadme(group: AdminGroup): Promise<void> {
+    return run(`readme:${group.slug}`, "Could not refresh the README.", async () => {
+      const body = await request(path(group, "/readme"), { ...WRITE, method: "POST", body: "{}" }, "Could not refresh the README.");
+      apply(body);
+      if (body?.found === false) local.error = `No README was found for ${group.name}, so #general shows no intro card.`;
+    });
+  }
+
   // Back to the project's own icon, or the GitHub mark when it has none.
   function removeIcon(group: AdminGroup): Promise<void> {
     return run(`icon:${group.slug}`, "Could not remove the icon.", async () => {
@@ -232,5 +241,5 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     Object.assign(local, { list: [], loaded: false, error: "", busy: "", name: "", slug: "", description: "", repo: "", creating: false, editing: "", drafts: {}, channelName: "", removeTarget: null, removeBlock: false });
   }
 
-  return Object.assign(local, { load, create, view, crumb, openNew, back, openEdit, saveEdit, setStatus, approve, uploadIcon, removeIcon, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
+  return Object.assign(local, { load, create, view, crumb, openNew, back, openEdit, saveEdit, setStatus, approve, uploadIcon, removeIcon, refreshReadme, addChannel, headingChanged, saveHeading, removeChannel, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
 }

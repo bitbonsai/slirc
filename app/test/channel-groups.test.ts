@@ -179,7 +179,7 @@ describe("public group page", () => {
     const response = await app.request("/api/groups/halloy/public");
     expect(response.status).toBe(200);
     const { group } = await response.json() as any;
-    expect(Object.keys(group).sort()).toEqual(["channels", "description", "iconUrl", "intro", "name", "preview", "repo", "slug"]);
+    expect(Object.keys(group).sort()).toEqual(["channels", "description", "iconUrl", "intro", "name", "preview", "readmeVersion", "repo", "slug"]);
     expect(group).toMatchObject({ slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy", preview: "#halloy-general" });
     expect(group.channels.map((item: any) => item.name)).toEqual(["general", "feedback", "issues", "prs", "discussions"]);
     expect(group.channels[2]).toEqual({ channel: "#halloy-issues", name: "issues", heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
