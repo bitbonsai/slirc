@@ -163,7 +163,8 @@
     .tabs [role="tab"] { min-height: 2.5rem; padding: 0 1.15rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 .95rem/1 var(--sans); cursor: pointer; }
     .tabs [role="tab"][aria-selected="true"] { background: var(--panel-hi); color: var(--text); }
     .tabs [role="tab"]:focus-visible { outline-offset: -2px; }
-    .switcher .stage { position: relative; width: 100%; }
+    .switcher .stage { position: relative; width: 100%; cursor: pointer; }
+    .switcher .stage > .frame.is-active { cursor: default; }
     /* A deck of three cards: the chosen view on top, the other two dimmed behind it. */
     .switcher .stage > .frame { position: absolute; top: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; }
     .switcher .stage > .frame[data-depth="0"] { z-index: 3; opacity: 1; scale: 1; rotate: 0deg; }
@@ -483,6 +484,6 @@
     <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Read the agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
-  <script src="/demo.js?v=33" defer></script>
+  <script src="/demo.js?v=34" defer></script>
 </body>
 </html>

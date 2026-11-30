@@ -739,6 +739,14 @@
       if (!first && name !== initial) sw.classList.add("switched");
     };
     new ResizeObserver(fitStage).observe(stage);
+    // Clicking a frame behind the front one brings it forward: the nearer one shows on the left, the far one on the right.
+    stage.addEventListener("click", (e) => {
+      if (NARROW.matches || e.target.closest(".frame.is-active")) return;
+      const box = stage.getBoundingClientRect();
+      const depth = e.clientX < box.left + box.width / 2 ? "1" : "2";
+      const name = Object.keys(frames).find((k) => frames[k].dataset.depth === depth);
+      if (name) select(name);
+    });
     tabs.forEach((tab) => {
       tab.addEventListener("click", () => select(tab.dataset.view));
       tab.addEventListener("keydown", (e) => {
