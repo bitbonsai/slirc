@@ -11,7 +11,7 @@
     ></span
   ></button
   ><template x-if="callCard(messageText(message))"
-    ><span class="call-card"
+    ><span class="call-card" :class="callCardStale(message) && 'stale'"
       ><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('headphones')"
       ></span
       ><span class="call-card-text"
@@ -20,8 +20,14 @@
         ><small x-show="callCard(messageText(message)).topic" x-text="callCard(messageText(message)).topic"
         ></small
       ></span
-      ><button type="button" class="btn-primary call-join" x-on:click.stop="callPanel.open(callCard(messageText(message)).url)"
-      >Join</button
+      ><button
+        type="button"
+        class="call-join"
+        :class="callCardStale(message) ? 'btn-secondary' : 'btn-primary'"
+        :disabled="callPanel.isOpening(message.id)"
+        x-on:click.stop="callPanel.open(callCard(messageText(message)).url, message.id)"
+        x-text="callPanel.isOpening(message.id) ? 'Opened' : (callCardStale(message) ? 'Rejoin' : 'Join')"
+      ></button
     ></span
   ></template
   ><span class="message-copy" x-show="!callCard(messageText(message))"

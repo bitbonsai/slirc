@@ -29,6 +29,22 @@ export function parseCallMessage(text: string): { topic: string; url: string } |
   return match ? { topic: match[1] ?? "", url: match[2] } : null;
 }
 
+export const CALL_STALE_MS = 15 * 60 * 1000;
+
+// A call card is stale once a newer call is posted after it in the same conversation, or once it
+// is older than 15 minutes. Stale cards demote to a quiet Rejoin button rather than staying lime.
+export function isCallStale(
+  messages: readonly { id: string; text: string; time: string }[],
+  message: { id: string; text: string; time: string },
+  now = Date.now(),
+): boolean {
+  if (!parseCallMessage(message.text)) return false;
+  const index = messages.findIndex((item) => item.id === message.id);
+  if (index >= 0 && messages.slice(index + 1).some((item) => parseCallMessage(item.text))) return true;
+  const posted = Date.parse(message.time);
+  return Number.isFinite(posted) && now - posted >= CALL_STALE_MS;
+}
+
 export interface CallSettings { provider: CallProviderId; customUrl: string }
 export interface CallsConfig { enabled: boolean; provider: CallProviderId; label: string; template: string }
 

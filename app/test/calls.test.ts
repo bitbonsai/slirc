@@ -1,7 +1,7 @@
 // Calls in DMs: provider presets, custom URL checks, room names without nicks, and what /call does
 // in a DM, a group DM, a channel, and with calls off.
 import { describe, expect, test } from "bun:test";
-import { CALL_PROVIDERS, parseCallMessage, callMessage, callRoom, callUrl, callsConfig, cleanCallSettings, cleanCallsConfig, customCallUrlError, startCall } from "../shared/calls.ts";
+import { CALL_PROVIDERS, CALL_STALE_MS, isCallStale, parseCallMessage, callMessage, callRoom, callUrl, callsConfig, cleanCallSettings, cleanCallsConfig, customCallUrlError, startCall } from "../shared/calls.ts";
 
 describe("presets", () => {
   test("default is MiroTalk P2P, marked recommended", () => {
@@ -95,6 +95,20 @@ describe("call cards", () => {
     expect(parseCallMessage(callMessage("https://meet.google.com/new"))).toEqual({ topic: "", url: "https://meet.google.com/new" });
     expect(parseCallMessage("Started a call: http://p2p.mirotalk.com/join/x")).toBeNull();
     expect(parseCallMessage("see https://p2p.mirotalk.com/join/x")).toBeNull();
+  });
+
+  test("superseded or older-than-15m call cards are stale; the latest recent one stays active", () => {
+    const now = Date.parse("2026-12-01T16:20:00.000Z");
+    const first = { id: "m1", text: callMessage("https://p2p.mirotalk.com/join/w-dm-1"), time: "2026-12-01T15:57:00.000Z" };
+    const chat = { id: "m2", text: "screenshot here", time: "2026-12-01T16:00:00.000Z" };
+    const second = { id: "m3", text: callMessage("https://p2p.mirotalk.com/join/w-dm-2"), time: "2026-12-01T16:11:00.000Z" };
+    const messages = [first, chat, second];
+
+    expect(isCallStale(messages, first, now)).toBe(true);
+    expect(isCallStale(messages, second, now)).toBe(false);
+    expect(isCallStale(messages, chat, now)).toBe(false);
+    expect(isCallStale(messages, second, Date.parse(second.time) + CALL_STALE_MS)).toBe(true);
+    expect(isCallStale(messages, second, Date.parse(second.time) + CALL_STALE_MS - 1)).toBe(false);
   });
 });
 

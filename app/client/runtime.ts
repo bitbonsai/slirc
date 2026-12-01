@@ -74,8 +74,8 @@ import { createPeopleCard } from "@client/people-card.ts";
 import { createSafety } from "@client/safety.ts";
 import { createPresence } from "@client/presence.ts";
 import { createMediaView } from "@client/media-view.ts";
-import { CALL_WINDOW_FEATURES, createCallPanel } from "@client/call-panel.ts";
-import { parseCallMessage } from "../shared/calls.ts";
+import { createCallPanel, openCallWindow } from "@client/call-panel.ts";
+import { isCallStale, parseCallMessage } from "../shared/calls.ts";
 import { createMembersPanel, memberResponseApplies, membersPanelVisible } from "@client/members-panel.ts";
 import { createLinksView } from "@client/links-view.ts";
 import { addressIn } from "@client/links-query.ts";
@@ -312,6 +312,7 @@ export function createClient(Alpine: any) {
     canStartCall,
     startCall: () => startCall(),
     callCard: (text: string) => parseCallMessage(text),
+    callCardStale: (message: Message) => isCallStale(transcript.displayedMessages(), message),
     activeChannelArchived,
     threadForMessage,
     openThreadForMessage,
@@ -596,7 +597,7 @@ export function createClient(Alpine: any) {
   });
   const callPanel = createCallPanel(Alpine.reactive, {
     title: () => headerTitle(),
-    openWindow: (url) => { window.open(url, "_blank", CALL_WINDOW_FEATURES); },
+    openWindow: (url) => { openCallWindow(url, headerTitle()); },
     start: (topic) => startCall(topic),
     nextTick: (callback) => { void nextTick(callback); },
     place: placeMenuUnder,
@@ -764,7 +765,7 @@ export function createClient(Alpine: any) {
       lifecycle.abort(); unsubscribeNav();
       cancelPhoneAnimation();
       rs.stopped = true; autoRefresh.stop(); closeSocket(); connectionNotice.reset(); rs.outbox?.stop(); rs.projection?.dispose(); rs.unreadProjection?.dispose(); rs.unreadProjection = null; cancelMarkRead();
-      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.cancel(false); channelDrag.reset(); railDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
+      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.destroy(); channelDrag.reset(); railDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
     },
   });
 

@@ -5,10 +5,12 @@
 .call-confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .call-confirm-actions button { min-height: 2.25rem; padding-inline: .8rem; }
 
-/* A posted "Started a call" line, as a card with Join. */
+/* A posted "Started a call" line, as a card with Join (or quiet Rejoin once stale). */
 .call-card { display: inline-flex; align-items: center; gap: .65rem; max-width: 100%; margin: .15rem 0; padding: .55rem .6rem .55rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); font-family: var(--ui); }
 .call-card > .menu-icon { color: var(--brand); }
+.call-card.stale > .menu-icon { color: var(--muted); }
 .call-card-text { display: grid; gap: .1rem; min-width: 0; }
 .call-card-text strong { font: 650 var(--text-sm)/1.25 var(--ui); }
+.call-card.stale .call-card-text strong { color: var(--muted); font-weight: 550; }
 .call-card-text small { color: var(--muted); font: var(--text-xs)/1.3 var(--ui); overflow-wrap: anywhere; }
 .call-join { min-height: 2rem; padding-inline: .9rem; }
