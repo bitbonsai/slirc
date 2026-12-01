@@ -11,6 +11,10 @@
 // doesn't travel in the fragment. Times can't be in the future, and the link and the list are capped. Removing a
 // workspace leaves a note on this origin, so a list carried in from elsewhere doesn't bring it back
 // here; opening it from this origin again does. The removal doesn't travel to other origins.
+//
+// The rail's order (workspace-order.ts) is kept under its own key and rides in the same fragment as
+// a last item, order=calango.slirc.app|xmiro.slirc.app. Builds before it skip that item as one they
+// can't read. The carried order replaces this origin's, since it is the one the person last saw.
 import { workspaceOrigin } from "@client/workspace-mark.ts";
 
 export const WORKSPACE_LIST_KEY = "slirc.workspaces";
@@ -18,6 +22,9 @@ export const MAX_WORKSPACES = 20;
 const MAX_REMOVED = 50;
 const MAX_FRAGMENT = 2048;
 const PREFIX = "#workspaces=";
+const ORDER_ITEM = "order=";
+export const WORKSPACE_ORDER_KEY = "slirc.workspaceOrder";
+const MAX_ORDER = MAX_WORKSPACES + 2;
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 export type WorkspaceList = { saved: Record<string, number>; removed: Record<string, number> };
@@ -55,9 +62,39 @@ function writeWorkspaceList(list: WorkspaceList, store: Store | null): void {
   try { store?.setItem(WORKSPACE_LIST_KEY, JSON.stringify({ saved: newest(list.saved, MAX_WORKSPACES), removed: newest(list.removed, MAX_REMOVED) })); } catch { /* storage full or blocked: the list lasts for this page */ }
 }
 
-// "calango.slirc.app:1763900000000,xmiro.slirc.app:1763800000000", newest first.
-export function encodeWorkspaces(saved: Record<string, number>): string {
-  return Object.entries(newest(saved, MAX_WORKSPACES)).map(([origin, at]) => origin.replace(/^https:\/\//, "") + ":" + at).join(",");
+// "calango.slirc.app:1763900000000,xmiro.slirc.app:1763800000000", newest first, then the rail's
+// order when there is one.
+const bare = (origin: string) => origin.replace(/^https:\/\//, "");
+export function encodeWorkspaces(saved: Record<string, number>, order: readonly string[] = []): string {
+  const items = Object.entries(newest(saved, MAX_WORKSPACES)).map(([origin, at]) => bare(origin) + ":" + at);
+  if (order.length) items.push(ORDER_ITEM + order.slice(0, MAX_ORDER).map(bare).join("|"));
+  return items.join(",");
+}
+
+// The order item of a carried list, as origins. Anything that isn't one is dropped.
+export function decodeWorkspaceOrder(text: string): string[] {
+  if (text.length > MAX_FRAGMENT) return [];
+  const item = text.split(",").find((part) => part.startsWith(ORDER_ITEM));
+  if (!item) return [];
+  return cleanOrder(item.slice(ORDER_ITEM.length).split("|").map((host) => "https://" + host));
+}
+
+function cleanOrder(value: unknown): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(value)) return out;
+  for (const item of value) {
+    const origin = typeof item === "string" ? workspaceOrigin(item) : null;
+    if (origin && origin === item && !out.includes(origin)) out.push(origin);
+  }
+  return out.slice(0, MAX_ORDER);
+}
+
+export function readWorkspaceOrder(store: Pick<Storage, "getItem"> | null = storage()): string[] {
+  try { return cleanOrder(JSON.parse(store?.getItem(WORKSPACE_ORDER_KEY) || "null")); } catch { return []; }
+}
+
+export function writeWorkspaceOrder(order: readonly string[], store: Pick<Storage, "setItem"> | null = storage()): void {
+  try { store?.setItem(WORKSPACE_ORDER_KEY, JSON.stringify(cleanOrder([...order]))); } catch { /* blocked: it lasts for this page */ }
 }
 
 export function decodeWorkspaces(text: string, now = Date.now()): Record<string, number> {
@@ -106,6 +143,8 @@ export function takeCarriedWorkspaces(loc: Here = location, hist: Hist | null = 
     let text = "";
     try { text = decodeURIComponent(loc.hash.slice(PREFIX.length)); } catch { /* malformed: ignore */ }
     list = mergeWorkspaces(list, decodeWorkspaces(text, now), loc.origin);
+    const order = decodeWorkspaceOrder(text).filter((origin) => list.saved[origin] || origin === loc.origin);
+    if (order.length) writeWorkspaceOrder(order, store);
     try { hist?.replaceState(hist.state, "", loc.pathname + loc.search); } catch { /* the fragment stays, harmless */ }
   }
   const here = workspaceOrigin(loc.origin);
@@ -126,7 +165,7 @@ export function workspaceLink(target: string, here: string = location.origin, st
   if (workspaceOrigin(here) === here) list = { ...list, saved: { ...list.saved, [here]: now } };
   writeWorkspaceList(list, store);
   const { [target]: _skip, ...rest } = list.saved;
-  const carried = encodeWorkspaces(rest);
+  const carried = encodeWorkspaces(rest, readWorkspaceOrder(store));
   return target + "/" + (carried ? PREFIX + carried : "");
 }
 

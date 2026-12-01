@@ -15,7 +15,7 @@ Press <kbd>Alt</kbd> + <kbd>↑</kbd> (<kbd>Option</kbd> + <kbd>↑</kbd> on a M
 
 Press <kbd>Cmd</kbd> + <kbd>K</kbd> (<kbd>Ctrl</kbd> + <kbd>K</kbd> on Windows and Linux) anywhere to jump to a channel, DM or person. Type part of a name, even a few letters in order such as `dvt` for `dev-test`, move with <kbd>↑</kbd> and <kbd>↓</kbd>, press <kbd>Enter</kbd> to open it, or <kbd>Esc</kbd> to go back where you were. Conversations with unread messages come first.
 
-Press <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>O</kbd> (<kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> on Windows and Linux) to open the Workspaces list, the same list the workspace icon opens, and switch to another workspace. On a wide screen the rail on the far left lists every saved workspace as an icon; select one to switch, or **+** at its foot to add one.
+Press <kbd>Cmd</kbd> + <kbd>Option</kbd> + <kbd>O</kbd> (<kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> on Windows and Linux) to open the Workspaces list, the same list the workspace icon opens, and switch to another workspace. On a wide screen the rail on the far left lists every saved workspace as an icon; select one to switch, or **+** at its foot to add one. Drag an icon up or down to set your own order, or focus it and press <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> (<kbd>Option</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> on a Mac). The order stays put when you switch, and a new workspace joins at the end. The Mac app keeps it for every workspace it holds; a browser keeps it on this device and takes it along when you switch from the rail.
 
 ## Starting a direct message
 

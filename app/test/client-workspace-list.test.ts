@@ -1,6 +1,6 @@
 // The browser's workspace list: carried between origins in the fragment, merged, and filtered.
 import { expect, test } from "bun:test";
-import { MAX_WORKSPACES, RAIL_EXPANDED_KEY, WORKSPACE_LIST_KEY, decodeWorkspaces, encodeWorkspaces, mergeWorkspaces, readRailExpanded, readWorkspaceList, savedWorkspaces, takeCarriedWorkspaces, workspaceLink, writeRailExpanded } from "../client/workspace-list.ts";
+import { MAX_WORKSPACES, RAIL_EXPANDED_KEY, WORKSPACE_LIST_KEY, WORKSPACE_ORDER_KEY, decodeWorkspaceOrder, decodeWorkspaces, encodeWorkspaces, readWorkspaceOrder, writeWorkspaceOrder, mergeWorkspaces, readRailExpanded, readWorkspaceList, savedWorkspaces, takeCarriedWorkspaces, workspaceLink, writeRailExpanded } from "../client/workspace-list.ts";
 
 const NOW = 1_763_900_000_000;
 const memory = () => { const map = new Map<string, string>(); return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, map }; };
@@ -116,4 +116,37 @@ test("the rail's expanded state is kept per device and starts folded", () => {
   writeRailExpanded(false, store);
   expect(readRailExpanded(store)).toBe(false);
   expect(readRailExpanded(null)).toBe(false);
+});
+
+test("the rail's order rides at the end of the fragment, and older readers skip it", () => {
+  const text = encodeWorkspaces({ "https://a.slirc.app": NOW - 1 }, ["https://b.slirc.app", "https://a.slirc.app"]);
+  expect(text).toBe(`a.slirc.app:${NOW - 1},order=b.slirc.app|a.slirc.app`);
+  expect(decodeWorkspaces(text, NOW)).toEqual({ "https://a.slirc.app": NOW - 1 });
+  expect(decodeWorkspaceOrder(text)).toEqual(["https://b.slirc.app", "https://a.slirc.app"]);
+  expect(decodeWorkspaceOrder("order=b.slirc.app|http://x|a b|b.slirc.app")).toEqual(["https://b.slirc.app"]);
+  expect(decodeWorkspaceOrder(`a.slirc.app:${NOW}`)).toEqual([]);
+});
+
+test("switching carries the order, and the other origin keeps it instead of its own", () => {
+  const here = memory();
+  writeWorkspaceOrder(["https://b.slirc.app", "https://a.slirc.app"], here);
+  const link = workspaceLink("https://b.slirc.app", "https://a.slirc.app", here, NOW);
+  expect(link).toContain(",order=b.slirc.app|a.slirc.app");
+
+  const there = memory();
+  writeWorkspaceOrder(["https://a.slirc.app", "https://b.slirc.app"], there);
+  const h = hist();
+  takeCarriedWorkspaces(page("https://b.slirc.app", link.slice(link.indexOf("#"))), h, there, NOW);
+  expect(readWorkspaceOrder(there)).toEqual(["https://b.slirc.app", "https://a.slirc.app"]);
+  expect(h.urls).toEqual(["/"]);
+});
+
+test("a carried order names only workspaces this browser lists, and a stored one is cleaned", () => {
+  const store = memory();
+  takeCarriedWorkspaces(page("https://b.slirc.app", "#workspaces=order=evil.example.com|a.slirc.app|b.slirc.app"), hist(), store, NOW);
+  expect(readWorkspaceOrder(store)).toEqual(["https://b.slirc.app"]);
+  store.setItem(WORKSPACE_ORDER_KEY, JSON.stringify(["https://a.slirc.app", "nope", 4, "https://a.slirc.app", "http://b.slirc.app"]));
+  expect(readWorkspaceOrder(store)).toEqual(["https://a.slirc.app"]);
+  store.setItem(WORKSPACE_ORDER_KEY, "{broken");
+  expect(readWorkspaceOrder(store)).toEqual([]);
 });

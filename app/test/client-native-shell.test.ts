@@ -1,7 +1,7 @@
 // "Switch workspace" belongs to the iOS shell and the Mac app. Browsers, the installed Home Screen
 // app, iOS builds without the SlircShell plugin and Mac builds without the handler never see it.
 import { expect, test } from "bun:test";
-import { readShellState, readWorkspaceUnread, reportUnread, watchWorkspaceUnread, shellNotifications, showShellNotification } from "../client/native-shell.ts";
+import { readShellState, readWorkspaceUnread, reportUnread, watchWorkspaceUnread, shellNotifications, showShellNotification, saveShellWorkspaceOrder, shellOrdersWorkspaces, watchShellWorkspaces } from "../client/native-shell.ts";
 import { aboutLabel, canSwitchWorkspace, exposeWorkspaceDialog, openWorkspace, openWorkspaceLink, shellListsWorkspaces, shellOwnsStart, shellReady, shellVersion, shellWorkspaces, signedOut, switchWorkspace } from "../client/native-shell.ts";
 
 const shell = (plugins: string[], calls: string[] = []) => ({
@@ -249,4 +249,27 @@ test("the page reads the shell's counts at once and again on each update", () =>
   expect(seen).toEqual([{}, { "https://a.example.test": 2 }]);
   // A browser has no such events and nothing to read.
   expect(() => watchWorkspaceUnread(() => {}, {})()).not.toThrow();
+});
+
+test("a Mac build with the reorder handler keeps the rail's order; older builds and browsers don't", () => {
+  const posted: unknown[] = [];
+  const mac = { webkit: { messageHandlers: { slircSwitchWorkspace: { postMessage: () => {} }, slircReorderWorkspaces: { postMessage: (body: unknown) => { posted.push(body); } } } } };
+  expect(shellOrdersWorkspaces(mac)).toBe(true);
+  expect(saveShellWorkspaceOrder(["https://b.slirc.app", "https://a.slirc.app"], mac)).toBe(true);
+  expect(posted).toEqual([{ order: ["https://b.slirc.app", "https://a.slirc.app"] }]);
+  const older = { webkit: { messageHandlers: { slircSwitchWorkspace: { postMessage: () => {} } } } };
+  expect(shellOrdersWorkspaces(older)).toBe(false);
+  expect(saveShellWorkspaceOrder(["https://a.slirc.app"], older)).toBe(false);
+  expect(saveShellWorkspaceOrder(["https://a.slirc.app"], {})).toBe(false);
+});
+
+test("every pooled page hears when the Mac app refreshes its list, until it stops listening", () => {
+  const listeners = new Map<string, () => void>();
+  const win = { addEventListener: (type: string, fn: () => void) => { listeners.set(type, fn); }, removeEventListener: (type: string) => { listeners.delete(type); } };
+  let calls = 0;
+  const stop = watchShellWorkspaces(() => { calls++; }, win);
+  listeners.get("slirc-workspaces")?.();
+  expect(calls).toBe(1);
+  stop();
+  expect(listeners.has("slirc-workspaces")).toBe(false);
 });

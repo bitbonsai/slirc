@@ -6,7 +6,7 @@ import { workspaceOrigin } from "@client/workspace-mark.ts";
 // have only slircShell, so the handler itself is the test, not html.mac-shell. Browsers and the
 // installed Home Screen app have neither, so "Switch workspace" shows only where the call works.
 type Win = {
-  webkit?: { messageHandlers?: { slircSwitchWorkspace?: { postMessage: (body: unknown) => void }; slircNotify?: { postMessage: (body: unknown) => Promise<unknown> }; slircUnread?: { postMessage: (body: unknown) => void } } };
+  webkit?: { messageHandlers?: { slircSwitchWorkspace?: { postMessage: (body: unknown) => void }; slircNotify?: { postMessage: (body: unknown) => Promise<unknown> }; slircUnread?: { postMessage: (body: unknown) => void }; slircReorderWorkspaces?: { postMessage: (body: unknown) => void } } };
   location?: { assign: (url: string) => void };
   SlircShellInfo?: { version?: unknown; build?: unknown };
   SlircWorkspaces?: unknown;
@@ -99,6 +99,28 @@ export async function shellWorkspaces(win: Win = globalThis as Win): Promise<str
   const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
   if (iosShell(win)) return strings((await win.Capacitor?.Plugins?.SlircShell?.workspaces?.().catch(() => null))?.workspaces);
   return strings(win.SlircWorkspaces);
+}
+
+// The rail's order inside the Mac app. Builds with a slircReorderWorkspaces handler keep their saved
+// workspaces in the order the rail shows, so window.SlircWorkspaces is that order, and every pooled
+// page hears about a change through a "slirc-workspaces" event after the app refreshes the list.
+// Builds before it, the iOS app and browsers keep the order in this origin's storage instead
+// (workspace-list.ts).
+export function shellOrdersWorkspaces(win: Win = globalThis as Win): boolean {
+  return typeof win.webkit?.messageHandlers?.slircReorderWorkspaces?.postMessage === "function";
+}
+
+// Hands the app the new order. False when the app can't keep it, so the caller keeps it locally.
+export function saveShellWorkspaceOrder(order: readonly string[], win: Win = globalThis as Win): boolean {
+  if (!shellOrdersWorkspaces(win)) return false;
+  win.webkit?.messageHandlers?.slircReorderWorkspaces?.postMessage({ order: [...order] });
+  return true;
+}
+
+// Calls onChange each time the app refreshes window.SlircWorkspaces. Returns the function that stops it.
+export function watchShellWorkspaces(onChange: () => void, win: Win = globalThis as Win): () => void {
+  win.addEventListener?.("slirc-workspaces", onChange);
+  return () => win.removeEventListener?.("slirc-workspaces", onChange);
 }
 
 // Whether the app can hand the workspace dialog its saved workspaces. iOS builds before

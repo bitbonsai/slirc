@@ -107,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             page.onUnread = { [weak self] count in self?.setUnread(origin, count) }
             page.onSwitchWorkspace = { [weak self] in self?.showPicker(canCancel: true) }
             page.onOpenWorkspace = { [weak self] typed in self?.openPicked(typed) }
+            page.onReorderWorkspaces = { [weak self] order in self?.reorderWorkspaces(order) }
             pages[origin] = page
             page.frame = content.bounds
             page.autoresizingMask = [.width, .height]
@@ -175,12 +176,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let title = page.title, !title.isEmpty { window?.title = title } else { window?.title = "Slirc" }
     }
 
-    /// The workspaces opened on this Mac, for the page's workspace dialog. A pooled page outlives the
-    /// list it was built with, so it gets the current one each time it shows.
+    /// The workspaces opened on this Mac, for the page's workspace dialog and rail, in the rail's
+    /// order. A pooled page outlives the list it was built with, so it gets the current one each time
+    /// it shows, announced with a "slirc-workspaces" event (app/client/native-shell.ts).
     private func refreshWorkspaces(_ page: ShellWebView) {
         let known = (try? JSONSerialization.data(withJSONObject: Workspace.known.map(\.absoluteString))).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        page.evaluateJavaScript("window.SlircWorkspaces = Object.freeze(\(known))")
+        page.evaluateJavaScript("window.SlircWorkspaces = Object.freeze(\(known)); dispatchEvent(new Event('slirc-workspaces'))")
         pushUnread(to: page)
+    }
+
+    /// A drag on a page's rail: the list takes that order, and every live page shows it.
+    private func reorderWorkspaces(_ order: [String]) {
+        Workspace.reorder(order.compactMap(Workspace.origin))
+        for page in pages.values where page.url != nil { refreshWorkspaces(page) }
     }
 
     private func setUnread(_ origin: URL, _ count: Int) {
@@ -434,6 +442,7 @@ enum Workspace {
             let list = known, old = saved
             UserDefaults.standard.set(newValue?.absoluteString, forKey: "workspace")
             // nil forgets the saved address, so it leaves the list too.
+            // A new address goes last, and a known one keeps its place, so the rail's order holds.
             let updated = newValue.map { list.contains($0) ? list : list + [$0] } ?? list.filter { $0 != old }
             UserDefaults.standard.set(updated.map(\.absoluteString), forKey: "workspaces")
         }
@@ -446,7 +455,17 @@ enum Workspace {
         UserDefaults.standard.set(list.map(\.absoluteString), forKey: "workspaces")
     }
 
-    /// Every workspace opened on this Mac, in the order first opened. Builds before the list kept
+    /// Puts the list in the rail's order. Known workspaces the order leaves out keep theirs after it,
+    /// and anything unknown is ignored, so a page can't add a workspace this way.
+    static func reorder(_ order: [URL]) {
+        let list = known
+        var ranked: [URL] = []
+        for origin in order where list.contains(origin) && !ranked.contains(origin) { ranked.append(origin) }
+        let updated = ranked + list.filter { !ranked.contains($0) }
+        UserDefaults.standard.set(updated.map(\.absoluteString), forKey: "workspaces")
+    }
+
+    /// Every workspace opened on this Mac, in the order first opened or the rail's order once dragged. Builds before the list kept
     /// only the saved one, which counts as known.
     static var known: [URL] {
         let list = (UserDefaults.standard.stringArray(forKey: "workspaces") ?? []).compactMap(origin)
@@ -536,6 +555,7 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     var onSwitchWorkspace: (() -> Void)?
     var onOpenWorkspace: ((String) -> Void)?
     var onUnread: ((Int) -> Void)?
+    var onReorderWorkspaces: (([String]) -> Void)?
     /// True while the pointer, inside the title bar strip, is over a button, link or field. The strip
     /// then lets clicks through to the page.
     private(set) var pointerOnControl = false
@@ -579,6 +599,8 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         content.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "slircNotify")
         // The page's own unread count, for the other workspaces' rails.
         content.add(WeakHandler(self), name: "slircUnread")
+        // The rail's order after a drag. Its presence tells the web client this build keeps the order.
+        content.add(WeakHandler(self), name: "slircReorderWorkspaces")
         // The workspaces opened on this Mac, for the page's workspace dialog. The app refreshes it
         // on every switch, since a pooled page outlives the list it was built with.
         let known = (try? JSONSerialization.data(withJSONObject: Workspace.known.map(\.absoluteString))).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
@@ -654,6 +676,11 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         if message.name == "slircUnread" {
             let count = (message.body as? [String: Any])?["count"] as? Int ?? 0
             DispatchQueue.main.async { [weak self] in self?.onUnread?(max(0, count)) }
+            return
+        }
+        if message.name == "slircReorderWorkspaces" {
+            let order = ((message.body as? [String: Any])?["order"] as? [Any])?.compactMap { $0 as? String } ?? []
+            DispatchQueue.main.async { [weak self] in self?.onReorderWorkspaces?(Array(order.prefix(50))) }
             return
         }
         guard let state = message.body as? String else { return }

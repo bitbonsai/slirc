@@ -49,6 +49,7 @@ import { HELPER_NICKS, UPDATES_NICK, isDailyGreeting } from "../shared/service-b
 import { createGreetingNote } from "@client/greeting-note.ts";
 import { createChannelsPage } from "@client/channels-page.ts";
 import { createChannelDrag, orderChannels } from "@client/channel-order.ts";
+import { createRailDrag, orderWorkspaces } from "@client/workspace-order.ts";
 import { createNewConversation } from "@client/new-conversation.ts";
 import { createPolls, pollPrefill } from "@client/polls.ts";
 import { createJobCards, isBotRow } from "@client/job-cards.ts";
@@ -237,7 +238,7 @@ export function createClient(Alpine: any) {
   const { agentRequestLabel, agentRefreshes, refreshForAgent, offlineView, offlineFolded, copyAgentCommand } = createAgentNotices({ state: rs, ui, presence: () => presence, connect: (...args) => connect(...args) });
   const { showIrcResetNotes, ircResetOpen, ircResetDismiss } = createIrcResetNotes({ ui, openIrc: (...args) => openIrc(...args), openAdmin: (...args) => openAdmin(...args) });
   const { reactionsReady, chooseReaction } = createReactions({ state: rs, ui, actions: () => actions, activeConversation: (...args) => activeConversation(...args), hint: (...args) => hint(...args) });
-  const { refreshWorkspaceChoices, pickWorkspace } = createWorkspaceDialog({ ui, signal: lifecycle.signal });
+  const { refreshWorkspaceChoices, pickWorkspace, saveWorkspaceOrder } = createWorkspaceDialog({ ui, signal: lifecycle.signal });
   createWindowEvents({ state: rs, ui, signal: lifecycle.signal, transcript: () => transcript, editor: () => editor, emoji: () => emoji, giphy: () => giphy, openJump: (...args) => openJump(...args), canSearchChannel: (...args) => canSearchChannel(...args), openChannelSearch: (...args) => openChannelSearch(...args), selectConversation: (...args) => selectConversation(...args), openRoom: (...args) => openRoom(...args), openDirect: (...args) => openDirect(...args), replaceComposerText: (...args) => replaceComposerText(...args), chooseCommandByName: (...args) => chooseCommandByName(...args) });
   const { setBooting, releaseBoot, maybeFocusComposer, revealShell, applyChrome, resetPainted, paintNow, whenPainted } = createBoot({ ui, root });
   const { resetForAccountChange, resetAccountUi } = createAccountReset({ state: rs, ui, provisioning, agentRefreshes, controllers: () => ({ people, channelDrag, iphoneApp, profile, settings, channelCreate, newConversation, polls, jobCards, addPrompts, invitationsPage, admission, admissionFounder, irc, agents, adminStatus, branding, typing, reminderNotice, welcome, members, presence, bulkInvite, notes, replyThreads, mediaView, menus, directDelete, channelPrefs, pairing, actions, editor, giphy, transcript, mediaSender }), stopWelcomeDrain: (...args) => stopWelcomeDrain(...args), clearRoomMembers: (...args) => clearRoomMembers(...args), applyUnreadChrome: (...args) => applyUnreadChrome(...args), closeReplyThread: (...args) => closeReplyThread(...args) });
@@ -559,6 +560,15 @@ export function createClient(Alpine: any) {
     closeMenus: () => { menus.close(); },
     nextTick,
   });
+  // The instance rail's drag: the tiles it shows in full, apart from app.slirc.org when only offered.
+  const railDrag = createRailDrag(Alpine.reactive, {
+    visible: () => railWorkspaces(ui.workspaceChoices, ui.railExpanded, workspaceActivity(ui.workspaceUnread, location.origin)).shown.filter((row) => !row.note).map((row) => row.origin),
+    all: () => ui.workspaceChoices.map((row) => row.origin),
+    setOrder: (origins) => { ui.workspaceChoices = orderWorkspaces(ui.workspaceChoices, origins); },
+    saveOrder: (origins) => { saveWorkspaceOrder(origins); },
+    nextTick,
+    onStart: hideActiveTooltip,
+  });
   const channelPrefs = createChannelSettings(Alpine.reactive, { core: ui, nextTick, session, closeMenu: openPopup, onDeleted: (channel) => channelDeleted(channel) });
   const directDelete = createDirectDelete(Alpine.reactive, { core: ui, nextTick, session, authorized: () => rs.authorized, nav, connect, closeMenu: openPopup });
   const presence = createPresence(Alpine.reactive, wireSend);
@@ -634,7 +644,7 @@ export function createClient(Alpine: any) {
   });
   Object.assign(ui, { greetingNote, library, readmeCard });
   const messageView = createMessageView({ embeds: () => ui.embeds, linkSegments: ui.linkSegments, messageText: ui.messageText, isGiphyUrl, embedImageUrl, playerCard: mediaView.playerCard, isMediaError: mediaView.isMediaError, redactFor, stampedReaction: () => actions.stampedReaction });
-  Object.assign(ui, { safety, polls, jobCards, notes, replyThreads, openNotes, addPrompts, transcript, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, settings, channelCreate, newConversation, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, branding, typing, members, callPanel, menus, channelDrag, channelPrefs, directDelete, people, mediaView, messageView, actions, editor, links });
+  Object.assign(ui, { safety, polls, jobCards, notes, replyThreads, openNotes, addPrompts, transcript, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, settings, channelCreate, newConversation, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, branding, typing, members, callPanel, menus, channelDrag, railDrag, channelPrefs, directDelete, people, mediaView, messageView, actions, editor, links });
 
   const unsubscribeNav = nav.$state.subscribe(applyNav);
   applyNav(nav.$state.get());
@@ -757,10 +767,10 @@ export function createClient(Alpine: any) {
       lifecycle.abort(); unsubscribeNav();
       cancelPhoneAnimation();
       rs.stopped = true; autoRefresh.stop(); closeSocket(); connectionNotice.reset(); rs.outbox?.stop(); rs.projection?.dispose(); rs.unreadProjection?.dispose(); rs.unreadProjection = null; cancelMarkRead();
-      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.leave(); channelDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
+      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.leave(); channelDrag.reset(); railDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
     },
   });
 
-  return { ui, safety, transcript, peek, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, welcome, settings, channelCreate, newConversation, addPrompts, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, typing, members, menus, channelDrag, channelPrefs, directDelete, people, mediaView, actions, editor, links,
+  return { ui, safety, transcript, peek, giphy, emoji, pairing, phoneOffer, scanner, signIn, profile, welcome, settings, channelCreate, newConversation, addPrompts, invitationsPage, bulkInvite, invitationAccept, admission, admissionFounder, irc, agents, adminStatus, typing, members, menus, channelDrag, railDrag, channelPrefs, directDelete, people, mediaView, actions, editor, links,
     connect, onPageHide, onPageShow, openPopup, pullRefresh };
 }

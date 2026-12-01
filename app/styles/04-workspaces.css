@@ -42,6 +42,13 @@
 .instance-rail-fold.open .menu-icon { transform: rotate(180deg); }
 .instance-rail-fold:hover, .instance-rail-fold:focus-visible { color: var(--text); }
 .instance-rail-add { margin-top: auto; }
+/* Dragging a tile to reorder the rail (client/workspace-order.ts), as the channel list does. */
+.instance-rail-list.is-dragging, .instance-rail-list.is-dragging .instance-rail-item { cursor: grabbing; }
+.instance-rail-item.is-dragging .workspace-badge { opacity: .28; }
+.instance-rail-item.is-dragging .instance-rail-pill { opacity: 0; }
+.instance-rail-drag-ghost { position: fixed; top: 0; left: 0; z-index: var(--z-floating); margin: 0; pointer-events: none; user-select: none; -webkit-user-select: none; will-change: transform; }
+.instance-rail-drag-ghost .workspace-badge { border-radius: var(--radius-lg); opacity: .9; box-shadow: var(--shadow-md); }
+.instance-rail-drag-ghost .instance-rail-pill { display: none; }
 .instance-rail-add .menu-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .65rem; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--brand); }
 .instance-rail-add:hover .menu-icon, .instance-rail-add:focus-visible .menu-icon { background: color-mix(in srgb, var(--brand) 18%, transparent); }
 /* While the rail opens or closes its tiles fade in with the height; the chevron stays put. */
