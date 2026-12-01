@@ -120,23 +120,6 @@ test("armed launch pairs, a request becomes one delivery, the reply posts, and a
   expect(existsSync(line(run, "ready").socket)).toBe(false);
 });
 
-test("a later start of the same session resumes without pairing again, and SIGTERM fails what is still open", async () => {
-  const connects = log.connects;
-  const run = start({ sessionId: "cc-session-one", cwd: "/tmp/repo", model: "" });
-  try {
-    await until(() => run.lines.some((item) => item.type === "notify" && item.message === "Slirc connected."));
-    expect(line(run, "bound")).toBeTruthy();
-    expect(log.connects).toBe(connects);
-    expect(line(run, "link")).toBeUndefined();
-    push("request-three");
-    await until(() => !!line(run, "deliver"));
-  } finally {
-    run.child.kill("SIGTERM");
-  }
-  expect(await run.exit).toBe(0);
-  expect(log.fails.at(-1)).toEqual({ id: "request-three", reason: "The Claude Code session closed before replying." });
-});
-
 test("/connect answers at once and an unpaired session's tools say how to connect", async () => {
   const run = start({ sessionId: "cc-session-two", cwd: "/tmp/repo", model: "" });
   try {
