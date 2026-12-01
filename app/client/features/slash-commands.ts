@@ -49,7 +49,7 @@ export interface SlashCommandsDeps {
   loadRoomMembers: (item: AuthorizedConversation | undefined, id: string | null) => void;
   connect: () => Promise<void>;
   openDirect: (nick: string) => Promise<void>;
-  /** The call panel (call-panel.ts): asks before replacing a running call, then opens the link. */
+  /** Call opener and start confirmation (call-panel.ts). */
   callPanel: () => { command: (topic: string) => void; open: (url: string) => void };
   replyThreadSummaryFor: (message: Message | null | undefined) => ReplyThreadSummary | null;
   currentParentWire: () => string;
@@ -240,8 +240,8 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     return ui.calls.enabled && (callPlace() === "dm" || callPlace() === "group");
   }
 
-  // /call [topic] and the confirmed header button: post the room's link and open it, in the call
-  // panel for providers that allow framing and a new tab for the rest (call-panel.ts).
+  // /call [topic] and the confirmed header button: post the room's link and open it in a separate
+  // window (call-panel.ts).
   async function startCall(topic = ""): Promise<void> {
     const hex = Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const result = callStart(ui.calls, callPlace(), workspaceName(location.host), hex, topic);

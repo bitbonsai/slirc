@@ -1,41 +1,11 @@
-  <!-- A DM call from a framable provider (call-panel.ts). The iframe stays mounted while hidden so the call keeps running. -->
-  <aside id="call-panel" class="call-panel" x-cloak x-show="authenticated" :class="callPanel.shown() && 'open'" :aria-hidden="callPanel.shown() ? 'false' : 'true'" x-effect="const open = authenticated && callPanel.shown(); document.body.classList.toggle('call-docked', isDesktop && open); $el.inert = !open" aria-label="Call">
-    <div class="call-panel-head">
-      <button type="button" class="mobile-back call-panel-back" x-show="!isDesktop" aria-label="Back to the conversation" x-on:click="callPanel.hide()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-      <div class="call-panel-title">
-        <strong>Call</strong>
-        <small x-text="callPanel.active?.name"></small>
-      </div>
-      <button type="button" class="link-button call-panel-action" x-on:click="callPanel.openInBrowser()" aria-label="Open in browser" data-tooltip="Open in browser" x-tooltip><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('external-link')"></span></button>
-      <button type="button" class="btn-danger call-leave" x-on:click="callPanel.leave()">Leave</button>
-      <button type="button" class="link-button call-panel-action" aria-label="Close call" data-tooltip="Close" x-tooltip x-on:click.stop="callPanel.askClose($el)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('x')"></span></button>
-    </div>
-    <template x-if="callPanel.active">
-      <iframe class="call-frame" :src="callPanel.active.url" title="Call" allow="camera; microphone; display-capture; autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
-    </template>
-  </aside>
-  <!-- Asks before a call starts, replaces another call, or ends from the X. Enter confirms, Esc cancels. -->
+  <!-- Asks before a call starts from the header button. Enter confirms, Esc cancels. -->
   <div class="call-confirm" x-cloak x-show="callPanel.ask" role="dialog" aria-modal="false" aria-labelledby="call-confirm-title" x-effect="callPanel.ask && callPanel.placePopover($el)" x-on:keydown.escape.stop.prevent="callPanel.cancel()" x-on:click.outside="callPanel.ask && callPanel.cancel(false)">
-    <template x-if="callPanel.ask === 'start'">
-      <div>
-        <strong id="call-confirm-title" x-text="'Start a call with ' + callPanel.askName + '?'"></strong>
-        <p>Your camera and mic ask before they turn on.</p>
-      </div>
-    </template>
-    <template x-if="callPanel.ask === 'switch'">
-      <div>
-        <strong id="call-confirm-title" x-text="'Leave the call with ' + callPanel.askName + '?'"></strong>
-        <p>You can be in one call at a time.</p>
-      </div>
-    </template>
-    <template x-if="callPanel.ask === 'close'">
-      <div>
-        <strong id="call-confirm-title">Leave the call?</strong>
-        <p>Closing the panel ends your audio.</p>
-      </div>
-    </template>
+    <div>
+      <strong id="call-confirm-title" x-text="'Start a call with ' + callPanel.askName + '?'"></strong>
+      <p>Opens in a separate window. Your camera and mic ask before they turn on.</p>
+    </div>
     <div class="call-confirm-actions">
-      <button type="button" class="btn-secondary" x-on:click="callPanel.cancel()" x-text="callPanel.ask === 'close' ? 'Stay' : 'Cancel'"></button>
-      <button type="button" class="btn-primary" data-confirm x-on:click="callPanel.confirm()" x-text="callPanel.ask === 'start' ? 'Start call' : callPanel.ask === 'switch' ? 'Leave and continue' : 'Leave'"></button>
+      <button type="button" class="btn-secondary" x-on:click="callPanel.cancel()">Cancel</button>
+      <button type="button" class="btn-primary" data-confirm x-on:click="callPanel.confirm()">Start call</button>
     </div>
   </div>

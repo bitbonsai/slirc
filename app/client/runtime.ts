@@ -74,8 +74,8 @@ import { createPeopleCard } from "@client/people-card.ts";
 import { createSafety } from "@client/safety.ts";
 import { createPresence } from "@client/presence.ts";
 import { createMediaView } from "@client/media-view.ts";
-import { createCallPanel } from "@client/call-panel.ts";
-import { callOpensInPanel, callUrl, parseCallMessage } from "../shared/calls.ts";
+import { CALL_WINDOW_FEATURES, createCallPanel } from "@client/call-panel.ts";
+import { parseCallMessage } from "../shared/calls.ts";
 import { createMembersPanel, memberResponseApplies, membersPanelVisible } from "@client/members-panel.ts";
 import { createLinksView } from "@client/links-view.ts";
 import { addressIn } from "@client/links-query.ts";
@@ -595,16 +595,12 @@ export function createClient(Alpine: any) {
     focusToggle: () => document.querySelector<HTMLElement>(".members-toggle")?.focus(),
   });
   const callPanel = createCallPanel(Alpine.reactive, {
-    conversationId: () => String(ui.currentConversationId ?? ""),
     title: () => headerTitle(),
-    nextOpensInPanel: () => ui.calls.enabled && callOpensInPanel(callUrl(ui.calls.template, "room")),
-    openTab: (url) => { window.open(url, "_blank", "noopener,noreferrer"); },
+    openWindow: (url) => { window.open(url, "_blank", CALL_WINDOW_FEATURES); },
     start: (topic) => startCall(topic),
     nextTick: (callback) => { void nextTick(callback); },
     place: placeMenuUnder,
-    headerButton: () => document.querySelector<HTMLElement>(".call-start") ?? undefined,
     focusConfirm: () => document.querySelector<HTMLElement>(".call-confirm [data-confirm]")?.focus(),
-    canFrame: () => !inMacApp() || (window as { SlircMacMedia?: boolean }).SlircMacMedia === true,
   });
   const mediaView = createMediaView(Alpine.reactive, { core: ui, nextTick, openPopup, session, origin: instance,
     autoCollapsed: (message) => collapsesOlderGiphy({ channel: String(ui.channel ?? ""), coarse: COARSE, open: isOpenRoom(String(ui.channel ?? "")), direct: !!ui.direct, thread: !!ui.activeThread }) && isOlderGiphy(transcript.displayedMessages(), message) });
@@ -768,7 +764,7 @@ export function createClient(Alpine: any) {
       lifecycle.abort(); unsubscribeNav();
       cancelPhoneAnimation();
       rs.stopped = true; autoRefresh.stop(); closeSocket(); connectionNotice.reset(); rs.outbox?.stop(); rs.projection?.dispose(); rs.unreadProjection?.dispose(); rs.unreadProjection = null; cancelMarkRead();
-      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.leave(); channelDrag.reset(); railDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
+      pairing.stop(); phoneOffer.destroy(); scanner.destroy(); settings.destroy(); channelCreate.destroy(); newConversation.destroy(); addPrompts.destroy(); invitationsPage.destroy(); invitationAccept.destroy(); admission.destroy(); admissionFounder.destroy(); irc.destroy(); agents.destroy(); adminStatus.destroy(); branding.reset(); typing.destroy(); members.destroy(); callPanel.cancel(false); channelDrag.reset(); railDrag.reset(); document.body.classList.toggle("members-docked", false); transcript.reset();
     },
   });
 

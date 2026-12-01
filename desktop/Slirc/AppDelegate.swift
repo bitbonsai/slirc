@@ -568,8 +568,6 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     // screen, the sign-in screen included, and doesn't depend on the page's markup.
     private static let chromeScript = """
     document.documentElement.classList.add('mac-shell');
-    // Builds that can grant camera and mic to a call frame (webView(_:requestMediaCapturePermissionFor:)).
-    window.SlircMacMedia = true;
     (() => {
       const supports = CSS.supports.bind(CSS);
       CSS.supports = (...args) => args.join(' ').includes('anchor') ? false : supports(...args);
@@ -777,20 +775,6 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         panel.canChooseFiles = true
         guard let window else { return completionHandler(nil) }
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
-    }
-
-    // Camera and microphone, for the call panel only: the providers the web client frames
-    // (FRAMABLE_CALL_ORIGINS in app/shared/calls.ts). WebKit still asks before turning them on, and
-    // every other page or frame is refused.
-    static let callOrigins: Set<String> = ["https://p2p.mirotalk.com", "https://meet.livekit.io"]
-
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
-                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        let from = frame.securityOrigin
-        let port = from.port == 0 || from.port == 443 ? "" : ":\(from.port)"
-        let key = "\(from.protocol.lowercased())://\(from.host.lowercased())\(port)"
-        decisionHandler(!frame.isMainFrame && Self.callOrigins.contains(key) ? .prompt : .deny)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,

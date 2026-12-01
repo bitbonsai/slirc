@@ -1,7 +1,7 @@
 // Calls in DMs: provider presets, custom URL checks, room names without nicks, and what /call does
 // in a DM, a group DM, a channel, and with calls off.
 import { describe, expect, test } from "bun:test";
-import { CALL_PROVIDERS, FRAMABLE_CALL_ORIGINS, callOpensInPanel, parseCallMessage, callMessage, callRoom, callUrl, callsConfig, cleanCallSettings, cleanCallsConfig, customCallUrlError, startCall } from "../shared/calls.ts";
+import { CALL_PROVIDERS, parseCallMessage, callMessage, callRoom, callUrl, callsConfig, cleanCallSettings, cleanCallsConfig, customCallUrlError, startCall } from "../shared/calls.ts";
 
 describe("presets", () => {
   test("default is MiroTalk P2P, marked recommended", () => {
@@ -89,21 +89,7 @@ describe("/call", () => {
   });
 });
 
-describe("framing", () => {
-  test("MiroTalk and LiveKit open in the panel; Jitsi, Google Meet and custom URLs open a new tab", () => {
-    expect(Object.fromEntries(CALL_PROVIDERS.map((item) => [item.id, !!item.framable]))).toEqual({ mirotalk: true, "jitsi-ffmuc": false, livekit: true, "google-meet": false, custom: false, off: false });
-    expect(FRAMABLE_CALL_ORIGINS).toEqual(["https://p2p.mirotalk.com", "https://meet.livekit.io"]);
-    expect(callOpensInPanel(callUrl("https://p2p.mirotalk.com/join/{room}", "w-dm-1"))).toBe(true);
-    expect(callOpensInPanel("https://meet.livekit.io/rooms/w-dm-1")).toBe(true);
-    for (const url of ["https://meet.ffmuc.net/w-dm-1", "https://meet.google.com/new", "https://meet.example.com/w-dm-1", "http://p2p.mirotalk.com/join/x", "https://user@p2p.mirotalk.com/join/x", "https://p2p.mirotalk.com.evil.test/join/x", "not a url"]) expect(callOpensInPanel(url)).toBe(false);
-  });
-
-  test("the Mac app allows camera and mic for the same origins", async () => {
-    const swift = await Bun.file(new URL("../../desktop/Slirc/AppDelegate.swift", import.meta.url)).text();
-    const line = swift.split("\n").find((text) => text.includes("static let callOrigins"))!;
-    expect([...line.matchAll(/"(https:[^"]+)"/g)].map((match) => match[1])).toEqual([...FRAMABLE_CALL_ORIGINS]);
-  });
-
+describe("call cards", () => {
   test("a posted call line reads back as a card", () => {
     expect(parseCallMessage(callMessage("https://p2p.mirotalk.com/join/w-dm-1", "standup"))).toEqual({ topic: "standup", url: "https://p2p.mirotalk.com/join/w-dm-1" });
     expect(parseCallMessage(callMessage("https://meet.google.com/new"))).toEqual({ topic: "", url: "https://meet.google.com/new" });
