@@ -1004,6 +1004,9 @@ private final class CallWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, W
           --dd-color: #cdd6f4;
           --toggle-on-bg: #a6e3a1;
           --toggle-on-ink: #11111b;
+          --swal-confirm-ink: #11111b;
+          --swal-join-bg: #a6e3a1;
+          --swal-join-hover-bg: #94dc8e;
           --volume-up: 0 0 0 2px #a6e3a1;
         }
         body {
@@ -1021,11 +1024,17 @@ private final class CallWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, W
           border: 1px solid #313244 !important;
           border-radius: 14px !important;
         }
-        .swal2-confirm, #joinRoomBtn, .btn-primary {
+        .swal2-popup .swal2-styled.swal2-confirm,
+        .swal2-popup .swal2-actions .swal2-styled.init-join-button,
+        #joinRoomBtn,
+        .btn-primary {
           background: #a6e3a1 !important;
           color: #11111b !important;
           border-color: transparent !important;
           font-weight: 600 !important;
+        }
+        .swal2-popup .swal2-actions .swal2-styled:focus-visible {
+          outline-color: #a6e3a1 !important;
         }
         @media (prefers-color-scheme: light) {
           :root {
@@ -1051,6 +1060,7 @@ private final class CallWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, W
             --btn-bar-bg-color: #a6e3a1;
             --btn-bar-color: #4c4f69;
             --dd-color: #4c4f69;
+            --swal-confirm-ink: #4c4f69;
             --volume-up: 0 0 0 2px #237719;
           }
           body { color: #4c4f69 !important; }
@@ -1059,9 +1069,15 @@ private final class CallWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, W
             color: #4c4f69 !important;
             border-color: #ccd0da !important;
           }
-          .swal2-confirm, #joinRoomBtn, .btn-primary {
+          .swal2-popup .swal2-styled.swal2-confirm,
+          .swal2-popup .swal2-actions .swal2-styled.init-join-button,
+          #joinRoomBtn,
+          .btn-primary {
             background: #a6e3a1 !important;
             color: #4c4f69 !important;
+          }
+          .swal2-popup .swal2-actions .swal2-styled:focus-visible {
+            outline-color: #237719 !important;
           }
         }
       `;
