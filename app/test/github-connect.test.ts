@@ -358,7 +358,7 @@ describe("the project", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
     const body = await response.json() as any;
-    expect({ ...body, logoSvg: undefined }).toEqual({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", logoColor: "333333", cacheSeconds: 300, logoSvg: undefined });
+    expect({ ...body, logoSvg: undefined }).toEqual({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", cacheSeconds: 300, logoSvg: undefined });
     expect(body.logoSvg).toStartWith("<svg ");
     // No count: more people joining leaves the badge as it is.
     await app.request("/api/groups/halloy/join", { method: "POST", headers: write("eve-session", "X-Slirc-Groups"), body: "{}" });

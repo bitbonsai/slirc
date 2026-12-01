@@ -290,7 +290,7 @@ groups.get("/api/groups/:slug/badge", (c) => {
   const group = publicGroup(c.req.param("slug").toLowerCase());
   if (!group) { c.header("Cache-Control", "no-store"); return c.json({ error: "project not found" }, 404); }
   c.header("Cache-Control", "public, max-age=300");
-  return c.json({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", logoSvg: BADGE_LOGO_SVG, logoColor: "333333", cacheSeconds: 300 });
+  return c.json({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", logoSvg: BADGE_LOGO_SVG, cacheSeconds: 300 });
 });
 
 // Every project with a public page, busiest first: for the projects page and anyone listing them.
