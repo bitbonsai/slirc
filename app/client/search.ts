@@ -38,6 +38,30 @@ export interface SearchHit {
   thumb: string;
   link: SearchLink | null;
   thread: string;
+  channel?: string;
+  channelLabel?: string;
+  isDirect?: boolean;
+  directNick?: string;
+}
+
+export type SearchScope = "local" | "all";
+
+export interface GlobalApiSearchHit {
+  id: string;
+  channel: string;
+  channelLabel: string;
+  isDirect: boolean;
+  directNick: string;
+  authorNick: string;
+  time: string;
+  text: string;
+  inThread: boolean;
+}
+
+export interface ParsedGlobalSearchQuery {
+  inFilter: string | null;
+  from: string | null;
+  terms: string[];
 }
 
 export interface SearchLink {
@@ -74,6 +98,43 @@ export function isChannelSearchShortcut(
 ): boolean {
   if (event.isComposing || event.altKey || event.shiftKey || event.key.toLowerCase() !== "f") return false;
   return apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
+// Cmd+Shift+F on Apple keyboards, Ctrl+Shift+F elsewhere.
+export function isGlobalSearchShortcut(
+  event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean },
+  apple: boolean,
+): boolean {
+  if (event.isComposing || event.altKey || !event.shiftKey || event.key.toLowerCase() !== "f") return false;
+  return apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
+export function parseGlobalSearchQuery(raw: string): ParsedGlobalSearchQuery {
+  const trimmed = raw.trim();
+  if (!trimmed) return { inFilter: null, from: null, terms: [] };
+  let inFilter: string | null = null;
+  let from: string | null = null;
+  const terms: string[] = [];
+  for (const token of trimmed.split(/\s+/)) {
+    const fromMatch = /^from:@?(.*)$/i.exec(token);
+    if (fromMatch) {
+      const nick = fromMatch[1]!.trim().toLowerCase();
+      if (nick) from = nick;
+      continue;
+    }
+    const inMatch = /^in:(.*)$/i.exec(token);
+    if (inMatch) {
+      const target = inMatch[1]!.trim().toLowerCase();
+      if (target && target !== "#" && target !== "@") inFilter = target;
+      continue;
+    }
+    terms.push(token.toLowerCase());
+  }
+  return { inFilter, from, terms };
+}
+
+export function hasGlobalSearchCriteria(parsed: ParsedGlobalSearchQuery): boolean {
+  return Boolean(parsed.inFilter || parsed.from || parsed.terms.length > 0);
 }
 
 export function parseSearchQuery(raw: string): ParsedSearchQuery {
@@ -316,4 +377,42 @@ export function searchNotes(
 ): SearchResult {
   const messages = notes.map((note) => noteMessage(note, account, nick));
   return searchMessages(messages, rawQuery, options);
+}
+
+export function mapGlobalSearchHits(
+  rows: readonly GlobalApiSearchHit[],
+  rawQuery: string,
+  options: { origin?: string; embeds?: Record<string, EmbedMeta>; now?: Date } = {},
+): SearchHit[] {
+  const parsed = parseGlobalSearchQuery(rawQuery);
+  const origin = options.origin ?? globalThis.location?.origin ?? "http://localhost";
+  const now = options.now ?? new Date();
+  return rows.map((row) => {
+    const fake: Message = {
+      id: row.id,
+      serverId: row.id,
+      conversationId: row.channel,
+      authorAccount: row.authorNick,
+      authorNick: row.authorNick,
+      text: row.text,
+      time: row.time,
+      state: "confirmed",
+    };
+    const link = messageLink(fake, origin, options.embeds);
+    return {
+      id: `${row.channel}:${row.id}`,
+      focusId: row.id,
+      authorNick: row.authorNick,
+      time: row.time,
+      timeLabel: formatSearchTime(row.time, now),
+      segments: buildSnippetSegments(shortenUrls(link ? row.text.replace(link.url, "").trim() : row.text, parsed.terms), parsed.terms),
+      thumb: link ? "" : messageThumb(fake, origin),
+      link,
+      thread: row.inThread ? "in thread" : "",
+      channel: row.channel,
+      channelLabel: row.channelLabel,
+      isDirect: row.isDirect,
+      directNick: row.directNick,
+    };
+  });
 }

@@ -11,6 +11,9 @@ const {
   SEARCH_RESULT_LIMIT,
   buildSnippetSegments,
   isChannelSearchShortcut,
+  isGlobalSearchShortcut,
+  mapGlobalSearchHits,
+  parseGlobalSearchQuery,
   parseSearchQuery,
   searchConversation,
   searchMessages,
@@ -317,4 +320,32 @@ test("long addresses are shortened in hits unless a search word is inside them",
   expect(short.endsWith("…")).toBe(true);
   expect(shortenUrls(`pic ${url}`, ["pexels-photo"])).toContain(url);
   expect(shortenUrls("see https://a.test/x")).toBe("see https://a.test/x");
+});
+
+test("parseGlobalSearchQuery, isGlobalSearchShortcut, and mapGlobalSearchHits handle workspace-wide search", () => {
+  expect(parseGlobalSearchQuery("in:#general from:@Ada deploy")).toEqual({ inFilter: "#general", from: "ada", terms: ["deploy"] });
+  expect(parseGlobalSearchQuery("in:@bob hello")).toEqual({ inFilter: "@bob", from: null, terms: ["hello"] });
+
+  expect(isGlobalSearchShortcut({ key: "f", metaKey: true, ctrlKey: false, altKey: false, shiftKey: true }, true)).toBe(true);
+  expect(isGlobalSearchShortcut({ key: "f", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(false);
+  expect(isGlobalSearchShortcut({ key: "f", metaKey: false, ctrlKey: true, altKey: false, shiftKey: true }, false)).toBe(true);
+
+  const hits = mapGlobalSearchHits([
+    {
+      id: "m-1",
+      channel: "#general",
+      channelLabel: "#general",
+      isDirect: false,
+      directNick: "",
+      authorNick: "ada",
+      time: "2026-11-24T10:00:00.000Z",
+      text: "Check deploy checklist",
+      inThread: true,
+    },
+  ], "in:#general deploy", { origin: "https://slirc.test", now: new Date("2026-11-24T12:00:00.000Z") });
+  expect(hits).toHaveLength(1);
+  expect(hits[0]!.focusId).toBe("m-1");
+  expect(hits[0]!.channelLabel).toBe("#general");
+  expect(hits[0]!.thread).toBe("in thread");
+  expect(hits[0]!.segments.some((s) => s.hit && s.text === "deploy")).toBe(true);
 });

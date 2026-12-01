@@ -446,6 +446,9 @@ function forgetChannelRecords(channel: string): void {
   db.query("DELETE FROM webhooks WHERE channel = ?").run(channel);
   // A deleted channel leaves its group; the group itself stays.
   db.query("DELETE FROM channel_group_members WHERE channel = ?").run(channel);
+  db.query("DELETE FROM messages_fts WHERE rowid IN (SELECT id FROM messages_index WHERE channel = ?)").run(channel);
+  db.query("DELETE FROM messages_index WHERE channel = ?").run(channel);
+  db.query("DELETE FROM meta WHERE key = ?").run(`search:backfilled:${channel}`);
 }
 
 export async function deleteChannelTree(channel: string, unregister: (channel: string) => Promise<void>, clearHistory?: (channel: string) => Promise<void>): Promise<void> {

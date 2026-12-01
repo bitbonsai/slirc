@@ -1,7 +1,7 @@
 import { HELP_TOPICS, filterHelpTopics, type HelpTopic } from "@client/help.ts";
 import { hiddenCommands } from "@client/commands.ts";
 import { rankJump, type JumpRow } from "@client/jump.ts";
-import { hasSearchCriteria, parseSearchQuery, type SearchHit, type SearchKind, type SearchResult } from "@client/search.ts";
+import { hasGlobalSearchCriteria, hasSearchCriteria, parseGlobalSearchQuery, parseSearchQuery, type SearchHit, type SearchKind, type SearchResult, type SearchScope } from "@client/search.ts";
 import type { LoadOlderResult } from "@client/sync.ts";
 
 export function helpDialogComponent(): Record<string, unknown> {
@@ -154,18 +154,23 @@ export interface ChannelSearchOpenDetail {
   conversationId: string;
   label: string;
   isNotes: boolean;
+  hasLocal?: boolean;
+  scope?: SearchScope;
   exhausted: boolean;
   search: (query: string, kind?: SearchKind | null) => Promise<SearchResult>;
+  searchGlobal?: (query: string, kind?: SearchKind | null) => Promise<SearchResult>;
   previews?: (urls: string[]) => Promise<boolean>;
   loadOlder: () => Promise<LoadOlderResult>;
 }
 
-// Cmd+F (Ctrl+F off Apple) channel search palette over cached messages and Notes.
+// Cmd+F (Ctrl+F off Apple) channel search palette over cached messages, Notes, and workspace-wide FTS5 search.
 export function channelSearchDialogComponent(): Record<string, unknown> {
   return {
     conversationId: "",
     label: "",
     isNotes: false,
+    hasLocal: true,
+    scope: "local" as SearchScope,
     exhausted: false,
     query: "",
     kind: null as SearchKind | null,
@@ -175,6 +180,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
     loadError: "",
     wrapNote: "",
     _wrapTimer: 0,
+    _debounceTimer: 0,
     _resize: null as ResizeObserver | null,
     hits: [] as SearchHit[],
     total: 0,
@@ -184,6 +190,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
     _invoker: null as HTMLElement | null,
     _onOpen: null as ((event: Event) => void) | null,
     _searchFn: null as ((query: string, kind?: SearchKind | null) => Promise<SearchResult>) | null,
+    _searchGlobalFn: null as ((query: string, kind?: SearchKind | null) => Promise<SearchResult>) | null,
     _loadOlderFn: null as (() => Promise<LoadOlderResult>) | null,
     _previewFn: null as ((urls: string[]) => Promise<boolean>) | null,
     init(this: any): void {
@@ -196,15 +203,30 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
         this._resize.observe(inner);
       }
       this._onOpen = (event: Event): void => {
-        if (this._dialog?.open) { this.close(); return; }
         const detail = (event as CustomEvent<ChannelSearchOpenDetail>).detail;
+        const requestedScope: SearchScope = detail.scope ?? (detail.hasLocal === false ? "all" : "local");
+        // Pressing Cmd+Shift+F while open in local scope widens to All instead of closing.
+        if (this._dialog?.open) {
+          if (requestedScope === "all" && this.scope !== "all" && this._searchGlobalFn) {
+            this.scope = "all";
+            this.loadError = "";
+            void this.runSearch();
+            this.$refs.search?.focus();
+            return;
+          }
+          this.close();
+          return;
+        }
         const active = document.activeElement as HTMLElement | null;
         this._invoker = active && active !== document.body && typeof active.focus === "function" ? active : null;
         this.conversationId = detail.conversationId;
         this.label = detail.label;
         this.isNotes = detail.isNotes;
+        this.hasLocal = detail.hasLocal ?? true;
+        this.scope = requestedScope;
         this.exhausted = detail.exhausted;
         this._searchFn = detail.search;
+        this._searchGlobalFn = detail.searchGlobal ?? null;
         this._loadOlderFn = detail.loadOlder;
         this._previewFn = detail.previews ?? null;
         this.query = "";
@@ -227,14 +249,18 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
     destroy(this: any): void {
       this._resize?.disconnect();
       this._resize = null;
+      clearTimeout(this._debounceTimer);
+      clearTimeout(this._wrapTimer);
       if (this._onOpen) window.removeEventListener("slirc:channel-search-open", this._onOpen);
       this._onOpen = null;
       this._dialog = null;
       this._invoker = null;
       this._searchFn = null;
+      this._searchGlobalFn = null;
       this._loadOlderFn = null;
     },
     placeholder(this: any): string {
+      if (this.scope === "all") return "Search all messages";
       return this.label ? `Search in ${this.label}` : "Search messages";
     },
     activeId(this: any): string | null {
@@ -243,6 +269,15 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
     statusText(this: any): string {
       if (this.loadError) return this.loadError;
       if (this.wrapNote) return this.wrapNote;
+      if (this.scope === "all") {
+        if (this.searching && !this.hits.length) return "Searching…";
+        if (this.hasQuery && this.total > 0) {
+          return this.total > this.hits.length
+            ? `Showing ${this.hits.length} of ${this.total} matches`
+            : `${this.total} ${this.total === 1 ? "match" : "matches"}`;
+        }
+        return this.hasQuery ? "Across all channels and DMs" : "";
+      }
       if (this.hasQuery && this.total > 0) {
         const count = this.total > this.hits.length
           ? `Showing ${this.hits.length} of ${this.total} matches`
@@ -254,26 +289,65 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       if (this.exhausted) return `Start of ${this.label}`;
       return "Loaded messages only";
     },
+    toggleScope(this: any): void {
+      if (!this.hasLocal) return;
+      clearTimeout(this._debounceTimer);
+      this.scope = this.scope === "all" ? "local" : "all";
+      this.loadError = "";
+      void this.runSearch();
+      this.$refs.search?.focus();
+    },
+    widenToAll(this: any): void {
+      if (this.scope === "all" || !this._searchGlobalFn) return;
+      clearTimeout(this._debounceTimer);
+      this.scope = "all";
+      this.loadError = "";
+      void this.runSearch();
+      this.$refs.search?.focus();
+    },
     toggleKind(this: any, kind: SearchKind): void {
+      clearTimeout(this._debounceTimer);
       this.kind = this.kind === kind ? null : kind;
+      this.loadError = "";
       void this.runSearch();
       this.$refs.search?.focus();
     },
     clear(this: any): void {
+      clearTimeout(this._debounceTimer);
       this.query = "";
+      this.loadError = "";
       void this.runSearch();
       this.$refs.search?.focus();
     },
     onInput(this: any, event: Event): void {
       const target = event.target;
       if (target instanceof HTMLInputElement) this.query = target.value;
+      this.loadError = "";
+      // Typing an explicit `in:` filter widens to workspace search automatically.
+      if (this.scope === "local" && this._searchGlobalFn && parseGlobalSearchQuery(this.query).inFilter) {
+        this.scope = "all";
+      }
+      clearTimeout(this._debounceTimer);
+      if (this.scope === "all") {
+        const parsed = parseGlobalSearchQuery(this.query);
+        this.hasQuery = hasGlobalSearchCriteria(parsed) || !!this.kind;
+        if (!this.hasQuery) {
+          void this.runSearch();
+          return;
+        }
+        this.searching = true;
+        this._debounceTimer = setTimeout(() => { void this.runSearch(); }, 150) as unknown as number;
+        return;
+      }
       void this.runSearch();
     },
     async runSearch(this: any): Promise<void> {
       const seq = ++this._seq;
-      const parsed = parseSearchQuery(this.query);
-      this.hasQuery = hasSearchCriteria(parsed) || !!this.kind;
-      if (!this.hasQuery || !this._searchFn) {
+      const isGlobal = this.scope === "all";
+      const parsed = isGlobal ? parseGlobalSearchQuery(this.query) : parseSearchQuery(this.query);
+      this.hasQuery = (isGlobal ? hasGlobalSearchCriteria(parsed as ReturnType<typeof parseGlobalSearchQuery>) : hasSearchCriteria(parsed)) || !!this.kind;
+      const fn = isGlobal ? this._searchGlobalFn : this._searchFn;
+      if (!this.hasQuery || !fn) {
         this.hits = [];
         this.total = 0;
         this.index = 0;
@@ -281,13 +355,20 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
         return;
       }
       this.searching = true;
+      this.loadError = "";
       try {
-        const result = await this._searchFn(this.query, this.kind);
+        const result = await fn(this.query, this.kind);
         if (seq !== this._seq || !this._dialog?.open) return;
         this.hits = result.hits;
         this.total = result.total;
         this.index = 0;
         void this.fillPreviews(seq);
+      } catch {
+        if (seq === this._seq && this._dialog?.open) {
+          this.hits = [];
+          this.total = 0;
+          this.loadError = "Search failed. Try again.";
+        }
       } finally {
         if (seq === this._seq) this.searching = false;
       }
@@ -348,15 +429,26 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       const conversationId = this.conversationId;
       this._invoker = null;
       this.close();
-      window.dispatchEvent(new CustomEvent("slirc:channel-search-pick", { detail: { conversationId, focusId: target.focusId } }));
+      window.dispatchEvent(new CustomEvent("slirc:channel-search-pick", {
+        detail: {
+          conversationId,
+          focusId: target.focusId,
+          channel: target.channel,
+          isDirect: target.isDirect,
+          directNick: target.directNick,
+        },
+      }));
     },
     close(this: any): void {
       const invoker = this._invoker;
       this._invoker = null;
       this._seq += 1;
+      clearTimeout(this._debounceTimer);
       this.conversationId = "";
       this.label = "";
       this.isNotes = false;
+      this.hasLocal = true;
+      this.scope = "local";
       this.exhausted = false;
       this.query = "";
       this.kind = null;
@@ -368,6 +460,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       this.total = 0;
       this.index = 0;
       this._searchFn = null;
+      this._searchGlobalFn = null;
       this._loadOlderFn = null;
       this._previewFn = null;
       this.wrapNote = "";

@@ -4,7 +4,7 @@ import { inviteToken, mentionToken } from "@client/mentions.ts";
 import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { helpInsert, type HelpTopic } from "@client/help.ts";
 import { isApplePlatform, isJumpShortcut, isWorkspacesShortcut, type JumpRow } from "@client/jump.ts";
-import { isChannelSearchShortcut } from "@client/search.ts";
+import { isChannelSearchShortcut, isGlobalSearchShortcut, type SearchScope } from "@client/search.ts";
 import type { createTranscript } from "@client/transcript.ts";
 import type { createComposerEditor } from "@client/composer-editor.ts";
 import type { createEmojiPicker } from "@client/emoji-picker.ts";
@@ -22,7 +22,9 @@ export interface WindowEventsDeps {
   giphy: () => ReturnType<typeof createGiphyPicker>;
   openJump: () => void;
   canSearchChannel: () => boolean;
-  openChannelSearch: () => void;
+  canSearchGlobal: () => boolean;
+  openChannelSearch: (scope?: SearchScope) => void;
+  openSearchHit: (hit: { channel: string; isDirect?: boolean; directNick?: string; focusId: string }) => void;
   selectConversation: (id: string | null, focusMessageId?: string, focusThread?: boolean) => void;
   openRoom: (room?: string) => void;
   openDirect: (nick: string, deliberate?: boolean) => Promise<void>;
@@ -31,7 +33,7 @@ export interface WindowEventsDeps {
 }
 
 export function createWindowEvents(deps: WindowEventsDeps) {
-  const { state: rs, ui, signal, transcript, editor, emoji, giphy, openJump, canSearchChannel, openChannelSearch, selectConversation, openRoom, openDirect, replaceComposerText, chooseCommandByName } = deps;
+  const { state: rs, ui, signal, transcript, editor, emoji, giphy, openJump, canSearchChannel, canSearchGlobal, openChannelSearch, openSearchHit, selectConversation, openRoom, openDirect, replaceComposerText, chooseCommandByName } = deps;
 
   // Cmd+K on Apple keyboards, Ctrl+K elsewhere, from anywhere in the signed-in app. Another open
   // dialog keeps the keyboard; the palette's own shortcut toggles it closed.
@@ -46,17 +48,29 @@ export function createWindowEvents(deps: WindowEventsDeps) {
   }, { signal });
 
   window.addEventListener("keydown", (event) => {
-    if (!isChannelSearchShortcut(event, applePlatform) || !canSearchChannel()) return;
+    const isGlobal = isGlobalSearchShortcut(event, applePlatform);
+    const isLocal = !isGlobal && isChannelSearchShortcut(event, applePlatform);
+    if (!isGlobal && !isLocal) return;
+    if (isGlobal ? !canSearchGlobal() : (!canSearchChannel() && !canSearchGlobal())) return;
     const open = document.querySelector("dialog[open]");
     if (open && open.id !== "channel-search-dialog") return;
     event.preventDefault();
-    openChannelSearch();
+    openChannelSearch(isGlobal ? "all" : undefined);
   }, { signal });
 
   window.addEventListener("slirc:channel-search-pick", (event) => {
-    const detail = (event as CustomEvent<{ conversationId?: unknown; focusId?: unknown }>).detail;
-    if (typeof detail?.conversationId !== "string" || typeof detail?.focusId !== "string") return;
-    if (detail.conversationId !== rs.roomId) return;
+    const detail = (event as CustomEvent<{ conversationId?: unknown; focusId?: unknown; channel?: unknown; isDirect?: unknown; directNick?: unknown }>).detail;
+    if (typeof detail?.focusId !== "string") return;
+    if (typeof detail?.channel === "string" && detail.channel) {
+      openSearchHit({
+        channel: detail.channel,
+        isDirect: detail.isDirect === true,
+        directNick: typeof detail.directNick === "string" ? detail.directNick : undefined,
+        focusId: detail.focusId,
+      });
+      return;
+    }
+    if (typeof detail?.conversationId !== "string" || detail.conversationId !== rs.roomId) return;
     // Notes have no server ids to look up; every other hit takes the message-link path (replies open their thread).
     if (rs.roomId === NOTES_CONVERSATION_ID) transcript().focus(detail.focusId);
     else selectConversation(detail.conversationId, detail.focusId);

@@ -4,7 +4,7 @@ import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { jumpRows, type JumpRow } from "@client/jump.ts";
 import { agentFor } from "@client/agent-roster.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
-import { searchConversation, searchNotes, type SearchKind } from "@client/search.ts";
+import { mapGlobalSearchHits, parseGlobalSearchQuery, searchConversation, searchNotes, type GlobalApiSearchHit, type SearchKind, type SearchScope } from "@client/search.ts";
 import { recallStep, sentTexts, type Recall } from "@client/composer-history.ts";
 import type { createPopupOpener } from "@client/popups.ts";
 import type { createLinksView } from "@client/links-view.ts";
@@ -62,11 +62,21 @@ export function createSearch(deps: SearchDeps) {
     return rs.roomId === NOTES_CONVERSATION_ID || rs.directories.has(rs.roomId);
   }
 
-  function openChannelSearch(): void {
-    if (!canSearchChannel() || !rs.roomId) return;
-    const targetId = rs.roomId;
+  function canSearchGlobal(): boolean {
+    return ui.authenticated && !rs.stopped;
+  }
+
+  function canSearch(): boolean {
+    return canSearchChannel() || canSearchGlobal();
+  }
+
+  function openChannelSearch(initialScope?: SearchScope): void {
+    const hasLocal = canSearchChannel() && !!rs.roomId;
+    if (!hasLocal && !canSearchGlobal()) return;
+    const scope: SearchScope = hasLocal ? (initialScope ?? "local") : "all";
+    const targetId = hasLocal && rs.roomId ? rs.roomId : "";
     const isNotes = targetId === NOTES_CONVERSATION_ID;
-    const label = isNotes ? "Notes" : (ui.roomLabel || String(ui.channel ?? ""));
+    const label = isNotes ? "Notes" : (hasLocal ? (ui.roomLabel || String(ui.channel ?? "")) : "");
     const targetDb = rs.db;
     const targetSync = rs.sync;
     const previewTried = new Set<string>();
@@ -76,8 +86,11 @@ export function createSearch(deps: SearchDeps) {
         conversationId: targetId,
         label,
         isNotes,
-        exhausted: isNotes ? true : (targetSync?.isExhausted(targetId) ?? false),
+        hasLocal,
+        scope,
+        exhausted: isNotes ? true : (hasLocal ? (targetSync?.isExhausted(targetId) ?? false) : true),
         search: async (query: string, kind: SearchKind | null = null) => {
+          if (!hasLocal) return { hits: [], total: 0, parsed: { from: null, terms: [] } };
           if (isNotes) return searchNotes(notes.list, String(ui.account ?? ""), String(ui.nick ?? ""), query, { kind, embeds: ui.embeds });
           if (!targetDb) return { hits: [], total: 0, parsed: { from: null, terms: [] } };
           return searchConversation(targetDb, targetId, query, {
@@ -88,6 +101,20 @@ export function createSearch(deps: SearchDeps) {
             greeting: ui.greeting,
             hidden: (message) => polls().hidesTally(message) || offlineFolded(message),
           });
+        },
+        searchGlobal: async (query: string, kind: SearchKind | null = null) => {
+          const params = new URLSearchParams();
+          if (query.trim()) params.set("q", query.trim());
+          if (kind) params.set("kind", kind);
+          const response = await fetch(`/api/search?${params.toString()}`, { credentials: "same-origin" });
+          if (!response.ok) throw new Error(`search failed (${response.status})`);
+          const data = await response.json() as { hits?: GlobalApiSearchHit[]; total?: number };
+          const parsed = parseGlobalSearchQuery(query);
+          return {
+            hits: mapGlobalSearchHits(data.hits ?? [], query, { embeds: ui.embeds }),
+            total: typeof data.total === "number" ? data.total : (data.hits?.length ?? 0),
+            parsed: { from: parsed.from, terms: parsed.terms },
+          };
         },
         // Cards for links this device has not rendered yet: ask the server once per link while the palette is open.
         previews: async (urls: string[]) => {
@@ -106,7 +133,7 @@ export function createSearch(deps: SearchDeps) {
           return true;
         },
         loadOlder: async () => {
-          if (isNotes || !targetSync) return { loaded: 0, hasMore: false };
+          if (!hasLocal || isNotes || !targetSync) return { loaded: 0, hasMore: false };
           return targetSync.loadOlder(targetId);
         },
       },
@@ -128,5 +155,5 @@ export function createSearch(deps: SearchDeps) {
     return true;
   }
 
-  return { openJump, canSearchChannel, openChannelSearch, recallSent };
+  return { openJump, canSearchChannel, canSearchGlobal, canSearch, openChannelSearch, recallSent };
 }
