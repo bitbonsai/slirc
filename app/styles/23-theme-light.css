@@ -65,6 +65,7 @@
 :root[data-theme="light"] :where(.profile-avatar, .message-avatar, .profile-modal-avatar) { color: var(--text); }
 :root[data-theme="light"] .chat .msg .body .mention.me { background: var(--mention-me-fill); color: var(--text); }
 :root[data-theme="light"] .msg .body a { text-decoration: underline; text-underline-offset: .15em; }
+:root[data-theme="light"] .profile-legal a { text-decoration: underline; text-underline-offset: .15em; border-bottom: 0; }
 :root[data-theme="light"] .msg .time, :root[data-theme="light"] .mobile-time { color: var(--muted); font-weight: 300; }
 :root[data-theme="light"] { --nav-dot-ring: #fff; }
 :root[data-theme="light"] .plus-button img, :root[data-theme="light"] .section-add img,

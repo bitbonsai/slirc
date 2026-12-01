@@ -1779,13 +1779,14 @@
           <p class="profile-note" role="status" x-show="profile.welcome.state.note" x-text="profile.welcome.state.note"></p>
         </section>
         <section class="profile-welcome safety-settings">
-          <h3>Blocked people</h3>
-          <p>You don't see their messages or DMs, and they can't start a DM with you. Block or report someone from their profile card.</p>
-          <p class="profile-note" x-show="!safety.blocked.length">You haven't blocked anyone.</p>
+          <div class="safety-head">
+            <h3>Blocked people</h3>
+            <span class="safety-count" x-show="safety.blocked.length" x-text="safety.blocked.length"></span>
+          </div>
+          <p class="field-hint">You don't see their messages or DMs, and they can't start a DM with you. Block or report someone from their profile card.</p>
+          <p class="safety-empty" x-show="!safety.blocked.length"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('eye-off')"></span><span>You haven't blocked anyone.</span></p>
           <div class="session-list" x-show="safety.blocked.length"><template x-for="nick in safety.blocked" :key="nick"><div class="session-row"><span><strong x-text="authorName(nick)"></strong><small x-text="'@' + nick"></small></span><button type="button" class="link-button" :disabled="safety.blockBusy" :aria-label="'Unblock ' + nick" x-on:click="safety.unblock(nick)">Unblock</button></div></template></div>
           <p class="profile-error" role="alert" x-show="safety.blockError" x-text="safety.blockError"></p>
-          <p class="safety-links"><a href="/docs/terms" target="_blank" rel="noopener">Terms of use</a> · <a href="/docs/privacy" target="_blank" rel="noopener">Privacy &amp; safety</a></p>
-          <p x-show="safety.contactEmail">Questions or a problem? Write to <a :href="'mailto:' + safety.contactEmail" x-text="safety.contactEmail"></a>.</p>
         </section>
         <p class="profile-note" role="status" x-show="profile.profileNote" x-text="profile.profileNote"></p>
         <div class="more-card profile-account-rows" x-show="!isDesktop">
@@ -1807,6 +1808,10 @@
           </div>
           <p class="profile-error" role="alert" x-show="profile.deleteError" x-text="profile.deleteError"></p>
         </div>
+        <footer class="profile-legal">
+          <p class="safety-links"><a href="/docs/terms" target="_blank" rel="noopener">Terms of use</a><span class="safety-sep" aria-hidden="true">·</span><a href="/docs/privacy" target="_blank" rel="noopener">Privacy &amp; safety</a></p>
+          <p class="safety-contact" x-show="safety.contactEmail">Questions or a problem? Write to <a :href="'mailto:' + safety.contactEmail" x-text="safety.contactEmail"></a>.</p>
+        </footer>
       </section>
     </div>
   </div>
