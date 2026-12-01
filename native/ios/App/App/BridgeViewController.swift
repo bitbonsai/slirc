@@ -122,11 +122,12 @@ class BridgeViewController: CAPBridgeViewController {
 
     // A tapped notification: origin is the workspace that sent it, path its conversation. The
     // workspace on screen moves there as a click would, keeping its socket; another one opens
-    // through the picker, which checks and saves it like any link.
+    // through the picker, which checks and saves it like any link. So does the same workspace while
+    // its page is still loading, as on a cold start, where a pushState would be lost.
     func openNotification(origin: URL?, path: String) {
         loadViewIfNeeded()
         let path = path.hasPrefix("/") && !path.hasPrefix("//") ? path : "/"
-        if let webView = webView, origin == nil || origin.map(workspaceState.isActiveOrigin) == true {
+        if let webView = webView, !webView.isLoading, origin == nil || origin.map(workspaceState.isActiveOrigin) == true {
             let argument = (try? JSONSerialization.data(withJSONObject: [path])).flatMap { String(data: $0, encoding: .utf8) } ?? "[\"/\"]"
             webView.evaluateJavaScript("(() => { const [path] = \(argument); history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate', { state: null })); })()")
         } else if let origin = origin, let link = URL(string: path, relativeTo: origin)?.absoluteURL {

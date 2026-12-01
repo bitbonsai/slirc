@@ -26,6 +26,10 @@ const config: CapacitorConfig = {
   },
   ios: {
     contentInset: "never",
+    // Off: AppDelegate stays the notification delegate, so a tapped push opens its own workspace.
+    // On, Capacitor's router takes that role when the bridge loads and drops every tap, since no
+    // push plugin is installed here.
+    handleApplicationNotifications: false,
   },
   plugins: {
     // Off: BridgeViewController's start cover is the one overlay, so the plugin adds no second one.

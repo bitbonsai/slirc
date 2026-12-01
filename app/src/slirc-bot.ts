@@ -11,6 +11,7 @@ import { isConcat } from "../shared/multiline.ts";
 import { agentMetadata } from "./agent-session.ts";
 import { apnsPayload, deadToken, sendApns, type ApnsEnvironment } from "./apns.ts";
 import { apnsConfig } from "./config.ts";
+import { configuredAppOrigin } from "./request-security.ts";
 import { hasBlocked } from "./safety.ts";
 
 export function vapidContact(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -80,7 +81,7 @@ async function notifyDevices(nick: string, title: string, body: string, tag: str
     apnsMissingLogged = true;
     return;
   }
-  const payload = apnsPayload({ title, body, url, thread, origin: process.env.APP_ORIGIN || "" });
+  const payload = apnsPayload({ title, body, url, thread, origin: configuredAppOrigin() });
   for (const row of rows) {
     // A malformed key throws while signing; the message names the failure, never the key.
     const { status, reason } = await sendApns(row, payload, tag, config).catch((error: unknown) => ({ status: 0, reason: error instanceof Error ? error.message : "send failed" }));
