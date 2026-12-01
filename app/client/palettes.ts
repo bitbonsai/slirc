@@ -260,7 +260,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       this._loadOlderFn = null;
     },
     placeholder(this: any): string {
-      if (this.scope === "all") return "Search all messages";
+      if (this.scope === "all") return "Search everywhere";
       return this.label ? `Search in ${this.label}` : "Search messages";
     },
     activeId(this: any): string | null {
@@ -289,13 +289,17 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       if (this.exhausted) return `Start of ${this.label}`;
       return "Loaded messages only";
     },
-    toggleScope(this: any): void {
-      if (!this.hasLocal) return;
+    setScope(this: any, next: SearchScope): void {
+      if (next === "local" && !this.hasLocal) return;
+      if (this.scope === next) { this.$refs.search?.focus(); return; }
       clearTimeout(this._debounceTimer);
-      this.scope = this.scope === "all" ? "local" : "all";
+      this.scope = next;
       this.loadError = "";
       void this.runSearch();
       this.$refs.search?.focus();
+    },
+    toggleScope(this: any): void {
+      this.setScope(this.scope === "all" ? "local" : "all");
     },
     widenToAll(this: any): void {
       if (this.scope === "all" || !this._searchGlobalFn) return;
