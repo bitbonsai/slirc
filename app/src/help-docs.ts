@@ -398,7 +398,7 @@ const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 export async function askModel(question: string, context: string, conversation = "", options: ModelOptions = {}): Promise<string | null> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return null;
-  const model = openRouterId(options.model || process.env.HELP_MODEL || "xiaomi/mimo-v2.5");
+  const model = openRouterId(options.model || process.env.HELP_MODEL || "xiaomi/mimo-v2.6-flash");
   // X-Title and HTTP-Referer name the app on OpenRouter's usage pages.
   const headers: Record<string, string> = { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Slirc" };
   if (process.env.APP_ORIGIN) headers["HTTP-Referer"] = process.env.APP_ORIGIN;

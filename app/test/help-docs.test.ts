@@ -443,7 +443,7 @@ describe("askModel on OpenRouter", () => {
     process.env.HELP_MODEL = "mimo-v2.5";
     await askModel("q", "c");
     await askModel("q", "c", "", { model: "claude-haiku-5-5" });
-    expect(requests.map((request) => request.body.model)).toEqual(["xiaomi/mimo-v2.5", "xiaomi/mimo-v2.5", "anthropic/claude-haiku-5.5"]);
+    expect(requests.map((request) => request.body.model)).toEqual(["xiaomi/mimo-v2.6-flash", "xiaomi/mimo-v2.5", "anthropic/claude-haiku-5.5"]);
     expect(openRouterId("qwen3.8-flash")).toBe("qwen/qwen3.8-flash");
     expect(openRouterId("minimax-m3")).toBe("minimax/minimax-m3");
     expect(openRouterId("moonshotai/kimi-k3")).toBe("moonshotai/kimi-k3");
