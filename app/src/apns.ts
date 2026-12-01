@@ -31,11 +31,27 @@ export function apnsToken(config: ApnsConfig, now = Date.now()): string {
   return cached.value;
 }
 
+function apnsThreadId(origin: string, thread: string): string {
+  const target = thread.trim().toLowerCase();
+  let host = "";
+  if (origin) {
+    try { host = new URL(origin).host.toLowerCase(); } catch {}
+  }
+  const scoped = host ? (target ? `${host}:${target}` : host) : target;
+  return scoped.slice(0, 64);
+}
+
 // What the iPhone shows, and where a tap goes: origin names the workspace, since one phone can
 // hold several, and url is the route inside it. Apple caps a payload at 4 KB.
-export function apnsPayload(note: { title: string; body: string; url: string; origin: string; thread: string }) {
+export function apnsPayload(note: { title: string; subtitle?: string; body: string; url: string; origin: string; thread: string }) {
+  const subtitle = note.subtitle?.trim().slice(0, 200) || "";
   const body = note.body.length > 1000 ? note.body.slice(0, 1000) + "…" : note.body;
-  return { aps: { alert: { title: note.title.slice(0, 200), body }, sound: "default", "thread-id": note.thread.slice(0, 64) }, origin: note.origin, url: note.url };
+  const alert: { title: string; subtitle?: string; body: string } = {
+    title: note.title.slice(0, 200),
+    ...(subtitle ? { subtitle } : {}),
+    body,
+  };
+  return { aps: { alert, sound: "default", "thread-id": apnsThreadId(note.origin, note.thread) }, origin: note.origin, url: note.url };
 }
 
 // Apple's answers that mean the token will never work again, so its row goes.

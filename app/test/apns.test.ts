@@ -33,11 +33,41 @@ test("the provider token is an ES256 JWT Apple can verify, reused for 40 minutes
 });
 
 test("the payload names the workspace and route, and keeps long text under Apple's limit", () => {
-  const payload = apnsPayload({ title: "ada in #general", body: "x".repeat(5000), url: "/#general", origin: "https://team.example.test", thread: "#general" });
+  const payload = apnsPayload({ title: "ada in #general", subtitle: "team", body: "x".repeat(5000), url: "/#general", origin: "https://team.example.test", thread: "#general" });
   expect(payload.origin).toBe("https://team.example.test");
   expect(payload.url).toBe("/#general");
   expect(payload.aps.alert.title).toBe("ada in #general");
+  expect(payload.aps.alert.subtitle).toBe("team");
+  expect(payload.aps["thread-id"]).toBe("team.example.test:#general");
   expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThan(4096);
+});
+
+test("APNs subtitle is trimmed and capped, and omitted when blank", () => {
+  const trimmed = apnsPayload({ title: "ada", subtitle: "  ai-guild  ", body: "hi", url: "/dm/ada", origin: "https://ai-guild.slirc.app", thread: "#dm-0f4bd5" });
+  expect(trimmed.aps.alert.subtitle).toBe("ai-guild");
+
+  const capped = apnsPayload({ title: "ada", subtitle: "w".repeat(300), body: "hi", url: "/dm/ada", origin: "https://ai-guild.slirc.app", thread: "#dm-0f4bd5" });
+  expect(capped.aps.alert.subtitle).toHaveLength(200);
+
+  const blank = apnsPayload({ title: "ada", subtitle: "   ", body: "hi", url: "/dm/ada", origin: "https://ai-guild.slirc.app", thread: "#dm-0f4bd5" });
+  expect("subtitle" in blank.aps.alert).toBe(false);
+
+  const missing = apnsPayload({ title: "ada", body: "hi", url: "/dm/ada", origin: "https://ai-guild.slirc.app", thread: "#dm-0f4bd5" });
+  expect("subtitle" in missing.aps.alert).toBe(false);
+});
+
+test("APNs thread-id is scoped by workspace host and capped at 64 chars", () => {
+  const a = apnsPayload({ title: "ada in #general", body: "hi", url: "/#general", origin: "https://one.slirc.app", thread: "#General" });
+  const b = apnsPayload({ title: "ada in #general", body: "hi", url: "/#general", origin: "https://two.slirc.app", thread: "#General" });
+  expect(a.aps["thread-id"]).toBe("one.slirc.app:#general");
+  expect(b.aps["thread-id"]).toBe("two.slirc.app:#general");
+  expect(a.aps["thread-id"]).not.toBe(b.aps["thread-id"]);
+
+  const noOrigin = apnsPayload({ title: "ada in #general", body: "hi", url: "/#general", origin: "", thread: "#General" });
+  expect(noOrigin.aps["thread-id"]).toBe("#general");
+
+  const long = apnsPayload({ title: "ada", body: "hi", url: "/#general", origin: `https://${"a".repeat(50)}.slirc.app`, thread: `#${"b".repeat(30)}` });
+  expect(long.aps["thread-id"]).toHaveLength(64);
 });
 
 test("only tokens Apple calls dead are dropped", () => {

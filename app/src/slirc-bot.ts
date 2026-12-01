@@ -81,7 +81,8 @@ async function notifyDevices(nick: string, title: string, body: string, tag: str
     apnsMissingLogged = true;
     return;
   }
-  const payload = apnsPayload({ title, body, url, thread, origin: configuredAppOrigin() });
+  const origin = configuredAppOrigin();
+  const payload = apnsPayload({ title, subtitle: pushSubtitle(origin), body, url, thread, origin });
   for (const row of rows) {
     // A malformed key throws while signing; the message names the failure, never the key.
     const { status, reason } = await sendApns(row, payload, tag, config).catch((error: unknown) => ({ status: 0, reason: error instanceof Error ? error.message : "send failed" }));
@@ -122,12 +123,33 @@ export function pushText(text: string, nameOf: (nick: string) => string | null =
   });
 }
 
+// Push title uses an agent's display name when available, and omits internal #dm-* room names.
+export function pushTitle(from: string, target: string, nameOf: (nick: string) => string | null = agentName): string {
+  const sender = nameOf(from) || from;
+  return /^#dm-/i.test(target) ? sender : `${sender} in ${target}`;
+}
+
+const OWN_HOST = "app.slirc.org";
+const TENANT_SUFFIX = ".slirc.app";
+
+// Workspace name from the configured origin, matching client/workspace-mark.ts workspaceName().
+export function pushSubtitle(origin: string): string {
+  if (!origin) return "";
+  let host = "";
+  try { host = new URL(origin).hostname.toLowerCase().replace(/\.$/, ""); } catch { return ""; }
+  if (!host) return "";
+  if (host === OWN_HOST) return "Slirc";
+  if (host.endsWith(TENANT_SUFFIX)) return host.slice(0, -TENANT_SUFFIX.length);
+  return host.split(".")[0] || host;
+}
+
 async function notifyChannel(from: string, target: string, text: string, channels: Set<string>) {
   if (!channels.has(target.toLowerCase())) return;
+  let title: string | null = null;
   let shown: string | null = null;
   for (const { nick } of allAccounts()) {
     if (nick === from || !isMember(nick, target) || hasBlocked(nick, from)) continue;
-    if (wantsChannelPush(nick, from, text)) await notify(nick, `${from} in ${target}`, shown ??= pushText(text), `channel:${from}:${chars(text, 40)}`, pushUrl(target, from), target.toLowerCase());
+    if (wantsChannelPush(nick, from, text)) await notify(nick, title ??= pushTitle(from, target), shown ??= pushText(text), `channel:${from}:${chars(text, 40)}`, pushUrl(target, from), target.toLowerCase());
   }
 }
 
