@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var unread: [URL: Int] = [:]
     private let updates = Updates()
     private var toast: Toast?
+    private var callWindow: CallWindow?
 
     static func main() {
         let app = NSApplication.shared
@@ -82,6 +83,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let toast, let content = window?.contentView { toast.place(in: content) }
     }
 
+    /// Opens a DM call in its own window so navigating Slirc never interrupts it.
+    private func openCall(_ url: URL, title: String) {
+        if let existing = callWindow {
+            existing.show(url: url, title: title)
+            return
+        }
+        let call = CallWindow(url: url, title: title)
+        call.onClose = { [weak self] in self?.callWindow = nil }
+        callWindow = call
+        call.present()
+    }
+
     /// Opens a workspace, switching to it at once when its page is already live. `path` is a route
     /// inside it, such as a channel, which moves the page open rather than loading it again.
     private func open(_ origin: URL, path: String = "/") {
@@ -108,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             page.onSwitchWorkspace = { [weak self] in self?.showPicker(canCancel: true) }
             page.onOpenWorkspace = { [weak self] typed in self?.openPicked(typed) }
             page.onReorderWorkspaces = { [weak self] order in self?.reorderWorkspaces(order) }
+            page.onOpenCall = { [weak self] url, title in self?.openCall(url, title: title) }
             pages[origin] = page
             page.frame = content.bounds
             page.autoresizingMask = [.width, .height]
@@ -556,6 +570,7 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     var onOpenWorkspace: ((String) -> Void)?
     var onUnread: ((Int) -> Void)?
     var onReorderWorkspaces: (([String]) -> Void)?
+    var onOpenCall: ((URL, String) -> Void)?
     /// True while the pointer, inside the title bar strip, is over a button, link or field. The strip
     /// then lets clicks through to the page.
     private(set) var pointerOnControl = false
@@ -597,6 +612,8 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         content.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "slircNotify")
         // The page's own unread count, for the other workspaces' rails.
         content.add(WeakHandler(self), name: "slircUnread")
+        // Opens a DM call in its own app window (CallWindow).
+        content.add(WeakHandler(self), name: "slircCall")
         // The rail's order after a drag. Its presence tells the web client this build keeps the order.
         content.add(WeakHandler(self), name: "slircReorderWorkspaces")
         // The workspaces opened on this Mac, for the page's workspace dialog. The app refreshes it
@@ -679,6 +696,17 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
         if message.name == "slircReorderWorkspaces" {
             let order = ((message.body as? [String: Any])?["order"] as? [Any])?.compactMap { $0 as? String } ?? []
             DispatchQueue.main.async { [weak self] in self?.onReorderWorkspaces?(Array(order.prefix(50))) }
+            return
+        }
+        if message.name == "slircCall" {
+            guard let body = message.body as? [String: Any],
+                  let raw = body["url"] as? String,
+                  let url = URL(string: raw),
+                  url.scheme?.lowercased() == "https",
+                  url.user == nil, url.password == nil,
+                  !(url.host ?? "").isEmpty else { return }
+            let title = (body["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            DispatchQueue.main.async { [weak self] in self?.onOpenCall?(url, title) }
             return
         }
         guard let state = message.body as? String else { return }
@@ -927,5 +955,234 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     init(_ target: WKScriptMessageHandler) { self.target = target }
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         target?.userContentController(controller, didReceive: message)
+    }
+}
+
+/// A separate window for DM calls so switching channels or workspaces in Slirc never interrupts
+/// the call. Injects Slirc's palette into MiroTalk P2P, grants camera and mic for the call's
+/// origin, and offers an "Open in browser" button for screen sharing (which WKWebView lacks).
+@MainActor
+private final class CallWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, WKNavigationDelegate, WKUIDelegate {
+    private static let openInBrowserID = NSToolbarItem.Identifier("slirc.call.openInBrowser")
+
+    // Restyles MiroTalk P2P's design tokens and surfaces to match Slirc (dark and light).
+    private static let miroTalkThemeScript = """
+    (() => {
+      if (location.hostname !== 'p2p.mirotalk.com') return;
+      const css = `
+        :root {
+          --ds-brand-50: #e9f8e7;
+          --ds-brand-100: #d3f1cf;
+          --ds-brand-300: #b8eaad;
+          --ds-brand-500: #a6e3a1;
+          --ds-brand-600: #94dc8e;
+          --ds-brand-700: #7fd178;
+          --ds-neutral-100: #cdd6f4;
+          --ds-neutral-300: #a6adc8;
+          --ds-neutral-500: #7f849c;
+          --ds-neutral-700: #313244;
+          --ds-neutral-800: #181825;
+          --ds-neutral-900: #11111b;
+          --ds-danger: #f38ba8;
+          --ds-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          --ds-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+          --body-bg: radial-gradient(max(50vw, 34rem) 34rem at 50% -10rem, #1e1e2e, #11111b);
+          --msger-bg: #181825;
+          --msger-private-bg: #181825;
+          --wb-bg: #11111b;
+          --navbar-bg: rgba(24, 24, 37, 0.78);
+          --btns-bg-color: rgba(24, 24, 37, 0.84);
+          --elem-border-color: 1px solid #313244;
+          --border: 1px solid #313244;
+          --select-bg: #313244;
+          --tab-btn-active: #313244;
+          --left-msg-bg: #1e1e2e;
+          --right-msg-bg: #313244;
+          --private-msg-bg: #181825;
+          --btn-bar-bg-color: #a6e3a1;
+          --btn-bar-color: #11111b;
+          --dd-color: #cdd6f4;
+          --toggle-on-bg: #a6e3a1;
+          --toggle-on-ink: #11111b;
+          --volume-up: 0 0 0 2px #a6e3a1;
+        }
+        body {
+          background: var(--body-bg) !important;
+          color: #cdd6f4 !important;
+          font-family: var(--ds-font-sans) !important;
+        }
+        #control, .control-bar, .swal2-popup {
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+        }
+        .swal2-popup {
+          background: rgba(24, 24, 37, 0.94) !important;
+          color: #cdd6f4 !important;
+          border: 1px solid #313244 !important;
+          border-radius: 14px !important;
+        }
+        .swal2-confirm, #joinRoomBtn, .btn-primary {
+          background: #a6e3a1 !important;
+          color: #11111b !important;
+          border-color: transparent !important;
+          font-weight: 600 !important;
+        }
+        @media (prefers-color-scheme: light) {
+          :root {
+            --ds-brand-500: #237719;
+            --ds-brand-600: #1e6615;
+            --ds-brand-700: #195612;
+            --ds-neutral-100: #4c4f69;
+            --ds-neutral-300: #65687e;
+            --ds-neutral-700: #ccd0da;
+            --ds-neutral-800: #e6e9ef;
+            --ds-neutral-900: #eff1f5;
+            --ds-danger: #af425a;
+            --body-bg: radial-gradient(max(50vw, 34rem) 34rem at 50% -10rem, #ffffff, #eff1f5);
+            --msger-bg: #e6e9ef;
+            --msger-private-bg: #e6e9ef;
+            --wb-bg: #eff1f5;
+            --navbar-bg: rgba(230, 233, 239, 0.85);
+            --btns-bg-color: rgba(230, 233, 239, 0.9);
+            --elem-border-color: 1px solid #ccd0da;
+            --border: 1px solid #ccd0da;
+            --select-bg: #ccd0da;
+            --tab-btn-active: #ccd0da;
+            --btn-bar-bg-color: #a6e3a1;
+            --btn-bar-color: #4c4f69;
+            --dd-color: #4c4f69;
+            --volume-up: 0 0 0 2px #237719;
+          }
+          body { color: #4c4f69 !important; }
+          .swal2-popup {
+            background: rgba(230, 233, 239, 0.96) !important;
+            color: #4c4f69 !important;
+            border-color: #ccd0da !important;
+          }
+          .swal2-confirm, #joinRoomBtn, .btn-primary {
+            background: #a6e3a1 !important;
+            color: #4c4f69 !important;
+          }
+        }
+      `;
+      const style = document.createElement('style');
+      style.id = 'slirc-mirotalk-theme';
+      style.textContent = css;
+      (document.head || document.documentElement).appendChild(style);
+    })();
+    """
+
+    private let window: NSWindow
+    private let webView: WKWebView
+    private var currentURL: URL
+    var onClose: (() -> Void)?
+
+    init(url: URL, title: String) {
+        self.currentURL = url
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.miroTalkThemeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
+        self.webView = WKWebView(frame: .zero, configuration: configuration)
+        self.window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 960, height: 680),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        super.init()
+
+        window.minSize = NSSize(width: 480, height: 400)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.title = Self.windowTitle(for: title)
+
+        let toolbar = NSToolbar(identifier: "slirc.call.toolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unifiedCompact
+
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
+        window.contentView = webView
+        window.center()
+        webView.load(URLRequest(url: url))
+    }
+
+    private static func windowTitle(for title: String) -> String {
+        title.isEmpty ? "Call" : "Call · \(title)"
+    }
+
+    func present() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func show(url: URL, title: String) {
+        window.title = Self.windowTitle(for: title)
+        if url != currentURL {
+            currentURL = url
+            webView.load(URLRequest(url: url))
+        }
+        present()
+    }
+
+    @objc private func openInBrowser() {
+        NSWorkspace.shared.open(currentURL)
+        window.close()
+    }
+
+    // MARK: NSWindowDelegate
+
+    func windowWillClose(_ notification: Notification) {
+        // Unload the page immediately so camera, mic and WebRTC connections release at once.
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+        onClose?()
+    }
+
+    // MARK: NSToolbarDelegate
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.openInBrowserID]
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.openInBrowserID]
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard itemIdentifier == Self.openInBrowserID else { return nil }
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        let button = NSButton(title: "Open in browser", target: self, action: #selector(openInBrowser))
+        button.bezelStyle = .toolbar
+        button.image = NSImage(systemSymbolName: "arrow.up.right.square", accessibilityDescription: "Open in browser")
+        button.imagePosition = .imageLeading
+        button.toolTip = "Open in default browser (needed for screen sharing)"
+        item.view = button
+        item.label = "Open in browser"
+        return item
+    }
+
+    // MARK: WKUIDelegate
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let sameOrigin = origin.protocol.lowercased() == "https"
+            && origin.host.lowercased() == (currentURL.host?.lowercased() ?? "")
+        decisionHandler(sameOrigin ? .prompt : .deny)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            NSWorkspace.shared.open(url)
+        }
+        return nil
     }
 }
