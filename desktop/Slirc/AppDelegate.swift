@@ -1191,7 +1191,7 @@ private final class CallWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, W
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         let sameOrigin = origin.protocol.lowercased() == "https"
             && origin.host.lowercased() == (currentURL.host?.lowercased() ?? "")
-        decisionHandler(sameOrigin ? .prompt : .deny)
+        decisionHandler(sameOrigin ? .grant : .deny)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
