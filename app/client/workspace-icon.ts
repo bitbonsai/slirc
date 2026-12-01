@@ -1,5 +1,5 @@
 import { type ClientSession } from "@client/client-state.ts";
-import { workspaceIconUrl, type WorkspaceMark } from "@client/workspace-mark.ts";
+import { workspaceIconUrl, type WorkspaceChoice, type WorkspaceMark } from "@client/workspace-mark.ts";
 
 // Admin > Branding: an admin picks an image, crops it to a fixed square (drag to move, zoom), and
 // saves it as the workspace icon. The browser sends only the cropped square; the server checks the
@@ -63,8 +63,23 @@ async function base64(blob: Blob): Promise<string> {
   return btoa(text);
 }
 
+// A new address makes this tab load the new icon at once; other tabs follow within a minute.
+// With no icon left the address is cleared, so nothing asks for one. The instance rail and
+// workspace dialog hold their own copy of the current workspace row, so update that too.
+export function syncWorkspaceIcon(mark: WorkspaceMark, choices: WorkspaceChoice[] | undefined, version: string): void {
+  if (mark.logo) return;
+  const icon = workspaceIconUrl("", version);
+  if (!version) mark.iconReady = false;
+  mark.icon = icon;
+  for (const row of choices ?? []) {
+    if (!row.current || row.logo) continue;
+    if (!version) row.iconReady = false;
+    row.icon = icon;
+  }
+}
+
 export function createWorkspaceIcon(reactive: <T extends object>(value: T) => T, { core, session }: {
-  core: { authenticated: boolean; account: string; workspace: WorkspaceMark };
+  core: { authenticated: boolean; account: string; workspace: WorkspaceMark; workspaceChoices?: WorkspaceChoice[] };
   session: ClientSession;
 }) {
   const local = reactive({
@@ -78,12 +93,8 @@ export function createWorkspaceIcon(reactive: <T extends object>(value: T) => T,
   let invoker: HTMLElement | null = null;
   let drag: { id: number; x: number; y: number; view: number } | null = null;
 
-  // A new address makes this tab load the new icon at once; other tabs follow within a minute.
-  // With no icon left the address is cleared, so nothing asks for one.
   function refreshMark(version: string): void {
-    if (core.workspace.logo) return;
-    if (!version) core.workspace.iconReady = false;
-    core.workspace.icon = workspaceIconUrl("", version);
+    syncWorkspaceIcon(core.workspace, core.workspaceChoices, version);
   }
 
   function closeCrop(): void {
