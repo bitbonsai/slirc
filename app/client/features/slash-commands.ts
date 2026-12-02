@@ -103,6 +103,11 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
       case "leave":
         void logout();
         return;
+      case "mono":
+        // theme.js owns the choice: it flips the font, saves it on this device and updates Settings.
+        document.dispatchEvent(new CustomEvent("slirc:message-font-toggle"));
+        hint(document.documentElement.dataset.messageFont === "mono" ? "Messages are monospace. /mono switches back." : "Messages use the system font. /mono switches back.");
+        return;
       case "whois":
         if (!input.argument) { hint("Who should I look up? Try /whois nick."); return; }
         people().openWhois(input.argument.split(/\s+/)[0]!);

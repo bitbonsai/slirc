@@ -27,6 +27,7 @@ function browser(saved: string | null, dark = false, blocked = false, font: stri
     },
   });
   return { root, select, fontSelect, saves, font: () => font,
+    toggleFont: () => documentListeners["slirc:message-font-toggle"]!(),
     chooseFont: (value: string) => { fontSelect.value = value; documentListeners.change!({ target: fontSelect }); },
     account: (accountId: string, theme?: string | null) => documentListeners["slirc:theme-account"]!({ detail: { accountId, theme } }),
     color: () => themeColor, saved: () => saved,
@@ -110,6 +111,13 @@ test("message font defaults to system sans; monospace is a saved per-device choi
   expect(b.saves).toEqual([]);
   expect(b.root.dataset.themePreference).toBe("system");
   expect(b.select.value).toBe("system");
+  // /mono flips the same choice and keeps the Settings select in step.
+  b.toggleFont();
+  expect(b.root.dataset.messageFont).toBe("sans");
+  expect(b.fontSelect.value).toBe("sans");
+  expect(b.font()).toBe("sans");
+  b.toggleFont();
+  expect(b.root.dataset.messageFont).toBe("mono");
   expect(browser(null, false, false, "mono").root.dataset.messageFont).toBe("mono");
   expect(browser(null, false, false, "comic").root.dataset.messageFont).toBe("sans");
   const blocked = browser(null, false, true);

@@ -17,6 +17,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   { name: "link", description: "Save a link to the library", argument: true },
   { name: "links", description: "Search saved links", argument: true },
   { name: "me", description: "Send an action", argument: true },
+  { name: "mono", description: "Switch messages between system font and monospace", argument: false },
   { name: "msg", description: "Open a direct message", argument: true },
   { name: "invite", description: "Invite someone to this channel", argument: true },
   { name: "poll", description: "Start a poll or vote in one", argument: true },

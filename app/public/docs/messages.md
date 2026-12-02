@@ -125,6 +125,7 @@ Press <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>F</kbd>, or use the magnifying glass
 | `/kick @nick [reason]` | Remove someone from a channel (admins only, see [channels](/docs/channels#kicking-someone-from-a-channel)) |
 | `/remind when text` | Set a reminder; it arrives in your DM with remind |
 | `/poll question? a, b` | Start a [poll](/docs/bots#polls-poll); `/poll 2` votes privately |
+| `/mono` | Switch messages between the system font and monospace on this device |
 | `/reconnect` | Reconnect to IRC |
 | `/leave` | Sign out of Slirc on this device |
 

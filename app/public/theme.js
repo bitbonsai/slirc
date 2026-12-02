@@ -49,15 +49,17 @@
     root.dataset.messageFont = messageFont;
     document.querySelectorAll("select[data-font-picker]").forEach((select) => { select.value = messageFont; });
   }
+  function rememberFont(value) {
+    messageFont = validFont(value);
+    try { localStorage.setItem(fontKey, messageFont); } catch { /* Storage may be blocked. */ }
+    applyFont();
+  }
+  // /mono in the composer flips the font without opening Settings.
+  document.addEventListener("slirc:message-font-toggle", () => rememberFont(messageFont === "mono" ? "sans" : "mono"));
   document.addEventListener("change", (event) => {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement)) return;
-    if (select.hasAttribute("data-font-picker")) {
-      messageFont = validFont(select.value);
-      try { localStorage.setItem(fontKey, messageFont); } catch { /* Storage may be blocked. */ }
-      applyFont();
-      return;
-    }
+    if (select.hasAttribute("data-font-picker")) { rememberFont(select.value); return; }
     if (!select.hasAttribute("data-theme-picker")) return;
     remember(select.value);
     if (accountId) {
