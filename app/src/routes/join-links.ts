@@ -8,7 +8,7 @@ import { appError } from "../http/common.ts";
 import { escapeHtml } from "../../shared/escape-html.ts";
 import { instanceHost } from "../agent-connect.ts";
 import { versionShell } from "../http/assets.ts";
-import { normalizeEmail, createEmailInvite, recordEmailInviteDelivery, emailInviteByToken, acceptEmailInvite } from "../email-invites.ts";
+import { canonicalMailbox, normalizeEmail, createEmailInvite, recordEmailInviteDelivery, emailInviteByToken, acceptEmailInvite } from "../email-invites.ts";
 import { db } from "../db.ts";
 import { openDirectConversation } from "../direct.ts";
 import { grantChannelAccess } from "../grants.ts";
@@ -74,10 +74,11 @@ joinlinks.post("/api/join-links/:token/request", async (c) => {
   const { email: rawEmail } = await c.req.json().catch(() => ({}));
   if (typeof rawEmail !== "string" || !validEmail(rawEmail)) return c.json({ error: "Enter a valid email address." }, 400);
   const email = normalizeEmail(rawEmail);
+  const mailbox = canonicalMailbox(rawEmail);
   // Without trusted proxies every visitor shares the proxy's address, so a per-IP bucket would let
   // one person lock the link for everyone. Then only the per-address and per-link limits apply.
   const perIp = trustedProxies().size > 0 ? joinLinkPeerLimit.check(peerKey(c)) : true;
-  if (!perIp || !joinLinkAddressLimit.check(email) || !joinLinkPerLinkLimit.check(link.id)) return c.json({ error: "Too many requests. Try again later." }, 429);
+  if (!perIp || !joinLinkAddressLimit.check(mailbox) || !joinLinkPerLinkLimit.check(link.id)) return c.json({ error: "Too many requests. Try again later." }, 429);
   const sent = (devLink?: string) => c.json(devLinks && devLink ? { sent: true, devLink } : { sent: true }, 202);
   // One mail per person: a pending invitation from this link already reached this address.
   if (pendingLinkInvite(link.id, email)) return sent();

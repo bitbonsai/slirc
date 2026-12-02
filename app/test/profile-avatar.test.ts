@@ -117,3 +117,27 @@ test("an oversized request body is refused before it is read", async () => {
   expect(response.status).toBe(413);
   expect((await response.json()).error).toBe("image must be under 4 MB");
 });
+
+test("/avatars/:account hides stored photos of non-discoverable accounts", async () => {
+  db.query("INSERT INTO accounts (nick, email, role, kind, verified_at, created_at) VALUES ('ada', 'ada@example.test', 'member', 'human', 1, 1)").run();
+  db.query("INSERT INTO accounts (nick, email, role, kind, verified_at, created_at) VALUES ('bob', 'bob@example.test', 'member', 'human', 1, 1)").run();
+  const adaToken = "avatar-ada-session";
+  const bobToken = "avatar-bob-session";
+  db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'ada', ?)").run(createHash("sha256").update(adaToken).digest("hex"), Date.now());
+  db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'bob', ?)").run(createHash("sha256").update(bobToken).digest("hex"), Date.now());
+  const bobPath = join(directory, "avatars", "bob");
+  await Bun.write(bobPath, await Bun.file(join(directory, "avatars", "bitbonsai")).arrayBuffer());
+  db.query("INSERT INTO profiles (account, avatar_path, avatar_mime, avatar_version) VALUES ('bob', ?, 'image/webp', 1)").run(bobPath);
+
+  // Ada shares no room with Bob: she gets the generic initial SVG, not Bob's uploaded photo.
+  const hidden = await app.request("/avatars/bob", { headers: { Cookie: `slirc_session=${adaToken}` } });
+  expect(hidden.status).toBe(200);
+  expect(hidden.headers.get("content-type")).toBe("image/svg+xml");
+
+  // Once they share a room, Ada sees Bob's uploaded WebP photo.
+  db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#shared', 'bitbonsai', 'secret', 1)").run();
+  db.query("INSERT INTO channel_members (channel, nick) VALUES ('#shared', 'ada'), ('#shared', 'bob')").run();
+  const visible = await app.request("/avatars/bob", { headers: { Cookie: `slirc_session=${adaToken}` } });
+  expect(visible.status).toBe(200);
+  expect(visible.headers.get("content-type")).toBe("image/webp");
+});

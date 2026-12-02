@@ -44,20 +44,27 @@ describe("originAllowed", () => {
 });
 
 describe("clientIp", () => {
-  test("takes the last X-Forwarded-For hop, the one Caddy appended", () => {
+  const trusted = new Set(["127.0.0.1"]);
+  test("takes the last X-Forwarded-For hop when the peer is a trusted proxy", () => {
     const headers = new Headers({ "X-Forwarded-For": "6.6.6.6, 203.0.113.5" });
-    expect(clientIp(headers, "127.0.0.1")).toBe("203.0.113.5");
+    expect(clientIp(headers, "127.0.0.1", trusted)).toBe("203.0.113.5");
+    expect(clientIp(headers, "::ffff:127.0.0.1", trusted)).toBe("203.0.113.5");
+  });
+  test("ignores X-Forwarded-For when the peer is not a trusted proxy", () => {
+    const headers = new Headers({ "X-Forwarded-For": "203.0.113.5" });
+    expect(clientIp(headers, "198.51.100.7", trusted)).toBe("198.51.100.7");
+    expect(clientIp(headers, "127.0.0.1", new Set())).toBe("127.0.0.1");
   });
   test("falls back to the socket address with no proxy header", () => {
-    expect(clientIp(new Headers(), "192.168.1.9")).toBe("192.168.1.9");
+    expect(clientIp(new Headers(), "192.168.1.9", trusted)).toBe("192.168.1.9");
   });
   test("falls back to the socket address when the header isn't a bare IP (spoof/injection attempt)", () => {
     const headers = new Headers({ "X-Forwarded-For": "1.2.3.4 secure" });
-    expect(clientIp(headers, "192.168.1.9")).toBe("192.168.1.9");
+    expect(clientIp(headers, "127.0.0.1", trusted)).toBe("127.0.0.1");
   });
   test("falls back to the socket address for a non-IP string", () => {
     const headers = new Headers({ "X-Forwarded-For": "not-an-ip" });
-    expect(clientIp(headers, "192.168.1.9")).toBe("192.168.1.9");
+    expect(clientIp(headers, "127.0.0.1", trusted)).toBe("127.0.0.1");
   });
 });
 

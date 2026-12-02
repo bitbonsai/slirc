@@ -540,12 +540,15 @@ describe("GET /uploads/:id authorization", () => {
     expect((await app.request("/uploads/secret-upload", { headers: auth("former-session") })).status).toBe(403);
   });
 
-  test("open-room uploads and global custom emoji stay public", async () => {
-    upload("public-upload", OPEN, new Uint8Array([1, 2, 3]));
-    const open = await app.request("/uploads/public-upload");
-    expect(open.status).toBe(200);
-    expect(open.headers.get("Cache-Control")).toContain("public");
-    expect([...new Uint8Array(await open.arrayBuffer())]).toEqual([1, 2, 3]);
+  test("non-peekable open rooms like #help stay signed-in only and private; global custom emoji stays public", async () => {
+    upload("help-upload", OPEN, new Uint8Array([1, 2, 3]));
+    expect(canReadUploadChannel(null, OPEN)).toBe(false);
+    expect((await app.request("/uploads/help-upload")).status).toBe(401);
+    session("owner-session", "bitbonsai");
+    const signedIn = await app.request("/uploads/help-upload", { headers: auth("owner-session") });
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.headers.get("Cache-Control")).toBe("private, no-store");
+    expect([...new Uint8Array(await signedIn.arrayBuffer())]).toEqual([1, 2, 3]);
 
     upload("emoji-upload", SECRET, new Uint8Array([9, 9]));
     db.query("INSERT INTO custom_emoji (name, upload_id, added_by, created_at) VALUES ('party', 'emoji-upload', 'bitbonsai', 1)").run();

@@ -9,6 +9,7 @@ process.chdir(new URL("..", import.meta.url).pathname);
 
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
+const { embedCache } = await import("../src/routes/embeds.ts");
 
 const embed = (url: string) => app.request("/api/embed", {
   method: "POST",
@@ -24,10 +25,18 @@ function storeUpload(id: string, channel: string) {
 
 describe("link previews without a session", () => {
   // Would return title/description if the handler fetched the page itself.
-  test("returns no metadata instead of fetching the page", async () => {
-    const response = await embed("https://example.com/");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({});
+  test("returns no metadata instead of fetching the page or leaking cached embeds", async () => {
+    embedCache.set("https://example.com/private-secret", { title: "Private Doc" });
+    try {
+      const response = await embed("https://example.com/");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({});
+      const cached = await embed("https://example.com/private-secret");
+      expect(cached.status).toBe(200);
+      expect(await cached.json()).toEqual({});
+    } finally {
+      embedCache.delete("https://example.com/private-secret");
+    }
   });
 
   test("still rejects urls it cannot preview", async () => {

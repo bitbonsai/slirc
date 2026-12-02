@@ -59,9 +59,10 @@ function blocked(): NodeJS.ErrnoException {
   return Object.assign(new Error("blocked"), { code: "EBLOCKED" });
 }
 
-function assertSafeUrl(url: URL): void {
+function assertSafeUrl(url: URL, allowAnyPort: boolean): void {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw blocked();
   if (url.username || url.password) throw blocked();
+  if (!allowAnyPort && url.port && url.port !== "80" && url.port !== "443") throw blocked();
 }
 
 export interface FetchPublicOptions {
@@ -156,10 +157,11 @@ export async function fetchPublic(url: URL, options: FetchPublicOptions = {}): P
     userAgent = "Slirc/1.0",
   } = options;
   const allowed = addressAllowed ?? (allowPrivate ? () => true : (address: string) => !isPrivateIp(address));
+  const allowAnyPort = allowPrivate || Boolean(addressAllowed);
   const lookup = createGuardedLookup(resolve, allowed);
   let target = url;
   for (let hop = 0; hop <= maxHops; hop++) {
-    assertSafeUrl(target);
+    assertSafeUrl(target, allowAnyPort);
     // Node connects to an IP literal without calling the lookup, so guard that form here.
     const literal = target.hostname.replace(/^\[|\]$/g, "");
     if (isIP(literal) && !allowed(literal, literal)) throw blocked();

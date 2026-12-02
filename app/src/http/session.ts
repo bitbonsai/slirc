@@ -10,7 +10,17 @@ import { configuredAppOrigin } from "../request-security.ts";
 // Browsers cap persistent cookies at 400 days. Refresh this on every PWA load.
 const sessionMaxAge = 60 * 60 * 24 * 400;
 
-const devNick = process.env.DEV_IRC_NICK;
+export const devLinks = localDevLinks();
+
+// DEV_IRC_NICK turns every request into one account; refuse to boot with it outside local dev.
+export function resolveDevNick(raw = process.env.DEV_IRC_NICK, localDev = devLinks): string | null {
+  const nick = raw?.trim() || "";
+  if (!nick) return null;
+  if (!localDev) throw new Error("DEV_IRC_NICK is only allowed in local dev");
+  return nick;
+}
+
+const devNick = resolveDevNick();
 
 export const devUser = devNick ? accountByNick(devNick) : null;
 
@@ -165,8 +175,6 @@ export function startSession(c: any, nick: string) {
   setCookie(c, "slirc_acct", nick, acctCookie);
   return hash(token);
 }
-
-export const devLinks = localDevLinks();
 
 // Plain-HTTP LAN links follow the request host. HTTPS always uses the configured origin.
 const linkOrigin = (host?: string | null) => (devLinks && (process.env.APP_ORIGIN || "").startsWith("http://") && host ? `http://${host}` : undefined);

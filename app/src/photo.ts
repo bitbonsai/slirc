@@ -6,6 +6,7 @@
 // survive the trip, alpha is retained, and orientation is applied before resize.
 
 import { db } from "./db.ts";
+import { peekable } from "./peek.ts";
 import { channelInfo, isMember, isOpenChannel, normalized } from "./rooms.ts";
 
 // Chosen for a phone photo, not an unbounded upload: a modern JPEG is ~2–8 MiB,
@@ -369,7 +370,7 @@ export function canReadUploadChannel(nick: string | null, channel: string, depth
   }
   const target = normalized(channel);
   if (!target.startsWith("#")) return false;
-  if (isOpenChannel(target)) return true;
+  if (isOpenChannel(target)) return !!nick || peekable(target);
   const thread = db.query("SELECT parent FROM threads WHERE channel = ?").get(target) as { parent: string } | null;
   if (thread) {
     const info = channelInfo(target);

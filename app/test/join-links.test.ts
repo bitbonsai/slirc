@@ -282,3 +282,11 @@ test("a signed-in non-member, a signed-out visitor and a bad token get the page 
   expect(bad.headers.get("Cache-Control")).toBe("no-store");
   expect(await bad.text()).toContain('data-state="closed"');
 });
+
+test("join-link per-address limit folds +tags onto the canonical mailbox", async () => {
+  const { token } = link();
+  expect((await ask(token, "tagtest+1@example.test")).status).toBe(202);
+  expect((await ask(token, "tagtest+2@example.test")).status).toBe(202);
+  expect((await ask(token, "tagtest+3@example.test")).status).toBe(202);
+  expect((await ask(token, "tagtest+4@example.test")).status).toBe(429);
+});

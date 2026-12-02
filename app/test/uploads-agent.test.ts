@@ -98,10 +98,17 @@ test("a signed-in browser keeps its own rules; a Bearer token does not widen the
 });
 
 test("open-room uploads stay readable, but an agent's copy is not cached", async () => {
-  upload("open-upload", "#help");
-  const response = await app.request("/uploads/open-upload", bearer());
-  expect(response.status).toBe(200);
-  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  const prevOpen = process.env.OPEN_CHAT_ROOM;
+  process.env.OPEN_CHAT_ROOM = "#support";
+  try {
+    upload("open-upload", "#support");
+    const response = await app.request("/uploads/open-upload", bearer());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  } finally {
+    if (prevOpen === undefined) delete process.env.OPEN_CHAT_ROOM;
+    else process.env.OPEN_CHAT_ROOM = prevOpen;
+  }
 });
 
 test("custom emoji keep the private workspace rule: an agent reads them, a guest does not", async () => {

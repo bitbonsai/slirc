@@ -3,9 +3,13 @@ import { untrustedMediaHeaders } from "../http/media.ts";
 import { fetchPublic, ResponseTooLarge } from "../safe-fetch.ts";
 import { directImageEmbed, parseOg } from "../og.ts";
 import { IMAGE_LIMITS } from "../photo.ts";
+import { createLimiter } from "../request-security.ts";
 import { Hono } from "hono";
 
 export const embeds = new Hono();
+
+const embedAccountLimit = createLimiter({ limit: 60, windowMs: 60_000 });
+const embedImageAccountLimit = createLimiter({ limit: 120, windowMs: 60_000 });
 
 embeds.get("/giphy", async (c) => {
   if (!currentUser(c)) return c.json({ error: "not signed in" }, 401);
@@ -89,15 +93,17 @@ embeds.get("/api/embed/image", async (c) => {
   let target: URL;
   try { target = new URL(raw); } catch { return c.body(null, 400); }
   if (target.protocol !== "https:" && target.protocol !== "http:") return c.body(null, 400);
+  const nick = currentUser(c);
   const cached = imageCache.get(target.href);
   // A signed-out reader (the #open-chat peek) gets images a member already loaded, like link
   // previews in /api/embed; the server never fetches a picture because a guest asked for it.
-  if (!currentUser(c) && !guestImageHosts.has(target.hostname) && !cached) return c.body(null, 401);
+  if (!nick && !guestImageHosts.has(target.hostname) && !cached) return c.body(null, 401);
   if (cached) {
     c.header("Cache-Control", "private, max-age=86400");
     for (const [name, value] of Object.entries(untrustedMediaHeaders(cached.type, "image"))) c.header(name, value);
     return c.body(cached.body);
   }
+  if (nick && !embedImageAccountLimit.check(nick.toLowerCase())) return c.body(null, 429);
   try {
     const response = await fetchPublic(target, { accept: "image/*", allowPrivate: embedAllowPrivate });
     const type = (response.header("content-type") || "").split(";", 1)[0]!.trim().toLowerCase();
@@ -125,10 +131,10 @@ embeds.post("/api/embed", async (c) => {
   let url: URL;
   try { url = new URL(rawUrl); } catch { return c.json({ error: "invalid url" }, 400); }
   if (!["http:", "https:"].includes(url.protocol)) return c.json({ error: "invalid url" }, 400);
-  if (embedCache.has(url.href)) return c.json(embedCache.get(url.href));
-  // Anonymous readers in open channels see previews a member already fetched for that
-  // link; the server never fetches a page because a guest asked it to.
+  // Guests get open-channel previews via /api/peek/:channel; never answer them from the shared cache here.
   if (!nick) return c.json({});
+  if (embedCache.has(url.href)) return c.json(embedCache.get(url.href));
+  if (!embedAccountLimit.check(nick.toLowerCase())) return c.json({ error: "too many embed requests" }, 429);
 
   try {
     const page = await fetchPublic(url, { allowPrivate: embedAllowPrivate });

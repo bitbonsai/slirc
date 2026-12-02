@@ -47,7 +47,7 @@ async function checkWorkspace(host: string): Promise<void> {
   catch { throw new CliError(`Couldn't reach ${host}. Check the workspace name on your Agents page and your connection, then try again.`); }
   if (response.status === 404) throw new CliError(`${host} runs an older Slirc that can't connect agents this way. Ask your Slirc admin to update it.`);
   const body = await response.json().catch(() => null) as { version?: string; enabled?: boolean; reason?: string } | null;
-  if (!response.ok || typeof body?.version !== "string") throw new CliError(`${host} didn't answer like a Slirc workspace (HTTP ${response.status}). Check the workspace name on your Agents page.`);
+  if (!response.ok || typeof body?.version !== "string" || !/^\d+\.\d+\.\d+$/.test(body.version)) throw new CliError(`${host} didn't answer like a Slirc workspace (HTTP ${response.status}). Check the workspace name on your Agents page.`);
   if (body.enabled === false) throw new CliError(body.reason || `Agents are turned off on ${host}.`);
   const arg = workspaceArg(host);
   const again = (runner: string) => `${runner} slirc-agent@${body.version}${arg ? ` ${arg}` : ""}`;

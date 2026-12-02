@@ -131,13 +131,28 @@ profile.delete("/api/me", async (c) => {
 
 profile.get("/avatars/:account", async (c) => {
   const requested = c.req.param("account");
-  if (!currentUser(c) && !isPeekAuthor(requested)) return c.body(null, 401);
-  const account = knownAccount(requested) || requested.replace(/[^a-z0-9_-]/gi, "").slice(0, 32);
+  const requester = currentUser(c);
+  if (!requester && !isPeekAuthor(requested)) return c.body(null, 401);
+  const known = knownAccount(requested);
+  const account = known || requested.replace(/[^a-z0-9_-]/gi, "").slice(0, 32);
   if (!account) return c.body(null, 404);
   // A versioned URL names one photo, so it never needs revalidating. Bare URLs stay short-lived so
   // a new photo replaces the initial within minutes even for clients that do not know the version.
   const cache = c.req.query("v") ? "private, max-age=31536000, immutable" : "private, max-age=300";
-  const row = db.query("SELECT avatar_path, avatar_mime FROM profiles WHERE account = ?").get(account) as { avatar_path: string | null; avatar_mime: string | null } | null;
+  // Signed-in callers only see stored photos for accounts they may discover; anyone else gets the
+  // same generated initial SVG as an unknown nick, so this route never leaks photos or existence.
+  let canSeePhoto = !requester;
+  if (requester && known) {
+    const target = accountByNick(known);
+    const self = asciiFold(known) === asciiFold(requester);
+    if (self || !target || isPeekAuthor(known)) canSeePhoto = true;
+    else if (target.kind === "human") canSeePhoto = !!discoverableHuman(requester, target.id);
+    else if (target.kind === "agent") canSeePhoto = !!target.owner && target.owner.toLowerCase() === requester.toLowerCase();
+    else canSeePhoto = true;
+  }
+  const row = canSeePhoto
+    ? db.query("SELECT avatar_path, avatar_mime FROM profiles WHERE account = ?").get(account) as { avatar_path: string | null; avatar_mime: string | null } | null
+    : null;
   if (!row?.avatar_path) {
     // Same Catppuccin palette and hash as nick colors in the PWA, so a person's color matches everywhere.
     const colors = ["#f5c2e7", "#cba6f7", "#eba0ac", "#fab387", "#f9e2af", "#a6e3a1", "#94e2d5", "#89dceb", "#74c7ec", "#89b4fa", "#b4befe"];

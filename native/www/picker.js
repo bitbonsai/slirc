@@ -92,7 +92,7 @@
     if (url.username || url.password) return null;
     const origin = workspaceOrigin(url.host);
     if (!origin || !opens(origin, hosts)) return null;
-    return { origin, url: origin + path + (url.protocol === "https:" ? url.search : "") + url.hash };
+    return { origin, url: origin + path + (url.protocol === "https:" ? url.search + url.hash : "") };
   }
 
   // Slirc's own workspace. The picker offers it with one tap until it is saved.

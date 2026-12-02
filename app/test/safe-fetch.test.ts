@@ -143,9 +143,14 @@ describe("fetchPublic", () => {
     await expect(fetchPublic(new URL(`http://127.0.0.1:${port}/loop`), { allowPrivate: true, maxHops: 2 })).rejects.toThrow("blocked");
   });
 
-  test("refuses credentials and unsafe schemes", async () => {
+  test("refuses credentials, unsafe schemes, and non-80/443 ports", async () => {
     await expect(fetchPublic(new URL("http://user:pass@127.0.0.1/x"), { allowPrivate: true })).rejects.toThrow("blocked");
     await expect(fetchPublic(new URL("ftp://127.0.0.1/x"))).rejects.toThrow("blocked");
+    let resolved = false;
+    const resolve = async () => { resolved = true; return ["93.184.216.34"]; };
+    await expect(fetchPublic(new URL("https://example.test:6697/"), { resolve })).rejects.toThrow("blocked");
+    await expect(fetchPublic(new URL("http://example.test:8080/"), { resolve })).rejects.toThrow("blocked");
+    expect(resolved).toBe(false);
   });
 
   test("times out a stalled response", async () => {

@@ -405,12 +405,13 @@ describe("linkTarget", () => {
     expect(picker.linkTarget("https://chat.example.com/j/abc?x=1#y", HOSTS)).toEqual({ origin: SELF_HOSTED, url: SELF_HOSTED + "/j/abc?x=1#y" });
   });
 
-  test("a slirc:// link opens the same page over https", () => {
-    expect(picker.linkTarget("slirc://ai-guild.slirc.app/#feedback", HOSTS)).toEqual({ origin: "https://ai-guild.slirc.app", url: "https://ai-guild.slirc.app/#feedback" });
+  test("a slirc:// link opens the same page over https and drops any fragment", () => {
+    expect(picker.linkTarget("slirc://ai-guild.slirc.app/#feedback", HOSTS)).toEqual({ origin: "https://ai-guild.slirc.app", url: "https://ai-guild.slirc.app/" });
     expect(picker.linkTarget("slirc://ai-guild.slirc.app", HOSTS)).toEqual({ origin: "https://ai-guild.slirc.app", url: "https://ai-guild.slirc.app/" });
     expect(picker.linkTarget("slirc://ai-guild.slirc.app/dm/ada", HOSTS)?.url).toBe("https://ai-guild.slirc.app/dm/ada");
     expect(picker.linkTarget("slirc://ai-guild/channels", HOSTS)?.url).toBe("https://ai-guild.slirc.app/channels");
-    expect(picker.linkTarget("slirc://chat.example.com/#feedback", HOSTS)).toEqual({ origin: SELF_HOSTED, url: SELF_HOSTED + "/#feedback" });
+    expect(picker.linkTarget("slirc://chat.example.com/#feedback", HOSTS)).toEqual({ origin: SELF_HOSTED, url: SELF_HOSTED + "/" });
+    expect(picker.linkTarget("slirc://app.slirc.org/agents#connect=attacker-token", HOSTS)).toEqual({ origin: ORG, url: ORG + "/agents" });
   });
 
   test("a slirc:// link never opens a page that carries a token", () => {

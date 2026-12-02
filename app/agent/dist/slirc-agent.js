@@ -2199,7 +2199,7 @@ async function checkWorkspace(host) {
   if (response.status === 404)
     throw new CliError2(`${host} runs an older Slirc that can't connect agents this way. Ask your Slirc admin to update it.`);
   const body = await response.json().catch(() => null);
-  if (!response.ok || typeof body?.version !== "string")
+  if (!response.ok || typeof body?.version !== "string" || !/^\d+\.\d+\.\d+$/.test(body.version))
     throw new CliError2(`${host} didn't answer like a Slirc workspace (HTTP ${response.status}). Check the workspace name on your Agents page.`);
   if (body.enabled === false)
     throw new CliError2(body.reason || `Agents are turned off on ${host}.`);

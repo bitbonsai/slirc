@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import type { SlircMode } from "./config.ts";
 import { sanitizeLine } from "./irc.ts";
+import { trustedProxies } from "./request-security.ts";
 import { hasBlockedWord } from "./word-filter.ts";
 
 // Authenticated IRC relay: the PWA opens a WebSocket to the app at /irc (its own session cookie,
@@ -62,17 +63,16 @@ export function originAllowed(origin: string | null | undefined, expected: strin
   try { return new URL(origin).origin === new URL(expected).origin; } catch { return false; }
 }
 
-// Caddy/the LAN proxy sets X-Forwarded-For; a direct connection falls back to the socket address.
-// The header is client-supplied (a raw WebSocket handshake can set anything), and this value is
-// spliced verbatim into the WEBIRC line sent to Ergo, so it must parse as a bare IP literal
-// before we trust it. Anything else (a spoofed address, or a value with a space that would inject
-// extra WEBIRC params) falls back to the real peer address instead.
-export function clientIp(headers: Headers, fallback: string): string {
-  // Caddy appends the peer address it saw as the LAST entry; anything before it came from the
-  // client and is spoofable. Take the last hop, and only if it is a bare IP.
-  const forwarded = headers.get("X-Forwarded-For")?.split(",").at(-1)?.trim();
-  if (forwarded && isIP(forwarded)) return forwarded;
-  return fallback || "127.0.0.1";
+// Only a listed reverse proxy's X-Forwarded-For is believed; a direct peer cannot spoof WEBIRC.
+// When the peer is trusted, take the last hop (the one the proxy appended) only if it is a bare IP
+// literal, so spaces or garbage can never inject extra WEBIRC parameters.
+export function clientIp(headers: Headers, fallback: string, trusted = trustedProxies()): string {
+  const peer = fallback.replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, "$1");
+  if (peer && trusted.has(peer)) {
+    const forwarded = headers.get("X-Forwarded-For")?.split(",").at(-1)?.trim();
+    if (forwarded && isIP(forwarded)) return forwarded;
+  }
+  return peer || "127.0.0.1";
 }
 
 // Same shape the dev relay's direct-connect path would use if it spoke WEBIRC.
