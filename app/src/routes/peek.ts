@@ -1,5 +1,7 @@
 import { createLimiter, peerKey } from "../request-security.ts";
 import { createPeek, type PeekMessage, peekable } from "../peek.ts";
+import { groupOfChannel } from "../channel-groups.ts";
+import { publicGroup } from "./channel-groups.ts";
 import { enabledHelpers } from "../config.ts";
 import { pollById, pollView } from "../polls.ts";
 import { normalized } from "../rooms.ts";
@@ -69,7 +71,9 @@ peekRoutes.get("/api/peek/:channel", async (c) => {
   try {
     const messages = (await peek(channel)) ?? [];
     peekAuthors.set(channel, new Set(messages.map((message) => message.nick.toLowerCase())));
-    return c.json({ channel, messages, ...peekExtras(channel, messages) });
+    const slug = groupOfChannel(channel);
+    const group = slug ? publicGroup(slug) : null;
+    return c.json({ channel, messages, ...peekExtras(channel, messages), ...(group ? { group } : {}) });
   } catch (error) {
     console.error(`peek failed for ${channel}:`, error instanceof Error ? error.message : error);
     return c.json({ error: "Could not load messages." }, 503);

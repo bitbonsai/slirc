@@ -76,11 +76,18 @@ test("a custom openRoom (#feedback) peeks from /, /feedback and /#feedback witho
   expect(fromHash.fetched).toEqual(["/api/peek/feedback"]);
 });
 
-test("signed-out /#<slug>-general reads the group and previews #<slug>-general without login", async () => {
+test("signed-out /#<slug>-general reads the group and switches between project channels without login", async () => {
   at("https://peek.test/#myarc-general");
   const { createPeekView } = await import(`../client/peek.ts?copy=${++copies}`);
   const fetched: string[] = [];
   const opened: string[] = [];
+  const group = {
+    slug: "myarc", name: "myarc", description: "", repo: "bitbonsai/myarc", website: "", iconUrl: "", readmeVersion: 0, preview: "#myarc-general",
+    channels: [
+      { channel: "#myarc-general", name: "general", heading: "", link: "" },
+      { channel: "#myarc-feedback", name: "feedback", heading: "Ideas", link: "" },
+    ],
+  };
   const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, notesOpen: false, sendReason: "" };
   const peek = createPeekView({
     ui, polls: { prime() {} }, scrollToBottom() {}, nextTick: (callback: () => void) => callback(), signedInBefore: () => false,
@@ -88,10 +95,9 @@ test("signed-out /#<slug>-general reads the group and previews #<slug>-general w
     fetcher: (async (input: string | URL | Request) => {
       const url = String(input);
       fetched.push(url);
-      if (url === "/api/groups/myarc/public") {
-        return Response.json({ group: { slug: "myarc", name: "myarc", description: "", repo: "bitbonsai/myarc", website: "", iconUrl: "", readmeVersion: 0, preview: "#myarc-general", channels: [{ channel: "#myarc-general", name: "general", heading: "", link: "" }] } });
-      }
-      return Response.json({ channel: "#myarc-general", messages: [{ id: "m1", time: "2026-12-02T15:00:00.000Z", nick: "ada", text: "hi" }] });
+      if (url === "/api/groups/myarc/public") return Response.json({ group });
+      if (url === "/api/peek/myarc-feedback") return Response.json({ channel: "#myarc-feedback", messages: [{ id: "m2", time: "2026-12-02T15:01:00.000Z", nick: "ben", text: "feedback!" }], group });
+      return Response.json({ channel: "#myarc-general", messages: [{ id: "m1", time: "2026-12-02T15:00:00.000Z", nick: "ada", text: "hi" }], group });
     }) as typeof fetch,
   });
   peek.start();
@@ -100,6 +106,59 @@ test("signed-out /#<slug>-general reads the group and previews #<slug>-general w
   expect(fetched).toEqual(["/api/groups/myarc/public", "/api/peek/myarc-general"]);
   expect(opened).toEqual(["#myarc-general"]);
   expect(ui.peekRoom).toBe("#myarc-general");
+  expect(ui.peekSignIn).toBe(false);
+
+  peek.selectChannel("#myarc-feedback");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetched).toEqual(["/api/groups/myarc/public", "/api/peek/myarc-general", "/api/peek/myarc-feedback"]);
+  expect(ui.peekRoom).toBe("#myarc-feedback");
+  expect(ui.channel).toBe("#myarc-feedback");
+  expect(ui.messages.map((m: any) => m.text)).toEqual(["feedback!"]);
+  expect(ui.peekSignIn).toBe(false);
+
+  // Switching back uses the cached messages without another fetch right away.
+  peek.selectChannel("#myarc-general");
+  expect(ui.peekRoom).toBe("#myarc-general");
+  expect(ui.messages.map((m: any) => m.text)).toEqual(["hi"]);
+  expect(fetched).toEqual(["/api/groups/myarc/public", "/api/peek/myarc-general", "/api/peek/myarc-feedback"]);
+
+  // Trying to post opens sign-in.
+  peek.signIn();
+  expect(ui.peekSignIn).toBe(true);
+  peek.stop();
+});
+
+test("signed-out direct link to another project channel (/#<slug>-feedback) loads that channel and its project", async () => {
+  at("https://peek.test/#myarc-feedback");
+  const { createPeekView } = await import(`../client/peek.ts?copy=${++copies}`);
+  const fetched: string[] = [];
+  const opened: string[] = [];
+  const group = {
+    slug: "myarc", name: "myarc", description: "", repo: "bitbonsai/myarc", website: "", iconUrl: "", readmeVersion: 0, preview: "#myarc-general",
+    channels: [
+      { channel: "#myarc-general", name: "general", heading: "", link: "" },
+      { channel: "#myarc-feedback", name: "feedback", heading: "Ideas", link: "" },
+    ],
+  };
+  const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, notesOpen: false, sendReason: "" };
+  const peek = createPeekView({
+    ui, polls: { prime() {} }, scrollToBottom() {}, nextTick: (callback: () => void) => callback(), signedInBefore: () => false,
+    openRoom: (room: string) => opened.push(room),
+    fetcher: (async (input: string | URL | Request) => {
+      const url = String(input);
+      fetched.push(url);
+      if (url === "/api/peek/myarc-feedback") return Response.json({ channel: "#myarc-feedback", messages: [{ id: "m2", time: "2026-12-02T15:01:00.000Z", nick: "ben", text: "direct!" }], group });
+      return Response.json({ error: "not found" }, { status: 404 });
+    }) as typeof fetch,
+  });
+  peek.start();
+  peek.signedOut(true, "#open-chat");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetched).toEqual(["/api/peek/myarc-feedback"]);
+  expect(opened).toEqual(["#myarc-feedback"]);
+  expect(ui.peekRoom).toBe("#myarc-feedback");
+  expect(ui.peekGroup?.slug).toBe("myarc");
+  expect(ui.peekGroup?.channels.map((c: any) => c.name)).toEqual(["general", "feedback"]);
   expect(ui.peekSignIn).toBe(false);
   peek.stop();
 });

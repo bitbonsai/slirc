@@ -111,7 +111,7 @@ describe("admin", () => {
 });
 
 describe("public group page", () => {
-  test("an active group has a page; only its #general can be read signed out", async () => {
+  test("an active group has a page; all its public channels can be read signed out", async () => {
     await halloy();
     db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#team', 'ada', 'workspace', 1)").run();
     const direct = await app.request("/g/halloy");
@@ -128,32 +128,40 @@ describe("public group page", () => {
     expect(group.channels.map((item: any) => item.name)).toEqual(["general", "feedback", "issues", "prs", "discussions"]);
     expect(group.channels[2]).toEqual({ channel: "#halloy-issues", name: "issues", heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
 
-    expect(peekable("#halloy-general")).toBe(true);
-    for (const channel of ["#halloy-issues", "#halloy-feedback", "#team", "#lobby"]) expect(peekable(channel)).toBe(false);
-    // 503 is the stubbed reader failing: the request got past the gate. The others never reach it.
+    for (const channel of ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]) expect(peekable(channel)).toBe(true);
+    for (const channel of ["#team", "#lobby"]) expect(peekable(channel)).toBe(false);
+    // 503 is the stubbed reader failing: the request got past the gate. Non-group rooms never reach it.
     expect((await app.request("/api/peek/halloy-general")).status).toBe(503);
-    expect((await app.request("/api/peek/halloy-issues")).status).toBe(404);
+    expect((await app.request("/api/peek/halloy-issues")).status).toBe(503);
+    expect((await app.request("/api/peek/halloy-feedback")).status).toBe(503);
     expect((await app.request("/api/peek/team")).status).toBe(404);
   });
 
-  test("suspended, private or archived: nothing is readable", async () => {
+  test("suspended, private or archived channels are not readable", async () => {
     await halloy();
     db.query("UPDATE channels SET archived_at = 1 WHERE channel = '#halloy-general'").run();
     expect(peekable("#halloy-general")).toBe(false);
+    expect(peekable("#halloy-feedback")).toBe(true);
+    const withArchived = ((await (await app.request("/api/groups/halloy/public")).json()) as any).group;
+    expect(withArchived.preview).toBe("#halloy-feedback");
+    expect(withArchived.channels.map((item: any) => item.name)).toEqual(["feedback", "issues", "prs", "discussions"]);
+    db.query("UPDATE channels SET archived_at = 1").run();
     expect(((await (await app.request("/api/groups/halloy/public")).json()) as any).group.preview).toBeNull();
     db.query("UPDATE channels SET archived_at = NULL, visibility = 'secret' WHERE channel = '#halloy-general'").run();
     expect(peekable("#halloy-general")).toBe(false);
-    db.query("UPDATE channels SET visibility = 'workspace' WHERE channel = '#halloy-general'").run();
+    db.query("UPDATE channels SET archived_at = NULL, visibility = 'workspace'").run();
     expect(peekable("#halloy-general")).toBe(true);
 
     await call("PATCH", "/api/admin/groups/halloy", { status: "suspended" });
     expect((await app.request("/g/halloy")).status).toBe(404);
     expect((await app.request("/api/groups/halloy/public")).status).toBe(404);
     expect((await app.request("/api/peek/halloy-general")).status).toBe(404);
-    // Removing #general from the group ends its preview too.
+    expect((await app.request("/api/peek/halloy-issues")).status).toBe(404);
+    // Removing #general from the group ends its preview too, while other group channels stay readable.
     await call("PATCH", "/api/admin/groups/halloy", { status: "active" });
     await call("PUT", "/api/groups/halloy/channels/general", { on: false }, "admin-session", "X-Slirc-Groups");
     expect((await app.request("/api/peek/halloy-general")).status).toBe(404);
+    expect((await app.request("/api/peek/halloy-feedback")).status).toBe(503);
   });
 });
 

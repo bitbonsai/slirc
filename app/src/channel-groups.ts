@@ -132,21 +132,26 @@ export function groupOfChannel(channel: string): string | null {
   return row?.group_slug ?? null;
 }
 
-// The channel a signed-out visitor may read on the group's public page: #<slug>-general of an
-// active group, while it is still a public, unarchived channel. Nothing else in a group is
-// readable signed out.
+// The default channel a signed-out visitor lands on for a group's public page: #<slug>-general
+// when it is public and unarchived, otherwise the first public, unarchived channel in the group.
 export function groupPreviewChannel(slug: string): string | null {
-  const channel = `#${slug}-general`;
+  const general = `#${slug}-general`;
+  const row = db.query(`SELECT m.channel FROM channel_group_members m
+    JOIN channel_groups g ON g.slug = m.group_slug AND g.status = 'active'
+    JOIN channels c ON c.channel = m.channel AND c.visibility = 'workspace' AND c.archived_at IS NULL AND c.is_group = 0
+    WHERE m.group_slug = ?
+    ORDER BY CASE WHEN m.channel = ? THEN 0 ELSE 1 END, m.sort_order, m.channel
+    LIMIT 1`).get(slug, general) as { channel: string } | null;
+  return row?.channel ?? null;
+}
+
+// Every public, unarchived channel of an active group is readable signed out.
+export function isGroupPreviewChannel(channel: string): boolean {
   const row = db.query(`SELECT 1 FROM channel_group_members m
     JOIN channel_groups g ON g.slug = m.group_slug AND g.status = 'active'
     JOIN channels c ON c.channel = m.channel AND c.visibility = 'workspace' AND c.archived_at IS NULL AND c.is_group = 0
-    WHERE m.group_slug = ? AND m.channel = ?`).get(slug, channel);
-  return row ? channel : null;
-}
-
-export function isGroupPreviewChannel(channel: string): boolean {
-  const slug = groupOfChannel(channel);
-  return !!slug && groupPreviewChannel(slug) === channel;
+    WHERE m.channel = ?`).get(channel);
+  return !!row;
 }
 
 // People in at least one of the group's channels. Bots and agents are not counted.

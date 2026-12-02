@@ -31,9 +31,8 @@ const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 const POLL_ID = /^\d{1,9}$/;
 
 // Only on the public playground, and only two kinds of room: the public room (#open-chat) while it
-// is a configured open channel, and #<slug>-general of an active channel group, which its /g/<slug>
-// page previews. #help keeps its signed-in-only reading; any other channel row, a thread or a DM
-// never qualifies.
+// is a configured open channel, and any public, unarchived channel of an active channel group.
+// #help keeps its signed-in-only reading; any other channel row, a thread or a DM never qualifies.
 export function peekable(channel: string): boolean {
   const room = normalized(channel);
   if (slircMode() !== "public_playground") return false;

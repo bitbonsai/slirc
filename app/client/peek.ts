@@ -17,6 +17,7 @@ export type PeekMessage = {
 export type PeekPayload = {
   channel: string; messages: PeekMessage[];
   polls?: Record<string, unknown>; embeds?: Record<string, unknown>; avatars?: Record<string, unknown>;
+  group?: unknown;
 };
 
 export const PEEK_REFRESH_MS = 30_000;
@@ -63,6 +64,14 @@ export function groupPath(pathname: string, hash = ""): string {
   if (path !== "/") return "";
   const fromHash = /^#([a-z0-9][a-z0-9-]{0,14}[a-z0-9])-general$/i.exec(hash)?.[1];
   return fromHash ? fromHash.toLowerCase() : "";
+}
+// Any /#<channel> fragment at the root, so direct links to a project's other channels (like
+// /#myarc-feedback) can be read signed out too; the server decides whether the room is peekable.
+export function channelHashPath(pathname: string, hash = ""): string {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path !== "/") return "";
+  const match = /^#([a-z0-9][a-z0-9_-]{1,31})$/i.exec(hash);
+  return match ? match[1].toLowerCase() : "";
 }
 const groupLanding = groupPath(initialLocation.pathname, initialLocation.hash);
 
@@ -170,6 +179,7 @@ export function createPeekView(deps: {
   let listening = false;
   let stopped = false;
   let last: PeekPayload | null = null;
+  const cache = new Map<string, { at: number; body: PeekPayload }>();
   let groupLoad: Promise<PeekGroup | null> | null = null;
   let groupTaken = false;
 
@@ -203,7 +213,7 @@ export function createPeekView(deps: {
 
   function apply(body: PeekPayload): void {
     if (!active()) return;
-    const first = !ui.peekRoom;
+    const switched = !ui.peekRoom || ui.peekRoom.toLowerCase() !== body.channel.toLowerCase();
     const state = peekState(body);
     deps.polls.prime(state.polls);
     ui.embeds = { ...ui.embeds, ...state.embeds };
@@ -222,24 +232,59 @@ export function createPeekView(deps: {
     ui.currentConversationId = state.conversation;
     ui.messages = state.messages;
     ui.peekRoom = body.channel;
-    deps.nextTick(() => deps.scrollToBottom(first));
+    deps.nextTick(() => deps.scrollToBottom(switched));
   }
 
   async function read(): Promise<void> {
-    if (!name || !active()) return;
+    const requested = name;
+    if (!requested || !active()) return;
     try {
-      const response = await request(`/api/peek/${name}`, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+      const response = await request(`/api/peek/${requested}`, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+      if (name !== requested || !active()) return;
       if (!response.ok) { showGroupWithoutMessages(); return; }
       const body = await response.json() as PeekPayload;
+      if (name !== requested || !active()) return;
       if (typeof body?.channel !== "string" || !Array.isArray(body.messages)) { showGroupWithoutMessages(); return; }
+      const group = cleanPeekGroup(body.group);
+      if (group) ui.peekGroup = group;
       loadedAt = Date.now();
       last = body;
+      cache.set(requested, { at: loadedAt, body });
       apply(body);
-    } catch { showGroupWithoutMessages(); }
+    } catch { if (name === requested) showGroupWithoutMessages(); }
   }
 
   function refresh(): Promise<void> {
     return inFlight ??= read().finally(() => { inFlight = null; ui.peekPending = false; });
+  }
+
+  function selectChannel(channel: string): void {
+    if (!active() || !ui.peekGroup) return;
+    const target = channel.trim().toLowerCase();
+    if (!target.startsWith("#") || !ui.peekGroup.channels.some((item) => item.channel.toLowerCase() === target)) return;
+    if (ui.peekRoom.toLowerCase() === target) return;
+    const next = target.slice(1);
+    name = next;
+    last = null;
+    inFlight = null;
+    loadedAt = 0;
+    try { history.replaceState(history.state, "", `/#${next}`); } catch { /* the address is only cosmetic */ }
+    const hit = cache.get(next);
+    if (hit) {
+      last = hit.body;
+      loadedAt = hit.at;
+      apply(hit.body);
+      if (Date.now() - hit.at >= PEEK_STALE_MS) void refresh();
+      return;
+    }
+    apply({ channel: target, messages: [] });
+    void refresh();
+  }
+
+  function onHashChange(): void {
+    if (!active() || !ui.peekGroup || typeof location === "undefined") return;
+    const hash = channelHashPath(location.pathname, location.hash);
+    if (hash) selectChannel(`#${hash}`);
   }
 
   function onVisible(): void {
@@ -252,6 +297,7 @@ export function createPeekView(deps: {
     timer = setInterval(() => { if (!document.hidden) void refresh(); }, PEEK_REFRESH_MS);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
+    window.addEventListener("hashchange", onHashChange);
     // Capture runs before any row or header handler, so nothing that needs an account fires.
     document.addEventListener("click", gate, true);
     document.addEventListener("touchstart", gateTouch, { capture: true, passive: true });
@@ -315,7 +361,7 @@ export function createPeekView(deps: {
           if (!active() || !ui.peekRoom) return;
           // On a phone the root is the Home tab: show the room, then put the page's own address back.
           deps.openRoom?.(ui.peekRoom);
-          try { history.replaceState(history.state, "", `/#${groupLanding}-general`); } catch { /* the address is only cosmetic */ }
+          try { history.replaceState(history.state, "", `/#${ui.peekRoom.slice(1)}`); } catch { /* the address is only cosmetic */ }
         });
         return;
       }
@@ -323,7 +369,11 @@ export function createPeekView(deps: {
       const direct = peekPath(initialLocation.pathname, initialLocation.hash, slug)
         || (typeof location === "undefined" ? "" : peekPath(location.pathname, location.hash, slug));
       const fromRoot = rootPeekPath(initialLocation.pathname, initialLocation.hash, initialLocation.search, playground, slug);
-      const target = direct || fromRoot;
+      const hashChannel = !direct && !fromRoot && playground
+        ? (channelHashPath(initialLocation.pathname, initialLocation.hash)
+          || (typeof location === "undefined" ? "" : channelHashPath(location.pathname, location.hash)))
+        : "";
+      const target = direct || fromRoot || hashChannel;
       if (!target || stopped) {
         name = "";
         ui.peekPending = false;
@@ -339,7 +389,14 @@ export function createPeekView(deps: {
       }
       listen();
       // Signing out resets the shared transcript state; an answer that landed first is drawn again.
-      if (last) { ui.peekRoom = ""; apply(last); } else if (!inFlight) { ui.peekPending = true; void refresh(); }
+      if (last) { ui.peekRoom = ""; apply(last); } else if (!inFlight) {
+        ui.peekPending = true;
+        void refresh().then(() => {
+          if (!hashChannel || !active() || !ui.peekRoom) return;
+          deps.openRoom?.(ui.peekRoom);
+          try { history.replaceState(history.state, "", `/#${ui.peekRoom.slice(1)}`); } catch { /* the address is only cosmetic */ }
+        });
+      }
     },
     // Signed in: the normal app takes over the same state.
     stop(): void {
@@ -353,6 +410,7 @@ export function createPeekView(deps: {
       if (listening) {
         document.removeEventListener("visibilitychange", onVisible);
         window.removeEventListener("focus", onVisible);
+        window.removeEventListener("hashchange", onHashChange);
         document.removeEventListener("click", gate, true);
         document.removeEventListener("touchstart", gateTouch, true);
         document.removeEventListener("keydown", gateKey, true);
@@ -369,6 +427,7 @@ export function createPeekView(deps: {
       return groupLanding ? { slug: groupLanding, join: false } : null;
     },
     refresh,
+    selectChannel,
     signIn,
     keepReading(): void { ui.peekSignIn = false; },
   };

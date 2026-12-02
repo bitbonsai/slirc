@@ -76,7 +76,7 @@ Open channels you haven't joined show up under **Browse channels** in the rooms 
 
 A project is an open-source project's channels under a single header in the sidebar. The header collapses, and while it is collapsed it shows the unread count for all of its channels. Inside a project, channel names drop the project's prefix: `#halloy-general` shows as `general`. In IRC they stay ordinary channels with their full names.
 
-On the public Slirc, each project also has a page at `/g/<short name>` that it can link from its README. The page shows the project's name, description, repository and channels, and a read-only view of `#general`, without signing in. **Join** there asks the visitor to sign in and then adds the project's channels. Suspended projects have no page, and a private workspace has none at all.
+On the public Slirc, a project's channels are readable without signing in at `/#<short name>-general` (and `/g/<short name>` redirects there). Visitors can switch between all of the project's public channels read-only; trying to post or choosing **Join** asks them to sign in and then adds the project's channels. Suspended projects have no public view, and a private workspace has none at all.
 
 On the public Slirc, `/projects` lists every live project for anyone, busiest first, each linking to its page.
 

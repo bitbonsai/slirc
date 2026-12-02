@@ -20,7 +20,7 @@ import { opAdmins } from "../admin-ops.ts";
 import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import {
   DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink,
-  deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, removeGroupChannel,
+  deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, isGroupPreviewChannel, removeGroupChannel,
   setGroupChannelHeading, updateGroup, canManageGroup, defaultHeading, type ChannelGroup,
 } from "../channel-groups.ts";
 
@@ -274,7 +274,7 @@ export function publicGroup(slug: string) {
   if (!group || group.status !== "active") return null;
   return {
     slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl, readmeVersion: group.readmeVersion,
-    channels: group.channels.map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
+    channels: group.channels.filter((item) => isGroupPreviewChannel(item.channel)).map(({ channel, name, heading, link }) => ({ channel, name, heading, link })),
     preview: groupPreviewChannel(group.slug),
   };
 }
