@@ -10,7 +10,7 @@
     "assemble": "bun run scripts/assemble-html.ts",
     "version": "bun run assemble && bun run scripts/version-assets.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
     "typecheck:ci": "bun scripts/typecheck-baseline.ts",
     "typecheck:baseline": "bun scripts/typecheck-baseline.ts --update"
   },
@@ -26,7 +26,6 @@
     "@types/bun": "^1.4.1",
     "@types/web-push": "^3.6.4",
     "emojibase-data": "^17.0.0",
-    "fake-indexeddb": "^6.2.5",
-    "typescript": "^7.0.2"
+    "fake-indexeddb": "^6.2.5"
   }
 }

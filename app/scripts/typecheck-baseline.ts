@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 const appDir = resolve(import.meta.dir, "..");
 
 const baselinePath = resolve(import.meta.dir, "../typecheck-baseline.txt");
-const proc = Bun.spawnSync(["bunx", "tsc", "--noEmit", "--pretty", "false"], { cwd: appDir, stdout: "pipe", stderr: "pipe" });
+const proc = Bun.spawnSync(["bun", "check", "--no-pretty", "--all"], { cwd: appDir, stdout: "pipe", stderr: "pipe" });
 const output = proc.stdout.toString() + proc.stderr.toString();
 const current = output.split("\n")
   .map((l) => l.match(/^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/))
