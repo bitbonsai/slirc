@@ -97,15 +97,6 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
     time: ts(11),
   });
   const deleted = makeMessage({ id: "m-del", conversationId: room, serverId: "s-del", text: "deploy deleted", time: ts(12), deleted: true });
-  const greeting = makeMessage({
-    id: "m-greet",
-    conversationId: room,
-    serverId: "s-greet",
-    authorAccount: "welcome",
-    authorNick: "welcome",
-    text: "[Giphy: deploy gday] https://media.giphy.com/x.gif",
-    time: ts(13),
-  });
   // Edited later at ts(50), but original time `at` is ts(5), so it sorts older than root at ts(10).
   const edited = makeMessage({
     id: "m-edit",
@@ -121,17 +112,13 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
 
   const threads = [{ conversationId: conversationId("thread", "#t-1"), channel: "#t-1", parent: "#general", parentLabel: "#general", root: "s-root", title: "deploy root" }];
   const conversations = [{ conversationId: room, wireTarget: "#general", kind: "room" as const }];
-  const rows = [root, announce, deleted, greeting, edited];
+  const rows = [root, announce, deleted, edited];
 
-  const off = searchMessages(rows, "deploy", { threads, conversations, greeting: false });
-  expect(off.total).toBe(2);
-  expect(off.hits.map((h) => h.focusId)).toEqual(["s-root", "s-edit"]);
+  const visible = searchMessages(rows, "deploy", { threads, conversations });
+  expect(visible.total).toBe(2);
+  expect(visible.hits.map((h) => h.focusId)).toEqual(["s-root", "s-edit"]);
 
-  const on = searchMessages(rows, "deploy", { threads, conversations, greeting: true });
-  expect(on.total).toBe(3);
-  expect(on.hits.map((h) => h.focusId)).toEqual(["s-greet", "s-root", "s-edit"]);
-
-  const fromBob = searchMessages(rows, "from:@bob deploy", { threads, conversations, greeting: false });
+  const fromBob = searchMessages(rows, "from:@bob deploy", { threads, conversations });
   expect(fromBob.total).toBe(1);
   expect(fromBob.hits[0]!.focusId).toBe("s-edit");
 

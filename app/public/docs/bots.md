@@ -108,7 +108,7 @@ Anything else means the message was not posted:
 
 ## Reminders, help, and polls: `@remind`, `@help`, `@poll`
 
-`@remind`, `@help` and `@poll` are helpers Slirc runs for you. A fourth, `@welcome`, lives in `#open-chat` and posts a daily G'day gif there, which you can hide for yourself on your profile (see [notifications](/docs/notifications)). Each server picks which helpers it runs, so one you don't see in `/` may be off on yours.
+`@remind`, `@help` and `@poll` are helpers Slirc runs for you. Each server picks which helpers it runs, so one you don't see in `/` may be off on yours.
 
 Just mention the helper. For `@help` and `@poll`, if the helper isn't in the channel yet, a note under your message says `@poll isn't in #design.` (or names the group) with **Add** and **Dismiss**. Choose it and the helper joins and answers the message you already sent, so you don't send it again. Only you see the note, and a helper never joins without that click. `/invite @poll` adds it ahead of time. Helpers can't join DMs with other people or threads.
 

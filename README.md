@@ -130,7 +130,7 @@ curl -fsSL https://install.slirc.org | sudo bash
 
 This installs Docker if needed, configures Caddy for automatic HTTPS, generates every secret and Ergo config, pulls the multi-arch container images, enables nightly automatic updates with rollback, and installs the `slirc` CLI (`status`, `logs`, `restart`, `update`, `auto-update`, `backup`, `env`, `login-link`, `uninstall`). See [docs.slirc.org/setup](https://docs.slirc.org/docs/setup) for the full walkthrough and [`deploy/selfhost/README.md`](./deploy/selfhost/README.md) for architecture, backup/restore, and non-interactive flags. Manual rootless Podman setups using `deploy/` and `just bootstrap` remain documented under Advanced setup.
 
-A `welcome` helper sits in `#open-chat` and posts a G'day gif there once a day when `GIPHY_API_KEY` is set. `SLIRC_HELPERS` picks which helpers run, for example `SLIRC_HELPERS=help,remind`; unset runs all four. `SLIRC_HELPERS_ENABLED=false` turns them all off.
+`SLIRC_HELPERS` picks which helpers run, for example `SLIRC_HELPERS=help,remind`; unset runs `help`, `remind`, and `poll`. `SLIRC_HELPERS_ENABLED=false` turns them all off.
 
 ## License
 

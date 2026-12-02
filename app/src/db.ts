@@ -289,10 +289,6 @@ try { db.exec("ALTER TABLE uploads ADD COLUMN height INTEGER"); } catch {}
 // resolving, and so the same email cannot sign up again. Undo: clear it, restore verified_at, and
 // run NS SUSPEND DEL <nick> as the oper.
 try { db.exec("ALTER TABLE accounts ADD COLUMN removed_at INTEGER"); } catch {}
-// Settings > G'day greeting. 0 shows the daily greeting and notifies; 1 hides it for this person only.
-try { db.exec("ALTER TABLE accounts ADD COLUMN hide_greeting INTEGER NOT NULL DEFAULT 0"); } catch {}
-// 1 once the one-time note under the first greeting has shown on any device.
-try { db.exec("ALTER TABLE accounts ADD COLUMN greeting_note_seen INTEGER NOT NULL DEFAULT 0"); } catch {}
 // Bumped on every new photo so /avatars/<nick>?v=<version> can be cached for good.
 try { db.exec("ALTER TABLE profiles ADD COLUMN avatar_version INTEGER"); } catch {}
 // NULL is legacy/unverified, 0 is a reservation, 1 follows confirmed Ergo provisioning.

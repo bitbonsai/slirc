@@ -37,7 +37,7 @@ function setup(kind: "mac" | "ios", apns: boolean) {
     return Response.json({ preference: server.preference, ...(device !== null ? { subscribed: hashes.includes(device), apns } : {}) });
   } });
   const settings = createSettingsPage((value) => value, {
-    core: { authenticated: true, account: "eve", greeting: true },
+    core: { authenticated: true, account: "eve" },
     session: { scope: () => ({ instance: "https://slirc.example.test", account: "eve", accountId: "eve-id" }), key: () => "eve-id", stopped: () => false, signingOut: () => false },
     nextTick: async () => {},
   });

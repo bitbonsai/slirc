@@ -14,7 +14,6 @@ const HELPER_USES: Record<string, string> = {
   help: "answers questions about Slirc",
   remind: "sets reminders",
   poll: "runs polls",
-  welcome: "greets the public channel each day",
   links: "keeps a library of shared links",
 };
 

@@ -97,10 +97,6 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // The links library: its home channel and this member's channels that offer a Links view.
     linksHome: "",
     linksChannels: [] as string[],
-    // Settings > G'day greeting, from /auth/me. Off hides the welcome helper's daily gif for this person.
-    greeting: true,
-    // The one-time note under the first greeting; true until /auth/me says otherwise, so it never flashes.
-    greetingNoteSeen: true,
     // Notes from the derived IRC password migration: password clients or managed bots need the new one.
     ircReset: { clients: false, bots: false },
     joinRoute: false,

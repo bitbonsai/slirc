@@ -21,10 +21,6 @@ If you previously selected mentions-only in the legacy client, that preference s
 
 Notifications only arrive for channels you're a member of, and you won't be notified about your own messages. Multiline messages are bundled into one notification.
 
-## The daily G'day
-
-Each morning `@welcome` posts a G'day gif in `#open-chat`. To stop seeing it, choose **Change** beside **G'day greeting in #open-chat** on your profile. Off hides the greeting in `#open-chat`, leaves it out of your unread count, and stops its notification. The first greeting you see has a note under it with **Turn off** and **Keep**, shown once per account. The setting follows your account to every device. Everyone else still sees the greeting, and `@welcome`'s other messages stay visible.
-
 Reminders from `@remind` arrive in your DM with remind, never in a channel. While Slirc is open on another conversation, a reminder also shows a toast that stays until you choose **Open** or **Dismiss**. For a **Remind me** reminder the button is the message link, such as **View in #general**.
 
 ## Unread counts

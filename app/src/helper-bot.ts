@@ -10,13 +10,11 @@ import { createHelperTyping } from "./helper-typing.ts";
 import { afterNick, matchesAtMention, matchesMention } from "./mention.ts";
 import { reactionLine } from "../shared/reactions.ts";
 import { alreadyOpenLines, announceLines, canClose, closePoll, createPoll, duePolls, openPoll, parsePoll, pollIntent, POLL_EXAMPLE, tallyLines, voteIn, votes } from "./polls.ts";
-import { dueNote, enabled as ambienceEnabled, gifLine, gifQuery, giphyUrl, markNote, replacePreviousGif } from "./room-ambience.ts";
 import { openDirectConversation } from "./direct.ts";
 import { pageHistory, pageHistoryResult } from "./history.ts";
 import { directConversation, isMember } from "./rooms.ts";
 import { addReminder, cancelReminder, claimAutoResend, claimReminder, describeListWhen, describeSetWhen, dueReminders, userTimeZone, markSendingUncertain, markStaleSendingUncertain, parseReminder, pendingReminders, releaseReminder, reminderAckMatches, reminderByCid, retryReminder, settleReminder, unresolvedReminders, type Row } from "./reminders.ts";
 import { HELPER_NICKS as HELPERS } from "../shared/service-bots.ts";
-import { openRoom } from "./welcome.ts";
 import { collectFromMessage } from "./links-collect.ts";
 import { takeDigests } from "./links-digest.ts";
 
@@ -60,9 +58,8 @@ export async function ensureHelperAccounts(): Promise<void> {
     const updated = await ergo("/v1/ns/passwd", { accountName: nick, passphrase: password });
     if (!updated.success) throw new Error(updated.error || `Could not set the ${nick} helper password.`);
   }
-  // The docs bot belongs in the help room and the greeter in the public one; membership is what makes a helper join.
+  // The docs bot belongs in the help room; membership is what makes a helper join.
   if (helpers.includes("help")) db.query("INSERT INTO channel_members (channel, nick) VALUES (?, 'help') ON CONFLICT DO NOTHING").run(helpRoom());
-  if (helpers.includes("welcome")) db.query("INSERT INTO channel_members (channel, nick) VALUES (?, 'welcome') ON CONFLICT DO NOTHING").run(openRoom());
 }
 
 // The three scripted ambient voices (nadia, oskar, lior) were replaced by the welcome helper on
@@ -560,7 +557,6 @@ function connect(nick: string, password: string): void {
   let client: IrcClient;
   let syncTimer: ReturnType<typeof setInterval> | undefined;
   let deliverTimer: ReturnType<typeof setInterval> | undefined;
-  let ambienceTimer: ReturnType<typeof setInterval> | undefined;
   let retrying = false;
   // CHATHISTORY replay batches, so a replayed old command can never run again. Populated from the
   // opening BATCH and cleared on its close; only "remind" pages history.
@@ -576,7 +572,6 @@ function connect(nick: string, password: string): void {
     retrying = true;
     if (syncTimer) clearInterval(syncTimer);
     if (deliverTimer) clearInterval(deliverTimer);
-    if (ambienceTimer) clearInterval(ambienceTimer);
     if (goneTimer) clearTimeout(goneTimer);
     if (guard) clearTimeout(guard);
     closedConnections.set(conn, Date.now());
@@ -641,25 +636,6 @@ function connect(nick: string, password: string): void {
     if (self !== "remind") return;
     if (reconciling) { reconcileQueued = true; return; }
     void reconcile();
-  };
-
-  // Room ambience: `welcome` posts one gif a day when Giphy is configured. The welcome text itself
-  // is not reposted: the PWA already greets visitors, and a daily copy only piled up duplicates.
-  // Stamped in meta first, so a socket that drops mid-post never repeats.
-  let posting = false;
-  const ambience = async () => {
-    if (!ambienceEnabled() || posting || !channels.has(openRoom())) return;
-    posting = true;
-    try {
-      const now = Date.now();
-      if (!dueNote(now)) return;
-      markNote(now);
-      const query = gifQuery(now);
-      const url = await giphyUrl(query);
-      if (url && channels.has(openRoom())) client.send(`PRIVMSG ${openRoom()} :${gifLine(query, url)}`);
-    } finally {
-      posting = false;
-    }
   };
 
   const OP_PREFIXES = new Set(["~", "&", "@"]);
@@ -737,8 +713,6 @@ function connect(nick: string, password: string): void {
     if (dropReplayMessage(message, replayBatches)) return;
     // A validated self echo settles its reminder before ordinary command handling.
     if (ackReminderEcho(message, self)) return;
-    // welcome's own gif echo replaces yesterday's, so the room keeps one.
-    if (self === "welcome" && nickOf(message.prefix).toLowerCase() === self && replacePreviousGif(message, (line) => client.send(line)) !== null) return;
     await respond(message);
   };
 
@@ -764,8 +738,6 @@ function connect(nick: string, password: string): void {
     if (self === "links" && !direct && sender) {
       collectFromMessage({ channel: target, nick: sender.nick, text, msgid: message.tags.msgid, time: message.tags.time });
     }
-    // The greeter only posts the daily gif and never answers anyone.
-    if (self === "welcome") return;
     // The links helper's replies are not built yet; until they are it stays quiet.
     if (self === "links") return;
     // Everything posted in the help room is a question for the helper; elsewhere it needs a mention.
@@ -875,8 +847,7 @@ function connect(nick: string, password: string): void {
     saslPass: password,
     // msgid tags support reactions; multiline keeps reminder lists one message; echo-message plus
     // account-tag/servtime/chathistory let @remind prove delivery instead of trusting a bare send.
-    // welcome also deletes its previous daily gif with a native REDACT.
-    capabilities: ["message-tags", "batch", "draft/multiline", "account-tag", "server-time", "echo-message", "draft/chathistory", ...(self === "welcome" ? ["draft/message-redaction"] : [])],
+    capabilities: ["message-tags", "batch", "draft/multiline", "account-tag", "server-time", "echo-message", "draft/chathistory"],
     onMessage: (message) => void handle(message),
     onClose: reconnect,
   });
@@ -897,7 +868,6 @@ function connect(nick: string, password: string): void {
     }
     // Timed polls ("for 1h") and the default end close here, with the final tally.
     if (self === "poll") deliverTimer = setInterval(deliver, 5_000);
-    if (self === "welcome") ambienceTimer = setInterval(() => void ambience(), 60_000);
     // links posts the daily digest an import queued, once it is in the channel.
     if (self === "links") deliverTimer = setInterval(() => { for (const post of takeDigests(channels)) say(post.channel, post.body); }, 5_000);
   }).catch(() => {

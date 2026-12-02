@@ -16,7 +16,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SearchDeps {
   state: Pick<RuntimeState, "authorized" | "db" | "directories" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "greeting" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
   isDesktop: boolean;
   openPopup: ReturnType<typeof createPopupOpener>;
   notes: ReturnType<typeof createNotes>;
@@ -98,7 +98,6 @@ export function createSearch(deps: SearchDeps) {
             embeds: ui.embeds,
             threads: ui.threads,
             conversations: rs.authorized,
-            greeting: ui.greeting,
             hidden: (message) => polls().hidesTally(message) || offlineFolded(message),
           });
         },

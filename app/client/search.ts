@@ -12,7 +12,6 @@ import { inlineMedia } from "./media.ts";
 import { embedImageUrl, youtubeId } from "./render.ts";
 import type { EmbedMeta } from "./embed.ts";
 import { buildReplyIndex } from "./reply-threads.ts";
-import { isDailyGreeting } from "../shared/service-bots.ts";
 
 export const SEARCH_RESULT_LIMIT = 50;
 const SNIPPET_MAX_LEN = 140;
@@ -85,7 +84,6 @@ export interface SearchOptions {
   embeds?: Record<string, EmbedMeta>;
   threads?: readonly ThreadGrant[];
   conversations?: readonly AuthorizedConversation[];
-  greeting?: boolean;
   hidden?: (message: Message) => boolean;
   limit?: number;
   now?: Date;
@@ -322,14 +320,12 @@ export function searchMessages(
   const origin = options.origin ?? globalThis.location?.origin ?? "http://localhost";
   const threads = options.threads ?? [];
   const conversations = options.conversations ?? [];
-  const greeting = options.greeting ?? true;
   const hidden = options.hidden;
   const limit = options.limit ?? SEARCH_RESULT_LIMIT;
   const now = options.now ?? new Date();
 
   const visible = messages.filter((message) => {
     if (message.deleted || isLegacyThreadAnnouncement(message)) return false;
-    if (!greeting && isDailyGreeting(message.authorAccount, message.text)) return false;
     if (threads.length && isHiddenThreadAnnouncement(message, threads, conversations, messages)) return false;
     if (hidden?.(message)) return false;
     return true;

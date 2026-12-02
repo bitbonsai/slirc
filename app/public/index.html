@@ -831,18 +831,6 @@
                 </div>
             </div>
           </template>
-          <template x-if="greetingNote.forMessage(message.id)">
-            <div class="add-prompt" data-greeting-note>
-                <p class="add-prompt-text"><span x-text="greetingNote.text"></span><span class="add-prompt-private" tabindex="0" role="img" aria-label="Only visible to you" data-tooltip="Only visible to you" x-tooltip x-html="lucideIcon('eye-off')"></span></p>
-                <div class="add-prompt-actions" x-show="greetingNote.state !== 'done'">
-                  <button type="button" class="add-prompt-add" :disabled="greetingNote.state === 'busy'" x-on:click="greetingNote.turnOff()" x-text="greetingNote.state === 'busy' ? 'Turning off…' : 'Turn off'"></button>
-                  <button type="button" class="add-prompt-dismiss" :disabled="greetingNote.state === 'busy'" x-on:click="greetingNote.dismiss()">Keep</button>
-                </div>
-                <div class="add-prompt-actions" x-show="greetingNote.state === 'done'">
-                  <button type="button" class="add-prompt-dismiss" x-on:click="greetingNote.dismiss()">Dismiss</button>
-                </div>
-            </div>
-          </template>
         </div>
       </template>
       <template x-for="prompt in addPrompts.forEnd(currentConversationId)" :key="prompt.id">
@@ -854,18 +842,6 @@
                 </div>
                 <div class="add-prompt-actions" x-show="prompt.state === 'done'">
                   <button type="button" class="add-prompt-dismiss" x-on:click="addPrompts.ignore(prompt)">Dismiss</button>
-                </div>
-            </div>
-      </template>
-      <template x-if="greetingNote.atEnd(currentConversationId)">
-            <div class="add-prompt" data-greeting-note>
-                <p class="add-prompt-text"><span x-text="greetingNote.text"></span><span class="add-prompt-private" tabindex="0" role="img" aria-label="Only visible to you" data-tooltip="Only visible to you" x-tooltip x-html="lucideIcon('eye-off')"></span></p>
-                <div class="add-prompt-actions" x-show="greetingNote.state !== 'done'">
-                  <button type="button" class="add-prompt-add" :disabled="greetingNote.state === 'busy'" x-on:click="greetingNote.turnOff()" x-text="greetingNote.state === 'busy' ? 'Turning off…' : 'Turn off'"></button>
-                  <button type="button" class="add-prompt-dismiss" :disabled="greetingNote.state === 'busy'" x-on:click="greetingNote.dismiss()">Keep</button>
-                </div>
-                <div class="add-prompt-actions" x-show="greetingNote.state === 'done'">
-                  <button type="button" class="add-prompt-dismiss" x-on:click="greetingNote.dismiss()">Dismiss</button>
                 </div>
             </div>
       </template>
@@ -1796,9 +1772,6 @@
               <p class="field-hint" x-show="settings.notificationHint()" x-text="settings.notificationHint()"></p>
               <p class="profile-error" role="alert" x-show="settings.notificationError" x-text="settings.notificationError"></p>
               <button type="button" class="link-button" x-show="settings.notificationError" :disabled="settings.notificationBusy || settings.notificationLoading" x-on:click="settings.loadNotifications()">Try again</button>
-              <button class="settings-toggle" type="button" role="switch" aria-label="G'day greeting in #open-chat" :aria-checked="greeting" :disabled="settings.greetingBusy" x-on:click="settings.toggleGreeting()"><span><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(greeting ? 'bot' : 'eye-off')"></span><strong>G'day greeting in #open-chat</strong><small x-text="greeting ? 'On' : 'Off'"></small></span><span x-text="settings.greetingBusy ? 'Updating…' : 'Change'"></span></button>
-              <p class="field-hint">Show the daily greeting and notify me about it.</p>
-              <p class="profile-error" role="alert" x-show="settings.greetingError" x-text="settings.greetingError"></p>
             </section>
             <section class="profile-welcome" x-show="profile.welcome.state.available" x-cloak>
               <button class="settings-toggle" type="button" role="switch" aria-label="Send my welcome to new members" :aria-checked="profile.welcome.state.enabled" :disabled="profile.welcome.state.busy" x-on:click="profile.welcome.setEnabled(!profile.welcome.state.enabled)">

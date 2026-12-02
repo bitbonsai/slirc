@@ -5,7 +5,7 @@ import { messageFontLabel, type MessageFont } from "@client/message-font.ts";
 type WebSession = { id: string; device: string; createdAt: number; current: boolean };
 
 export function createSettingsPage(reactive: <T extends object>(value: T) => T, { core, session, nextTick }: {
-  core: Pick<ClientState, "authenticated" | "account" | "greeting">;
+  core: Pick<ClientState, "authenticated" | "account">;
   session: ClientSession;
   nextTick: (callback?: () => void) => Promise<void>;
 }) {
@@ -28,8 +28,6 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     sessionsBusy: false,
     sessionsError: "",
     signOutTarget: null as { ids: string[]; label: string } | null,
-    greetingBusy: false,
-    greetingError: "",
   });
 
   function owner() {
@@ -199,20 +197,6 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     } finally { if (scope.current()) local.notificationBusy = false; }
   }
 
-  // Per account on the server, so it follows the person to every device; /auth/me reads it back.
-  async function toggleGreeting(): Promise<void> {
-    const scope = owner();
-    if (!scope || local.greetingBusy) return;
-    const next = !core.greeting;
-    local.greetingBusy = true; local.greetingError = "";
-    try {
-      await request("/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: scope.accountId, greeting: next }) });
-      if (scope.current()) core.greeting = next;
-    } catch (error) {
-      if (scope.current()) local.greetingError = error instanceof Error ? error.message : "Could not update the greeting.";
-    } finally { if (scope.current()) local.greetingBusy = false; }
-  }
-
   async function loadSessions(): Promise<void> {
     const scope = owner();
     if (!scope || local.sessionsBusy) return;
@@ -285,10 +269,9 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     local.sessions = []; local.sessionsLoaded = false; local.sessionsBusy = false; local.sessionsError = ""; local.signOutTarget = null;
     local.notificationLoading = false; local.notificationBusy = false; local.notificationReady = false; local.notificationError = "";
     local.permission = "unsupported"; local.preference = "all"; local.subscribed = false; local.platform = "web"; local.apns = true;
-    local.greetingBusy = false; local.greetingError = "";
   }
 
-  return Object.assign(local, { notificationsOn, notificationStatus, notificationHint, loadNotifications, toggleNotifications, toggleGreeting, loadSessions, askSignOut, closeSignOut, dialogKeydown, confirmSignOut, open, reset, destroy: reset,
+  return Object.assign(local, { notificationsOn, notificationStatus, notificationHint, loadNotifications, toggleNotifications, loadSessions, askSignOut, closeSignOut, dialogKeydown, confirmSignOut, open, reset, destroy: reset,
     // "System (SF Pro)", "Monospace (JetBrains Mono)": the fonts this device will actually use.
     fontLabel: (kind: MessageFont) => messageFontLabel(kind),
     sessionDate: (timestamp: number) => new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),

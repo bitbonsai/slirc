@@ -1,7 +1,6 @@
 import { db } from "./db.ts";
 import { asciiFold, isMember, memberChannels, normalized } from "./rooms.ts";
 import { blockedNicks } from "./safety.ts";
-import { isDailyGreeting } from "../shared/service-bots.ts";
 
 export const GLOBAL_SEARCH_DEFAULT_LIMIT = 30;
 export const GLOBAL_SEARCH_MAX_LIMIT = 50;
@@ -189,7 +188,6 @@ export function searchIndexedMessages(viewerNick: string, query: GlobalSearchQue
 
   const blocked = new Set(blockedNicks(viewerNick).map((nick) => nick.toLowerCase()));
   const directs = directPeersFor(viewerNick);
-  const hideGreeting = !!(db.query("SELECT hide_greeting FROM accounts WHERE nick = ? COLLATE NOCASE").get(viewerNick) as { hide_greeting: number } | null)?.hide_greeting;
 
   // Compute readable channels at query time: leaving a channel or losing parent access hides its hits immediately.
   const readable = memberChannels(viewerNick)
@@ -242,7 +240,7 @@ export function searchIndexedMessages(viewerNick: string, query: GlobalSearchQue
   }
 
   const sqlWhere = where.join(" AND ");
-  const needsJsFilter = blocked.size > 0 || hideGreeting || !!kind;
+  const needsJsFilter = blocked.size > 0 || !!kind;
 
   type Row = { id: number; msgid: string; channel: string; author: string; account: string; body: string; at: number; reply_root: string };
 
@@ -254,13 +252,12 @@ export function searchIndexedMessages(viewerNick: string, query: GlobalSearchQue
     rows = db.query(`SELECT m.id, m.msgid, m.channel, m.author, m.account, m.body, m.at, m.reply_root FROM ${fromSql} WHERE ${sqlWhere} ORDER BY m.at DESC, m.id DESC LIMIT ? OFFSET ?`)
       .all(...args, limit, offset) as Row[];
   } else {
-    // Cap scan to keep per-request work bounded while accurately filtering blocked/greeting/kind rows.
+    // Cap scan to keep per-request work bounded while accurately filtering blocked/kind rows.
     const cap = Math.min(offset + limit + 500, 2000);
     const candidates = db.query(`SELECT m.id, m.msgid, m.channel, m.author, m.account, m.body, m.at, m.reply_root FROM ${fromSql} WHERE ${sqlWhere} ORDER BY m.at DESC, m.id DESC LIMIT ?`)
       .all(...args, cap) as Row[];
     const filtered = candidates.filter((row) => {
       if (blocked.size && (blocked.has(row.author.toLowerCase()) || (row.account && blocked.has(row.account.toLowerCase())))) return false;
-      if (hideGreeting && isDailyGreeting(row.account || row.author, row.body)) return false;
       if (kind && !bodyHasKind(row.body, kind)) return false;
       return true;
     });

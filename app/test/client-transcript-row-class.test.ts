@@ -17,7 +17,7 @@ function row(overrides: Partial<Message> = {}): Message {
 }
 
 function setup(messages: Message[], over: Record<string, unknown> = {}, menuOpenId = "") {
-  const core = { messages, threads: [], embeds: {}, currentConversationId: ROOM, greeting: true, notesOpen: false, replyThreadRootId: "", replyThreadFaded: {}, ...over };
+  const core = { messages, threads: [], embeds: {}, currentConversationId: ROOM, notesOpen: false, replyThreadRootId: "", replyThreadFaded: {}, ...over };
   const transcript = createTranscript({ core: core as never, nextTick: async () => {}, authorized: () => [], stopped: () => false, linkOpen: () => false, closeLink: () => {}, menuOpenId: () => menuOpenId });
   const classes = (index: number) => transcript.messageClass(messages[index]!, index).filter(Boolean);
   return { classes, core };

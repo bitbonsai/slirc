@@ -101,13 +101,6 @@ profile.patch("/profile", async (c) => {
     if (!id || body.accountId !== id) return c.json({ error: "Your account changed. Reload and try again." }, 409);
     db.query("UPDATE accounts SET theme = ? WHERE account_id = ?").run(body.theme, id);
   }
-  if (body.greeting !== undefined || body.greetingNoteSeen !== undefined) {
-    if ([body.greeting, body.greetingNoteSeen].some((value) => value !== undefined && typeof value !== "boolean")) return c.json({ error: "invalid greeting setting" }, 400);
-    const id = accountByNick(account)?.id;
-    if (!id || body.accountId !== id) return c.json({ error: "Your account changed. Reload and try again." }, 409);
-    if (body.greeting !== undefined) db.query("UPDATE accounts SET hide_greeting = ? WHERE account_id = ?").run(body.greeting ? 0 : 1, id);
-    if (body.greetingNoteSeen !== undefined) db.query("UPDATE accounts SET greeting_note_seen = ? WHERE account_id = ?").run(body.greetingNoteSeen ? 1 : 0, id);
-  }
   // Badge autosave and legacy clients send different subsets; omitted fields stay unchanged.
   const badge = body.badge === undefined ? previous.badge : normalizeProfileBadge(body.badge);
   const about = body.about === undefined ? previous.about : typeof body.about === "string" ? body.about.trim().slice(0, 280) : "";

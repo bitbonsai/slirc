@@ -38,7 +38,6 @@ Never put a real secret in a file under version control. Keep secrets in the env
 | `SLIRC_AGENTS_ENABLED` | on | Self-host | `false` turns off coding agents. The connect routes refuse and the sign-in email stops mentioning agents. |
 | `BOT_LIMIT` | `3` | Self-host | Bots one member can create. |
 | `SLIRC_EMOJI_BUDGET_BYTES` | `104857600` | Self-host | Total storage for custom emoji, in bytes. A value that is not a positive whole number stops the app at boot. |
-| `SLIRC_ROOM_AMBIENCE` | on | Self-host | `false` turns off the welcome helper's daily greeting in the public channel. |
 | `SLIRC_BOT_ENABLED` | on | Self-host | `false` turns off the push notification bot. `PUSHBOT_ENABLED` is the older name and still works. |
 
 ## Ergo connection
@@ -92,7 +91,7 @@ Never put a real secret in a file under version control. Keep secrets in the env
 | `TYPESAFE_API_KEY` | none | Self-host | Sorts messages with TypeSafe's Jev model instead of the OpenRouter classifier. |
 | `TYPESAFE_BASE_URL` | `https://api.typesafe.ai/v1` | Self-host | TypeSafe API address. |
 | `TYPESAFE_INPUT_PRICE_PER_BILLION` | `42` | Self-host | Jev input price, in dollars per billion tokens, for cost accounting. |
-| `GIPHY_API_KEY` | none | Self-host | Turns on `/giphy` search and the welcome helper's greeting gif. |
+| `GIPHY_API_KEY` | none | Self-host | Turns on `/giphy` search. |
 | `SLIRC_CONTACT_EMAIL` | none | Self-host | Contact address shown on each member's Profile and copied on every report. Unset hides the contact line. |
 | `SLIRC_BLOCKED_WORDS` | a short list of slurs | Self-host | Comma-separated words the server refuses in posted messages, matched as whole words with plurals. Replaces the default list; set it empty to turn the filter off. |
 

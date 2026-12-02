@@ -17,7 +17,7 @@ function setup() {
     set scrollTop(value: number) { top = Math.max(0, Math.min(value, this.scrollHeight - this.clientHeight)); },
   };
   (globalThis as { document?: unknown }).document = { querySelector: (selector: string) => selector === "#chat" ? chat : null };
-  const core = { messages: [], threads: [], embeds: {}, currentConversationId: "dm:help", greeting: true };
+  const core = { messages: [], threads: [], embeds: {}, currentConversationId: "dm:help" };
   // nextTick runs after Alpine's flush; the callback sees the painted, taller row.
   const transcript = createTranscript({ core: core as never, nextTick: async (callback?: () => void) => { callback?.(); }, authorized: () => [], stopped: () => false, linkOpen: () => false, closeLink: () => {} });
   const gap = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight;

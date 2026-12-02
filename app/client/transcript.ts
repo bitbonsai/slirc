@@ -6,10 +6,8 @@ import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
 import { dateDividerLabel, groupsWithPrevious, nearBottom } from "@client/presentation.ts";
 import { isHiddenThreadAnnouncement } from "@client/threads.ts";
 import { buildReplyIndex, isLegacyThreadAnnouncement } from "@client/reply-threads.ts";
-import { isDailyGreeting } from "../shared/service-bots.ts";
-
 export function createTranscript({ core, nextTick, authorized, stopped, linkOpen, closeLink, onPinChange, menuOpenId = () => "", hidden = () => false, rememberEmbed }: {
-  core: Pick<ClientState, "messages" | "threads" | "embeds" | "currentConversationId" | "greeting" | "notesOpen" | "replyThreadRootId" | "replyThreadFaded">;
+  core: Pick<ClientState, "messages" | "threads" | "embeds" | "currentConversationId" | "notesOpen" | "replyThreadRootId" | "replyThreadFaded">;
   nextTick: (callback?: () => void) => Promise<void>;
   authorized: () => AuthorizedConversation[];
   stopped: () => boolean;
@@ -115,7 +113,7 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
     const replyIndex = buildReplyIndex(core.messages);
     return core.messages.filter((message: Message) => !isHiddenThreadAnnouncement(message, core.threads, authorized(), core.messages) && !isLegacyThreadAnnouncement(message)
       && !replyIndex.hiddenMessageIds.has(message.id)
-      && (core.greeting || !isDailyGreeting(message.authorAccount, message.text)) && !hidden(message));
+      && !hidden(message));
   }
 
   function continuesPrevious(message: Message, index: number): boolean {

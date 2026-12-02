@@ -53,7 +53,7 @@ beforeEach(() => {
     DELETE FROM meta WHERE key LIKE 'search:backfilled:%';
   `);
   db.exec("DELETE FROM accounts WHERE nick <> 'bitbonsai'");
-  db.query("UPDATE accounts SET role = 'admin', verified_at = COALESCE(verified_at, 1), hide_greeting = 0 WHERE nick = 'bitbonsai'").run();
+  db.query("UPDATE accounts SET role = 'admin', verified_at = COALESCE(verified_at, 1) WHERE nick = 'bitbonsai'").run();
   adaId = createAccount("ada");
   benId = createAccount("ben");
   eveId = createAccount("eve");
@@ -151,12 +151,6 @@ test("visibility enforces secret channels, DMs, threads, blocks, and daily greet
   setBlocked(adaId, benId, true);
   expect(searchIndexedMessages("ada", { q: "needle" }).hits.map((h) => h.id)).toEqual(["pub1"]);
   expect(searchIndexedMessages("ada", { q: "in:@ben needle" }).total).toBe(0);
-
-  // Daily greeting hidden when hide_greeting = 1.
-  indexMessage({ msgid: "greet1", channel: "#general", author: "welcome", account: "welcome", body: "[Giphy: needle gday] https://media.giphy.com/x.gif", at: t0 + 4000 });
-  expect(searchIndexedMessages("eve", { q: "needle" }).hits.some((h) => h.id === "greet1")).toBe(true);
-  db.query("UPDATE accounts SET hide_greeting = 1 WHERE account_id = ?").run(eveId);
-  expect(searchIndexedMessages("eve", { q: "needle" }).hits.some((h) => h.id === "greet1")).toBe(false);
 });
 
 test("filters (in:, from:, kind) and channel rename/delete work", () => {

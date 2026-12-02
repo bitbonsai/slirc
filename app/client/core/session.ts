@@ -8,7 +8,6 @@ import { NOTES_CONVERSATION_ID, parseRoute, sharedDmScreen, type createNavigatio
 import { rememberAvatarVersions, starredIdsFromStorage } from "@client/presentation.ts";
 import { SIGN_IN_REASON, clientAccess, contactsWithoutDirects, requiresLogoutConfirmation, type AccessGrant } from "@client/access.ts";
 import { Composer } from "@client/drafts.ts";
-import { isDailyGreeting } from "../../shared/service-bots.ts";
 import { cleanCallsConfig } from "../../shared/calls.ts";
 import { normalizeIrcConnection, type createIrcPage } from "@client/irc-page.ts";
 import { LINK_MISSING } from "@client/core/routing.ts";
@@ -32,7 +31,6 @@ import type { createAdmissionFounder } from "@client/admission.ts";
 import type { createNotes } from "@client/notes.ts";
 import type { createMediaView } from "@client/media-view.ts";
 import type { createGiphyPicker } from "@client/giphy-picker.ts";
-import type { createGreetingNote } from "@client/greeting-note.ts";
 import type { createSignIn } from "@client/sign-in.ts";
 import type { createMediaSender, StagedMedia } from "@client/media-send.ts";
 import type { RuntimeState } from "@client/core/runtime-state.ts";
@@ -46,7 +44,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "greeting" | "greetingNoteSeen" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -94,7 +92,7 @@ export interface SessionDeps {
   restoreMediaDraft: (id: string) => Promise<void>;
   startSender: () => void;
   resetReconnectBackoff: () => void;
-  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; greetingNote: ReturnType<typeof createGreetingNote>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
+  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
 }
 
 export function createSession(deps: SessionDeps) {
@@ -267,14 +265,12 @@ export function createSession(deps: SessionDeps) {
     ui.isFounder = (me as any).isFounder === true;
     ui.hasPhone = (me as any).hasPhone === true;
     ui.phoneShortcutDismissed = phoneShortcutDismissed(rs.authenticatedAccountId);
-    ui.greeting = (me as any).greeting !== false;
     ui.helpers = Array.isArray((me as any).helpers) ? (me as any).helpers.filter((nick: unknown): nick is string => typeof nick === "string") : [];
     ui.calls = cleanCallsConfig((me as any).calls);
     controllers().safety.apply(me as any);
     ui.linksHome = typeof (me as any).linksHome === "string" ? (me as any).linksHome.toLowerCase() : "";
     ui.linksChannels = Array.isArray((me as any).linksChannels) ? (me as any).linksChannels.filter((name: unknown): name is string => typeof name === "string").map((name: string) => name.toLowerCase()) : [];
     controllers().library.sync();
-    ui.greetingNoteSeen = (me as any).greetingNoteSeen !== false;
     ui.ircReset = { clients: (me as any).ircReset?.clients === true, bots: (me as any).ircReset?.bots === true };
     showIrcResetNotes();
     ui.me = controllers().profile.profileSaved.fullName || access.scope.account;
@@ -424,7 +420,6 @@ export function createSession(deps: SessionDeps) {
       if (rs.db !== accountDb || rs.stopped || view.conversationId !== rs.roomId) return;
       controllers().transcript.beforePaint(view);
       ui.messages = ui.notesOpen ? notesRows() : view.messages.filter((message) => message.authorNick !== "HistServ");
-      controllers().greetingNote.consider(ui.messages);
       ui.reactions = view.reactions;
       ui.redactions = view.redactions;
       void controllers().transcript.loadEmbeds(controllers().transcript.displayedMessages());
@@ -437,7 +432,7 @@ export function createSession(deps: SessionDeps) {
     });
     rs.projection.select(rs.roomId);
     rs.serverMarkers.clear();
-    rs.unreadProjection = createUnreadProjection(accountDb, (message) => ui.greeting || !isDailyGreeting(message.authorAccount, message.text));
+    rs.unreadProjection = createUnreadProjection(accountDb);
     rs.unreadProjection.counts.subscribe((counts) => {
       if (rs.db !== accountDb || rs.stopped) return;
       ui.unread = counts;

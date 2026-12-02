@@ -58,7 +58,6 @@ const { db } = await import("../src/db.ts");
 const { app, settleSignIns } = await import("../src/server.ts");
 const { leaveChannel, memberChannels, openChannels } = await import("../src/rooms.ts");
 const { resetRateLimits } = await import("../src/request-security.ts");
-const { noteLine } = await import("../src/room-ambience.ts");
 
 const post = (path: string, body: unknown) =>
   app.request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -125,9 +124,4 @@ test("an existing #feedback row in channels does not duplicate membership or all
   expect(openChannels).toEqual(["#feedback"]);
   expect(memberChannels("bitbonsai").filter((channel) => channel === "#feedback")).toEqual(["#feedback"]);
   expect(leaveChannel("bitbonsai", "#feedback")).toBe(false);
-});
-
-test("room ambience welcome note names the configured open room", () => {
-  expect(noteLine()).toContain("#feedback");
-  expect(noteLine()).not.toContain("#open-chat");
 });

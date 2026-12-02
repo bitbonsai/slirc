@@ -157,16 +157,10 @@
           <template x-for="prompt in addPrompts.forMessage(message.id)" :key="prompt.id">
 <!-- include: add-prompt -->
           </template>
-          <template x-if="greetingNote.forMessage(message.id)">
-<!-- include: greeting-note -->
-          </template>
         </div>
       </template>
       <template x-for="prompt in addPrompts.forEnd(currentConversationId)" :key="prompt.id">
 <!-- include: add-prompt -->
-      </template>
-      <template x-if="greetingNote.atEnd(currentConversationId)">
-<!-- include: greeting-note -->
       </template>
     </div>
   </main>

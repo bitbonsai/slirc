@@ -320,7 +320,7 @@ auth.get("/auth/verify", async (c) => {
 
 auth.get("/auth/me", (c) => {
   const auth = devUser ? { nick: devUser.nick, token: "", kind: "dev" as const } : sessionOrBearer(c);
-  const row = auth ? db.query("SELECT nick, email, verified_at, provisional_expires_at, theme, hide_greeting, greeting_note_seen, irc_reset_notice FROM accounts WHERE nick = ? COLLATE NOCASE").get(auth.nick) : null;
+  const row = auth ? db.query("SELECT nick, email, verified_at, provisional_expires_at, theme, irc_reset_notice FROM accounts WHERE nick = ? COLLATE NOCASE").get(auth.nick) : null;
   // Local dev can't click email links; treat any provisional account as verified so testing never hits
   // the expiry wall. Not on the public playground, where only the mailed link verifies an address.
   if (devLinks && slircMode() !== "public_playground" && row && !row.verified_at) { markVerified(row.nick); enqueueWelcomeJob(row.nick); }
@@ -354,7 +354,6 @@ auth.get("/auth/me", (c) => {
     // Stable identity for cache scoping and DM peer keys; the nick is display data and can change.
     accountId: account.id,
     theme: row?.theme ?? "system",
-    greeting: !row?.hide_greeting,
     // Helpers this instance runs (SLIRC_HELPERS), so the client offers only those.
     helpers: enabledHelpers(),
     // The links library: its home channel, and the channels of this member's that offer a Links view.
@@ -362,7 +361,6 @@ auth.get("/auth/me", (c) => {
     linksChannels: linksChannelsFor(account.nick),
     // Where /call opens a room in DMs; enabled false hides the button and turns /call into a notice.
     calls: instanceCalls(),
-    greetingNoteSeen: !!row?.greeting_note_seen,
     // Set once by the derived-password migration; the client shows a note until it is cleared.
     ircReset: ircResetNotice(Number((row as { irc_reset_notice?: number } | null)?.irc_reset_notice) || 0),
     isFounder: isFounder(account),

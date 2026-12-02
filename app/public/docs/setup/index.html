@@ -184,14 +184,14 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 <h2 id="optional-environment-variables">Optional environment variables</h2>
 <p>Add or change any of these in <code>/opt/slirc/app.env</code> using <code>slirc env</code> (or <code>~/.config/slirc/env</code> in manual setups). Because Docker and Podman read env files only when a container is created, recreate the app container after any edit (<code>slirc env</code> does this automatically).</p>
 <ul>
-<li><code>GIPHY_API_KEY</code>: enables <a href="https://developers.giphy.com/docs/api/">GIPHY search</a> and the <code>welcome</code> helper's daily greeting gif in your public channel.</li>
+<li><code>GIPHY_API_KEY</code>: enables <a href="https://developers.giphy.com/docs/api/">GIPHY search</a>.</li>
 <li><code>OPENROUTER_API_KEY</code>: enables the <a href="/docs/bots">help bot and natural-language reminders</a> through <a href="https://openrouter.ai">OpenRouter</a>. Model names are OpenRouter ids; older bare names such as <code>mimo-v2.5</code> still work.</li>
 <li><code>HELP_ANSWER_MODEL</code>: model that writes help answers (default <code>anthropic/claude-haiku-5.5</code>).</li>
 <li><code>HELP_CLASSIFIER_MODEL</code>: cheaper model that first sorts each message into a Slirc question, small talk, or off topic (default <code>xiaomi/mimo-v2.6-flash</code>).</li>
 <li><code>TYPESAFE_API_KEY</code>: sorts messages with <a href="https://typesafe.ai">TypeSafe</a>'s Jev instead (classifier defaults to <code>jev-latest</code>; <code>TYPESAFE_BASE_URL</code> and <code>TYPESAFE_INPUT_PRICE_PER_BILLION</code> are optional).</li>
 <li><code>HELP_MODEL</code>: model for reminders and other helpers (default <code>xiaomi/mimo-v2.5</code>).</li>
 <li><code>SLIRC_HELPER_DAILY_LIMIT</code>: caps model calls that the help bot and natural-language reminders make for one account in 24 hours, combined (default <code>100</code>). Past the limit, help asks you to try again tomorrow and reminders still accept short forms such as <code>in 20m stretch</code>, <code>tomorrow 9:00 pick up cake</code>, <code>list</code>, and <code>cancel 3</code>.</li>
-<li><code>SLIRC_HELPERS</code>: comma list of helpers to run, such as <code>help,remind</code>. Unset runs <code>help</code>, <code>remind</code>, <code>poll</code>, and <code>welcome</code>; <code>links</code> runs only when listed; an unknown name stops the app at start. Set <code>SLIRC_HELPERS_ENABLED=false</code> to run none.</li>
+<li><code>SLIRC_HELPERS</code>: comma list of helpers to run, such as <code>help,remind</code>. Unset runs <code>help</code>, <code>remind</code>, and <code>poll</code>; <code>links</code> runs only when listed; an unknown name stops the app at start. Set <code>SLIRC_HELPERS_ENABLED=false</code> to run none.</li>
 <li><code>SLIRC_AGENTS_ENABLED=false</code>: turns off coding-agent pairing on the instance.</li>
 <li><code>OPEN_CHAT_ROOM</code>: sets which public channel signed-out visitors can peek at in <code>public_playground</code> mode (default <code>#open-chat</code>, for example <code>#feedback</code>).</li>
 <li><code>SLIRC_BRAND</code>: optional brand override (<code>slirc.app</code> for the blue hosted lockup); unset uses the neutral Slirc mark.</li>
@@ -312,6 +312,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=5f933b80"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=4a653d1f"></script>
 </body>
 </html>

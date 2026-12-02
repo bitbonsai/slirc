@@ -252,8 +252,8 @@ export interface UnreadProjection {
   dispose(): void;
 }
 
-// `countable` drops rows this person chose not to see (the daily G'day when it is off). Only the
-// count changes; read markers still move by time, so other sessions stay in step.
+// `countable` can drop rows that should not count toward unread. Only the count changes; read
+// markers still move by time, so other sessions stay in step.
 export function createUnreadProjection(db: ClientDatabase, countable: (message: Message) => boolean = () => true): UnreadProjection {
   const counts = atom<UnreadCounts>({});
   let live = true;

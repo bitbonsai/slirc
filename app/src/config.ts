@@ -1,4 +1,4 @@
-import { HELPER_NICKS, OPT_IN_HELPERS } from "../shared/service-bots.ts";
+import { HELPER_NICKS, OPT_IN_HELPERS, RETIRED_HELPER_NICKS } from "../shared/service-bots.ts";
 
 // Deployment mode. Hosted and self-hosted instances run the same code with the same keys;
 // the mode comes from configuration, never from the request host or a feature entitlement.
@@ -84,13 +84,13 @@ export function ergoOperUser(): string {
 
 // Helpers this instance runs. SLIRC_HELPERS is a comma list of helper nicks; unset or blank means
 // all of them except the opt-in ones (links), so an existing instance keeps the helpers it had. SLIRC_HELPERS_ENABLED=false still means
-// none. An unknown name throws, so a typo cannot quietly drop a helper.
+// none. Retired helper names are ignored so older env files keep booting; any unknown name throws.
 export function enabledHelpers(): string[] {
   if (process.env.SLIRC_HELPERS_ENABLED === "false") return [];
   const raw = (process.env.SLIRC_HELPERS || "").trim();
   if (!raw) return HELPER_NICKS.filter((nick) => !OPT_IN_HELPERS.includes(nick));
   const names = raw.split(",").map((name) => name.trim().toLowerCase()).filter(Boolean);
-  const unknown = names.filter((name) => !(HELPER_NICKS as readonly string[]).includes(name));
+  const unknown = names.filter((name) => !(HELPER_NICKS as readonly string[]).includes(name) && !RETIRED_HELPER_NICKS.includes(name));
   if (unknown.length) throw new Error(`SLIRC_HELPERS names unknown helpers: ${unknown.join(",")}. Known: ${HELPER_NICKS.join(",")}`);
   return HELPER_NICKS.filter((nick) => names.includes(nick));
 }
@@ -99,7 +99,7 @@ export function enabledHelpers(): string[] {
 // lookups treat it as missing instead of offering a helper that never answers.
 export function inactiveHelper(nick: string | null | undefined): boolean {
   const key = (nick || "").toLowerCase();
-  return (HELPER_NICKS as readonly string[]).includes(key) && !enabledHelpers().includes(key);
+  return ((HELPER_NICKS as readonly string[]).includes(key) || RETIRED_HELPER_NICKS.includes(key)) && !enabledHelpers().includes(key);
 }
 
 // iPhone push through Apple (APNs) with a token key. APNS_KEY holds the .p8 file's text (literal
@@ -117,8 +117,8 @@ export function apnsConfig(env: NodeJS.ProcessEnv = process.env): ApnsConfig | n
   return { key, keyId, teamId, topic };
 }
 
-// Helpers every verified member can find in Contacts and New DM. poll and welcome act only in
-// channels, so they stay out.
+// Helpers every verified member can find in Contacts and New DM. poll acts only in channels, so it
+// stays out.
 export function contactHelpers(): string[] {
   return enabledHelpers().filter((nick) => nick === "help" || nick === "remind");
 }

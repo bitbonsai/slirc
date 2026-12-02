@@ -21,7 +21,7 @@ afterEach(() => {
 
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const auth = (token: string) => ({ Cookie: `slirc_session=${token}` });
-const HELPERS = ["help", "remind", "poll", "welcome"];
+const HELPERS = ["help", "remind", "poll"];
 
 function bot(nick: string): void {
   db.query("INSERT INTO accounts (nick,email,role,kind,owner,verified_at,created_at) VALUES (?,?,'member','bot',NULL,1,1)").run(nick, `${nick}@helpers.invalid`);
@@ -50,6 +50,9 @@ test("unset runs every helper, a list picks some, the off switch wins, and a typ
   process.env.SLIRC_HELPERS_ENABLED = "false";
   expect(enabledHelpers()).toEqual([]);
   delete process.env.SLIRC_HELPERS_ENABLED;
+  process.env.SLIRC_HELPERS = "help,welcome,remind";
+  expect(enabledHelpers()).toEqual(["help", "remind"]);
+  expect(inactiveHelper("welcome")).toBe(true);
   process.env.SLIRC_HELPERS = "help,pol";
   expect(() => enabledHelpers()).toThrow("SLIRC_HELPERS names unknown helpers: pol");
 });

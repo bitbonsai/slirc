@@ -28,7 +28,7 @@ function setup() {
     ]);
     return Response.json({ preference: state.preference, subscribed: state.registered });
   } });
-  const core = { authenticated: true, account: "eve", greeting: true };
+  const core = { authenticated: true, account: "eve" };
   const settings = createSettingsPage((value) => value, {
     core,
     session: { scope: () => ({ instance: "https://slirc.example.test", account: "eve", accountId: state.accountId }), key: () => state.accountId, stopped: () => false, signingOut: () => false },
@@ -114,16 +114,4 @@ test("sessions keep Current first, cancel sends nothing, confirmation only revok
   expect(settings.sessions).toHaveLength(1);
   expect(settings.sessions[0]?.current).toBe(true);
   expect(settings.signOutTarget).toBeNull();
-}));
-
-test("the G'day greeting setting saves per account and flips only after the server accepts it", () => check(async ({ settings, state, calls, core }) => {
-  await settings.toggleGreeting();
-  expect(calls.at(-1)).toEqual({ path: "/profile", method: "PATCH", body: { accountId: "eve-id", greeting: false } });
-  expect(core.greeting).toBe(false);
-  state.fail = true;
-  await settings.toggleGreeting();
-  expect(calls.at(-1)?.body).toEqual({ accountId: "eve-id", greeting: true });
-  expect(core.greeting).toBe(false);
-  expect(settings.greetingError).toBe("Local fixture failure");
-  expect(settings.greetingBusy).toBe(false);
 }));

@@ -6,7 +6,6 @@ import { isMember, recordValidatedPublicAuthorMessage, reopenDirectOnMessage, wa
 import { publish } from "./live.ts";
 import { createHmac } from "node:crypto";
 import { accountByNick, allAccounts, ergo } from "./accounts.ts";
-import { isDailyGreeting } from "../shared/service-bots.ts";
 import { isConcat } from "../shared/multiline.ts";
 import { agentMetadata } from "./agent-session.ts";
 import { apnsPayload, deadToken, sendApns, type ApnsEnvironment } from "./apns.ts";
@@ -104,11 +103,9 @@ const multiline = new Map<string, { from: string; target: string; lines: string[
 // Active CHATHISTORY batches being read for search backfill; ignored by live notification handling.
 const chathistoryBatches = new Set<string>();
 
-// Someone who turned off the daily G'day in Settings gets no push for it; everyone else still does.
-export function wantsChannelPush(nick: string, from: string, text: string): boolean {
+export function wantsChannelPush(nick: string, _from: string, text: string): boolean {
   const pref = preference(nick)?.preference || "all";
   if (pref === "none") return false;
-  if (isDailyGreeting(from, text) && (db.query("SELECT hide_greeting FROM accounts WHERE nick = ? COLLATE NOCASE").get(nick) as { hide_greeting: number } | null)?.hide_greeting) return false;
   return pref === "all" || matchesMention(text, nick);
 }
 

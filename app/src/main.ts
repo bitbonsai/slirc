@@ -19,7 +19,7 @@ const helpers = enabledHelpers();
 const disabled = process.env.SLIRC_BOT_ENABLED === "false" || process.env.PUSHBOT_ENABLED === "false";
 if (!disabled) startSlircBot();
 
-// Room helpers answer only in rooms someone invited them to; `welcome` sits in the public room.
+// Room helpers answer only in rooms someone invited them to.
 if (helpers.length) {
   // A helper without an account stays offline; never let that stop the app from starting.
   await ensureHelperAccounts().catch((error) => console.error("helper accounts:", error));
