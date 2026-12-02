@@ -160,7 +160,7 @@ body { height: auto; font: 1rem/1.6 var(--ui); }
 <tr><td><code>--mention-fill</code></td><td>Brand at 16%</td><td><code>#c3e9c3</code></td><td>Normal mention fill.</td></tr>
 <tr><td><code>--mention-ink</code></td><td><code>var(--brand)</code></td><td><code>var(--text)</code></td><td>Normal mention label.</td></tr>
 </tbody></table>
-<p>Settings → Message font offers System and Monospace. System is the default. The choice is saved on the device under <code>slirc-message-font</code> and does not sync. <code>/mono</code> in the composer flips it without opening Settings. <code>theme.js</code> sets <code>data-message-font</code> on <code>&lt;html&gt;</code> before the stylesheet loads. Timestamps and code stay monospace either way.</p>
+<p>Settings → Message font offers System and Monospace. System is the default. Each option names the font this device will use, such as System (SF Pro) or Monospace (JetBrains Mono); where the font cannot be known the option stays unnamed. The choice is saved on the device under <code>slirc-message-font</code> and does not sync. <code>/mono</code> in the composer flips it without opening Settings. <code>theme.js</code> sets <code>data-message-font</code> on <code>&lt;html&gt;</code> before the stylesheet loads. Timestamps and code stay monospace either way.</p>
 <p>Light active channels use <code>#d9eddc</code> with an inset 1px green border at 18% opacity (<code>#2377192e</code>). Normal mentions use <code>#c3e9c3</code>; personal mentions <code>#b8e7b6</code>. Links stay underlined, and primary, destructive, and focus styles keep full-strength outlines. Light link teal has 5.00:1 contrast on Base and 4.64:1 on Mantle; check contrast before reusing it on Surface0 controls. The lightbox and embedded players stay dark.</p>
 <h2 id="typography-spacing-and-layout">Typography, spacing, and layout</h2>
 <p>New and edited components use the shared tokens in <code>app/public/style.css</code> instead of literal values; existing components migrate when touched. A literal needs a concrete layout or accessibility reason.</p>
@@ -380,6 +380,6 @@ To cancel one: @remind cancel 1</span></span></span></span></span></div></div>
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=417c39f1"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=5f933b80"></script>
 </body>
 </html>

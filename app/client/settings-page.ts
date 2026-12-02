@@ -1,5 +1,6 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 import { inIosApp, inMacApp, shellNotifications } from "@client/native-shell.ts";
+import { messageFontLabel, type MessageFont } from "@client/message-font.ts";
 
 type WebSession = { id: string; device: string; createdAt: number; current: boolean };
 
@@ -288,6 +289,8 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
   }
 
   return Object.assign(local, { notificationsOn, notificationStatus, notificationHint, loadNotifications, toggleNotifications, toggleGreeting, loadSessions, askSignOut, closeSignOut, dialogKeydown, confirmSignOut, open, reset, destroy: reset,
+    // "System (SF Pro)", "Monospace (JetBrains Mono)": the fonts this device will actually use.
+    fontLabel: (kind: MessageFont) => messageFontLabel(kind),
     sessionDate: (timestamp: number) => new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
   });
 }
