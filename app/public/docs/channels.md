@@ -119,7 +119,7 @@ The member who connected the project sees **Manage** beside it in the list of pr
 
 If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.
 
-On the public Slirc, **Manage** also shows a badge for the project's README, and so does the Channels page right after the project goes live. shields.io draws it in Slirc green, as the Slirc mark and "chat on Slirc", and it opens the project's page. Pick Markdown or HTML above the snippet, then press **Copy**.
+On the public Slirc, **Manage** also shows a badge for the project's README, and so does the Channels page right after the project goes live. It is a dark "chat on Slirc" with the mint Slirc mark, and it opens the project's #general. Pick Markdown or HTML above the snippet, then press **Copy**. Live projects show the same badge on their row under **Admin**, in **Projects**, with **Copy** for the Markdown.
 
 Admins look after projects under **Admin**, in **Projects**:
 

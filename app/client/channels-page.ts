@@ -26,14 +26,15 @@ export function cleanManageGroup(value: unknown): ManageGroup | null {
   };
 }
 
-// The README badge for a project: shields.io draws it from our badge endpoint, and it links to the
-// project's public page. The panel shows the same image and offers it as Markdown or HTML.
-export const badgeImage = (origin: string, slug: string) => `https://img.shields.io/endpoint?url=${encodeURIComponent(`${origin}/api/groups/${slug}/badge`)}`;
+// The README badge for a project: our dark SVG at /api/groups/<slug>/badge, linking to the project's
+// #general. The panel shows the same image and offers it as Markdown or HTML for the README.
+export const badgeImage = (origin: string, slug: string) => `${origin}/api/groups/${slug}/badge`;
 export function badgeSnippet(origin: string, slug: string, format: "markdown" | "html" = "markdown"): string {
   const page = `${origin}/#${slug}-general`;
+  const image = badgeImage(origin, slug);
   return format === "html"
-    ? `<a href="${page}"><img src="${badgeImage(origin, slug).replaceAll("&", "&amp;")}" alt="Chat on Slirc"></a>`
-    : `[![Chat on Slirc](${badgeImage(origin, slug)})](${page})`;
+    ? `<a href="${page}"><img src="${image}" alt="Chat on Slirc"></a>`
+    : `[![Chat on Slirc](${image})](${page})`;
 }
 
 // What a heading field starts with: the maintainer's own text, or empty so the default shows as the placeholder.

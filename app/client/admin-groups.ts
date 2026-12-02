@@ -1,5 +1,6 @@
 // Admin > Groups: suspend, export or delete a group a maintainer connected from GitHub. Groups come only from the GitHub App, and the maintainer runs the
 // channels (channels-page.ts). The server owns every rule; this shows the server's answer.
+import { badgeImage, badgeSnippet } from "@client/channels-page.ts";
 
 export interface AdminGroupChannel { channel: string; name: string; heading: string; link: string }
 export interface AdminGroup { slug: string; name: string; description: string; repo: string; website: string; status: string; memberCount: number; githubLogin: string; githubId: string; requestedBy: string; iconUrl: string; channels: AdminGroupChannel[] }
@@ -24,10 +25,10 @@ export function adminGroupSubtitle(group: AdminGroup): string {
   return [group.status === "active" ? "" : group.status === "suspended" ? "Suspended" : "Not live", group.repo, group.status === "pending" ? "" : channels, group.status === "pending" ? "" : members].filter(Boolean).join(" · ");
 }
 
-// Who proved they administer the repository on GitHub. An export of the group goes to them only.
-export function adminGroupOrigin(group: AdminGroup): string {
-  if (!group.githubId) return "";
-  return `Connected by ${group.githubLogin || "a GitHub account"} on GitHub (id ${group.githubId})${group.requestedBy ? `, as ${group.requestedBy} here` : ""}`;
+// Who connected the project: prefer their Slirc nick for the row; GitHub login is the fallback when
+// we only know the GitHub side. The numeric GitHub id stays on the record for block/delete, not here.
+export function adminGroupConnectedNick(group: AdminGroup): string {
+  return group.requestedBy || group.githubLogin || "";
 }
 
 export function createAdminGroups(reactive: <T extends object>(value: T) => T, { request, refresh }: {
@@ -46,6 +47,8 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     removeTarget: null as AdminGroup | null,
     // Delete or reject and also bar the repository and its GitHub account from connecting again.
     removeBlock: false,
+    // Slug whose README badge Markdown was just copied from the project row.
+    badgeCopied: "",
   });
 
   const failed = (error: unknown, fallback: string) => { local.error = error instanceof Error ? error.message : fallback; };
@@ -94,6 +97,22 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
     });
   }
 
+  function badgeSrc(group: AdminGroup): string {
+    return badgeImage(location.origin, group.slug);
+  }
+
+  function badgePage(group: AdminGroup): string {
+    return `${location.origin}/#${group.slug}-general`;
+  }
+
+  async function copyBadge(group: AdminGroup): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(badgeSnippet(location.origin, group.slug));
+      local.badgeCopied = group.slug;
+      setTimeout(() => { if (local.badgeCopied === group.slug) local.badgeCopied = ""; }, 2000);
+    } catch { /* the row still shows the badge image to open */ }
+  }
+
   function askRemove(group: AdminGroup, button: HTMLElement): void {
     invoker = button; local.error = ""; local.removeBlock = false; local.removeTarget = group;
   }
@@ -125,8 +144,11 @@ export function createAdminGroups(reactive: <T extends object>(value: T) => T, {
 
   function reset(): void {
     epoch += 1; loads += 1; invoker = null;
-    Object.assign(local, { list: [], loaded: false, error: "", busy: "", removeTarget: null, removeBlock: false });
+    Object.assign(local, { list: [], loaded: false, error: "", busy: "", removeTarget: null, removeBlock: false, badgeCopied: "" });
   }
 
-  return Object.assign(local, { load, setStatus, refreshReadme, askRemove, closeRemove, confirmRemove, subtitle: adminGroupSubtitle, origin: adminGroupOrigin, reset });
+  return Object.assign(local, {
+    load, setStatus, refreshReadme, badgeSrc, badgePage, copyBadge, askRemove, closeRemove, confirmRemove,
+    subtitle: adminGroupSubtitle, connectedNick: adminGroupConnectedNick, reset,
+  });
 }

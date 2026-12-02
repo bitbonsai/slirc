@@ -11,7 +11,7 @@ import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
 import { instanceHost } from "../agent-connect.ts";
 import { db } from "../db.ts";
-import { BADGE_LOGO_SVG } from "../badge-logo.ts";
+import { BADGE_SVG } from "../badge-logo.ts";
 import { ircChannelExists } from "../accounts.ts";
 import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChannel } from "../rooms.ts";
 import { createChannel, setChannelTopic } from "../grants.ts";
@@ -279,10 +279,9 @@ export function publicGroup(slug: string) {
   };
 }
 
-// The README badge, in shields.io's endpoint format: one green "chat on Slirc" with the Slirc mark,
-// and no count, like Discord's. It answers for
-// any project with a public page, so a private workspace has no badges. shields.io asks from its own
-// servers and keeps the answer for cacheSeconds, so the limit per address is generous.
+// The README badge SVG: dark flat "chat on Slirc" with the mint Slirc mark. Same image for every
+// live project; the README link is what opens that project's #general. Private workspaces and
+// projects without a public page have no badge. Cache is short so a suspend takes effect soon.
 const badgeLimit = createLimiter({ limit: 3_000, windowMs: 10 * 60_000 });
 
 groups.get("/api/groups/:slug/badge", (c) => {
@@ -290,7 +289,8 @@ groups.get("/api/groups/:slug/badge", (c) => {
   const group = publicGroup(c.req.param("slug").toLowerCase());
   if (!group) { c.header("Cache-Control", "no-store"); return c.json({ error: "project not found" }, 404); }
   c.header("Cache-Control", "public, max-age=300");
-  return c.json({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", logoSvg: BADGE_LOGO_SVG, cacheSeconds: 300 });
+  c.header("Content-Type", "image/svg+xml; charset=utf-8");
+  return c.body(BADGE_SVG);
 });
 
 // Every project with a public page, busiest first: for the projects page and anyone listing them.

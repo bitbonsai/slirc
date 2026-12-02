@@ -354,17 +354,20 @@ describe("the project", () => {
     expect(calls.filter((call) => call.url.includes("/repositories"))).toHaveLength(10);
   });
 
-  test("a live project's badge is one green 'chat on Slirc' with the Slirc mark; a suspended or private one has none", async () => {
+  test("a live project's badge is the dark 'chat on Slirc' SVG; a suspended or private one has none", async () => {
     await attempt();
     const response = await app.request("/api/groups/halloy/badge");
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
-    const body = await response.json() as any;
-    expect({ ...body, logoSvg: undefined }).toEqual({ schemaVersion: 1, label: "", message: "chat on Slirc", color: "62f6a7", cacheSeconds: 300, logoSvg: undefined });
-    expect(body.logoSvg).toStartWith("<svg ");
-    // No count: more people joining leaves the badge as it is.
+    expect(response.headers.get("Content-Type")).toMatch(/^image\/svg\+xml/);
+    const body = await response.text();
+    expect(body).toStartWith("<svg ");
+    expect(body).toContain('fill="#161b22"');
+    expect(body).toContain('fill="#62f6a7"');
+    expect(body).toContain("chat on Slirc");
+    // Same image after more people join: no count on the badge.
     await app.request("/api/groups/halloy/join", { method: "POST", headers: write("eve-session", "X-Slirc-Groups"), body: "{}" });
-    expect(await (await app.request("/api/groups/halloy/badge")).json()).toEqual(body);
+    expect(await (await app.request("/api/groups/halloy/badge")).text()).toBe(body);
     expect(((await (await manage("ada-session", "GET", "/api/groups/halloy/manage")).json()) as any).group.badge).toBe(true);
     process.env.SLIRC_MODE = "private_workspace";
     try { expect((await app.request("/api/groups/halloy/badge")).status).toBe(404); } finally { process.env.SLIRC_MODE = "public_playground"; }

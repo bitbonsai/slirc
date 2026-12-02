@@ -1,8 +1,8 @@
 import { badgeImage, badgeSnippet } from "@client/channels-page.ts";
 
-// The README badge block, shown after a repository goes live and in Manage: the badge itself, drawn
-// by shields.io, and the snippet for it in Markdown or HTML with its own copy button. The partial
-// (group-badge.html) passes the project's slug to each call, so one block serves either place.
+// The README badge block, shown after a repository goes live and in Manage: the dark badge SVG, and
+// the snippet for it in Markdown or HTML with its own copy button. The partial (group-badge.html)
+// passes the project's slug to each call, so one block serves either place.
 export type BadgeFormat = "markdown" | "html";
 
 export function groupBadgeComponent() {

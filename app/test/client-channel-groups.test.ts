@@ -269,8 +269,9 @@ test("Save headings sends only the channels that changed, and clearing a written
   } finally { env.restore(); }
 });
 
-test("the badge snippet asks shields.io for our endpoint and links to the project's #general", () => {
-  expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://img.shields.io/endpoint?url=https%3A%2F%2Fslirc.example%2Fapi%2Fgroups%2Fhalloy%2Fbadge)](https://slirc.example/#halloy-general)");
+test("the badge snippet uses our dark SVG and links to the project's #general", () => {
+  expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://slirc.example/api/groups/halloy/badge)](https://slirc.example/#halloy-general)");
+  expect(badgeSnippet("https://slirc.example", "halloy", "html")).toBe('<a href="https://slirc.example/#halloy-general"><img src="https://slirc.example/api/groups/halloy/badge" alt="Chat on Slirc"></a>');
 });
 
 const repos = Array.from({ length: 150 }, (_, n) => ({ name: `repo-${n}`, fullName: `mauricio/repo-${n}`, description: n === 42 ? "The vault server" : "", pushedAt: "" }));
