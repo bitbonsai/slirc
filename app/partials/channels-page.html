@@ -31,7 +31,7 @@
               </div>
               <div class="connect-live-links">
                 <button type="button" class="btn-primary" x-on:click="channelCreate.openLive()" x-text="'Open #' + channelCreate.connectSlug + '-general'"></button>
-                <a class="btn-secondary connect-live-page" :href="'/g/' + channelCreate.connectSlug" target="_blank" rel="noopener">Project page</a>
+                <a class="btn-secondary connect-live-page" :href="'/#' + channelCreate.connectSlug + '-general'" target="_blank" rel="noopener">Project page</a>
               </div>
               <template x-if="channelCreate.connectBadge"><!-- include: group-badge slug=channelCreate.connectSlug --></template>
               <button type="button" class="link-button connect-live-again" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()">Connect another repo</button>

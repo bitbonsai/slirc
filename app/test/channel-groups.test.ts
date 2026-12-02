@@ -114,8 +114,10 @@ describe("public group page", () => {
   test("an active group has a page; only its #general can be read signed out", async () => {
     await halloy();
     db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#team', 'ada', 'workspace', 1)").run();
-    expect((await app.request("/g/halloy")).status).toBe(200);
-    expect((await app.request("/g/Halloy")).status).toBe(200);
+    const direct = await app.request("/g/halloy");
+    expect(direct.status).toBe(302);
+    expect(direct.headers.get("location")).toBe("/#halloy-general");
+    expect((await app.request("/g/Halloy")).status).toBe(302);
     expect((await app.request("/g/nope")).status).toBe(404);
 
     const response = await app.request("/api/groups/halloy/public");

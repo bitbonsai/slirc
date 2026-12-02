@@ -120,10 +120,14 @@ test("Leave group parts every channel it left; a refusal shows the error and cha
 // The public group page: its address, the payload it accepts, and the hand-over after sign-in.
 import { cleanPeekGroup, groupPath, saveJoinIntent, takeJoinIntent } from "@client/peek.ts";
 
-test("only /g/<slug> is a group page", () => {
+test("/#<slug>-general and legacy /g/<slug> identify a group page", () => {
+  expect(groupPath("/", "#halloy-general")).toBe("halloy");
+  expect(groupPath("/", "#My-Proj-General")).toBe("my-proj");
   expect(groupPath("/g/halloy")).toBe("halloy");
   expect(groupPath("/g/My-Proj/")).toBe("my-proj");
   for (const path of ["/g", "/g/", "/g/a", "/g/-ab", "/g/a/b", "/group/halloy", "/halloy"]) expect(groupPath(path)).toBe("");
+  for (const hash of ["", "#", "#general", "#a-general", "#-ab-general", "#halloy-issues", "#halloy"]) expect(groupPath("/", hash)).toBe("");
+  expect(groupPath("/other", "#halloy-general")).toBe("");
   expect(cleanPeekGroup({ slug: "halloy", name: "Halloy", channels: [{ channel: "#halloy-general", name: "general" }, { nope: 1 }], preview: "#halloy-general" }))
     .toEqual({ slug: "halloy", name: "Halloy", description: "", repo: "", website: "", iconUrl: "", readmeVersion: 0, preview: "#halloy-general", channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
   expect(cleanPeekGroup({ slug: "halloy" })).toBeNull();
@@ -265,8 +269,8 @@ test("Save headings sends only the channels that changed, and clearing a written
   } finally { env.restore(); }
 });
 
-test("the badge snippet asks shields.io for our endpoint and links to the project's page", () => {
-  expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://img.shields.io/endpoint?url=https%3A%2F%2Fslirc.example%2Fapi%2Fgroups%2Fhalloy%2Fbadge)](https://slirc.example/g/halloy)");
+test("the badge snippet asks shields.io for our endpoint and links to the project's #general", () => {
+  expect(badgeSnippet("https://slirc.example", "halloy")).toBe("[![Chat on Slirc](https://img.shields.io/endpoint?url=https%3A%2F%2Fslirc.example%2Fapi%2Fgroups%2Fhalloy%2Fbadge)](https://slirc.example/#halloy-general)");
 });
 
 const repos = Array.from({ length: 150 }, (_, n) => ({ name: `repo-${n}`, fullName: `mauricio/repo-${n}`, description: n === 42 ? "The vault server" : "", pushedAt: "" }));

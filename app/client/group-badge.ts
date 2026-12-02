@@ -12,7 +12,7 @@ export function groupBadgeComponent() {
     copied: "",
     failed: "",
     image: (slug: string) => badgeImage(location.origin, slug),
-    page: (slug: string) => `${location.origin}/g/${slug}`,
+    page: (slug: string) => `${location.origin}/#${slug}-general`,
     snippet(slug: string): string { return badgeSnippet(location.origin, slug, this.format); },
     choose(format: BadgeFormat) { this.format = format; this.copied = ""; },
     // Arrow keys move between the two formats, as in any radio group.

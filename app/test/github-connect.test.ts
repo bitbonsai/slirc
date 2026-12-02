@@ -277,7 +277,9 @@ describe("the project", () => {
     for (const secret of [USER_TOKEN, CLIENT_SECRET, "abc123"]) expect(stored).not.toContain(secret);
 
     expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).channelGroups[0]).toMatchObject({ slug: "halloy", canManage: true });
-    expect((await app.request("/g/halloy")).status).toBe(200);
+    const legacy = await app.request("/g/halloy");
+    expect(legacy.status).toBe(302);
+    expect(legacy.headers.get("location")).toBe("/#halloy-general");
   });
 
   test("a taken name gets a digit, and an existing channel is never taken over", async () => {
@@ -376,11 +378,11 @@ describe("the project", () => {
    
     groups.updateGroup("halloy", { name: "Halloy <script>", description: "IRC & more" });
     const listed = ((await (await app.request("/api/groups")).json()) as any).projects;
-    expect(listed).toEqual([{ slug: "halloy", name: "Halloy <script>", description: "IRC & more", repo: "squidowl/halloy", website: "", iconUrl: "", memberCount: 1, url: "/g/halloy" }]);
+    expect(listed).toEqual([{ slug: "halloy", name: "Halloy <script>", description: "IRC & more", repo: "squidowl/halloy", website: "", iconUrl: "", memberCount: 1, url: "/#halloy-general" }]);
     const page = await app.request("/projects");
     expect(page.status).toBe(200);
     const html = await page.text();
-    expect(html).toContain('<a href="/g/halloy">');
+    expect(html).toContain('<a href="/#halloy-general">');
     expect(html).toContain("Halloy &lt;script&gt;");
     expect(html).toContain("IRC &amp; more · squidowl/halloy · 1 member");
     expect(html).not.toContain("<script>");

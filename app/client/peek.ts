@@ -51,14 +51,20 @@ const initialLocation = typeof location === "undefined"
   : { pathname: location.pathname, hash: location.hash, search: location.search };
 const landing = peekPath(initialLocation.pathname, initialLocation.hash);
 
-// A channel group's public page, /g/<slug>: the group's name, description, repository and
-// channels, with #<slug>-general as the read-only room. The server answers only for an active group.
+// A channel group's public page, /#<slug>-general (or legacy /g/<slug>): the group's name,
+// description, repository and channels, with #<slug>-general as the read-only room. The server
+// answers only for an active group.
 export type PeekGroup = { slug: string; name: string; description: string; repo: string; website: string; iconUrl: string; readmeVersion: number; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] };
 
-export function groupPath(pathname: string): string {
-  return /^\/g\/([a-z0-9][a-z0-9-]{0,14}[a-z0-9])\/?$/i.exec(pathname)?.[1]?.toLowerCase() ?? "";
+export function groupPath(pathname: string, hash = ""): string {
+  const fromPath = /^\/g\/([a-z0-9][a-z0-9-]{0,14}[a-z0-9])\/?$/i.exec(pathname)?.[1];
+  if (fromPath) return fromPath.toLowerCase();
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path !== "/") return "";
+  const fromHash = /^#([a-z0-9][a-z0-9-]{0,14}[a-z0-9])-general$/i.exec(hash)?.[1];
+  return fromHash ? fromHash.toLowerCase() : "";
 }
-const groupLanding = groupPath(initialLocation.pathname);
+const groupLanding = groupPath(initialLocation.pathname, initialLocation.hash);
 
 export function cleanPeekGroup(value: unknown): PeekGroup | null {
   const item = value as Partial<PeekGroup> | null;
@@ -309,7 +315,7 @@ export function createPeekView(deps: {
           if (!active() || !ui.peekRoom) return;
           // On a phone the root is the Home tab: show the room, then put the page's own address back.
           deps.openRoom?.(ui.peekRoom);
-          try { history.replaceState(history.state, "", `/g/${groupLanding}`); } catch { /* the address is only cosmetic */ }
+          try { history.replaceState(history.state, "", `/#${groupLanding}-general`); } catch { /* the address is only cosmetic */ }
         });
         return;
       }

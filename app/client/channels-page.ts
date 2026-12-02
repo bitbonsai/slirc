@@ -30,7 +30,7 @@ export function cleanManageGroup(value: unknown): ManageGroup | null {
 // project's public page. The panel shows the same image and offers it as Markdown or HTML.
 export const badgeImage = (origin: string, slug: string) => `https://img.shields.io/endpoint?url=${encodeURIComponent(`${origin}/api/groups/${slug}/badge`)}`;
 export function badgeSnippet(origin: string, slug: string, format: "markdown" | "html" = "markdown"): string {
-  const page = `${origin}/g/${slug}`;
+  const page = `${origin}/#${slug}-general`;
   return format === "html"
     ? `<a href="${page}"><img src="${badgeImage(origin, slug).replaceAll("&", "&amp;")}" alt="Chat on Slirc"></a>`
     : `[![Chat on Slirc](${badgeImage(origin, slug)})](${page})`;

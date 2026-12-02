@@ -298,7 +298,7 @@ groups.get("/api/groups/:slug/badge", (c) => {
 export function publicGroups() {
   if (slircMode() !== "public_playground") return [];
   return channelGroups("active")
-    .map((group) => ({ slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl, memberCount: groupMemberCount(group.slug), url: `/g/${group.slug}` }))
+    .map((group) => ({ slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl, memberCount: groupMemberCount(group.slug), url: `/#${group.slug}-general` }))
     .sort((a, b) => b.memberCount - a.memberCount || a.name.localeCompare(b.name));
 }
 

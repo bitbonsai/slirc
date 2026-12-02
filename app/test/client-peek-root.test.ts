@@ -75,3 +75,31 @@ test("a custom openRoom (#feedback) peeks from /, /feedback and /#feedback witho
   const fromHash = await view(true, "#feedback");
   expect(fromHash.fetched).toEqual(["/api/peek/feedback"]);
 });
+
+test("signed-out /#<slug>-general reads the group and previews #<slug>-general without login", async () => {
+  at("https://peek.test/#myarc-general");
+  const { createPeekView } = await import(`../client/peek.ts?copy=${++copies}`);
+  const fetched: string[] = [];
+  const opened: string[] = [];
+  const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, notesOpen: false, sendReason: "" };
+  const peek = createPeekView({
+    ui, polls: { prime() {} }, scrollToBottom() {}, nextTick: (callback: () => void) => callback(), signedInBefore: () => false,
+    openRoom: (room: string) => opened.push(room),
+    fetcher: (async (input: string | URL | Request) => {
+      const url = String(input);
+      fetched.push(url);
+      if (url === "/api/groups/myarc/public") {
+        return Response.json({ group: { slug: "myarc", name: "myarc", description: "", repo: "bitbonsai/myarc", website: "", iconUrl: "", readmeVersion: 0, preview: "#myarc-general", channels: [{ channel: "#myarc-general", name: "general", heading: "", link: "" }] } });
+      }
+      return Response.json({ channel: "#myarc-general", messages: [{ id: "m1", time: "2026-12-02T15:00:00.000Z", nick: "ada", text: "hi" }] });
+    }) as typeof fetch,
+  });
+  peek.start();
+  peek.signedOut(true, "#open-chat");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetched).toEqual(["/api/groups/myarc/public", "/api/peek/myarc-general"]);
+  expect(opened).toEqual(["#myarc-general"]);
+  expect(ui.peekRoom).toBe("#myarc-general");
+  expect(ui.peekSignIn).toBe(false);
+  peek.stop();
+});

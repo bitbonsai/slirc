@@ -276,7 +276,10 @@ app.get("/join/:token", serveShell);
 // A channel group's public page: the shell, with a read-only preview of its #general. Unknown and
 // suspended groups are not found. Admin-made groups may be indexed; when groups come through an
 // approval queue, a group still waiting should send X-Robots-Tag: noindex, nofollow from here.
-app.get("/g/:slug", (c) => publicGroup(c.req.param("slug").toLowerCase()) ? serveShell(c) : c.notFound());
+app.get("/g/:slug", (c) => {
+  const slug = c.req.param("slug").toLowerCase();
+  return publicGroup(slug) ? c.redirect(`/#${slug}-general`, 302) : c.notFound();
+});
 app.get("/admission", serveShell);
 // /new is where a maintainer starts a project: the Channels page, with Connect a GitHub repo.
 for (const route of ["/profile", "/settings", "/channels", "/new", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
