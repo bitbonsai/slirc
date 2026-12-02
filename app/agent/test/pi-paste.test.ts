@@ -21,7 +21,7 @@ let hold = true;
 let deny = false;
 let server: ReturnType<typeof Bun.serve>;
 let fake: FakePi;
-const saved = { state: process.env.XDG_STATE_HOME, home: process.env.HOME, dir: process.env.PI_CODING_AGENT_DIR };
+const saved = { state: process.env.XDG_STATE_HOME, home: process.env.HOME, dir: process.env.PI_CODING_AGENT_DIR, confirmPoll: process.env.SLIRC_CONFIRM_POLL_MS };
 
 beforeAll(() => {
   server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: async (request) => {
@@ -45,9 +45,12 @@ beforeAll(() => {
   process.env.XDG_STATE_HOME = fake.env.XDG_STATE_HOME;
   process.env.HOME = fake.env.HOME;
   process.env.PI_CODING_AGENT_DIR = join(root, "pi");
+  process.env.SLIRC_CONFIRM_POLL_MS = "50";
 });
 afterAll(() => {
   process.env.XDG_STATE_HOME = saved.state; process.env.HOME = saved.home; process.env.PI_CODING_AGENT_DIR = saved.dir;
+  if (saved.confirmPoll === undefined) delete process.env.SLIRC_CONFIRM_POLL_MS;
+  else process.env.SLIRC_CONFIRM_POLL_MS = saved.confirmPoll;
   server.stop(true);
   fake.done();
   rmSync(root, { recursive: true, force: true });
@@ -93,7 +96,7 @@ async function backgrounded(sessionId: string, args: string[]): Promise<void> {
 }
 
 async function until(check: () => boolean, ms = 4_000): Promise<void> {
-  for (let waited = 0; waited < ms && !check(); waited += 10) await Bun.sleep(10);
+  for (const end = Date.now() + ms; !check() && Date.now() < end;) await Bun.sleep(10);
   expect(check()).toBe(true);
 }
 
@@ -147,7 +150,7 @@ test("backgrounded and repeated runs of the same command show the same code and 
 test("when the Agents page shows the request, the block says to press Allow there, and says once that it still waits", async () => {
   hold = true;
   const saved = pairTiming.onPageMs;
-  pairTiming.onPageMs = 300;
+  pairTiming.onPageMs = 100;
   try {
     const pi = session("paste-onpage");
     expect(await pi.paste(`bunx slirc-agent@latest ${host()} onpagecode12`)).toEqual({ action: "handled" });
@@ -157,7 +160,7 @@ test("when the Agents page shows the request, the block says to press Allow ther
     expect(pi.drawn()[1]).toBe(`● Slirc  Connecting to ${host()}\nGo back to Slirc and press Allow.\nCode  ${code}`);
     await until(() => pi.blocks().length === 2, 3_000);
     expect(pi.blocks()[1]).toBe("Still waiting. Press Allow on the Agents page.");
-    await Bun.sleep(400);
+    await Bun.sleep(150);
     expect(pi.blocks()).toHaveLength(2);
     hold = false;
     await until(() => pi.blocks().at(-1) === connected, 6_000);

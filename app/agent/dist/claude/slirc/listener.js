@@ -72,8 +72,9 @@ var MAX_READINESS_ATTEMPTS = 12;
 var MAX_REQUEST_TEXT = 16000;
 var retryMs = () => Number(process.env.SLIRC_RETRY_MS) || 5000;
 var lostWarningMs = () => Number(process.env.SLIRC_LOST_WARNING_MS) || 30000;
+var confirmPollMs = () => Number(process.env.SLIRC_CONFIRM_POLL_MS) || 2000;
+var outcomePollMs = () => Number(process.env.SLIRC_OUTCOME_POLL_MS) || 2000;
 var CONFIRM_WAIT_MS = 10 * 60000;
-var CONFIRM_POLL_MS = 2000;
 var pairTiming = { onPageMs: 2 * 60000 };
 var EXPIRED_LINES = ["That code expired.", "Press Copy on the Agents page again and paste it here."];
 function pairLines(link, host) {
@@ -413,7 +414,7 @@ class SessionClient {
         if (Date.now() > deadline)
           throw new Error(EXPIRED_LINES.join(`
 `));
-        await new Promise((done) => setTimeout(done, Math.min(CONFIRM_POLL_MS, Math.max(10, fullAt - Date.now()))));
+        await new Promise((done) => setTimeout(done, Math.min(confirmPollMs(), Math.max(10, fullAt - Date.now()))));
         if (!current())
           return;
       }
@@ -623,7 +624,7 @@ class SessionClient {
         } catch {}
         this.pollOutcome(id, attempt + 1);
       })();
-    }, 2000);
+    }, outcomePollMs());
     timer.unref?.();
   }
   async resolveAccept(id) {
@@ -1289,7 +1290,7 @@ Slirc delivery receipt: ${receipt}`, receipt });
         return { text: pending ? linkText(pending) : "Slirc is already asking for this session." };
       const answer = new Promise((done) => {
         linked = done;
-        setTimeout(() => done(`Asking ${host} to connect this session.`), 5000).unref();
+        setTimeout(() => done(`Asking ${host} to connect this session.`), Number(env.SLIRC_CONNECT_WAIT_MS) || 5000).unref();
       });
       connect(host);
       return { text: await answer };
@@ -1389,7 +1390,7 @@ Slirc delivery receipt: ${receipt}`, receipt });
   setInterval(() => {
     if (process.ppid !== parent)
       exit();
-  }, 2000).unref();
+  }, Number(env.SLIRC_PARENT_POLL_MS) || 2000).unref();
   emit({ type: "ready", socket, token });
   client = await SessionClient.resume(adapter, path, identity, metadata);
   if (client) {

@@ -191,7 +191,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
       // the outcome later as a notice.
       const answer = new Promise<string>((done) => {
         linked = done;
-        setTimeout(() => done(`Asking ${host} to connect this session.`), 5_000).unref();
+        setTimeout(() => done(`Asking ${host} to connect this session.`), Number(env.SLIRC_CONNECT_WAIT_MS) || 5_000).unref();
       });
       void connect(host);
       return { text: await answer };
@@ -267,7 +267,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, exit);
   // kill -9 on Claude Code leaves no one to signal us: notice the parent change and leave.
   const parent = process.ppid;
-  setInterval(() => { if (process.ppid !== parent) exit(); }, 2_000).unref();
+  setInterval(() => { if (process.ppid !== parent) exit(); }, Number(env.SLIRC_PARENT_POLL_MS) || 2_000).unref();
 
   emit({ type: "ready", socket, token });
   client = await SessionClient.resume(adapter, path, identity, metadata);

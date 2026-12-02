@@ -5,11 +5,12 @@ import { dirname, join } from "node:path";
 import slirc from "../src/harnesses/pi/extension.ts";
 
 // Local protocol/mock harness only. It does not prove live Ergo, Pi, or provisioning behavior.
-// Reattach after 200 ms instead of 5 s so retry and cancel cases finish quickly.
+// Reattach and poll outcomes quickly so retry, cancel, and uncertain-reply cases finish fast.
 process.env.SLIRC_RETRY_MS = "200";
+process.env.SLIRC_OUTCOME_POLL_MS = "50";
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until(check: () => boolean, tries = 200): Promise<void> {
-  for (let i = 0; i < tries && !check(); i++) await pause(10);
+async function until(check: () => boolean, ms = 2_000): Promise<void> {
+  for (const end = Date.now() + ms; !check() && Date.now() < end;) await pause(10);
   expect(check()).toBe(true);
 }
 
@@ -138,8 +139,8 @@ test("a not-ready attach retries with the same incarnation and only then starts 
     await pause(30);
     expect(h.state.streams.size).toBe(0);
     expect(session.notifications.some((item) => item.message.includes("Waiting"))).toBe(true);
-    await until(() => h.state.attachCount >= 2, 700);
-    await until(() => h.state.streams.size === 1, 200);
+    await until(() => h.state.attachCount >= 2, 7_000);
+    await until(() => h.state.streams.size === 1, 2_000);
     expect(session.notifications.some((item) => item.message.includes("connected"))).toBe(true);
     expect(calls).toBeGreaterThanOrEqual(2);
   } finally {
@@ -182,9 +183,9 @@ test("journal capacity retains uncertain receipts and stops new dispatch", async
     const secret = h.state.connected[0].secret;
     const many = Array.from({ length: 200 }, (_, i) => ({ id: `uncertain-${i}`, revision: 1, source_channel: "#private", reply_channel: "#private", text: `work ${i}` }));
     h.push(secret, many);
-    await until(() => h.state.accepts.length === 200, 600);
+    await until(() => h.state.accepts.length === 200, 6_000);
     h.push(secret, [{ id: "blocked-new", revision: 1, source_channel: "#private", reply_channel: "#private", text: "blocked" }]);
-    await until(() => session.notifications.some((item) => item.message.includes("recovery limit")), 200);
+    await until(() => session.notifications.some((item) => item.message.includes("recovery limit")), 2_000);
     await pause(40);
     expect(h.state.accepts.some((item) => item.id === "blocked-new")).toBe(false);
     expect(session.messages).toHaveLength(0);
@@ -521,7 +522,7 @@ test("an uncertain reply is announced, keeps its text, and a repeated reply rese
     await until(() => session.messages.length === 1);
     expect(await session.reply(session.ctx, "r1", "done")).toContain("replying");
     // The poll reports uncertainty: the owner sees it in the session, not only in the tool result.
-    await until(() => session.notifications.some((item) => item.message.includes("could not confirm the reply to request r1")), 400);
+    await until(() => session.notifications.some((item) => item.message.includes("could not confirm the reply to request r1")), 4_000);
     expect(session.notifications.find((item) => item.message.includes("could not confirm"))?.type).toBe("warning");
     // No more "not active": the same reply resends the kept text.
     expect(await session.reply(session.ctx, "r1", "done")).toContain("replying");
@@ -548,10 +549,10 @@ test("an uncertain reply is resent automatically on reattach under the same repl
     h.push(h.state.connected[0].secret, [{ id: "r1", revision: 1, source_channel: "#private", reply_channel: "#private", text: "do it" }]);
     await until(() => session.messages.length === 1);
     expect(await session.reply(session.ctx, "r1", "done")).toContain("replying");
-    await until(() => session.notifications.some((item) => item.message.includes("could not confirm")), 400);
+    await until(() => session.notifications.some((item) => item.message.includes("could not confirm")), 4_000);
     // The event stream drops; the reattach reconciles the uncertain reply with no agent call.
     h.drop(h.state.connected[0].secret);
-    await until(() => h.state.replies.length === 2, 400);
+    await until(() => h.state.replies.length === 2, 4_000);
     expect(h.state.replies.map((item) => item.text)).toEqual(["done", "done"]);
     expect(session.messages).toHaveLength(1);
   } finally {
@@ -595,7 +596,7 @@ test("an oversized SSE frame is rejected and reconnects instead of buffering for
     const attaches = h.state.attachCount;
     h.state.streams.get(h.state.connected[0].secret)!.enqueue(h.enc.encode(`event: requests\ndata: [${"x".repeat(140 * 1024)}`));
     // The stream is dropped and reattached quietly; a short outage shows no notice.
-    await until(() => h.state.attachCount > attaches, 700);
+    await until(() => h.state.attachCount > attaches, 7_000);
     expect(session.notifications.some((item) => item.message.includes("frame buffer"))).toBe(false);
     expect(session.messages).toHaveLength(0);
   } finally {
@@ -629,7 +630,7 @@ test("a conflicting duplicate never detaches the original lease, and retries aft
     await until(() => three.notifications.some((item) => item.message.includes("already attached")));
     const attaches = h.state.attachCount;
     h.state.leases.clear();
-    await until(() => h.state.attachCount > attaches && h.state.leases.size === 1, 700);
+    await until(() => h.state.attachCount > attaches && h.state.leases.size === 1, 7_000);
     expect(three.notifications.filter((item) => item.message.includes("already attached"))).toHaveLength(1);
     await three.fire("session_shutdown");
   } finally {

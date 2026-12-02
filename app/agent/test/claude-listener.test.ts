@@ -53,7 +53,7 @@ const server = Bun.serve({ port: 0, fetch: async (req) => {
 afterAll(() => server.stop(true));
 const push = (id: string) => { for (const c of streams) c.enqueue(enc.encode(`event: requests\ndata: [{"id":"${id}","revision":1,"source_channel":"#dm","reply_channel":"#dm","text":"do ${id}"}]\n\n`)); };
 
-const env = { ...process.env, HOME: join(root, "home"), XDG_STATE_HOME: join(root, "state"), SLIRC_SOCKET_DIR: root, SLIRC_RETRY_MS: "200" };
+const env = { ...process.env, HOME: join(root, "home"), XDG_STATE_HOME: join(root, "state"), SLIRC_SOCKET_DIR: root, SLIRC_RETRY_MS: "200", SLIRC_CONFIRM_POLL_MS: "50", SLIRC_PARENT_POLL_MS: "50", SLIRC_CONNECT_WAIT_MS: "200" };
 type Run = { child: ChildProcess; lines: any[]; exit: Promise<number | null> };
 function start(config: Record<string, unknown>): Run {
   const child = spawn(process.execPath, [listener, JSON.stringify(config)], { env, stdio: ["ignore", "pipe", "pipe"] });
@@ -145,7 +145,7 @@ test("a listener whose parent is killed with SIGKILL exits on its own", async ()
     console.log(child.pid); setInterval(() => {}, 1000);`], { env, stdio: ["ignore", "pipe", "ignore"] });
   const pid = await new Promise<number>((done) => parent.stdout!.once("data", (chunk) => done(Number(String(chunk).trim()))));
   const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  await pause(500);
+  await pause(150);
   expect(alive()).toBe(true);
   parent.kill("SIGKILL");
   await until(() => !alive(), 8_000);
@@ -256,7 +256,7 @@ test("a fresh connect code pasted while the session waits for Allow asks again w
     // Allow on the newest request connects once; the replaced attempt reports nothing.
     hold = false;
     await until(() => !!line(run, "connected"), 8_000);
-    await pause(2_500);
+    await pause(250);
     expect(run.lines.filter((item) => item.type === "connected")).toHaveLength(1);
     expect(run.lines.some((item) => item.type === "notify" && item.level === "error")).toBe(false);
   } finally {

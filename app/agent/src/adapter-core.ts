@@ -20,6 +20,8 @@ const MAX_REQUEST_TEXT = 16_000;
 const retryMs = () => Number(process.env.SLIRC_RETRY_MS) || 5_000;
 // A dropped stream usually comes back on the next reattach; only a long outage is worth a notice.
 const lostWarningMs = () => Number(process.env.SLIRC_LOST_WARNING_MS) || 30_000;
+const confirmPollMs = () => Number(process.env.SLIRC_CONFIRM_POLL_MS) || 2_000;
+const outcomePollMs = () => Number(process.env.SLIRC_OUTCOME_POLL_MS) || 2_000;
 
 export type Request = { id: string; revision: number; text: string; author?: string; destination?: string; reply_channel?: string; source?: string; source_channel?: string; context?: unknown[] };
 export type Binding = { instanceId: string; ownerAccountId: string; bindingId: string; nick: string; dm: string; status: string };
@@ -51,7 +53,6 @@ export type Adapter = {
 
 // How long pairing waits for the owner's Allow when the server does not say: the life of a request.
 const CONFIRM_WAIT_MS = 10 * 60_000;
-const CONFIRM_POLL_MS = 2_000;
 
 // How long the session waits for Allow before it says, once, that it is still waiting. Tests shorten it.
 export const pairTiming = { onPageMs: 2 * 60_000 };
@@ -374,7 +375,7 @@ export class SessionClient {
       } catch (error) {
         if (!(error instanceof HttpError && error.code === "owner_confirmation")) throw friendly(error, origin);
         if (Date.now() > deadline) throw new Error(EXPIRED_LINES.join("\n"));
-        await new Promise((done) => setTimeout(done, Math.min(CONFIRM_POLL_MS, Math.max(10, fullAt - Date.now()))));
+        await new Promise((done) => setTimeout(done, Math.min(confirmPollMs(), Math.max(10, fullAt - Date.now()))));
         if (!current()) return;
       }
     }
@@ -568,7 +569,7 @@ export class SessionClient {
         } catch { /* keep polling within the bound */ }
         this.pollOutcome(id, attempt + 1);
       })();
-    }, 2_000);
+    }, outcomePollMs());
     timer.unref?.();
   }
 
