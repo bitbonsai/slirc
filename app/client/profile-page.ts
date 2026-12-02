@@ -33,6 +33,8 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     deleteOpen: false,
     deleteBusy: false,
     deleteError: "",
+    infoOpen: false,
+    prefsOpen: false,
   });
 
   function applyProfile(profile: unknown): void {
@@ -123,6 +125,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     local.avatarNote = "";
     local.avatarVersion = Date.now();
     local.deleteOpen = false; local.deleteBusy = false; local.deleteError = "";
+    local.infoOpen = false; local.prefsOpen = false;
   }
 
   async function uploadAvatar(event: Event): Promise<void> {

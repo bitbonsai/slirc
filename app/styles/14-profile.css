@@ -4,8 +4,17 @@
 .profile-close svg { width: 1.15rem; height: 1.15rem; }
 .profile-close:hover, .profile-close:focus-visible { background: var(--panel-hi); color: var(--text); outline: none; }
 .profile-heading { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.2rem; }
+.profile-heading > div { min-width: 0; flex: 1; }
 .profile-heading h2 { display: flex; align-items: center; gap: .4rem; margin: 0; font: 700 var(--text-lg)/1.25 var(--ui); }
 .profile-heading p { margin: .15rem 0 0; color: var(--muted); font-size: var(--text-xs); }
+.profile-heading .profile-heading-status { display: flex; align-items: center; gap: .4rem; margin-top: .3rem; color: var(--text); font-size: var(--text-xs); }
+.profile-heading .profile-heading-status > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-disclosure-chevron svg { transition: transform var(--dur-fast) ease; }
+.profile-disclosure-chevron.open svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .profile-disclosure-chevron svg { transition: none; } }
+.profile-disclosure-body { padding: .6rem .65rem .75rem; border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.profile-disclosure-body > .profile-prefs { margin-top: 0; padding-top: 0; border-top: 0; }
+.profile-disclosure-body > .profile-note { margin-top: .5rem; }
 .profile-dialog-card .profile-modal-avatar { width: 4rem; height: 4rem; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-round); background: var(--panel-hi); color: var(--bg); font: 750 1.75rem/1 var(--ui); }
 .profile-modal-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-dialog-card form { display: grid; gap: .75rem; }

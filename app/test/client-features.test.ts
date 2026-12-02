@@ -210,6 +210,18 @@ test("failed badge autosave rolls back visibly; reset rejects a late response", 
   expect(profile.badgeSaving).toBe(false);
 });
 
+test("phone profile disclosures start collapsed and reset with the profile", () => {
+  const core = createClientState(false, false);
+  const profile = createProfilePage(reactive, { core, nextTick, session: session(), setName() {}, accountDeleted: async () => {} });
+  expect(profile.infoOpen).toBe(false);
+  expect(profile.prefsOpen).toBe(false);
+  profile.infoOpen = true;
+  profile.prefsOpen = true;
+  profile.resetProfile();
+  expect(profile.infoOpen).toBe(false);
+  expect(profile.prefsOpen).toBe(false);
+});
+
 test("GIF selection reset keeps search open; cancellation rejects its late response", async () => {
   global("window", new EventTarget());
   global("document", { querySelector: () => null });

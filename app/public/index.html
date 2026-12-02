@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="color-scheme" content="light dark" />
-  <script src="/theme.js?v=1"></script>
+  <script src="/theme.js?v=6472cd7b"></script>
   <style>html, body { background-color: var(--bg, #11111b); } html[data-theme="light"] { --bg: #eff1f5; }</style>
   <title>Slirc</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
@@ -255,15 +255,15 @@
         </template></div>
         </div>
       </div>
-      <div class="section-head"><button class="section-title" type="button" :class="!channelsOpen && 'collapsed'" :aria-expanded="channelsOpen" x-on:click="channelsOpen = !channelsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Channels</span></button><button class="section-add" type="button" aria-label="Create a channel" data-tooltip="Create a channel" x-tooltip x-on:click="openChannels()"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div>
+      <div class="section-head"><button class="section-title" type="button" :class="!channelsOpen && 'collapsed'" :aria-expanded="channelsOpen" x-on:click="channelsOpen = !channelsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Channels</span></button><button class="section-add" type="button" aria-label="Create a channel" data-tooltip="Create a channel" x-tooltip x-on:click="openChannels()"><img src="/icons/ui/plus.svg?v=bf12e64a" alt="" /></button></div>
       <div id="channel-list" x-show="channelsOpen" :class="channelDrag.draggingId && 'is-dragging'"><template x-for="item in channelList()" :key="item.conversationId"><div class="channel-item" :data-channel-id="item.conversationId"><div class="channel-row" :class="channelDrag.draggingId === item.conversationId && 'is-dragging'" x-on:pointerdown="channelDrag.pointerDown($event, item.conversationId)"><button class="room" :class="channelClass(item)" type="button" x-on:click="if (!channelDrag.consumeClick()) openRoom(item.wireTarget)" x-on:keydown="channelDrag.keydown($event, item.conversationId)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.wireTarget.replace(/^#/, '')"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></div></template></div>
       <template x-for="group in groupSections()" :key="'group-' + group.slug"><div class="channel-group"><button class="section-title" type="button" :class="!group.open && 'collapsed'" :aria-expanded="group.open" x-on:click="toggleGroup(group.slug)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="group-icon small" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span x-text="group.name"></span><span class="unread-badge" x-show="!group.open && unreadSum(group.rows)" x-text="groupBadge(group.rows)" :aria-label="unreadSum(group.rows) + ' unread'"></span></button><div x-show="group.open"><template x-for="item in group.rows" :key="item.conversationId"><div class="channel-row"><button class="room" :class="channelClass(item)" type="button" x-on:click="openRoom(item.wireTarget)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.label"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></template></div></div></template>
       <div x-show="replyThreads.items.length">
         <button class="section-title" type="button" :class="!replyThreads.listOpen && 'collapsed'" :aria-expanded="replyThreads.listOpen" x-on:click="replyThreads.toggle()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Threads</span><span class="unread-badge" x-show="!replyThreads.listOpen && replyThreads.unreadTotal()" x-text="replyThreads.badge(replyThreads.unreadTotal())" :aria-label="replyThreads.unreadTotal() + ' unread'"></span></button>
         <div x-show="replyThreads.listOpen"><template x-for="thread in replyThreads.visible().shown" :key="'reply-thread-' + thread.rootId"><div class="channel-row"><button class="room thread-room" :class="replyThreads.isActive(thread) && 'active'" type="button" :aria-label="threadLabel(thread)" x-on:click="replyThreads.open(thread)"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span><span><span class="thread-name" x-text="thread.title"></span><small x-text="thread.label"></small></span><span class="unread-badge" x-show="thread.unread" x-text="replyThreads.badge(thread.unread)"></span></button></div></template><div class="channel-row nested-thread" x-show="replyThreads.visible().more > 0 || replyThreads.collapsible()"><button class="room thread-room thread-more" type="button" x-on:click="replyThreads.toggleExpanded()"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span class="thread-name" x-text="replyThreads.expanded ? 'Show fewer' : replyThreads.visible().more + ' more'"></span></button></div></div>
       </div>
-      <div x-show="agentList().length"><div class="section-head"><button class="section-title" type="button" :class="!agentsOpen && 'collapsed'" :aria-expanded="agentsOpen" x-on:click="agentsOpen = !agentsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Agents</span></button><button class="section-add" type="button" aria-label="Connect an agent" data-tooltip="Connect an agent" x-tooltip x-on:click="openAgents()"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div><div x-show="agentsOpen"><template x-for="item in agentList()" :key="'agent-' + item.nick"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" :disabled="directBusy === item.nick" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.label"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="item.channel" :aria-label="'Options for ' + item.label" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.label)">⋮</button></div></div></template></div></div>
-      <div class="section-head"><button class="section-title" type="button" :class="!dmsOpen && 'collapsed'" :aria-expanded="dmsOpen" x-on:click="dmsOpen = !dmsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Direct messages</span></button><button class="section-add" type="button" aria-label="New conversation" data-tooltip="New conversation" x-tooltip x-on:click="newConversation.open($event)"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div><div x-show="dmsOpen"><div class="channel-row notes-row"><button class="room" type="button" :class="notesOpen && 'active'" x-on:click="openNotes()"><span class="room-mark" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span><span class="room-name">Notes</span></button></div><template x-for="item in directList()" :key="item.conversationId || item.channel"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.nick"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="!item.pending" aria-label="Direct message options" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.nick)">⋮</button></div></div></template>
+      <div x-show="agentList().length"><div class="section-head"><button class="section-title" type="button" :class="!agentsOpen && 'collapsed'" :aria-expanded="agentsOpen" x-on:click="agentsOpen = !agentsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Agents</span></button><button class="section-add" type="button" aria-label="Connect an agent" data-tooltip="Connect an agent" x-tooltip x-on:click="openAgents()"><img src="/icons/ui/plus.svg?v=bf12e64a" alt="" /></button></div><div x-show="agentsOpen"><template x-for="item in agentList()" :key="'agent-' + item.nick"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" :disabled="directBusy === item.nick" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.label"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="item.channel" :aria-label="'Options for ' + item.label" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.label)">⋮</button></div></div></template></div></div>
+      <div class="section-head"><button class="section-title" type="button" :class="!dmsOpen && 'collapsed'" :aria-expanded="dmsOpen" x-on:click="dmsOpen = !dmsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Direct messages</span></button><button class="section-add" type="button" aria-label="New conversation" data-tooltip="New conversation" x-tooltip x-on:click="newConversation.open($event)"><img src="/icons/ui/plus.svg?v=bf12e64a" alt="" /></button></div><div x-show="dmsOpen"><div class="channel-row notes-row"><button class="room" type="button" :class="notesOpen && 'active'" x-on:click="openNotes()"><span class="room-mark" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span><span class="room-name">Notes</span></button></div><template x-for="item in directList()" :key="item.conversationId || item.channel"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.nick"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="!item.pending" aria-label="Direct message options" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.nick)">⋮</button></div></div></template>
 <template x-for="item in groupList()" :key="'group-' + item.conversationId"><div class="channel-row"><button class="room" :class="groupClass(item)" type="button" x-on:click="openRoom(item.wireTarget)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="roomLabelFor(item.wireTarget)"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" :aria-label="'Group options for ' + roomLabelFor(item.wireTarget)" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, roomLabelFor(item.wireTarget))">⋮</button></div></template>
     </div>
       <div x-show="contactList().length"><div class="section-head"><button class="section-title" type="button" :class="!contactsOpen && 'collapsed'" :aria-expanded="contactsOpen" x-on:click="contactsOpen = !contactsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Contacts</span></button></div><div x-show="contactsOpen"><template x-for="nick in contactList()" :key="'contact-' + nick"><div class="channel-row"><button class="room" type="button" :disabled="directBusy === nick" x-on:click="openDirect(nick)" :data-tooltip="rowTip(nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(nick)"><span>@</span><img loading="lazy" :src="avatarUrl(nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="nick"></span><span class="sr-only" x-text="avatarStatusLabel(nick)"></span></button></div></template></div></div>
@@ -1137,7 +1137,7 @@
 
   <nav class="mobile-nav" x-data="tabBar" x-cloak x-show="!isDesktop && authenticated && !joinRoute && phoneTabBar()">
     <button type="button" :class="{ active: isActive('home') }" aria-label="Home" x-on:click="select('home')">
-      <img class="menu-icon" src="/icons/ui/nav-home.svg?v=69682edb" alt="" />
+      <img class="menu-icon" src="/icons/ui/nav-home.svg?v=31c67be3" alt="" />
       <span class="nav-label">Home</span>
       <span class="nav-dot" aria-hidden="true" x-show="homeDot()"></span>
     </button>
@@ -1147,7 +1147,7 @@
       aria-label="Direct messages"
       x-on:click="select('dms')"
     >
-      <img class="menu-icon" src="/icons/ui/nav-dms.svg?v=d7e66ce2" alt="" />
+      <img class="menu-icon" src="/icons/ui/nav-dms.svg?v=397f20c8" alt="" />
       <span class="nav-label">DMs</span>
       <span class="nav-dot" aria-hidden="true" x-show="dmsDot()"></span>
     </button>
@@ -1313,7 +1313,7 @@
       <div class="mobile-section-head">
         <p class="mobile-section-label">Channels</p>
         <button class="plus-button" type="button" aria-label="Create a channel" x-on:click="openChannels()">
-          <img src="/icons/ui/plus.svg?v=555549fc" alt="" />
+          <img src="/icons/ui/plus.svg?v=bf12e64a" alt="" />
         </button>
       </div>
       <div class="mobile-group">
@@ -1436,7 +1436,7 @@
         aria-label="New conversation"
         x-on:click="newConversation.open($event)"
       >
-        <img src="/icons/ui/plus.svg?v=555549fc" alt="" />
+        <img src="/icons/ui/plus.svg?v=bf12e64a" alt="" />
       </button>
     </div>
     <div class="pull-indicator" x-data="pullRefresh('list')" :class="['is-' + pullState, pullArmed() && 'armed']" :style="pullStyle()"><img class="pull-logo" src="/logo.webp" alt="" /><span class="pull-label" role="status" x-text="pullLabel()"></span></div>
@@ -1717,7 +1717,11 @@
             <img :src="avatarUrl(account)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" />
             <span class="avatar-change-overlay" aria-hidden="true" x-text="profile.avatarBusy ? 'Uploading…' : 'Change'"></span>
           </button>
-          <div><h2><span x-text="me"></span><span class="admin-badge" x-show="isAdmin" role="img" aria-label="Administrator" x-html="lucideIcon('user-star')"></span></h2><p x-text="'@' + account"></p></div>
+          <div>
+            <h2><span x-text="me"></span><span class="admin-badge" x-show="isAdmin" role="img" aria-label="Administrator" x-html="lucideIcon('user-star')"></span></h2>
+            <p x-text="'@' + account"></p>
+            <p class="profile-heading-status" x-show="!isDesktop"><span class="profile-badge-symbol" :data-badge="profile.profileForm.badge" x-text="profile.badgeOption().emoji" aria-hidden="true"></span><span x-text="profile.profileForm.availability || profile.badgeOption().label"></span></p>
+          </div>
           <input hidden name="avatar" type="file" accept="image/*" aria-label="Profile photo" x-ref="profilePhoto" x-on:change="profile.uploadAvatar($event)" />
         </div>
         <nav class="profile-tabs account-tabs" aria-label="Account" x-show="isDesktop">
@@ -1730,72 +1734,96 @@
         </nav>
         <p class="profile-error" role="alert" x-show="profile.avatarError" x-text="profile.avatarError"></p>
         <p class="profile-note" role="status" x-show="profile.avatarNote" x-text="profile.avatarNote"></p>
-        <form class="profile-form" x-on:submit.prevent="profile.saveProfile()">
-          <div class="form-field">
-            <label>Display name<input type="text" name="fullName" maxlength="80" autocomplete="name" aria-describedby="profile-name-hint" x-model="profile.profileForm.fullName" /></label>
-            <p class="field-hint" id="profile-name-hint">Shown on your profile and in people search. Your handle stays <span x-text="'@' + account"></span>.</p>
-          </div>
-          <div class="profile-status-group">
-            <label for="profile-status-input">Status</label>
-            <div class="profile-status-row">
-              <button id="profile-badge-trigger" type="button" class="profile-badge-trigger" popovertarget="profile-badge-picker" :disabled="profile.profileSaving" :aria-label="'Status badge: ' + profile.badgeOption().label" :data-tooltip="'Status badge: ' + profile.badgeOption().label">
-                <span class="profile-badge-symbol" :data-badge="profile.profileForm.badge" x-text="profile.badgeOption().emoji" aria-hidden="true"></span>
-              </button>
-              <input id="profile-status-input" type="text" name="availability" maxlength="80" placeholder="What's your status?" x-model="profile.profileForm.availability" />
-            </div>
-          </div>
-          <div id="profile-badge-picker" class="profile-badge-picker" popover="auto" role="group" aria-label="Choose status badge" x-on:toggle="profile.badgePickerToggled($event)" x-effect="if (!profileRoute) profile.closeBadgePicker()">
-            <template x-for="option in profile.badgeOptions" :key="option.value">
-              <button type="button" :disabled="profile.profileSaving" :aria-pressed="profile.profileForm.badge === option.value" x-on:click="profile.chooseBadge(option.value)">
-                <span class="profile-badge-symbol" :data-badge="option.value" x-text="option.emoji" aria-hidden="true"></span><span x-text="option.label"></span><span class="profile-badge-check" x-show="profile.profileForm.badge === option.value" aria-hidden="true">✓</span>
-              </button>
-            </template>
-          </div>
-          <p class="profile-error" role="alert" x-show="profile.badgeError" x-text="profile.badgeError"></p>
-          <label>About<textarea name="about" rows="3" maxlength="280" placeholder="Add something about yourself" x-model="profile.profileForm.about"></textarea></label>
-          <div class="profile-meta" x-show="profile.profileEmail || profile.memberSince">
-            <p class="profile-member" x-show="profile.profileEmail"><a href="/docs/privacy#email-is-only-for-sign-in" target="_blank" rel="noopener">Verified</a> with <span x-text="profile.profileEmail"></span></p>
-            <p class="profile-member" x-show="profile.memberSince">Member since <span x-text="profile.memberSinceLabel()"></span></p>
-          </div>
-          <p class="profile-error" role="alert" x-show="profile.profileError" x-text="profile.profileError"></p>
-          <div class="profile-actions"><button type="button" class="link-button danger profile-signout" x-show="isDesktop" x-on:click="logout()">Sign out</button><button type="button" class="link-button profile-switch" x-show="isDesktop && canSwitchWorkspace" x-on:click="openWorkspaces()">Switch workspace</button><button type="submit" class="btn-primary profile-save" :disabled="profile.profileSaving || profile.badgeSaving || !profile.profileDirty()" x-text="profile.profileSaving ? 'Saving…' : 'Save profile'"></button></div>
-        </form>
-        <section class="profile-welcome profile-prefs">
-        <label class="theme-setting">Appearance<select data-theme-picker x-init="$el.value = document.documentElement.dataset.themePreference || 'system'"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        <p class="field-hint">Syncs with your account. System follows this device's appearance.</p>
-        <label class="theme-setting">Message font<select data-font-picker x-init="$el.value = document.documentElement.dataset.messageFont || 'sans'"><option value="sans">System</option><option value="mono">Monospace</option></select></label>
-        <p class="field-hint">Saved on this device. Code always stays monospace.</p>
-        <button class="settings-toggle" type="button" role="switch" aria-label="Notifications" :aria-checked="settings.notificationsOn()" :disabled="!settings.notificationReady || settings.notificationBusy || settings.notificationLoading || settings.permission === 'denied' || settings.permission === 'unsupported'" x-on:click="settings.toggleNotifications()"><span><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(settings.notificationsOn() ? 'bell' : 'bell-off')"></span><strong>Notifications</strong><small x-text="settings.notificationStatus()"></small></span><span x-text="settings.notificationBusy ? 'Updating…' : 'Change'"></span></button>
-        <p class="field-hint" x-show="settings.notificationHint()" x-text="settings.notificationHint()"></p>
-        <p class="profile-error" role="alert" x-show="settings.notificationError" x-text="settings.notificationError"></p>
-        <button type="button" class="link-button" x-show="settings.notificationError" :disabled="settings.notificationBusy || settings.notificationLoading" x-on:click="settings.loadNotifications()">Try again</button>
-        <button class="settings-toggle" type="button" role="switch" aria-label="G'day greeting in #open-chat" :aria-checked="greeting" :disabled="settings.greetingBusy" x-on:click="settings.toggleGreeting()"><span><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(greeting ? 'bot' : 'eye-off')"></span><strong>G'day greeting in #open-chat</strong><small x-text="greeting ? 'On' : 'Off'"></small></span><span x-text="settings.greetingBusy ? 'Updating…' : 'Change'"></span></button>
-        <p class="field-hint">Show the daily greeting and notify me about it.</p>
-        <p class="profile-error" role="alert" x-show="settings.greetingError" x-text="settings.greetingError"></p>
-        </section>
-        <section class="profile-welcome" x-show="profile.welcome.state.available" x-cloak>
-          <button class="settings-toggle" type="button" role="switch" aria-label="Send my welcome to new members" :aria-checked="profile.welcome.state.enabled" :disabled="profile.welcome.state.busy" x-on:click="profile.welcome.setEnabled(!profile.welcome.state.enabled)">
-            <span>
-              <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('mail')"></span>
-              <strong>Send my welcome to new members</strong>
-              <small x-text="profile.welcome.state.enabled ? (profile.welcome.state.pending ? profile.welcome.state.pending + ' waiting' : 'On') : 'Off'"></small>
+        <div :class="!isDesktop && 'more-card profile-disclosure'">
+          <button type="button" class="mobile-row profile-disclosure-toggle" x-show="!isDesktop" :aria-expanded="profile.infoOpen" aria-controls="profile-info-panel" x-on:click="profile.infoOpen = !profile.infoOpen">
+            <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user')"></span>
+            <span class="mobile-row-main">
+              <strong>Edit profile</strong>
+              <small x-text="profile.profileDirty() ? 'Unsaved changes' : 'Name, status, about'"></small>
             </span>
-            <span x-text="profile.welcome.state.busy ? 'Saving…' : (profile.welcome.state.enabled ? 'On' : 'Off')"></span>
+            <span class="workspace-row-end profile-disclosure-chevron" :class="profile.infoOpen && 'open'" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span>
           </button>
-          <p class="field-hint">Each new member who verifies while this is on gets a private message from you. If you're offline, it waits until you next sign in.</p>
-          <p class="profile-note" role="status" x-show="profile.welcome.state.note" x-text="profile.welcome.state.note"></p>
-        </section>
-        <section class="profile-welcome safety-settings">
-          <div class="safety-head">
-            <h3>Blocked people</h3>
-            <span class="safety-count" x-show="safety.blocked.length" x-text="safety.blocked.length"></span>
+          <div id="profile-info-panel" :class="!isDesktop && 'profile-disclosure-body'" x-show="isDesktop || profile.infoOpen">
+            <form class="profile-form" x-on:submit.prevent="profile.saveProfile()">
+              <div class="form-field">
+                <label>Display name<input type="text" name="fullName" maxlength="80" autocomplete="name" aria-describedby="profile-name-hint" x-model="profile.profileForm.fullName" /></label>
+                <p class="field-hint" id="profile-name-hint">Shown on your profile and in people search. Your handle stays <span x-text="'@' + account"></span>.</p>
+              </div>
+              <div class="profile-status-group">
+                <label for="profile-status-input">Status</label>
+                <div class="profile-status-row">
+                  <button id="profile-badge-trigger" type="button" class="profile-badge-trigger" popovertarget="profile-badge-picker" :disabled="profile.profileSaving" :aria-label="'Status badge: ' + profile.badgeOption().label" :data-tooltip="'Status badge: ' + profile.badgeOption().label">
+                    <span class="profile-badge-symbol" :data-badge="profile.profileForm.badge" x-text="profile.badgeOption().emoji" aria-hidden="true"></span>
+                  </button>
+                  <input id="profile-status-input" type="text" name="availability" maxlength="80" placeholder="What's your status?" x-model="profile.profileForm.availability" />
+                </div>
+              </div>
+              <div id="profile-badge-picker" class="profile-badge-picker" popover="auto" role="group" aria-label="Choose status badge" x-on:toggle="profile.badgePickerToggled($event)" x-effect="if (!profileRoute || (!isDesktop && !profile.infoOpen)) profile.closeBadgePicker()">
+                <template x-for="option in profile.badgeOptions" :key="option.value">
+                  <button type="button" :disabled="profile.profileSaving" :aria-pressed="profile.profileForm.badge === option.value" x-on:click="profile.chooseBadge(option.value)">
+                    <span class="profile-badge-symbol" :data-badge="option.value" x-text="option.emoji" aria-hidden="true"></span><span x-text="option.label"></span><span class="profile-badge-check" x-show="profile.profileForm.badge === option.value" aria-hidden="true">✓</span>
+                  </button>
+                </template>
+              </div>
+              <p class="profile-error" role="alert" x-show="profile.badgeError" x-text="profile.badgeError"></p>
+              <label>About<textarea name="about" rows="3" maxlength="280" placeholder="Add something about yourself" x-model="profile.profileForm.about"></textarea></label>
+              <div class="profile-meta" x-show="profile.profileEmail || profile.memberSince">
+                <p class="profile-member" x-show="profile.profileEmail"><a href="/docs/privacy#email-is-only-for-sign-in" target="_blank" rel="noopener">Verified</a> with <span x-text="profile.profileEmail"></span></p>
+                <p class="profile-member" x-show="profile.memberSince">Member since <span x-text="profile.memberSinceLabel()"></span></p>
+              </div>
+              <p class="profile-error" role="alert" x-show="profile.profileError" x-text="profile.profileError"></p>
+              <div class="profile-actions"><button type="button" class="link-button danger profile-signout" x-show="isDesktop" x-on:click="logout()">Sign out</button><button type="button" class="link-button profile-switch" x-show="isDesktop && canSwitchWorkspace" x-on:click="openWorkspaces()">Switch workspace</button><button type="submit" class="btn-primary profile-save" :disabled="profile.profileSaving || profile.badgeSaving || !profile.profileDirty()" x-text="profile.profileSaving ? 'Saving…' : 'Save profile'"></button></div>
+            </form>
+            <p class="profile-note" role="status" x-show="profile.profileNote" x-text="profile.profileNote"></p>
           </div>
-          <p class="field-hint">You don't see their messages or DMs, and they can't start a DM with you. Block or report someone from their profile card.</p>
-          <p class="safety-empty" x-show="!safety.blocked.length"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('eye-off')"></span><span>You haven't blocked anyone.</span></p>
-          <div class="session-list" x-show="safety.blocked.length"><template x-for="nick in safety.blocked" :key="nick"><div class="session-row"><span><strong x-text="authorName(nick)"></strong><small x-text="'@' + nick"></small></span><button type="button" class="link-button" :disabled="safety.blockBusy" :aria-label="'Unblock ' + nick" x-on:click="safety.unblock(nick)">Unblock</button></div></template></div>
-          <p class="profile-error" role="alert" x-show="safety.blockError" x-text="safety.blockError"></p>
-        </section>
-        <p class="profile-note" role="status" x-show="profile.profileNote" x-text="profile.profileNote"></p>
+        </div>
+        <div :class="!isDesktop && 'more-card profile-disclosure'">
+          <button type="button" class="mobile-row profile-disclosure-toggle" x-show="!isDesktop" :aria-expanded="profile.prefsOpen" aria-controls="profile-prefs-panel" x-on:click="profile.prefsOpen = !profile.prefsOpen">
+            <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('settings')"></span>
+            <span class="mobile-row-main">
+              <strong>Preferences</strong>
+              <small>Appearance, font, notifications</small>
+            </span>
+            <span class="workspace-row-end profile-disclosure-chevron" :class="profile.prefsOpen && 'open'" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span>
+          </button>
+          <div id="profile-prefs-panel" :class="!isDesktop && 'profile-disclosure-body'" x-show="isDesktop || profile.prefsOpen">
+            <section class="profile-welcome profile-prefs">
+              <label class="theme-setting">Appearance<select data-theme-picker x-init="$el.value = document.documentElement.dataset.themePreference || 'system'"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+              <p class="field-hint">Syncs with your account. System follows this device's appearance.</p>
+              <label class="theme-setting">Message font<select data-font-picker x-init="$el.value = document.documentElement.dataset.messageFont || 'sans'"><option value="sans">System</option><option value="mono">Monospace</option></select></label>
+              <p class="field-hint">Saved on this device. Code always stays monospace.</p>
+              <button class="settings-toggle" type="button" role="switch" aria-label="Notifications" :aria-checked="settings.notificationsOn()" :disabled="!settings.notificationReady || settings.notificationBusy || settings.notificationLoading || settings.permission === 'denied' || settings.permission === 'unsupported'" x-on:click="settings.toggleNotifications()"><span><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(settings.notificationsOn() ? 'bell' : 'bell-off')"></span><strong>Notifications</strong><small x-text="settings.notificationStatus()"></small></span><span x-text="settings.notificationBusy ? 'Updating…' : 'Change'"></span></button>
+              <p class="field-hint" x-show="settings.notificationHint()" x-text="settings.notificationHint()"></p>
+              <p class="profile-error" role="alert" x-show="settings.notificationError" x-text="settings.notificationError"></p>
+              <button type="button" class="link-button" x-show="settings.notificationError" :disabled="settings.notificationBusy || settings.notificationLoading" x-on:click="settings.loadNotifications()">Try again</button>
+              <button class="settings-toggle" type="button" role="switch" aria-label="G'day greeting in #open-chat" :aria-checked="greeting" :disabled="settings.greetingBusy" x-on:click="settings.toggleGreeting()"><span><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(greeting ? 'bot' : 'eye-off')"></span><strong>G'day greeting in #open-chat</strong><small x-text="greeting ? 'On' : 'Off'"></small></span><span x-text="settings.greetingBusy ? 'Updating…' : 'Change'"></span></button>
+              <p class="field-hint">Show the daily greeting and notify me about it.</p>
+              <p class="profile-error" role="alert" x-show="settings.greetingError" x-text="settings.greetingError"></p>
+            </section>
+            <section class="profile-welcome" x-show="profile.welcome.state.available" x-cloak>
+              <button class="settings-toggle" type="button" role="switch" aria-label="Send my welcome to new members" :aria-checked="profile.welcome.state.enabled" :disabled="profile.welcome.state.busy" x-on:click="profile.welcome.setEnabled(!profile.welcome.state.enabled)">
+                <span>
+                  <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('mail')"></span>
+                  <strong>Send my welcome to new members</strong>
+                  <small x-text="profile.welcome.state.enabled ? (profile.welcome.state.pending ? profile.welcome.state.pending + ' waiting' : 'On') : 'Off'"></small>
+                </span>
+                <span x-text="profile.welcome.state.busy ? 'Saving…' : (profile.welcome.state.enabled ? 'On' : 'Off')"></span>
+              </button>
+              <p class="field-hint">Each new member who verifies while this is on gets a private message from you. If you're offline, it waits until you next sign in.</p>
+              <p class="profile-note" role="status" x-show="profile.welcome.state.note" x-text="profile.welcome.state.note"></p>
+            </section>
+            <section class="profile-welcome safety-settings">
+              <div class="safety-head">
+                <h3>Blocked people</h3>
+                <span class="safety-count" x-show="safety.blocked.length" x-text="safety.blocked.length"></span>
+              </div>
+              <p class="field-hint">You don't see their messages or DMs, and they can't start a DM with you. Block or report someone from their profile card.</p>
+              <p class="safety-empty" x-show="!safety.blocked.length"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('eye-off')"></span><span>You haven't blocked anyone.</span></p>
+              <div class="session-list" x-show="safety.blocked.length"><template x-for="nick in safety.blocked" :key="nick"><div class="session-row"><span><strong x-text="authorName(nick)"></strong><small x-text="'@' + nick"></small></span><button type="button" class="link-button" :disabled="safety.blockBusy" :aria-label="'Unblock ' + nick" x-on:click="safety.unblock(nick)">Unblock</button></div></template></div>
+              <p class="profile-error" role="alert" x-show="safety.blockError" x-text="safety.blockError"></p>
+            </section>
+          </div>
+        </div>
         <div class="more-card profile-account-rows" x-show="!isDesktop">
           <a class="mobile-row" href="/settings" x-on:click.prevent="openSettings()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span class="mobile-row-main"><strong>Devices</strong></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></a>
           <a class="mobile-row" href="/clients" x-on:click.prevent="openIrc()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('terminal')"></span><span class="mobile-row-main"><strong>IRC clients</strong></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></a>
