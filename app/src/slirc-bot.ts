@@ -275,8 +275,26 @@ async function backfillChannelHistory(client: IrcClient, channel: string): Promi
   markChannelBackfilled(channel);
 }
 
+export function isChathistoryReplay(m: ParsedMessage, batches: Set<string>): boolean {
+  if (m.command === "BATCH") {
+    const ref = m.params[0] || "";
+    const id = ref.slice(1);
+    if (ref.startsWith("+") && (m.params[1] === "chathistory" || (m.tags.batch && batches.has(m.tags.batch)))) {
+      batches.add(id);
+      return true;
+    }
+    if (ref.startsWith("-") && batches.has(id)) {
+      batches.delete(id);
+      return true;
+    }
+    return !!(m.tags.batch && batches.has(m.tags.batch));
+  }
+  return !!(m.tags.batch && batches.has(m.tags.batch));
+}
+
 async function handle(m: ParsedMessage, channels: Set<string>, onJoined?: (channel: string) => void) {
   if (forgetRefusedJoin(m, channels)) return;
+  if (isChathistoryReplay(m, chathistoryBatches)) return;
   if (m.command === "JOIN") {
     const joined = (m.params[0] || "").toLowerCase();
     if (nickOf(m.prefix).toLowerCase() === "slirc" && joined.startsWith("#")) onJoined?.(joined);
@@ -290,15 +308,6 @@ async function handle(m: ParsedMessage, channels: Set<string>, onJoined?: (chann
   if (m.command === "BATCH") {
     const ref = m.params[0] || "";
     const id = ref.slice(1);
-    if (ref.startsWith("+") && m.params[1] === "chathistory") {
-      chathistoryBatches.add(id);
-      return;
-    }
-    if (ref.startsWith("-") && chathistoryBatches.has(id)) {
-      chathistoryBatches.delete(id);
-      return;
-    }
-    if (m.tags.batch && chathistoryBatches.has(m.tags.batch)) return;
     if (ref.startsWith("+") && m.params[1] === "draft/multiline") {
       multiline.set(id, {
         from: nickOf(m.prefix),
@@ -337,7 +346,6 @@ async function handle(m: ParsedMessage, channels: Set<string>, onJoined?: (chann
     return;
   }
   if (m.command !== "PRIVMSG") return;
-  if (m.tags.batch && chathistoryBatches.has(m.tags.batch)) return;
   const from = nickOf(m.prefix);
   const [target, text = ""] = m.params;
   if (/^#t-/i.test(target)) db.query("UPDATE threads SET last_activity = ? WHERE channel = ?").run(Date.now(), target.toLowerCase());
