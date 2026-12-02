@@ -19,7 +19,7 @@
 .delete-dialog { width: min(27rem, calc(100vw - 2rem)); }
 .delete-dialog h2 { margin: 0 0 .5rem; font: 700 var(--text-lg)/1.25 var(--ui); }
 .delete-dialog p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
-.delete-dialog blockquote { max-height: 6rem; margin: 1rem 0; padding: .7rem .8rem; overflow: hidden; border-left: 2px solid var(--line); background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--text); font: var(--text-sm)/1.4 var(--mono); white-space: pre-wrap; }
+.delete-dialog blockquote { max-height: 6rem; margin: 1rem 0; padding: .7rem .8rem; overflow: hidden; border-left: 2px solid var(--line); background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--text); font: var(--text-sm)/1.4 var(--msg); white-space: pre-wrap; }
 .pair-actions { display: flex; justify-content: flex-end; gap: .6rem; }
 .pair-actions { margin-top: 1.2rem; }
 .pair-actions button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

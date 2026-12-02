@@ -40,9 +40,25 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#eff1f5" : "#11111b");
     document.querySelectorAll("select[data-theme-picker]").forEach((select) => { select.value = preference; });
   }
+  // Message font: system sans by default, monospace on request. Kept on this device only.
+  const fontKey = "slirc-message-font";
+  const validFont = (value) => value === "mono" ? "mono" : "sans";
+  const readFont = () => { try { return validFont(localStorage.getItem(fontKey)); } catch { return "sans"; } };
+  let messageFont = readFont();
+  function applyFont() {
+    root.dataset.messageFont = messageFont;
+    document.querySelectorAll("select[data-font-picker]").forEach((select) => { select.value = messageFont; });
+  }
   document.addEventListener("change", (event) => {
     const select = event.target;
-    if (!(select instanceof HTMLSelectElement) || !select.hasAttribute("data-theme-picker")) return;
+    if (!(select instanceof HTMLSelectElement)) return;
+    if (select.hasAttribute("data-font-picker")) {
+      messageFont = validFont(select.value);
+      try { localStorage.setItem(fontKey, messageFont); } catch { /* Storage may be blocked. */ }
+      applyFont();
+      return;
+    }
+    if (!select.hasAttribute("data-theme-picker")) return;
     remember(select.value);
     if (accountId) {
       fetch("/profile", {
@@ -54,8 +70,10 @@
   });
   window.addEventListener("storage", (event) => {
     if (event.key === key || event.key === null) { preference = read(); apply(); }
+    if (event.key === fontKey || event.key === null) { messageFont = readFont(); applyFont(); }
   });
   system.addEventListener("change", () => { if (preference === "system") apply(); });
-  document.addEventListener("DOMContentLoaded", apply, { once: true });
+  document.addEventListener("DOMContentLoaded", () => { apply(); applyFont(); }, { once: true });
   apply();
+  applyFont();
 })();

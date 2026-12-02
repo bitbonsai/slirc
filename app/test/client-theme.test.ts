@@ -2,28 +2,32 @@ import { expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
 
 const script = await Bun.file(new URL("../public/theme.js", import.meta.url)).text();
-function browser(saved: string | null, dark = false, blocked = false) {
+function browser(saved: string | null, dark = false, blocked = false, font: string | null = null) {
   const root = { dataset: {} as Record<string, string>, style: { colorScheme: "" } };
   const documentListeners: Record<string, Function> = {}, windowListeners: Record<string, Function> = {};
   const system = { matches: dark, addEventListener: (_: string, callback: Function) => { systemChange = callback; } };
   let systemChange: Function;
   let themeColor = "";
   const saves: { url: string; body: unknown }[] = [];
-  class Select { value = ""; hasAttribute(name: string) { return name === "data-theme-picker"; } }
-  const select = new Select();
+  class Select { value = ""; constructor(private attr = "data-theme-picker") {} hasAttribute(name: string) { return name === this.attr; } }
+  const select = new Select(), fontSelect = new Select("data-font-picker");
   const document = {
     documentElement: root,
     querySelector: () => ({ setAttribute: (_: string, value: string) => { themeColor = value; } }),
-    querySelectorAll: () => [select],
+    querySelectorAll: (selector: string) => selector.includes("font") ? [fontSelect] : [select],
     addEventListener: (event: string, callback: Function) => { documentListeners[event] = callback; },
   };
   runInNewContext(script, {
     document, HTMLSelectElement: Select,
     fetch: (url: string, options: { body: string }) => { saves.push({ url, body: JSON.parse(options.body) }); return Promise.reject(new Error("offline")); },
     window: { matchMedia: () => system, addEventListener: (event: string, callback: Function) => { windowListeners[event] = callback; } },
-    localStorage: { getItem: () => { if (blocked) throw new Error("blocked"); return saved; }, setItem: (_: string, value: string) => { if (blocked) throw new Error("blocked"); saved = value; } },
+    localStorage: {
+      getItem: (key: string) => { if (blocked) throw new Error("blocked"); return key === "slirc-message-font" ? font : saved; },
+      setItem: (key: string, value: string) => { if (blocked) throw new Error("blocked"); if (key === "slirc-message-font") font = value; else saved = value; },
+    },
   });
-  return { root, select, saves,
+  return { root, select, fontSelect, saves, font: () => font,
+    chooseFont: (value: string) => { fontSelect.value = value; documentListeners.change!({ target: fontSelect }); },
     account: (accountId: string, theme?: string | null) => documentListeners["slirc:theme-account"]!({ detail: { accountId, theme } }),
     color: () => themeColor, saved: () => saved,
     choose: (value: string) => { select.value = value; documentListeners.change!({ target: select }); },
@@ -93,6 +97,24 @@ test("a reconnect never reverts a theme chosen on this page", async () => {
   b.account("immutable-id", "light");
   expect(b.root.dataset.theme).toBe("dark");
   expect(b.saved()).toBe("dark");
+});
+
+test("message font defaults to system sans; monospace is a saved per-device choice", () => {
+  const b = browser(null);
+  expect(b.root.dataset.messageFont).toBe("sans");
+  expect(b.fontSelect.value).toBe("sans");
+  b.chooseFont("mono");
+  expect(b.root.dataset.messageFont).toBe("mono");
+  expect(b.font()).toBe("mono");
+  // The font stays on the device: no profile save, and the theme is untouched.
+  expect(b.saves).toEqual([]);
+  expect(b.root.dataset.themePreference).toBe("system");
+  expect(b.select.value).toBe("system");
+  expect(browser(null, false, false, "mono").root.dataset.messageFont).toBe("mono");
+  expect(browser(null, false, false, "comic").root.dataset.messageFont).toBe("sans");
+  const blocked = browser(null, false, true);
+  blocked.chooseFont("mono");
+  expect(blocked.root.dataset.messageFont).toBe("mono");
 });
 
 function luminance(hex: string) {

@@ -109,7 +109,7 @@ The daily agent implements small tasks directly. Delegation is optional, not a r
 
 ## Interaction defaults
 
-- Match `design.md`: compact typography, lime accent, monospace messages and platform UI controls. Use the `style.css` tokens (`--text-*`, `--radius-*`, `--space-*`, `--dur-*`, `--shadow-*`, `--glass-*`) instead of literal values, and give every new colour a light value. Copy is brief and human, not protocol jargon.
+- Match `design.md`: compact typography, lime accent, system-font messages with a monospace option, and platform UI controls. Use the `style.css` tokens (`--text-*`, `--radius-*`, `--space-*`, `--dur-*`, `--shadow-*`, `--glass-*`) instead of literal values, and give every new colour a light value. Copy is brief and human, not protocol jargon.
 - Use Slack vocabulary in user-facing prose: channels, DMs and threads; call rooms channels. Preserve technical room terms and identifiers in code. Bold `Slirc` in rendered email or marketing prose, not subjects, commands, identifiers or URLs.
 - Use the `--dur-*` steps (.1–.3s) for transitions; respect reduced motion. No continuously repainting animation.
 - Use app-styled native `<dialog>`, not browser alert/confirm/prompt. Tab/Shift+Tab stays inside visible enabled controls. If one usable input exists, focus it after show; otherwise use a safe initial control. Escape cancels; closing restores the invoker. Do not steal focus during rerenders or force phone keyboard on room selection.

@@ -9,7 +9,7 @@
    Phones size the bottom padding in their own block below. */
 .chat {
   position: fixed;
-  font-family: var(--mono);
+  font-family: var(--msg);
   inset: 0;
   width: min(100%, 860px);
   margin-inline: auto;
@@ -108,6 +108,7 @@
 .msg .time {
   grid-column: 2;
   color: color-mix(in srgb, var(--muted) 52%, transparent);
+  font-family: var(--mono);
   font-size: var(--text-base);
   font-weight: 200;
   text-align: right;

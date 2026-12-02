@@ -192,7 +192,7 @@
   font: 600 var(--text-2xs)/1.2 var(--ui);
 }
 .reply-body {
-  font: var(--text-sm)/1.5 var(--mono);
+  font: var(--text-sm)/1.5 var(--msg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -221,7 +221,7 @@
   border: 0;
   background: transparent;
   color: var(--text);
-  font: var(--text-base)/1.45 var(--mono);
+  font: var(--text-base)/1.45 var(--msg);
   resize: none;
   outline: none;
 }

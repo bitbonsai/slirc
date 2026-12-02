@@ -14,7 +14,7 @@ Extension reference for the current client: source paths, tokens, component clas
 
 ## Character
 
-Messages run as a compact stream without cards. Messages and composer text use monospace; controls and conversation intros use system UI fonts. Headers, menus, and composer pair tinted panels with blur. Animation marks a change and then stops; nothing decorative loops. Dark uses Catppuccin Mocha; light uses Catppuccin Latte neutrals with Slirc lime. Layout, type, and interactions stay the same between themes, and each light accent keeps the hue of its dark counterpart.
+Messages run as a compact stream without cards. Messages, composer text, controls and conversation intros use system UI fonts; timestamps and code use monospace. Settings → Message font switches message text to monospace on that device. Headers, menus, and composer pair tinted panels with blur. Animation marks a change and then stops; nothing decorative loops. Dark uses Catppuccin Mocha; light uses Catppuccin Latte neutrals with Slirc lime. Layout, type, and interactions stay the same between themes, and each light accent keeps the hue of its dark counterpart.
 
 ## Appearance and colors
 
@@ -57,7 +57,7 @@ Links stay underlined in light. Secondary, primary, and destructive buttons are 
 
 All tokens live in `:root` of `app/public/style.css`, with light overrides in `:root[data-theme="light"]`. Use them for new and edited components; one-off values need a concrete layout or accessibility reason.
 
-- Fonts: `--ui` (system UI stack) for chrome, headings, buttons, menus; `--mono` (JetBrains Mono first, no webfont) for messages, composer, code. Body starts at `1rem/1.45`; messages use about `1.55`.
+- Fonts: `--ui` (system UI stack, named fonts before `system-ui`) for chrome, headings, buttons, menus; `--mono` (JetBrains Mono first, no webfont) for timestamps, code, fences; `--msg` for message and composer text, `--ui` by default and `--mono` under `:root[data-message-font="mono"]`. Body starts at `1rem/1.45`; messages use about `1.55`.
 - Type, six steps, no 13px: `--text-2xs` 11px badges and counts; `--text-xs` 12px timestamps, hints, status, tooltips; `--text-sm` 14px UI body, inputs, menus, button labels; `--text-base` 16px messages; `--text-lg` 20px sheet and dialog heads; `--text-xl` 24px page heads. Exceptions: glyphs sized to fixed containers, 1.75rem and 2rem display sizes, em sizes inside code.
 - Spacing: `--space-1` .25rem to `--space-6` 2rem (.25, .5, .75, 1, 1.5, 2).
 - Radius, five steps: `--radius-xs` .25rem code and tiny marks; `--radius-sm` .4rem chips; `--radius-md` .55rem buttons, inputs, menu rows; `--radius-lg` .75rem menus, popovers, cards; `--radius-xl` 1rem dialogs and toasts; plus `--radius-pill` and `--radius-round`.

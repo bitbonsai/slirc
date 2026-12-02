@@ -31,7 +31,7 @@ body { height: auto; font: 1rem/1.6 var(--ui); }
 .ds-palette .ds-row > span { display: grid; justify-items: center; text-align: center; gap: var(--space-1); font-size: var(--text-xs); }
 .ds-palette-dark { background: #11111b; color: #cdd6f4; --line: #313244; }
 .ds-palette-light { background: #eff1f5; color: #4c4f69; --line: #ccd0da; }
-.ds-chat { font-family: "JetBrains Mono", ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, monospace; }
+.ds-chat { font-family: var(--msg); }
 /* Fixed app surfaces shown in flow; mention styling mirrors the current shell override. */
 .ds-example > .profile-dialog-card + .settings-toggle { width: min(36rem, 100%); }
 .ds-example .composer { position: static; width: auto; left: auto; bottom: auto; translate: none; }
@@ -93,14 +93,16 @@ body { height: auto; font: 1rem/1.6 var(--ui); }
 <tr><td><code>--mention-fill</code></td><td>Brand at 16%</td><td><code>#c3e9c3</code></td><td>Normal mention fill.</td></tr>
 <tr><td><code>--mention-ink</code></td><td><code>var(--brand)</code></td><td><code>var(--text)</code></td><td>Normal mention label.</td></tr>
 </tbody></table>
+<p>Settings → Message font offers System and Monospace. System is the default. The choice is saved on the device under <code>slirc-message-font</code> and does not sync. <code>theme.js</code> sets <code>data-message-font</code> on <code>&lt;html&gt;</code> before the stylesheet loads. Timestamps and code stay monospace either way.</p>
 <p>Light active channels use <code>#d9eddc</code> with an inset 1px green border at 18% opacity (<code>#2377192e</code>). Normal mentions use <code>#c3e9c3</code>; personal mentions <code>#b8e7b6</code>. Links stay underlined, and primary, destructive, and focus styles keep full-strength outlines. Light link teal has 5.00:1 contrast on Base and 4.64:1 on Mantle; check contrast before reusing it on Surface0 controls. The lightbox and embedded players stay dark.</p>
 <h2>Typography, spacing, and layout</h2>
 <p>New and edited components use the shared tokens in <code>app/public/style.css</code> instead of literal values; existing components migrate when touched. A literal needs a concrete layout or accessibility reason.</p>
 <h3>Fonts</h3>
-<p>Slirc loads no webfont, so JetBrains Mono shows only where it is installed. On desktop, nicks switch to the system font.</p>
+<p>Slirc loads no webfont, so JetBrains Mono shows only where it is installed. <code>--ui</code> names the Apple and Windows fonts before <code>system-ui</code>, because <code>system-ui</code> picks a CJK UI font on Windows with a Chinese, Japanese or Korean locale.</p>
 <table><thead><tr><th>Token</th><th>Stack</th><th>Use</th></tr></thead><tbody>
-<tr><td><code>--ui</code></td><td class="ds-stack"><code>system-ui<br>-apple-system<br>BlinkMacSystemFont<br>"Segoe UI"<br>sans-serif</code></td><td>Chrome, headings, buttons, menus, cards.</td></tr>
-<tr><td><code>--mono</code></td><td class="ds-stack"><code>"JetBrains Mono"<br>ui-monospace<br>"Cascadia Code"<br>"SFMono-Regular"<br>Menlo<br>monospace</code></td><td>Messages, composer, code, fences.</td></tr>
+<tr><td><code>--ui</code></td><td class="ds-stack"><code>-apple-system<br>BlinkMacSystemFont<br>"Segoe UI"<br>system-ui<br>sans-serif</code></td><td>Chrome, headings, buttons, menus, cards.</td></tr>
+<tr><td><code>--mono</code></td><td class="ds-stack"><code>"JetBrains Mono"<br>ui-monospace<br>"Cascadia Code"<br>"SFMono-Regular"<br>Menlo<br>monospace</code></td><td>Timestamps, code, fences.</td></tr>
+<tr><td><code>--msg</code></td><td class="ds-stack"><code>var(--ui)</code>, or <code>var(--mono)</code> with Message font set to Monospace</td><td>Messages, composer, thread replies, search snippets.</td></tr>
 </tbody></table>
 <p>Line height is 1.45 for UI body and about 1.55 for messages. Conversation intros (<code>channel-intro</code>, such as the top of Notes or a new channel) sit in the message column but use <code>--ui</code>.</p>
 <h3>Type</h3>

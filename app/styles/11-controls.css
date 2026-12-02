@@ -229,7 +229,7 @@
   background: transparent;
   color: var(--text);
   padding: 0 .25rem;
-  font: var(--text-base)/1.5 var(--mono);
+  font: var(--text-base)/1.5 var(--msg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   caret-color: var(--brand);
