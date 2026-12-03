@@ -3,14 +3,14 @@ import { emojiContext, type EmojiSuggestion } from "@client/emoji.ts";
 import { type createEmojiPicker } from "@client/emoji-picker.ts";
 import { type createGiphyPicker } from "@client/giphy-picker.ts";
 import { type Draft } from "@client/model.ts";
-import { hasUnclosedCodeFence, linkPasteReplacement, listEnter, textSegments } from "@client/render.ts";
+import { channelLinks, hasUnclosedCodeFence, linkPasteReplacement, listEnter, textSegments, type DisplaySegment, type TextSegment } from "@client/render.ts";
 import { type SlashCommand } from "@client/commands.ts";
 import { composerArrowUpTarget, composerRecallDirection, enterSends, fenceHtml, giphyPickerIntent } from "@client/presentation.ts";
 import { Composer } from "@client/drafts.ts";
 import { bindKeyboardDismiss } from "@client/keyboard-dismiss.ts";
 import { type ClientState } from "@client/client-state.ts";
 
-export function createComposerEditor(reactive: <T extends object>(value: T) => T, { core, nextTick, draftComposer, roomId, rememberText, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy, moveGiphy, onChatScroll, scrollToBottom, coarse, giphy, emoji, recallSent = () => false, onActivity, onBlur, answerAddPrompt = () => false }: {
+export function createComposerEditor(reactive: <T extends object>(value: T) => T, { core, nextTick, draftComposer, roomId, rememberText, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy, moveGiphy, onChatScroll, scrollToBottom, coarse, giphy, emoji, recallSent = () => false, onActivity, onBlur, answerAddPrompt = () => false, resolveChannel, channelIcon, origin = "" }: {
   core: Pick<ClientState, 'composer' | 'editingMessageId' | 'isDesktop' | 'mentionOpen' | 'slashOpen'>;
   nextTick: (callback?: () => void) => Promise<void>;
   draftComposer: () => Composer | null;
@@ -35,6 +35,12 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   onBlur: () => void;
   /** Enter or Escape in an empty composer answers an open Add note. True when it did. */
   answerAddPrompt?: (key: string) => boolean;
+  /** Resolve a `#channel` mention to its canonical `#channel`, or null when unavailable. */
+  resolveChannel?: (channel: string) => string | null;
+  /** Project icon URL for a channel chip, or empty string for a `#` prefix. */
+  channelIcon?: (channel: string) => string;
+  /** App origin for building in-app channel hrefs. */
+  origin?: string;
 }) {
   let composerInputCaret: { input: HTMLElement; offset: number } | null = null;
   let cleanupLayout: (() => void) | null = null;
@@ -243,6 +249,10 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     if (tag === "a") {
       const href = node.getAttribute("href") || "";
       if (node.dataset.markdown && node.textContent === node.dataset.originalText && href === node.dataset.originalHref) return node.dataset.markdown;
+      if (node.dataset.channel) {
+        const text = node.textContent ?? "";
+        return text ? `#${text}` : "";
+      }
       return `[${Array.from(node.childNodes, serializeComposerNode).join("")}](${href})`;
     }
     const children = Array.from(node.childNodes, serializeComposerNode).join("");
@@ -254,10 +264,15 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     return serializeComposerChildren(input);
   }
 
+  function composerSegments(text: string): DisplaySegment<TextSegment>[] {
+    const base = textSegments(text);
+    return resolveChannel && origin ? channelLinks(base, resolveChannel, origin) as DisplaySegment<TextSegment>[] : base;
+  }
+
   function displayOffsetAtSource(text: string, offset: number): number {
     let source = 0;
     let display = 0;
-    for (const segment of textSegments(text)) {
+    for (const segment of composerSegments(text)) {
       const start = segment.sourceStart ?? source;
       if (offset < start) return display + offset - source;
       const raw = segment.raw ?? segment.text;
@@ -268,6 +283,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
         else if (segment.format === "em") local -= 1;
         else if (segment.format === "code") local -= 1;
         else if (segment.format === "fence") local -= Math.max(3, raw.indexOf("\n") + 1);
+        else if (segment.chip) local = offset === end ? segment.text.length : raw.startsWith("#") ? local - 1 : segment.text.length;
         else if (segment.href && raw.startsWith("[")) local -= 1;
         return display + Math.max(0, Math.min(segment.text.length, local));
       }
@@ -310,7 +326,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     }
     const selection = window.getSelection();
     if (startNode === endNode && startOffset === endOffset) {
-      const format = startNode.parentElement?.closest("pre") ?? startNode.parentElement?.closest("strong, em, code");
+      const format = startNode.parentElement?.closest("pre") ?? startNode.parentElement?.closest("strong, em, code, a");
       if (format && input.contains(format)) {
         const prefix = document.createRange();
         prefix.selectNodeContents(format); prefix.setEnd(startNode, startOffset);
@@ -338,7 +354,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
 
   function renderComposerMarkdown(input: HTMLElement, text: string, caret?: number): void {
     const fragment = document.createDocumentFragment();
-    for (const segment of textSegments(text)) {
+    for (const segment of composerSegments(text)) {
       if (segment.format === "fence") {
         const pre = document.createElement("pre");
         pre.className = "fence";
@@ -353,6 +369,25 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
         element.dataset.markdown = segment.raw ?? "";
         element.dataset.originalText = segment.text;
         fragment.append(element);
+      } else if (segment.chip && segment.href) {
+        const link = document.createElement("a");
+        const icon = channelIcon?.(segment.chip) ?? "";
+        link.href = segment.href;
+        link.className = icon ? "channel-chip has-icon" : "channel-chip";
+        if (icon) {
+          const img = document.createElement("img");
+          img.className = "channel-chip-icon";
+          img.src = icon;
+          img.alt = "";
+          img.contentEditable = "false";
+          link.append(img);
+        }
+        link.append(document.createTextNode(segment.text));
+        link.dataset.channel = segment.chip;
+        link.dataset.markdown = segment.raw?.startsWith("#") ? segment.chip : (segment.raw ?? segment.chip);
+        link.dataset.originalText = segment.text;
+        link.dataset.originalHref = segment.href;
+        fragment.append(link);
       } else if (segment.href && segment.raw?.startsWith("[")) {
         const link = document.createElement("a");
         link.href = segment.href;
@@ -372,7 +407,14 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (node.parentElement?.closest("strong, b, em, i, code, a, pre")) continue;
-      if (textSegments(node.nodeValue ?? "").some((segment) => segment.format || (segment.href && segment.raw?.startsWith("[")))) return true;
+      if (composerSegments(node.nodeValue ?? "").some((segment) => segment.format || segment.chip || (segment.href && segment.raw?.startsWith("[")))) return true;
+    }
+    for (const chip of input.querySelectorAll<HTMLElement>("a[data-channel]")) {
+      if ((chip.textContent ?? "") !== (chip.dataset.originalText ?? "")) return true;
+      const next = chip.nextSibling;
+      if (next?.nodeType === Node.TEXT_NODE && /^[a-z0-9_-]/i.test(next.nodeValue ?? "")) return true;
+      const prev = chip.previousSibling;
+      if (prev?.nodeType === Node.TEXT_NODE && /[\w#&/.@-]$/.test(prev.nodeValue ?? "")) return true;
     }
     return false;
   }
@@ -392,13 +434,13 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   }
 
   // Browsers put a caret that sits after an inline element at the end of a line back inside it, so
-  // text typed after a closed `code`, **bold** or *italic* span lands in the span. Move what was typed
-  // at the span's end into the plain text that follows, and keep the caret after it.
+  // text typed after a closed `code`, **bold**, *italic* or channel chip lands in the span. Move
+  // what was typed at the span's end into the plain text that follows, and keep the caret after it.
   function ejectTypedSuffix(input: HTMLElement): void {
     const selection = window.getSelection();
     const anchor = selection?.isCollapsed ? selection.anchorNode : null;
     if (!selection || !anchor || anchor.nodeType !== Node.TEXT_NODE) return;
-    const format = anchor.parentElement?.closest<HTMLElement>("code, strong, em");
+    const format = anchor.parentElement?.closest<HTMLElement>("code, strong, em, a[data-channel]");
     if (!format || !input.contains(format) || format.closest("pre")) return;
     const original = format.dataset.originalText;
     const now = format.textContent ?? "";
@@ -407,7 +449,10 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     before.selectNodeContents(format); before.setEnd(anchor, selection.anchorOffset);
     if (before.toString().length !== now.length) return;
     const suffix = now.slice(original.length);
-    format.textContent = original;
+    // Keep channel characters attached to a channel chip so extending `#dev` to `#dev-open` unwraps it.
+    if (format.dataset.channel && /^[a-z0-9_-]/i.test(suffix)) return;
+    if (format.dataset.channel) anchor.nodeValue = original;
+    else format.textContent = original;
     let text = format.nextSibling;
     if (text?.nodeType === Node.TEXT_NODE) (text as Text).insertData(0, suffix);
     else { text = document.createTextNode(suffix); format.after(text); }
@@ -422,7 +467,13 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     if (!local.composerComposing) ejectTypedSuffix(input);
     const savedCaret = composerInputCaret?.input === input ? composerInputCaret.offset : null;
     composerInputCaret = null;
-    const text = serializeComposer(input);
+    let text = serializeComposer(input);
+    if (!local.composerComposing && hasUnrenderedMarkdown(input)) {
+      const sourceCaret = savedCaret ?? composerSelectionOffset(input);
+      const caret = displayOffsetAtSource(text, sourceCaret);
+      renderComposerMarkdown(input, text, caret);
+      text = serializeComposer(input);
+    }
     core.composer = text;
     window.dispatchEvent(new CustomEvent("slirc:slash-reset"));
     if (giphy.giphyOpen) closeGiphy();
@@ -433,11 +484,6 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       const conversationId = roomId();
       composer?.edit(text);
       if (composer && conversationId) updateDraftNavigation({ conversationId, revision: composer.revision ?? "", text, updatedAt: Date.now() });
-    }
-    if (!local.composerComposing && hasUnrenderedMarkdown(input)) {
-      const sourceCaret = savedCaret ?? composerSelectionOffset(input);
-      const caret = displayOffsetAtSource(text, sourceCaret);
-      renderComposerMarkdown(input, text, caret);
     }
     emoji.reset(); emoji.syncCaret(); emoji.arm();
     resizeComposer();

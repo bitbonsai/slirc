@@ -144,7 +144,7 @@ export function textSegments(text: string): TextSegment[] {
       continue;
     }
     if (raw.startsWith("#")) {
-      result.push({ text: token, channel: token.toLowerCase() });
+      result.push({ text: token, channel: token.toLowerCase(), raw: token, sourceStart: start });
       end = start + token.length;
       continue;
     }
@@ -178,19 +178,26 @@ export function channelLinkTarget(href: string, origin: string): string {
   }
 }
 
-// A #channel mention opens that channel when the reader has it, through the same in-app route a
-// message link uses; any other #word stays plain text, so a name nobody can open never looks
-// like a link. A bare link to one of those channels on this instance shows as a chip with the
-// channel's name (`chip`); the message text keeps the URL, so IRC clients still see it.
-export function channelLinks<T extends TextSegment>(segments: T[], canOpen: (channel: string) => boolean, origin: string): T[] {
+// A #channel mention or bare channel URL opens that channel as a chip when the reader has it,
+// through the same in-app route a message link uses; any other #word stays plain text, so a name
+// nobody can open never looks like a link. `resolve` returns true for an exact match, or the
+// canonical `#channel` when a short name maps to one (e.g. `#feedback` inside a project group).
+export function channelLinks<T extends TextSegment>(segments: T[], resolve: (channel: string) => boolean | string | null | undefined, origin: string): T[] {
+  const targetOf = (channel: string): string => {
+    const found = resolve(channel);
+    if (found === true) return channel;
+    return typeof found === "string" && found.startsWith("#") ? found.toLowerCase() : "";
+  };
   return segments.map((segment) => {
     if (segment.href && segment.raw === segment.text) {
       const channel = channelLinkTarget(segment.href, origin);
-      return (channel && canOpen(channel) ? { ...segment, text: channel.slice(1), chip: channel, href: new URL(`/${channel}`, origin).href, route: true } : segment) as T;
+      const target = channel ? targetOf(channel) : "";
+      return (target && target === channel ? { ...segment, text: target.slice(1), chip: target, href: new URL(`/${target}`, origin).href, route: true } : segment) as T;
     }
     if (!segment.channel) return segment;
     const { channel, ...plain } = segment;
-    return (canOpen(channel) ? { ...segment, href: new URL(`/${channel}`, origin).href, route: true } : plain) as T;
+    const target = targetOf(channel);
+    return (target ? { ...segment, text: target.slice(1), chip: target, href: new URL(`/${target}`, origin).href, route: true } : plain) as T;
   });
 }
 

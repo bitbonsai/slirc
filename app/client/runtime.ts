@@ -206,9 +206,23 @@ export function createClient(Alpine: any) {
   ui.canSwitchWorkspace = canSwitchWorkspace(window as never);
   ui.workspace = workspaceMark(location.host, location.origin, document.querySelector<HTMLMetaElement>('meta[name="slirc-workspace-icon"]')?.content || "");
   const iphoneApp = createIphoneApp(ui, window);
+  function resolveChannelMention(channel: string): string | null {
+    const folded = foldIdentifier(channel);
+    const exact = (ui.channels as { wireTarget?: string }[]).find((item) => foldIdentifier(item.wireTarget ?? "") === folded);
+    if (exact?.wireTarget) return exact.wireTarget.toLowerCase();
+    // Inside a project channel (or its thread), `#feedback` resolves to `#<slug>-feedback`
+    // when no top-level `#feedback` exists and the reader has that project channel.
+    const active = ui.direct || ui.notesOpen ? "" : currentParentWire() || String(ui.channel ?? "");
+    const group = active ? groupChannel(active)?.group : undefined;
+    if (!group) return null;
+    const shortName = foldIdentifier(channel.replace(/^#/, ""));
+    const member = group.channels.find((entry) => foldIdentifier(entry.name) === shortName);
+    if (!member) return null;
+    const joined = (ui.channels as { wireTarget?: string }[]).find((item) => foldIdentifier(item.wireTarget ?? "") === foldIdentifier(member.channel));
+    return joined?.wireTarget ? joined.wireTarget.toLowerCase() : null;
+  }
   function shownSegments(text: string) {
-    const canOpen = (channel: string) => (ui.channels as { wireTarget?: string }[]).some((item) => foldIdentifier(item.wireTarget ?? "") === foldIdentifier(channel));
-    return displaySegments(threadAnnouncementDisplayText(text, instance), (part) => channelLinks(emojiTextSegments(part, emoji.custom), canOpen, instance), (href) => messageLinkLabel(href, instance, dmPeerNick));
+    return displaySegments(threadAnnouncementDisplayText(text, instance), (part) => channelLinks(emojiTextSegments(part, emoji.custom), resolveChannelMention, instance), (href) => messageLinkLabel(href, instance, dmPeerNick));
   }
   // About names the client build from /api/version, and the app's own version inside the iOS shell.
   ui.aboutLabel = aboutLabel("", shellVersion(window as never));
@@ -612,7 +626,7 @@ export function createClient(Alpine: any) {
     const input = document.querySelector<HTMLElement>("#input");
     return input ? editor.composerSelectionOffset(input) : ui.composer.length;
   }, insert: (row) => editor.chooseEmoji(row) });
-  const editor = createComposerEditor(Alpine.reactive, { core: ui, nextTick, draftComposer: () => ui.pendingThread ? null : rs.composer, roomId: () => rs.roomId, rememberText: (text) => { if (rs.roomId && !ui.pendingThread) rs.composerTextByConversation.set(rs.roomId, text); }, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy: giphy.closeGiphy, moveGiphy: giphy.moveGiphy, giphy, onChatScroll: transcript.onChatScroll, scrollToBottom: transcript.scrollToBottom, coarse: COARSE, emoji, recallSent: (direction) => recallSent(direction), onActivity: (text) => { if (!ui.editingMessageId && !ui.pendingThread) typing.noteTyping(text); }, onBlur: () => typing.stopTyping(), answerAddPrompt: (key) => addPrompts.answer(ui.currentConversationId, key) });
+  const editor = createComposerEditor(Alpine.reactive, { core: ui, nextTick, draftComposer: () => ui.pendingThread ? null : rs.composer, roomId: () => rs.roomId, rememberText: (text) => { if (rs.roomId && !ui.pendingThread) rs.composerTextByConversation.set(rs.roomId, text); }, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy: giphy.closeGiphy, moveGiphy: giphy.moveGiphy, giphy, onChatScroll: transcript.onChatScroll, scrollToBottom: transcript.scrollToBottom, coarse: COARSE, emoji, recallSent: (direction) => recallSent(direction), onActivity: (text) => { if (!ui.editingMessageId && !ui.pendingThread) typing.noteTyping(text); }, onBlur: () => typing.stopTyping(), answerAddPrompt: (key) => addPrompts.answer(ui.currentConversationId, key), resolveChannel: resolveChannelMention, channelIcon: (channel) => groupIconUrl(groupChannel(channel)?.group), origin: instance });
   const actions = createMessageActions(Alpine.reactive, { core: ui, nextTick, openPopup, canEdit, canDelete, startEdit, quoteMessage, openThreadForMessage, chooseReaction, focusComposer: () => editor.focusComposer(), deleteMessage: confirmDelete, focusAfterDelete: maybeFocusComposer,
     messageLink, setReminder: runRemind, customEmoji: () => emoji.custom });
   const links = createLinkActions(Alpine.reactive, { core: ui, nextTick, openPopup, canEdit, startEdit, setComposerSelection: editor.setComposerSelection, displayOffsetAtSource: editor.displayOffsetAtSource });

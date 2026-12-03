@@ -1,32 +1,48 @@
-// #channel mentions: a link into the app for a channel the reader has, plain text otherwise.
+// #channel mentions and channel URLs: rendered as in-app channel chips when the reader has them,
+// both in messages and in the composer; plain text otherwise.
 import { expect, test } from "bun:test";
+import { createClientState } from "@client/client-state.ts";
+import { createComposerEditor } from "@client/composer-editor.ts";
 
 const { channelLinks, displaySegments, textSegments } = await import("@client/render.ts");
 const { parseRoute } = await import("@client/navigation.ts");
 
 const origin = "https://app.slirc.test";
-const mine = new Set(["#general", "#open-chat"]);
+const mine = new Set(["#general", "#open-chat", "#myarc-feedback", "#dev", "#dev-open"]);
 const canOpen = (channel: string) => mine.has(channel);
-const shown = (text: string) => displaySegments(text, (part) => channelLinks(textSegments(part), canOpen, origin));
+const shown = (text: string, resolve: (channel: string) => boolean | string | null = canOpen) =>
+  displaySegments(text, (part) => channelLinks(textSegments(part), resolve, origin));
 
-test("a channel the reader has becomes an in-app link to it", () => {
-  const [before, link, after] = shown("see #General, then #open-chat.");
+test("a channel the reader has becomes an in-app channel chip", () => {
+  const [before, link, after, second] = shown("see #General, then #open-chat.");
   expect(before).toEqual({ text: "see " });
-  expect(link).toMatchObject({ text: "#General", href: `${origin}/#general`, route: true });
+  expect(link).toMatchObject({ text: "general", chip: "#general", href: `${origin}/#general`, route: true, raw: "#General" });
   expect(parseRoute(link!.href!, origin)).toMatchObject({ kind: "room", room: "#general" });
   expect(after).toEqual({ text: ", then " });
-  expect(shown("see #General, then #open-chat.")[3]).toMatchObject({ text: "#open-chat", route: true });
+  expect(second).toMatchObject({ text: "open-chat", chip: "#open-chat", href: `${origin}/#open-chat`, route: true, raw: "#open-chat" });
+});
+
+test("a project short-name mention like #feedback resolves to its canonical channel chip", () => {
+  const resolve = (channel: string) => mine.has(channel) ? channel : channel === "#feedback" ? "#myarc-feedback" : null;
+  const [before, chip, after] = shown("same on #feedback channel", resolve);
+  expect(before).toEqual({ text: "same on " });
+  expect(chip).toMatchObject({ text: "myarc-feedback", chip: "#myarc-feedback", href: `${origin}/#myarc-feedback`, route: true, raw: "#feedback" });
+  expect(parseRoute(chip!.href!, origin)).toMatchObject({ kind: "room", room: "#myarc-feedback" });
+  expect(after).toEqual({ text: " channel" });
+  // A bare URL must match the exact channel in its hash, not a group short name.
+  const urlSegments = shown("https://app.slirc.test/#feedback", resolve);
+  expect(urlSegments.some((segment) => segment.chip)).toBe(false);
 });
 
 test("a channel the reader lacks, or that does not exist, stays plain text", () => {
   const segments = shown("job board in #jobs and #secret-ops");
-  expect(segments.some((segment) => segment.href || segment.channel)).toBe(false);
+  expect(segments.some((segment) => segment.href || segment.channel || segment.chip)).toBe(false);
   expect(segments.map((segment) => segment.text).join("")).toBe("job board in #jobs and #secret-ops");
 });
 
 test("hashes that are not channel mentions are left alone", () => {
   for (const text of ["C# rocks", "issue #12", "# heading", "`#general`", "a##general", "x@y#general", "slirc.test/#general"]) {
-    expect(shown(text).some((segment) => segment.route)).toBe(false);
+    expect(shown(text).some((segment) => segment.route || segment.chip)).toBe(false);
   }
   // A full link elsewhere keeps being the link it was, not a channel mention inside it.
   expect(shown("https://elsewhere.test/#general")).toEqual([{ text: "https://elsewhere.test/#general", href: "https://elsewhere.test/#general", raw: "https://elsewhere.test/#general", sourceStart: 0 }]);
@@ -48,4 +64,38 @@ test("a channel link on another origin, to a channel the reader lacks, or with a
   }
   // Written as a Markdown link, the author's own words stay.
   expect(shown("[the board](https://app.slirc.test/#general)")[0]).not.toHaveProperty("chip");
+});
+
+test("composer displayOffsetAtSource maps caret across #channel and short-name chips", () => {
+  const resolve = (channel: string) => mine.has(channel) ? channel : channel === "#feedback" ? "#myarc-feedback" : null;
+  const editor = createComposerEditor((value) => value, {
+    core: createClientState(true, false),
+    nextTick: async () => {},
+    draftComposer: () => null,
+    roomId: () => null,
+    rememberText() {},
+    updateDraftNavigation() {},
+    send: async () => {},
+    cancelEdit() {},
+    chooseCommand() {},
+    closeGiphy() {},
+    moveGiphy() {},
+    onChatScroll() {},
+    scrollToBottom() {},
+    coarse: false,
+    giphy: { giphyOpen: false, giphyResults: [], giphyError: "" },
+    emoji: { isOpen: () => false, move() {}, dismiss() {}, choose() {}, reset() {}, syncCaret() {}, arm() {}, cancel() {} },
+    onActivity() {},
+    onBlur() {},
+    resolveChannel: resolve,
+    channelIcon: (channel) => channel === "#myarc-feedback" ? "/api/groups/myarc/icon" : "",
+    origin,
+  });
+
+  // "see #general please": "#general" (8) renders as "general" (7).
+  expect(editor.displayOffsetAtSource("see #general please", 12)).toBe(11);
+  expect(editor.displayOffsetAtSource("see #general please", 19)).toBe(18);
+  // "same on #feedback channel": "#feedback" (9) expands to "myarc-feedback" (14).
+  expect(editor.displayOffsetAtSource("same on #feedback channel", 17)).toBe(22);
+  expect(editor.displayOffsetAtSource("same on #feedback channel", 25)).toBe(30);
 });
