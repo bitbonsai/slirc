@@ -40,7 +40,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export interface RoutingDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "connecting" | "db" | "navIntent" | "pendingDms" | "projection" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "notesOpen" | "pendingDm" | "pendingDmError" | "pendingDmState" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen">;
+  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "notesOpen" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen">;
   isDesktop: boolean;
   nav: ReturnType<typeof createNavigation>;
   notes: ReturnType<typeof createNotes>;
@@ -96,7 +96,7 @@ export function createRouting(deps: RoutingDeps) {
     const animate = navigating && !ui.isDesktop && !ui.booting && ui.authenticated;
     if (navigating) { phoneAnimation?.cancel(); phoneAnimation = null; }
     const page = screen.kind === "tab" ? screen.tab : screen.kind;
-    const incoming = animate ? document.querySelector<HTMLElement>(screen.kind === "tab" || screen.kind === "profile" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin" ? `[data-phone-screen="${page}"]` : "#chat") : null;
+    const incoming = animate ? document.querySelector<HTMLElement>(screen.kind === "tab" || screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin" ? `[data-phone-screen="${page === "preferences" ? "profile" : page}"]` : "#chat") : null;
     const animation = animate ? animatePhoneScreen(incoming, matchMedia("(prefers-reduced-motion: reduce)").matches, direction) : null;
     if (animation) phoneAnimation = animation;
     ui.navIndex = state.index;
@@ -104,10 +104,12 @@ export function createRouting(deps: RoutingDeps) {
     const enteringSettings = screen.kind === "settings" && !ui.settingsRoute;
     const enteringIrc = screen.kind === "irc" && !ui.ircRoute;
     const enteringProfile = screen.kind === "profile" && !ui.profileRoute;
+    const enteringPreferences = screen.kind === "preferences" && !ui.preferencesRoute;
     const enteringAgents = screen.kind === "agents" && !ui.agentsRoute;
     const enteringAdmin = screen.kind === "admin" && !ui.adminRoute;
     const enteringInvitations = screen.kind === "invitations" && !ui.invitationsRoute;
     ui.profileRoute = screen.kind === "profile";
+    ui.preferencesRoute = screen.kind === "preferences";
     ui.settingsRoute = screen.kind === "settings";
     ui.channelsRoute = screen.kind === "channels";
     ui.invitationsRoute = screen.kind === "invitations";
@@ -121,7 +123,8 @@ export function createRouting(deps: RoutingDeps) {
     ui.admissionToken = screen.kind === "admission" ? screen.token : "";
     ui.mobileNav = !isDesktop && screen.kind === "tab" ? screen.tab : null;
     pages().library.sync();
-    if ((enteringSettings || enteringProfile) && ui.authenticated) pages().settings.open();
+    if ((enteringSettings || enteringProfile || enteringPreferences) && ui.authenticated) pages().settings.open();
+    if (enteringPreferences && ui.authenticated) void welcome().load();
     if (enteringIrc && ui.authenticated) pages().irc.open();
     if (enteringAgents && ui.authenticated) pages().agents.open();
     if (enteringAdmin && ui.authenticated) pages().adminStatus.open();
@@ -137,7 +140,7 @@ export function createRouting(deps: RoutingDeps) {
       if (phoneAnimation !== animation || rs.stopped || ui.booting || !ui.authenticated || ui.navIndex !== state.index) { animation.cancel(); return; }
       animation.play();
     }));
-    if (!ui.authenticated || screen.kind === "profile" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin") return;
+    if (!ui.authenticated || screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin") return;
     if (ownDm(screen)) { nav.open({ kind: "notes" }, { replace: true }); return; }
     const shared = sharedDmScreen(screen, dmPeerNick);
     if (shared) { nav.open(shared, { replace: true }); return; }
@@ -341,6 +344,25 @@ export function createRouting(deps: RoutingDeps) {
     void welcome().load();
   }
 
+  function openPreferences(): void {
+    rs.navIntent += 1;
+    nav.open({ kind: "preferences" });
+    void welcome().load();
+  }
+
+  // Leaves desktop settings straight back to the last open conversation (or default room).
+  function exitSettings(): void {
+    rs.navIntent += 1;
+    if (ui.notesOpen) { nav.open({ kind: "notes" }); return; }
+    const active = activeConversation();
+    if (active?.kind === "dm") {
+      const direct = ui.directs.find((item: any) => item.channel === active.wireTarget);
+      if (direct?.nick) { nav.open({ kind: "dm", nick: direct.nick }); return; }
+    }
+    if (active?.wireTarget) { nav.open({ kind: "room", room: active.wireTarget }); return; }
+    nav.tab("home");
+  }
+
   function openSettings(): void {
     rs.navIntent += 1;
     nav.open({ kind: "settings" });
@@ -441,5 +463,5 @@ export function createRouting(deps: RoutingDeps) {
     }
   }
 
-  return { cancelPhoneAnimation, applyNav, ownDm, openNotes, notesRows, showNotes, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, toggleThreads, openThreadParent, activeConversation, currentParentWire, threadNest, isExpanded, pickChannel, openHelpDialog, toggleRooms };
+  return { cancelPhoneAnimation, applyNav, ownDm, openNotes, notesRows, showNotes, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, toggleThreads, openThreadParent, activeConversation, currentParentWire, threadNest, isExpanded, pickChannel, openHelpDialog, toggleRooms };
 }

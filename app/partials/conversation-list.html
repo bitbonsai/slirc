@@ -1,5 +1,5 @@
   <aside id="rooms" class="rooms" x-cloak x-show="authenticated && isDesktop && roomsOpen" x-transition:enter="rooms-enter" x-transition:enter-start="rooms-hidden" x-transition:enter-end="rooms-visible" x-transition:leave="rooms-leave" x-transition:leave-start="rooms-visible" x-transition:leave-end="rooms-hidden" x-on:click.self="if (!isDesktop) roomsOpen = false">
-    <div class="rooms-sheet" x-data="conversationRows">
+    <div class="rooms-sheet" x-data="conversationRows" x-show="!view.inSettings">
       <div class="draft-section starred-section" x-show="starredItems().length" x-transition:enter="draft-enter" x-transition:enter-start="draft-enter-start" x-transition:enter-end="draft-enter-end" x-transition:leave="draft-leave" x-transition:leave-start="draft-leave-start" x-transition:leave-end="draft-leave-end"><div class="draft-section-inner"><button class="section-title" type="button" :class="!starredOpen && 'collapsed'" :aria-expanded="starredOpen" x-on:click="starredOpen = !starredOpen"><!-- include: row-chevron --><span>Starred</span></button><div x-show="starredOpen"><template x-for="item in starredItems()" :key="'starred-' + item.conversationId"><div class="draft-section star-item" x-transition:enter="draft-enter" x-transition:enter-start="draft-enter-start" x-transition:enter-end="draft-enter-end" x-transition:leave="draft-leave" x-transition:leave-start="draft-leave-start" x-transition:leave-end="draft-leave-end"><div class="draft-section-inner"><div class="channel-row"><button class="room" type="button" :class="starredClass(item)" x-on:click="openStarred(item)"><template x-if="item.kind === 'dm'"><!-- include: row-avatar nick=item.nick lazy="" --></template><template x-if="item.kind !== 'dm'"><!-- include: row-channel-mark target=item.wireTarget --></template><span class="sr-only" x-show="item.kind === 'dm'" x-text="avatarStatusLabel(item.nick)"></span><span class="room-name" x-text="item.label"></span><!-- include: row-unread id=item.conversationId --></button><button class="channel-kebab" type="button" :aria-label="'Options for ' + item.label" x-on:click.stop="menus.openNavMenu($event, item.conversationId, item.kind, item.kind === 'dm' ? item.nick : item.wireTarget, item.label)">⋮</button></div></div></div></template></div></div></div>
       <div class="draft-section" x-show="draftsList().length" x-transition:enter="draft-enter" x-transition:enter-start="draft-enter-start" x-transition:enter-end="draft-enter-end" x-transition:leave="draft-leave" x-transition:leave-start="draft-leave-start" x-transition:leave-end="draft-leave-end">
         <div class="draft-section-inner">
@@ -25,7 +25,7 @@
     </div>
       <div x-show="contactList().length"><div class="section-head"><button class="section-title" type="button" :class="!contactsOpen && 'collapsed'" :aria-expanded="contactsOpen" x-on:click="contactsOpen = !contactsOpen"><!-- include: row-chevron --><span>Contacts</span></button></div><div x-show="contactsOpen"><template x-for="nick in contactList()" :key="'contact-' + nick"><div class="channel-row"><button class="room" type="button" :disabled="directBusy === nick" x-on:click="openDirect(nick)" :data-tooltip="rowTip(nick)" x-tooltip><!-- include: row-avatar nick=nick lazy='loading="lazy"' --><span class="room-name" x-text="nick"></span><span class="sr-only" x-text="avatarStatusLabel(nick)"></span></button></div></template></div></div>
     </div>
-    <div class="panel-footer">
+    <div class="panel-footer" x-show="!view.inSettings">
         <div class="rail-shortcut" x-show="isDesktop && !hasPhone && !phoneShortcutDismissed">
           <button type="button" class="rail-link" x-on:click="addPhone()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span>Add your phone</span></button>
           <button type="button" class="rail-dismiss" aria-label="Hide add your phone shortcut" x-on:click="dismissPhoneShortcut(); $nextTick(() => $refs.railProfile?.focus())"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('x')"></span></button>
@@ -44,5 +44,30 @@
             <span class="menu-icon" aria-hidden="true" style="width:1rem;height:1rem;color:var(--muted)"><svg viewBox="0 0 24 24" style="width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="m9 6 6 6-6 6"/></svg></span>
           </button>
         </div>
+    </div>
+    <div class="rooms-sheet settings-nav-sheet" x-show="view.inSettings">
+      <button type="button" class="settings-back" x-on:click="exitSettings()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        <span>Back to chat</span>
+      </button>
+      <nav class="settings-nav" aria-label="Settings">
+        <div class="settings-nav-group">
+          <p class="settings-nav-label">Account</p>
+          <a href="/profile" class="room settings-nav-item" :class="profileRoute && 'active'" :aria-current="profileRoute ? 'page' : null" x-on:click.prevent="openProfile()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user')"></span><span>Profile</span></a>
+          <a href="/preferences" class="room settings-nav-item" :class="preferencesRoute && 'active'" :aria-current="preferencesRoute ? 'page' : null" x-on:click.prevent="openPreferences()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('settings')"></span><span>Preferences</span></a>
+          <a href="/settings" class="room settings-nav-item" :class="settingsRoute && 'active'" :aria-current="settingsRoute ? 'page' : null" x-on:click.prevent="openSettings()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span>Devices</span></a>
+          <a href="/clients" class="room settings-nav-item" :class="ircRoute && 'active'" :aria-current="ircRoute ? 'page' : null" x-on:click.prevent="openIrc()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('terminal')"></span><span>IRC clients</span></a>
+        </div>
+        <div class="settings-nav-group">
+          <p class="settings-nav-label">Workspace</p>
+          <a href="/invitations" class="room settings-nav-item" :class="invitationsRoute && 'active'" :aria-current="invitationsRoute ? 'page' : null" x-on:click.prevent="openInvitations()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user-plus')"></span><span>People</span></a>
+          <a href="/agents" class="room settings-nav-item" :class="agentsRoute && 'active'" :aria-current="agentsRoute ? 'page' : null" x-on:click.prevent="openAgents()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bot')"></span><span>Agents</span></a>
+          <a href="/admin" class="room settings-nav-item" x-show="isAdmin" :class="adminRoute && 'active'" :aria-current="adminRoute ? 'page' : null" x-on:click.prevent="openAdmin()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user-star')"></span><span>Admin</span></a>
+        </div>
+      </nav>
+      <div class="settings-nav-footer">
+        <button type="button" class="room settings-nav-item" x-show="canSwitchWorkspace" x-on:click="openWorkspaces()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
+        <button type="button" class="room settings-nav-item danger" x-on:click="logout()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('log-out')"></span><span>Sign out</span></button>
+      </div>
     </div>
   </aside>

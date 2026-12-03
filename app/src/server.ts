@@ -282,7 +282,7 @@ app.get("/g/:slug", (c) => {
 });
 app.get("/admission", serveShell);
 // /new is where a maintainer starts a project: the Channels page, with Connect a GitHub repo.
-for (const route of ["/profile", "/settings", "/channels", "/new", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
+for (const route of ["/profile", "/preferences", "/settings", "/channels", "/new", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
 // A direct-message link is /dm/<nick>, a channel is /#<channel>.
 // Your own nick is not a DM: /dm/<you> opens your Notes.
 app.get("/dm/:nick", async (c) => {

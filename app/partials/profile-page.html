@@ -1,13 +1,29 @@
-  <div x-data="profilePage" class="profile-page" data-phone-screen="profile" :class="isDesktop ? 'profile-page-desktop' : 'mobile-screen profile-screen'" x-cloak x-show="authenticated && profileRoute">
+  <div x-data="profilePage" class="profile-page" data-phone-screen="profile" :class="isDesktop ? 'profile-page-desktop' : 'mobile-screen profile-screen'" x-cloak x-show="authenticated && (profileRoute || preferencesRoute)">
     <div class="mobile-screen-head profile-screen-head" x-show="!isDesktop">
       <div class="home-brand profile-heading-nav">
         <a class="home-brand profile-back" href="/more" aria-label="Back to More" x-on:click.prevent="openMore()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
-        <strong>Profile</strong>
+        <strong x-text="preferencesRoute ? 'Preferences' : 'Profile'">Profile</strong>
       </div>
     </div>
     <div class="profile-page-body" :class="{ 'mobile-screen-body': !isDesktop }">
       <section class="profile-dialog-card profile-screen-card">
-        <div class="profile-heading">
+        <div class="settings-page-head" x-show="isDesktop && profileRoute">
+          <div>
+            <h2>Profile</h2>
+            <p>How people see you across channels and DMs.</p>
+          </div>
+          <button type="button" class="profile-modal-avatar profile-photo-target" :class="profile.avatarBusy && 'uploading'" aria-label="Change profile picture" :disabled="profile.avatarBusy" x-on:click="$refs.profilePhoto.click()">
+            <img :src="avatarUrl(account)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" />
+            <span class="avatar-change-overlay" aria-hidden="true" x-text="profile.avatarBusy ? 'Uploading…' : 'Change'"></span>
+          </button>
+        </div>
+        <div class="settings-page-head" x-show="isDesktop && preferencesRoute">
+          <div>
+            <h2>Preferences</h2>
+            <p>Appearance, message font, notifications, and blocked people.</p>
+          </div>
+        </div>
+        <div class="profile-heading" x-show="!isDesktop && profileRoute">
           <button type="button" class="profile-modal-avatar profile-photo-target" :class="profile.avatarBusy && 'uploading'" aria-label="Change profile picture" :disabled="profile.avatarBusy" x-on:click="$refs.profilePhoto.click()">
             <img :src="avatarUrl(account)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" />
             <span class="avatar-change-overlay" aria-hidden="true" x-text="profile.avatarBusy ? 'Uploading…' : 'Change'"></span>
@@ -15,14 +31,13 @@
           <div>
             <h2><span x-text="me"></span><span class="admin-badge" x-show="isAdmin" role="img" aria-label="Administrator" x-html="lucideIcon('user-star')"></span></h2>
             <p x-text="'@' + account"></p>
-            <p class="profile-heading-status" x-show="!isDesktop"><span class="profile-badge-symbol" :data-badge="profile.profileForm.badge" x-text="profile.badgeOption().emoji" aria-hidden="true"></span><span x-text="profile.profileForm.availability || profile.badgeOption().label"></span></p>
+            <p class="profile-heading-status"><span class="profile-badge-symbol" :data-badge="profile.profileForm.badge" x-text="profile.badgeOption().emoji" aria-hidden="true"></span><span x-text="profile.profileForm.availability || profile.badgeOption().label"></span></p>
           </div>
-          <input hidden name="avatar" type="file" accept="image/*" aria-label="Profile photo" x-ref="profilePhoto" x-on:change="profile.uploadAvatar($event)" />
         </div>
-<!-- include: account-navigation -->
-        <p class="profile-error" role="alert" x-show="profile.avatarError" x-text="profile.avatarError"></p>
-        <p class="profile-note" role="status" x-show="profile.avatarNote" x-text="profile.avatarNote"></p>
-        <div :class="!isDesktop && 'more-card profile-disclosure'">
+        <input hidden name="avatar" type="file" accept="image/*" aria-label="Profile photo" x-ref="profilePhoto" x-on:change="profile.uploadAvatar($event)" />
+        <p class="profile-error" role="alert" x-show="profileRoute && profile.avatarError" x-text="profile.avatarError"></p>
+        <p class="profile-note" role="status" x-show="profileRoute && profile.avatarNote" x-text="profile.avatarNote"></p>
+        <div :class="!isDesktop && 'more-card profile-disclosure'" x-show="profileRoute">
           <button type="button" class="mobile-row profile-disclosure-toggle" x-show="!isDesktop" :aria-expanded="profile.infoOpen" aria-controls="profile-info-panel" x-on:click="profile.infoOpen = !profile.infoOpen">
             <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user')"></span>
             <span class="mobile-row-main">
@@ -60,13 +75,13 @@
                 <p class="profile-member" x-show="profile.memberSince">Member since <span x-text="profile.memberSinceLabel()"></span></p>
               </div>
               <p class="profile-error" role="alert" x-show="profile.profileError" x-text="profile.profileError"></p>
-              <div class="profile-actions"><button type="button" class="link-button danger profile-signout" x-show="isDesktop" x-on:click="logout()">Sign out</button><button type="button" class="link-button profile-switch" x-show="isDesktop && canSwitchWorkspace" x-on:click="openWorkspaces()">Switch workspace</button><button type="submit" class="btn-primary profile-save" :disabled="profile.profileSaving || profile.badgeSaving || !profile.profileDirty()" x-text="profile.profileSaving ? 'Saving…' : 'Save profile'"></button></div>
+              <div class="profile-actions"><button type="submit" class="btn-primary profile-save" :disabled="profile.profileSaving || profile.badgeSaving || !profile.profileDirty()" x-text="profile.profileSaving ? 'Saving…' : 'Save profile'"></button></div>
             </form>
             <p class="profile-note" role="status" x-show="profile.profileNote" x-text="profile.profileNote"></p>
           </div>
         </div>
-        <div :class="!isDesktop && 'more-card profile-disclosure'">
-          <button type="button" class="mobile-row profile-disclosure-toggle" x-show="!isDesktop" :aria-expanded="profile.prefsOpen" aria-controls="profile-prefs-panel" x-on:click="profile.prefsOpen = !profile.prefsOpen">
+        <div :class="!isDesktop && 'more-card profile-disclosure'" x-show="!isDesktop || preferencesRoute">
+          <button type="button" class="mobile-row profile-disclosure-toggle" x-show="!isDesktop && profileRoute" :aria-expanded="profile.prefsOpen" aria-controls="profile-prefs-panel" x-on:click="profile.prefsOpen = !profile.prefsOpen">
             <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('settings')"></span>
             <span class="mobile-row-main">
               <strong>Preferences</strong>
@@ -74,28 +89,39 @@
             </span>
             <span class="workspace-row-end profile-disclosure-chevron" :class="profile.prefsOpen && 'open'" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span>
           </button>
-          <div id="profile-prefs-panel" :class="!isDesktop && 'profile-disclosure-body'" x-show="isDesktop || profile.prefsOpen">
-            <section class="profile-welcome profile-prefs">
-              <label class="theme-setting">Appearance<select data-theme-picker x-init="$el.value = document.documentElement.dataset.themePreference || 'system'"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-              <p class="field-hint">Syncs with your account. System follows this device's appearance.</p>
-              <label class="theme-setting">Message font<select data-font-picker x-init="$el.value = document.documentElement.dataset.messageFont || 'sans'"><option value="sans" x-text="settings.fontLabel('sans')">System</option><option value="mono" x-text="settings.fontLabel('mono')">Monospace</option></select></label>
-              <p class="field-hint">Saved on this device. Code always stays monospace.</p>
-              <button class="settings-toggle" type="button" role="switch" aria-label="Notifications" :aria-checked="settings.notificationsOn()" :disabled="!settings.notificationReady || settings.notificationBusy || settings.notificationLoading || settings.permission === 'denied' || settings.permission === 'unsupported'" x-on:click="settings.toggleNotifications()"><span><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(settings.notificationsOn() ? 'bell' : 'bell-off')"></span><strong>Notifications</strong><small x-text="settings.notificationStatus()"></small></span><span x-text="settings.notificationBusy ? 'Updating…' : 'Change'"></span></button>
-              <p class="field-hint" x-show="settings.notificationHint()" x-text="settings.notificationHint()"></p>
-              <p class="profile-error" role="alert" x-show="settings.notificationError" x-text="settings.notificationError"></p>
-              <button type="button" class="link-button" x-show="settings.notificationError" :disabled="settings.notificationBusy || settings.notificationLoading" x-on:click="settings.loadNotifications()">Try again</button>
-            </section>
-            <section class="profile-welcome" x-show="profile.welcome.state.available" x-cloak>
-              <button class="settings-toggle" type="button" role="switch" aria-label="Send my welcome to new members" :aria-checked="profile.welcome.state.enabled" :disabled="profile.welcome.state.busy" x-on:click="profile.welcome.setEnabled(!profile.welcome.state.enabled)">
-                <span>
-                  <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('mail')"></span>
-                  <strong>Send my welcome to new members</strong>
-                  <small x-text="profile.welcome.state.enabled ? (profile.welcome.state.pending ? profile.welcome.state.pending + ' waiting' : 'On') : 'Off'"></small>
-                </span>
-                <span x-text="profile.welcome.state.busy ? 'Saving…' : (profile.welcome.state.enabled ? 'On' : 'Off')"></span>
-              </button>
-              <p class="field-hint">Each new member who verifies while this is on gets a private message from you. If you're offline, it waits until you next sign in.</p>
-              <p class="profile-note" role="status" x-show="profile.welcome.state.note" x-text="profile.welcome.state.note"></p>
+          <div id="profile-prefs-panel" :class="!isDesktop && profileRoute && 'profile-disclosure-body'" x-show="preferencesRoute || (!isDesktop && profile.prefsOpen)">
+            <section class="profile-welcome profile-prefs settings-rows">
+              <div class="settings-row">
+                <div class="settings-row-main">
+                  <label for="theme-picker-select" class="settings-row-title">Appearance</label>
+                  <p class="field-hint">Syncs with your account. System follows this device's appearance.</p>
+                </div>
+                <select id="theme-picker-select" class="settings-select" data-theme-picker x-init="$el.value = document.documentElement.dataset.themePreference || 'system'"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-main">
+                  <label for="font-picker-select" class="settings-row-title">Message font</label>
+                  <p class="field-hint">Saved on this device. Code always stays monospace.</p>
+                </div>
+                <select id="font-picker-select" class="settings-select" data-font-picker x-init="$el.value = document.documentElement.dataset.messageFont || 'sans'"><option value="sans" x-text="settings.fontLabel('sans')">System</option><option value="mono" x-text="settings.fontLabel('mono')">Monospace</option></select>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-main">
+                  <strong class="settings-row-title">Notifications</strong>
+                  <p class="field-hint" x-text="settings.notificationHint() || settings.notificationStatus()"></p>
+                  <p class="profile-error" role="alert" x-show="settings.notificationError" x-text="settings.notificationError"></p>
+                  <button type="button" class="link-button" x-show="settings.notificationError" :disabled="settings.notificationBusy || settings.notificationLoading" x-on:click="settings.loadNotifications()">Try again</button>
+                </div>
+                <button class="settings-toggle settings-row-switch" type="button" role="switch" aria-label="Notifications" :aria-checked="settings.notificationsOn()" :disabled="!settings.notificationReady || settings.notificationBusy || settings.notificationLoading || settings.permission === 'denied' || settings.permission === 'unsupported'" x-on:click="settings.toggleNotifications()"><span></span><span x-text="settings.notificationBusy ? 'Updating…' : 'Change'"></span></button>
+              </div>
+              <div class="settings-row" x-show="profile.welcome.state.available" x-cloak>
+                <div class="settings-row-main">
+                  <strong class="settings-row-title">Send my welcome to new members</strong>
+                  <p class="field-hint">Each new member who verifies while this is on gets a private message from you. If you're offline, it waits until you next sign in.</p>
+                  <p class="profile-note" role="status" x-show="profile.welcome.state.note" x-text="profile.welcome.state.note"></p>
+                </div>
+                <button class="settings-toggle settings-row-switch" type="button" role="switch" aria-label="Send my welcome to new members" :aria-checked="profile.welcome.state.enabled" :disabled="profile.welcome.state.busy" x-on:click="profile.welcome.setEnabled(!profile.welcome.state.enabled)"><span></span><span x-text="profile.welcome.state.busy ? 'Saving…' : (profile.welcome.state.enabled ? 'On' : 'Off')"></span></button>
+              </div>
             </section>
             <section class="profile-welcome safety-settings">
               <div class="safety-head">
@@ -109,12 +135,12 @@
             </section>
           </div>
         </div>
-        <div class="more-card profile-account-rows" x-show="!isDesktop">
+        <div class="more-card profile-account-rows" x-show="!isDesktop && profileRoute">
           <a class="mobile-row" href="/settings" x-on:click.prevent="openSettings()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span class="mobile-row-main"><strong>Devices</strong></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></a>
           <a class="mobile-row" href="/clients" x-on:click.prevent="openIrc()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('terminal')"></span><span class="mobile-row-main"><strong>IRC clients</strong></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></a>
           <button type="button" class="mobile-row danger" x-on:click="logout()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('log-out')"></span><span class="mobile-row-main"><strong>Sign out</strong></span></button>
         </div>
-        <div class="channel-danger profile-delete">
+        <div class="channel-danger profile-delete" x-show="profileRoute">
           <div class="channel-danger-row" x-show="!profile.deleteOpen">
             <p class="prefs-text"><strong>Delete account</strong><small>Erases your profile and signs you out everywhere.</small></p>
             <button type="button" id="profile-delete-open" class="btn-secondary channel-danger-button" x-on:click="profile.askDelete()">Delete…</button>
@@ -128,7 +154,7 @@
           </div>
           <p class="profile-error" role="alert" x-show="profile.deleteError" x-text="profile.deleteError"></p>
         </div>
-        <footer class="profile-legal">
+        <footer class="profile-legal" x-show="profileRoute">
           <p class="safety-links"><a href="/docs/terms" target="_blank" rel="noopener">Terms of use</a><span class="safety-sep" aria-hidden="true">·</span><a href="/docs/privacy" target="_blank" rel="noopener">Privacy &amp; safety</a></p>
           <p class="safety-contact" x-show="safety.contactEmail">Questions or a problem? Write to <a :href="'mailto:' + safety.contactEmail" x-text="safety.contactEmail"></a>.</p>
         </footer>

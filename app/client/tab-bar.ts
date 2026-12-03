@@ -5,6 +5,7 @@ export type Tab = "home" | "dms" | "more";
 export type TabBarState = {
   mobileNav: Tab | null;
   profileRoute: boolean;
+  preferencesRoute?: boolean;
   settingsRoute: boolean;
   channelsRoute: boolean;
   invitationsRoute: boolean;
@@ -16,7 +17,7 @@ export type TabBarState = {
 // The More tab also covers the pages it opens, so it stays lit while one of them is showing.
 export function tabIsActive(tab: Tab, ui: TabBarState): boolean {
   if (tab !== "more") return ui.mobileNav === tab;
-  return ui.mobileNav === "more" || ui.profileRoute || ui.settingsRoute || ui.channelsRoute
+  return ui.mobileNav === "more" || ui.profileRoute || !!ui.preferencesRoute || ui.settingsRoute || ui.channelsRoute
     || ui.invitationsRoute || ui.ircRoute || ui.agentsRoute || ui.adminRoute;
 }
 

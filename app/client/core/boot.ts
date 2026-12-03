@@ -2,7 +2,7 @@ import type { ClientState } from "@client/client-state.ts";
 import { shellReady } from "@client/native-shell.ts";
 
 export interface BootDeps {
-  ui: Pick<ClientState, "adminRoute" | "admissionRoute" | "agentsRoute" | "authenticated" | "booting" | "channelsRoute" | "ircRoute" | "isDesktop" | "mobileNav" | "profileRoute" | "roomsOpen" | "settingsRoute">;
+  ui: Pick<ClientState, "adminRoute" | "admissionRoute" | "agentsRoute" | "authenticated" | "booting" | "channelsRoute" | "ircRoute" | "isDesktop" | "mobileNav" | "preferencesRoute" | "profileRoute" | "roomsOpen" | "settingsRoute">;
   root: HTMLElement;
 }
 
@@ -41,7 +41,7 @@ export function createBoot(deps: BootDeps) {
   // Never steal focus from an already-used control, a dialog, or a hidden composer, and never
   // scroll-jump (the browser still decides whether a phone keyboard is allowed).
   function maybeFocusComposer(force = false): void {
-    if (!ui.authenticated || ui.profileRoute || ui.settingsRoute || ui.channelsRoute || ui.ircRoute || ui.agentsRoute || ui.adminRoute || ui.admissionRoute || ui.booting) return;
+    if (!ui.authenticated || ui.profileRoute || ui.preferencesRoute || ui.settingsRoute || ui.channelsRoute || ui.ircRoute || ui.agentsRoute || ui.adminRoute || ui.admissionRoute || ui.booting) return;
     if (!ui.isDesktop && ui.mobileNav !== null) return;
     if (document.querySelector("dialog[open]")) return;
     const active = document.activeElement;

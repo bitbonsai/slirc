@@ -2,8 +2,12 @@
     <div class="mobile-screen-head" x-show="!isDesktop"><div class="home-brand"><a class="home-brand profile-back" href="/more" :aria-label="page ? 'Back to Admin' : 'Back to More'" x-on:click.prevent="page ? page = '' : openMore()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><strong x-text="pageTitle()">Admin</strong></div></div>
     <div class="profile-page-body" :class="{ 'mobile-screen-body': !isDesktop }">
       <section class="profile-dialog-card profile-screen-card">
-<!-- include: account-heading -->
-<!-- include: account-navigation -->
+        <div class="settings-page-head" x-show="isDesktop">
+          <div>
+            <h2>Admin</h2>
+            <p>Status, branding, calls, bots, and workspace management.</p>
+          </div>
+        </div>
         <!-- One page at a time. Desktop picks it from this menu; a phone starts on the list below it. -->
         <nav class="admin-toc" aria-label="Admin pages" x-show="isDesktop">
           <a href="/admin" :class="{ active: page === 'general' }" :aria-current="page === 'general' ? 'page' : null" x-on:click.prevent="page = 'general'">General</a>
