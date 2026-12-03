@@ -1,6 +1,7 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
 <!-- Slirc app icon master. The speech-bubble mark from the org wordmark (x 0 to 51) on the app's dark background.
      scripts/build-icons.ts renders every PWA, web, iPhone and Mac icon from this file. -->
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#11111a"/><stop offset="1" stop-color="#191927"/></linearGradient></defs>
 <rect width="1024" height="1024" fill="url(#bg)"/>
 <g transform="translate(189.17 -66.56) scale(12.66)">
 <g filter="url(#filter0_i_3064_5418)">
@@ -34,10 +35,6 @@
 <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 0"/>
 <feBlend mode="normal" in2="shape" result="effect1_innerShadow_3064_5418"/>
 </filter>
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-<stop stop-color="#11111a"/>
-<stop offset="1" stop-color="#191927"/>
-</linearGradient>
 <linearGradient id="paint0_linear_3064_5418" x1="0.560546" y1="42.653" x2="50.4397" y2="42.653" gradientUnits="userSpaceOnUse">
 <stop stop-color="#41F79B"/>
 <stop offset="1" stop-color="#5C8DF9"/>

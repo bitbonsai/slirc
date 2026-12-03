@@ -21,7 +21,7 @@ const master = await Bun.file(`${root}scripts/icons/app-icon.svg`).text();
 const body = master.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
 // The mark alone, in the org wordmark's units (x 0 to 51, y 19 to 72.4): the master without its
 // comment, background and placement.
-const darkMark = body.replace(/<!--[\s\S]*?-->\n?/, "").replace(/<rect width="1024" height="1024"[^>]*\/>\n?/, "").replace(/<g transform="[^"]*">\n?/, "").replace(/<\/g>\s*$/, "");
+const darkMark = body.replace(/<!--[\s\S]*?-->\n?/, "").replace(/<defs><linearGradient id="bg"[\s\S]*?<\/defs>\n?/, "").replace(/<rect width="1024" height="1024"[^>]*\/>\n?/, "").replace(/<g transform="[^"]*">\n?/, "").replace(/<\/g>\s*$/, "");
 
 type Layout = "full" | "maskable" | "tile" | "mac" | "glass" | "favicon";
 const layouts: Record<Layout, string> = {
