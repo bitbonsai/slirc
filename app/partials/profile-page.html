@@ -20,7 +20,7 @@
         <div class="settings-page-head" x-show="isDesktop && preferencesRoute">
           <div>
             <h2>Preferences</h2>
-            <p>Appearance, message font, notifications, and blocked people.</p>
+            <p>Theme, message font, notifications, and blocked people.</p>
           </div>
         </div>
         <div class="profile-heading" x-show="!isDesktop && profileRoute">
@@ -85,7 +85,7 @@
             <span class="menu-icon" aria-hidden="true" x-html="lucideIcon('settings')"></span>
             <span class="mobile-row-main">
               <strong>Preferences</strong>
-              <small>Appearance, font, notifications</small>
+              <small>Theme, font, notifications</small>
             </span>
             <span class="workspace-row-end profile-disclosure-chevron" :class="profile.prefsOpen && 'open'" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span>
           </button>
@@ -93,10 +93,10 @@
             <section class="profile-welcome profile-prefs settings-rows">
               <div class="settings-row">
                 <div class="settings-row-main">
-                  <label for="theme-picker-select" class="settings-row-title">Appearance</label>
-                  <p class="field-hint">Syncs with your account. System follows this device's appearance.</p>
+                  <label for="theme-picker-select" class="settings-row-title">Theme</label>
+                  <p class="field-hint">Light or dark, synced to your account. Auto matches your device.</p>
                 </div>
-                <select id="theme-picker-select" class="settings-select" data-theme-picker x-init="$el.value = document.documentElement.dataset.themePreference || 'system'"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+                <select id="theme-picker-select" class="settings-select" data-theme-picker x-init="$el.value = document.documentElement.dataset.themePreference || 'system'"><option value="system">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
               </div>
               <div class="settings-row">
                 <div class="settings-row-main">
