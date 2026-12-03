@@ -2,11 +2,15 @@
     <div class="mobile-screen-head" x-show="!isDesktop"><div class="home-brand"><a class="home-brand profile-back" href="/profile" aria-label="Back to Profile" x-on:click.prevent="openProfile()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><strong>IRC clients</strong></div></div>
     <div class="profile-page-body" :class="{ 'mobile-screen-body': !isDesktop }">
       <section class="profile-dialog-card profile-screen-card">
-<!-- include: account-heading -->
-<!-- include: account-navigation -->
+        <div class="settings-page-head" x-show="isDesktop">
+          <div>
+            <h2>IRC clients</h2>
+            <p>Connect any IRC client with a password or a certificate. <a href="/docs/clients" target="_blank" rel="noopener">Client guide</a></p>
+          </div>
+        </div>
         <section class="irc-settings">
-          <h3>IRC clients</h3>
-          <p>Connect any IRC client with a password or a certificate. <a href="/docs/clients" target="_blank" rel="noopener">Client guide</a></p>
+          <h3 x-show="!isDesktop">IRC clients</h3>
+          <p x-show="!isDesktop">Connect any IRC client with a password or a certificate. <a href="/docs/clients" target="_blank" rel="noopener">Client guide</a></p>
           <p class="profile-error" role="alert" x-show="irc.error" x-text="irc.error"></p>
           <button type="button" class="link-button" x-show="irc.error && !irc.loaded" :disabled="irc.loading" x-on:click="irc.load()">Try again</button>
           <p class="profile-note loading" x-show="irc.loading && !irc.loaded"><span class="spinner" aria-hidden="true"></span>Loading IRC clients…</p>

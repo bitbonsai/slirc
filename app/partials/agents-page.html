@@ -2,8 +2,15 @@
     <div class="mobile-screen-head" x-show="!isDesktop"><div class="home-brand"><a class="home-brand profile-back" href="/more" aria-label="Back to More" x-on:click.prevent="openMore()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a><strong>Agents</strong></div></div>
     <div class="profile-page-body" :class="{ 'mobile-screen-body': !isDesktop }">
       <section class="profile-dialog-card profile-screen-card">
-<!-- include: account-heading -->
-<!-- include: account-navigation -->
+        <div class="settings-page-head" x-show="isDesktop">
+          <div>
+            <h2>Agents</h2>
+            <p>Coding sessions that join your channels and DMs. <a href="/docs/agents">Learn more</a></p>
+          </div>
+          <div class="settings-page-actions" x-show="agents.loaded && agents.capability?.enabled && agents.rows.length > 0 && !agents.card">
+            <button type="button" :class="agents.connectOpen ? 'btn-secondary' : 'btn-primary'" :aria-expanded="agents.connectOpen ? 'true' : 'false'" x-on:click="agents.connectOpen = !agents.connectOpen" x-text="agents.connectOpen ? 'Close' : 'Connect agent'"></button>
+          </div>
+        </div>
         <section class="irc-settings agents-settings">
           <p class="profile-error" role="alert" x-show="agents.error || agents.capabilityError" x-text="agents.error || agents.capabilityError"></p>
           <button type="button" class="link-button" x-show="(agents.error || agents.capabilityError) && !agents.loading" :disabled="agents.loading" x-on:click="agents.load()">Try again</button>
@@ -31,8 +38,8 @@
           <p class="profile-note agent-connected" role="status" x-show="agents.connected" x-text="agents.connected ? agents.connected + ' is connected. Say hi in its DM.' : ''"></p>
           <p class="profile-error" role="alert" x-show="agents.cardError" x-text="agents.cardError"></p>
 
-          <div class="agent-install" x-show="agents.loaded && agents.capability?.enabled && agents.firstLine() && !agents.card">
-            <p class="agent-lede">Agents are coding sessions that join your channels and DMs. <a href="/docs/agents">Learn more</a></p>
+          <div class="agent-install" x-show="agents.loaded && agents.capability?.enabled && agents.firstLine() && !agents.card && (!isDesktop || !agents.rows.length || agents.connectOpen)">
+            <p class="agent-lede" x-show="!isDesktop">Agents are coding sessions that join your channels and DMs. <a href="/docs/agents">Learn more</a></p>
             <section class="agent-panel" aria-labelledby="agent-paste-title">
               <h3 id="agent-paste-title" class="agent-panel-title">Paste into <template x-for="(harness, index) in agents.pasteHarnesses()" :key="harness.id"><span><span x-text="agents.harnessJoin(index, agents.pasteHarnesses().length)"></span><span x-text="harness.name"></span></span></template></h3>
               <div class="agent-pair">

@@ -2,12 +2,12 @@
 import { expect, test } from "bun:test";
 import { createView, type ViewState } from "@client/view.ts";
 
-const pages = ["profileRoute", "settingsRoute", "channelsRoute", "invitationsRoute", "ircRoute", "agentsRoute", "adminRoute"] as const;
+const pages = ["profileRoute", "preferencesRoute", "settingsRoute", "channelsRoute", "invitationsRoute", "ircRoute", "agentsRoute", "adminRoute"] as const;
 
 function state(over: Partial<ViewState> = {}): ViewState {
   return {
     authenticated: true, booting: false, isDesktop: true, mobileNav: null, peekRoom: "", joinRoute: false, admissionRoute: false,
-    profileRoute: false, settingsRoute: false, channelsRoute: false, invitationsRoute: false, ircRoute: false, agentsRoute: false, adminRoute: false,
+    profileRoute: false, preferencesRoute: false, settingsRoute: false, channelsRoute: false, invitationsRoute: false, ircRoute: false, agentsRoute: false, adminRoute: false,
     library: { on: false }, activeChannelArchived: () => false, ...over,
   };
 }
@@ -48,10 +48,15 @@ test("a signed-out peek shows the transcript but never the composer", () => {
 
 test("the header names the page showing", () => {
   expect(createView(state({ settingsRoute: true })).pageTitle).toBe("Devices");
+  expect(createView(state({ preferencesRoute: true })).pageTitle).toBe("Preferences");
+  expect(createView(state({ profileRoute: true })).pageTitle).toBe("Profile");
   expect(createView(state({ adminRoute: true })).pageTitle).toBe("Admin");
   expect(createView(state({ profileRoute: true })).pageIcon).toBe("user");
+  expect(createView(state({ preferencesRoute: true })).pageIcon).toBe("settings");
   expect(createView(state({ ircRoute: true })).isSettings).toBe(false);
   expect(createView(state({ settingsRoute: true })).isSettings).toBe(true);
+  expect(createView(state({ preferencesRoute: true })).inSettings).toBe(true);
+  expect(createView(state({ channelsRoute: true })).inSettings).toBe(false);
 });
 
 test("join and admission count as routed without being pages", () => {

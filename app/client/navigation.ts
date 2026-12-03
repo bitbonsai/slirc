@@ -21,6 +21,7 @@ export type Tab = "home" | "dms" | "more";
 export type Screen =
   | { kind: "tab"; tab: Tab }
   | { kind: "profile" }
+  | { kind: "preferences" }
   | { kind: "settings" }
   | { kind: "channels" }
   | { kind: "invitations" }
@@ -175,10 +176,10 @@ export function parseRoute(raw: string, origin: string, publicRooms?: Iterable<s
   if (path === "/notes") return hash || focus !== null || roomParam !== null ? null : { kind: "notes" };
   // Where a maintainer starts a project: the Channels page holds Connect a GitHub repo.
   if (path === "/new") return hash || focus !== null || roomParam !== null ? null : { kind: "channels" };
-  if (path === "/profile" || path === "/settings" || path === "/channels" || path === "/invitations" || path === "/clients" || path === "/agents" || path === "/admin") {
+  if (path === "/profile" || path === "/preferences" || path === "/settings" || path === "/channels" || path === "/invitations" || path === "/clients" || path === "/agents" || path === "/admin") {
     if (hash || focus !== null || roomParam !== null) return null;
     if (path === "/clients") return { kind: "irc" };
-    return { kind: path.slice(1) as "profile" | "settings" | "channels" | "invitations" | "agents" | "admin" };
+    return { kind: path.slice(1) as "profile" | "preferences" | "settings" | "channels" | "invitations" | "agents" | "admin" };
   }
   if (path.startsWith("/dm/")) {
     const nick = path.slice(4);
@@ -203,7 +204,7 @@ export function parseRoute(raw: string, origin: string, publicRooms?: Iterable<s
 
 export function routeUrl(screen: Screen): string {
   if (screen.kind === "tab") return screen.tab === "home" ? "/" : `/${screen.tab}`;
-  if (screen.kind === "profile" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "agents" || screen.kind === "admin") return `/${screen.kind}`;
+  if (screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "agents" || screen.kind === "admin") return `/${screen.kind}`;
   if (screen.kind === "irc") return "/clients";
   if (screen.kind === "notes") return "/notes";
   if (screen.kind === "join") return `/join/${screen.token}`;
@@ -225,7 +226,7 @@ export function routeUrl(screen: Screen): string {
 // Conversation ids are kind-scoped and nick-independent: a DM's identity is the peer account id, a
 // room's (including a `#t-*` thread) folds IRC casemapping and may come from local metadata.
 export function resolveConversationId(screen: Screen, directory: ConversationDirectory = {}): string | null {
-  if (screen.kind === "tab" || screen.kind === "profile" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin") return null;
+  if (screen.kind === "tab" || screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin") return null;
   if (screen.kind === "notes") return NOTES_CONVERSATION_ID;
   if (screen.kind === "room") return directory.roomConversationId?.(screen.room) ?? conversationId("room", screen.room);
   const account = directory.dmPeerAccountId?.(screen.nick);

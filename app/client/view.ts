@@ -10,6 +10,7 @@ export type ViewState = {
   joinRoute: boolean;
   admissionRoute: boolean;
   profileRoute: boolean;
+  preferencesRoute: boolean;
   settingsRoute: boolean;
   channelsRoute: boolean;
   invitationsRoute: boolean;
@@ -20,20 +21,24 @@ export type ViewState = {
   activeChannelArchived(): boolean;
 };
 
-export type PageName = "admin" | "agents" | "channels" | "invitations" | "settings" | "irc" | "profile";
+export type PageName = "admin" | "agents" | "channels" | "invitations" | "settings" | "irc" | "preferences" | "profile";
 
 const TITLES: Record<PageName, string> = {
-  admin: "Admin", agents: "Agents", channels: "Create channel", invitations: "People", settings: "Devices", irc: "IRC clients", profile: "You",
+  admin: "Admin", agents: "Agents", channels: "Create channel", invitations: "People", settings: "Devices", irc: "IRC clients", preferences: "Preferences", profile: "Profile",
 };
 const ICONS: Record<PageName, string> = {
-  admin: "user-star", agents: "bot", channels: "hash", invitations: "mail", settings: "smartphone", irc: "terminal", profile: "user",
+  admin: "user-star", agents: "bot", channels: "hash", invitations: "user-plus", settings: "smartphone", irc: "terminal", preferences: "settings", profile: "user",
 };
 
 export function createView(ui: ViewState) {
   return {
-    // One of the seven pages opened from More (or the desktop account menu).
+    // Settings pages that swap the desktop left sidebar to Settings navigation.
+    get inSettings(): boolean {
+      return ui.profileRoute || ui.preferencesRoute || ui.settingsRoute || ui.invitationsRoute || ui.ircRoute || ui.agentsRoute || ui.adminRoute;
+    },
+    // One of the pages opened from More (or the desktop settings sidebar).
     get onPage(): boolean {
-      return ui.profileRoute || ui.settingsRoute || ui.channelsRoute || ui.invitationsRoute || ui.ircRoute || ui.agentsRoute || ui.adminRoute;
+      return this.inSettings || ui.channelsRoute;
     },
     // Any route that replaces the conversation, including join and admission.
     get routed(): boolean {
@@ -49,6 +54,7 @@ export function createView(ui: ViewState) {
       if (ui.invitationsRoute) return "invitations";
       if (ui.settingsRoute) return "settings";
       if (ui.ircRoute) return "irc";
+      if (ui.preferencesRoute) return "preferences";
       if (ui.profileRoute || this.onPage) return "profile";
       return null;
     },

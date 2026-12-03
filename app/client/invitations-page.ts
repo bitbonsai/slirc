@@ -129,6 +129,7 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
     joinCopiedId: "",
     showPastInvitations: false,
     showPastLinks: false,
+    joinOpen: false,
   });
 
   const inScope = (key: string) => session.key() === key && !session.stopped() && core.authenticated;
@@ -139,7 +140,7 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
     local.loading = false; local.error = ""; local.rowError = ""; local.busyId = ""; local.confirmId = "";
     local.shortcutDismissed = false;
     local.joinLinks = []; local.joinChannel = ""; local.joinBusy = false; local.joinError = ""; local.joinUrl = ""; local.joinNewId = ""; local.joinCopied = false; local.joinCopiedId = "";
-    local.showPastInvitations = false; local.showPastLinks = false;
+    local.showPastInvitations = false; local.showPastLinks = false; local.joinOpen = false;
   }
 
   async function loadJoinLinks(): Promise<void> {
@@ -163,6 +164,7 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
       if (!response.ok) throw new Error(body.error || "Could not make the link.");
       local.joinUrl = typeof body.url === "string" ? body.url : "";
       local.joinNewId = typeof body.id === "string" ? body.id : "";
+      local.joinOpen = false;
       await loadJoinLinks();
     } catch (error) {
       if (inScope(key)) local.joinError = error instanceof Error ? error.message : "Could not make the link.";

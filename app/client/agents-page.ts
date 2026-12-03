@@ -182,6 +182,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     removeTarget: null as Pick<AgentRow, "nick"> | null,
     renameTarget: null as AgentRow | null,
     renameValue: "",
+    connectOpen: false,
   });
 
   function owner() {
@@ -585,6 +586,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     local.copied = ""; local.codeInput = ""; local.ticket = null; local.card = null; local.cardError = ""; local.deciding = false; local.connected = "";
     local.removeTarget = null;
     local.renameTarget = null; local.renameValue = "";
+    local.connectOpen = false;
   }
 
   function open(): void { void load(); }
