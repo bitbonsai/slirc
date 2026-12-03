@@ -4,7 +4,7 @@
 .msg.note .body { grid-column: 2; grid-row: 1; }
 .msg.note .time { display: block; grid-column: 3; grid-row: 1; align-self: baseline; justify-self: end; transform: none; font-size: var(--text-2xs); }
 @media (max-width: 500px) { .msg.note { grid-template-columns: 1.25rem minmax(0, 1fr) auto; } }
-@media (not (pointer: coarse)) and (min-width: 501px) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .msg.note { grid-template-columns: 4.25rem minmax(0, 1fr) auto; }
   .msg.note, .msg.note:not(.cont):not(.action) { margin-bottom: .35rem; padding-top: .25rem; }
   .message-entry:has(.msg.note) { margin-top: 0; }
@@ -136,7 +136,7 @@
 .poll-option-remove svg { width: .95rem; height: .95rem; }
 .poll-dialog-card .pair-actions.poll-actions { justify-content: flex-end; }
 /* On desktop the card starts where message avatars do, past the time gutter of .msg. On a phone it fills the column. */
-@media (not (pointer: coarse)) and (min-width: 501px) { .poll-card { margin-left: calc(.35rem + 4.25rem + .6rem); } }
+@media (not (pointer: coarse)) and (min-width: 641px) { .poll-card { margin-left: calc(.35rem + 4.25rem + .6rem); } }
 .poll-dialog-card .poll-votes-question { color: var(--text); }
 /* Job cards: a bot's daily job digest, drawn on the poll card's frame. */
 .job-card { width: min(100%, 36rem); }

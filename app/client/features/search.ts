@@ -16,8 +16,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SearchDeps {
   state: Pick<RuntimeState, "authorized" | "db" | "directories" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
-  isDesktop: boolean;
+  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
   openPopup: ReturnType<typeof createPopupOpener>;
   notes: ReturnType<typeof createNotes>;
   library: () => ReturnType<typeof createLinksView>;
@@ -34,7 +33,7 @@ export interface SearchDeps {
 }
 
 export function createSearch(deps: SearchDeps) {
-  const { state: rs, ui, isDesktop, openPopup, notes, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, replaceComposerText } = deps;
+  const { state: rs, ui, openPopup, notes, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, replaceComposerText } = deps;
 
   // Cmd/Ctrl+K: channels (starred ones too), groups, DMs including agents, then contacts.
   function openJump(): void {
@@ -57,7 +56,7 @@ export function createSearch(deps: SearchDeps) {
   function canSearchChannel(): boolean {
     if (!ui.authenticated || rs.stopped || library().on) return false;
     if (ui.view.routed) return false;
-    if (!isDesktop && ui.mobileNav !== null) return false;
+    if (!ui.isDesktop && ui.mobileNav !== null) return false;
     if (!rs.roomId || ui.pendingDm) return false;
     return rs.roomId === NOTES_CONVERSATION_ID || rs.directories.has(rs.roomId);
   }

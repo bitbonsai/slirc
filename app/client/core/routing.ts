@@ -41,7 +41,6 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export interface RoutingDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "connecting" | "db" | "navIntent" | "pendingDms" | "projection" | "roomId" | "stopped" | "sync">;
   ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "notesOpen" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen">;
-  isDesktop: boolean;
   nav: ReturnType<typeof createNavigation>;
   notes: ReturnType<typeof createNotes>;
   transcript: () => ReturnType<typeof createTranscript>;
@@ -77,7 +76,7 @@ export interface RoutingDeps {
 }
 
 export function createRouting(deps: RoutingDeps) {
-  const { state: rs, ui, isDesktop, nav, notes, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, abandonPendingThread, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
+  const { state: rs, ui, nav, notes, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, abandonPendingThread, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
 
   // The router owns tab/detail screens on both shells; no second navigation stack.
   // A desktop tab with no conversation in the route still needs a real room behind it: reloading
@@ -121,7 +120,7 @@ export function createRouting(deps: RoutingDeps) {
     if (screen.kind !== "admission") ui.admissionSignIn = false;
     ui.admissionRoute = screen.kind === "admission";
     ui.admissionToken = screen.kind === "admission" ? screen.token : "";
-    ui.mobileNav = !isDesktop && screen.kind === "tab" ? screen.tab : null;
+    ui.mobileNav = !ui.isDesktop && screen.kind === "tab" ? screen.tab : null;
     pages().library.sync();
     if ((enteringSettings || enteringProfile || enteringPreferences) && ui.authenticated) pages().settings.open();
     if (enteringPreferences && ui.authenticated) void welcome().load();
@@ -153,7 +152,7 @@ export function createRouting(deps: RoutingDeps) {
     const focusMessageId = screen.kind === "room" || screen.kind === "dm" ? screen.focusMessageId : undefined;
     // A link to a conversation this account cannot read says only that the message is not there.
     if (focusMessageId && !target && !pendingId && rs.authorized.length) hint(LINK_MISSING);
-    selectConversation(target?.conversationId ?? pendingId ?? (isDesktop && screen.kind === "tab" ? defaultConversationId() : null), focusMessageId, linkThread(screen));
+    selectConversation(target?.conversationId ?? pendingId ?? (ui.isDesktop && screen.kind === "tab" ? defaultConversationId() : null), focusMessageId, linkThread(screen));
   }
 
   // Your own nick is not a DM: /dm/<you> (a link, or a tap on your own name) opens Notes.

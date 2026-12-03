@@ -1,6 +1,6 @@
 /* Desktop: the sidebar docks as a fixed rail and the chat leans right of it. */
 /* ponytail: rail is 15rem (240px); keep the rail width in one place if it ever varies. */
-@media (not (pointer: coarse)) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .composer-plus { order: -1; }
   body.rooms-docked .rooms { left: var(--rail-w); background: transparent; backdrop-filter: none; z-index: var(--z-docked-sidebar); pointer-events: none; }
   body.rooms-docked .rooms-sheet { translate: none !important; box-shadow: none; opacity: 1 !important; width: 15rem; background: var(--glass-chrome); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); pointer-events: auto; }
@@ -72,7 +72,7 @@
     .members-panel.open { box-shadow: var(--shadow-md); }
   }
 }
-@media (not (pointer: coarse)) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .channel-row { border-radius: 6px; }
   .channel-row > .room { background: transparent; }
   .channel-row > .room:hover, .channel-row > .room.active { background: transparent; }
