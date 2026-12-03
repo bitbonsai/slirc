@@ -44,7 +44,7 @@ const REMIND_MAX_MS = 365 * 86_400_000;
 export const REACTION_GRID_COLUMNS = 8;
 
 export function createMessageActions(reactive: <T extends object>(value: T) => T, { core, nextTick, openPopup, canEdit, canDelete, startEdit, quoteMessage, openThreadForMessage, chooseReaction, focusComposer, deleteMessage, focusAfterDelete, messageLink, setReminder, customEmoji = () => [] }: {
-  core: Pick<ClientState, 'messages' | 'isDesktop'>;
+  core: Pick<ClientState, 'messages'>;
   openPopup: OpenPopup;
   nextTick: (callback?: () => void) => Promise<void>;
   canEdit: (message: Message) => boolean;
@@ -339,7 +339,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   // menu at the pointer unless text is selected or an interactive child (like a link) owns the click.
   function pressContextMenu(event: MouseEvent | Event, message?: Message): void {
     if (pressTimer !== null || local.pressFired) { event.preventDefault(); return; }
-    if (!core.isDesktop || !message || message.state !== "confirmed" || !message.serverId) return;
+    if (globalThis.matchMedia?.("(pointer: coarse)").matches || !message || message.state !== "confirmed" || !message.serverId) return;
     if (typeof window !== "undefined" && window.getSelection?.()?.toString()) return;
     if (isInteractiveTarget(event.target)) return;
     event.preventDefault();

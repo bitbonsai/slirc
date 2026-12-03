@@ -1,7 +1,7 @@
 /* Phone: the chat header and the tab heads share one name, so a tab <-> chat move morphs the bar
    instead of sliding it with the page. Only one of them is displayed at a time (x-show), which the
    API requires. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
   header, .mobile-screen-head { view-transition-name: header; }
   ::view-transition-group(header) { animation-duration: var(--dur-base); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
   html[data-transition="forward"]::view-transition-old(header), html[data-transition="back"]::view-transition-old(header) { animation: var(--dur-fast) ease both vt-fade-out; }

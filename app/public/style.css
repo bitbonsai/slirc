@@ -362,7 +362,7 @@ html.mac-shell .profile-card { border-radius: 18px; }
 /* Phone: the chat header and the tab heads share one name, so a tab <-> chat move morphs the bar
    instead of sliding it with the page. Only one of them is displayed at a time (x-show), which the
    API requires. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
   header, .mobile-screen-head { view-transition-name: header; }
   ::view-transition-group(header) { animation-duration: var(--dur-base); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
   html[data-transition="forward"]::view-transition-old(header), html[data-transition="back"]::view-transition-old(header) { animation: var(--dur-fast) ease both vt-fade-out; }
@@ -502,7 +502,7 @@ header select { max-width: 10.5rem; }
 @media (prefers-reduced-motion: reduce) { .rooms-enter, .rooms-leave, .rooms-enter .rooms-sheet, .rooms-leave .rooms-sheet { transition: none; } }
 /* Desktop: the sidebar docks as a fixed rail and the chat leans right of it. */
 /* ponytail: rail is 15rem (240px); keep the rail width in one place if it ever varies. */
-@media (not (pointer: coarse)) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .composer-plus { order: -1; }
   body.rooms-docked .rooms { left: var(--rail-w); background: transparent; backdrop-filter: none; z-index: var(--z-docked-sidebar); pointer-events: none; }
   body.rooms-docked .rooms-sheet { translate: none !important; box-shadow: none; opacity: 1 !important; width: 15rem; background: var(--glass-chrome); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); pointer-events: auto; }
@@ -574,7 +574,7 @@ header select { max-width: 10.5rem; }
     .members-panel.open { box-shadow: var(--shadow-md); }
   }
 }
-@media (not (pointer: coarse)) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .channel-row { border-radius: 6px; }
   .channel-row > .room { background: transparent; }
   .channel-row > .room:hover, .channel-row > .room.active { background: transparent; }
@@ -1445,7 +1445,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 /* The edit label takes its own line above the field, so the draft keeps the full width. On phones
    Esc becomes a Cancel button. Its padding is pulled back by margins: a full touch target, no taller row. */
 .composer-editing { order: -2; flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; padding: 0 .25rem; color: var(--brand); font: var(--text-xs)/1.3 var(--ui); }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
   .composer-edit-cancel { margin: -.6rem -.25rem -.6rem 0; padding: .6rem .75rem; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; }
 }
 .composer-plus {
@@ -2016,7 +2016,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .reaction-picker { display: none !important; }
 }
 /* Desktop messages: avatar column, name and time on the first row of a run, follow-ups tuck under. */
-@media (not (pointer: coarse)) and (min-width: 501px) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .msg { grid-template-columns: 4.25rem 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .35rem; margin-bottom: .8rem; }
   .msg:not(.cont):not(.action) { padding-top: .45rem; }
   .msg.action { grid-template-columns: 4.25rem 2.25rem auto minmax(0, 1fr); }
@@ -2044,7 +2044,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 }
 
 /* Touch: long-press sheet replaces hover picker + kebab; composer rides the keyboard; 44px targets. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
   .reaction-tooltip { display: none !important; }
   header { gap: .5rem; padding-inline: 12px; }
   /* Touch header: back, identity pill (name + topic or presence), unread DM avatars. Bell lives in More. */
@@ -2907,7 +2907,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .composer .composer-send:not(:disabled) { opacity: 1; }
 .composer-plus:disabled { opacity: var(--disabled-opacity); cursor: default; }
 .composer-send:focus-visible, .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-@media (pointer: coarse) { .composer .composer-plus, .composer .composer-send { width: 2.75rem; height: 2.75rem; } }
+@media (pointer: coarse), (max-width: 640px) { .composer .composer-plus, .composer .composer-send { width: 2.75rem; height: 2.75rem; } }
 :root[data-theme="light"] .channel-row:has(.room.active),
 :root[data-theme="light"] .room.active.draft-room,
 :root[data-theme="light"] .room.active.thread-room { background: var(--active-fill); box-shadow: inset 0 0 0 1px var(--active-ring); }
@@ -3282,7 +3282,7 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
 .msg.note .body { grid-column: 2; grid-row: 1; }
 .msg.note .time { display: block; grid-column: 3; grid-row: 1; align-self: baseline; justify-self: end; transform: none; font-size: var(--text-2xs); }
 @media (max-width: 500px) { .msg.note { grid-template-columns: 1.25rem minmax(0, 1fr) auto; } }
-@media (not (pointer: coarse)) and (min-width: 501px) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .msg.note { grid-template-columns: 4.25rem minmax(0, 1fr) auto; }
   .msg.note, .msg.note:not(.cont):not(.action) { margin-bottom: .35rem; padding-top: .25rem; }
   .message-entry:has(.msg.note) { margin-top: 0; }
@@ -3414,7 +3414,7 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
 .poll-option-remove svg { width: .95rem; height: .95rem; }
 .poll-dialog-card .pair-actions.poll-actions { justify-content: flex-end; }
 /* On desktop the card starts where message avatars do, past the time gutter of .msg. On a phone it fills the column. */
-@media (not (pointer: coarse)) and (min-width: 501px) { .poll-card { margin-left: calc(.35rem + 4.25rem + .6rem); } }
+@media (not (pointer: coarse)) and (min-width: 641px) { .poll-card { margin-left: calc(.35rem + 4.25rem + .6rem); } }
 .poll-dialog-card .poll-votes-question { color: var(--text); }
 /* Job cards: a bot's daily job digest, drawn on the poll card's frame. */
 .job-card { width: min(100%, 36rem); }
@@ -3696,7 +3696,7 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
   cursor: pointer;
 }
 /* Desktop composers use an 18px rounded-rect frame; 12px buttons sit concentric with the ~6px padding. */
-@media (not (pointer: coarse)) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .composer, .composer.tall, .reply-composer-box { border-radius: 18px; }
   .composer .composer-plus, .composer .composer-send, .reply-send-btn { border-radius: var(--radius-lg); }
 }

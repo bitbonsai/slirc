@@ -11,7 +11,7 @@ import { bindKeyboardDismiss } from "@client/keyboard-dismiss.ts";
 import { type ClientState } from "@client/client-state.ts";
 
 export function createComposerEditor(reactive: <T extends object>(value: T) => T, { core, nextTick, draftComposer, roomId, rememberText, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy, moveGiphy, onChatScroll, scrollToBottom, coarse, giphy, emoji, recallSent = () => false, onActivity, onBlur, answerAddPrompt = () => false, resolveChannel, channelIcon, origin = "" }: {
-  core: Pick<ClientState, 'composer' | 'editingMessageId' | 'isDesktop' | 'mentionOpen' | 'channelOpen' | 'slashOpen'>;
+  core: Pick<ClientState, 'composer' | 'editingMessageId' | 'mentionOpen' | 'channelOpen' | 'slashOpen'>;
   nextTick: (callback?: () => void) => Promise<void>;
   draftComposer: () => Composer | null;
   roomId: () => string | null;
@@ -174,7 +174,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     // Desktop ArrowUp from an empty composer (no open list, no IME, no modifier) enters the
     // newest message so the row handlers can take over.
     if (composerArrowUpTarget({
-      isDesktop: core.isDesktop, key: event.key, isComposing: event.isComposing,
+      isDesktop: !coarse, key: event.key, isComposing: event.isComposing,
       ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
       text: String(core.composer ?? ""), menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || core.channelOpen || emoji.isOpen(),
     }) && focusNewestMessage()) {
@@ -187,7 +187,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       event.preventDefault();
       return;
     }
-    if (enterSends({ key: event.key, shiftKey: event.shiftKey, isComposing: event.isComposing, isDesktop: core.isDesktop }, composerInsideCodeFence())) {
+    if (enterSends({ key: event.key, shiftKey: event.shiftKey, isComposing: event.isComposing, isDesktop: !coarse }, composerInsideCodeFence())) {
       event.preventDefault();
       void send();
       return;
@@ -584,7 +584,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     const blur = (): void => { if (blurTimer !== null) clearTimeout(blurTimer); blurTimer = setTimeout(layout, 50); };
     const observers: ResizeObserver[] = [];
     let stopKeyboardDismiss: (() => void) | null = null;
-    if (input && !core.isDesktop) {
+    if (input && coarse) {
       input.addEventListener("focus", layout);
       input.addEventListener("blur", blur);
       stopKeyboardDismiss = bindKeyboardDismiss(document);

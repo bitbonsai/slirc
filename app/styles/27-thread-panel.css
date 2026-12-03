@@ -249,7 +249,7 @@
   cursor: pointer;
 }
 /* Desktop composers use an 18px rounded-rect frame; 12px buttons sit concentric with the ~6px padding. */
-@media (not (pointer: coarse)) {
+@media (not (pointer: coarse)) and (min-width: 641px) {
   .composer, .composer.tall, .reply-composer-box { border-radius: 18px; }
   .composer .composer-plus, .composer .composer-send, .reply-send-btn { border-radius: var(--radius-lg); }
 }

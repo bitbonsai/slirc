@@ -51,7 +51,7 @@
 .composer .composer-send:not(:disabled) { opacity: 1; }
 .composer-plus:disabled { opacity: var(--disabled-opacity); cursor: default; }
 .composer-send:focus-visible, .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-@media (pointer: coarse) { .composer .composer-plus, .composer .composer-send { width: 2.75rem; height: 2.75rem; } }
+@media (pointer: coarse), (max-width: 640px) { .composer .composer-plus, .composer .composer-send { width: 2.75rem; height: 2.75rem; } }
 :root[data-theme="light"] .channel-row:has(.room.active),
 :root[data-theme="light"] .room.active.draft-room,
 :root[data-theme="light"] .room.active.thread-room { background: var(--active-fill); box-shadow: inset 0 0 0 1px var(--active-ring); }
