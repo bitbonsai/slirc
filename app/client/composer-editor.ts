@@ -11,7 +11,7 @@ import { bindKeyboardDismiss } from "@client/keyboard-dismiss.ts";
 import { type ClientState } from "@client/client-state.ts";
 
 export function createComposerEditor(reactive: <T extends object>(value: T) => T, { core, nextTick, draftComposer, roomId, rememberText, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy, moveGiphy, onChatScroll, scrollToBottom, coarse, giphy, emoji, recallSent = () => false, onActivity, onBlur, answerAddPrompt = () => false, resolveChannel, channelIcon, origin = "" }: {
-  core: Pick<ClientState, 'composer' | 'editingMessageId' | 'isDesktop' | 'mentionOpen' | 'slashOpen'>;
+  core: Pick<ClientState, 'composer' | 'editingMessageId' | 'isDesktop' | 'mentionOpen' | 'channelOpen' | 'slashOpen'>;
   nextTick: (callback?: () => void) => Promise<void>;
   draftComposer: () => Composer | null;
   roomId: () => string | null;
@@ -137,6 +137,12 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       if (event.key === "Escape") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-dismiss")); return; }
       if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-choose")); return; }
     }
+    if (core.channelOpen && !event.isComposing) {
+      if (event.key === "ArrowDown") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:channel-move", { detail: { delta: 1 } })); return; }
+      if (event.key === "ArrowUp") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:channel-move", { detail: { delta: -1 } })); return; }
+      if (event.key === "Escape") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:channel-dismiss")); return; }
+      if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:channel-choose")); return; }
+    }
     // The slash component owns the highlight; the composer forwards narrow key intents and reads
     // only the shared openness flag for its ArrowUp behavior.
     if (core.slashOpen && !event.isComposing) {
@@ -160,7 +166,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     // Alt+Up / Alt+Down walk your sent messages, shell style. Plain Up (below) selects a message.
     if (composerRecallDirection({
       key: event.key, isComposing: event.isComposing, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
-      menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || emoji.isOpen(),
+      menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || core.channelOpen || emoji.isOpen(),
     }) && recallSent(event.key === "ArrowUp" ? -1 : 1)) {
       event.preventDefault();
       return;
@@ -170,7 +176,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     if (composerArrowUpTarget({
       isDesktop: core.isDesktop, key: event.key, isComposing: event.isComposing,
       ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
-      text: String(core.composer ?? ""), menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || emoji.isOpen(),
+      text: String(core.composer ?? ""), menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || core.channelOpen || emoji.isOpen(),
     }) && focusNewestMessage()) {
       event.preventDefault();
       return;

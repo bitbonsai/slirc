@@ -3,6 +3,8 @@
 import { expect, test } from "bun:test";
 import { createClientState } from "@client/client-state.ts";
 import { createComposerEditor } from "@client/composer-editor.ts";
+import { channelCandidates, channelToken } from "@client/mentions.ts";
+import { channelPickerComponent } from "@client/composer-pickers.ts";
 
 const { channelLinks, displaySegments, textSegments } = await import("@client/render.ts");
 const { parseRoute } = await import("@client/navigation.ts");
@@ -98,4 +100,33 @@ test("composer displayOffsetAtSource maps caret across #channel and short-name c
   // "same on #feedback channel": "#feedback" (9) expands to "myarc-feedback" (14).
   expect(editor.displayOffsetAtSource("same on #feedback channel", 17)).toBe(22);
   expect(editor.displayOffsetAtSource("same on #feedback channel", 25)).toBe(30);
+});
+
+test("#channel autocomplete matches wire names and project short names, preferring the active project", () => {
+  expect(channelToken("testing #demo-")).toEqual({ query: "demo-", start: 8 });
+  expect(channelToken("testing #")).toEqual({ query: "", start: 8 });
+  expect(channelToken("testing #dev-open and more", 17)).toEqual({ query: "dev-open", start: 8 });
+  expect(channelToken("C# rocks")).toBeNull();
+  expect(channelToken("see #dev-open ")).toBeNull();
+
+  const list = [
+    { wireTarget: "#general", label: "", activeGroup: false },
+    { wireTarget: "#slirc-feedback", label: "feedback", activeGroup: false },
+    { wireTarget: "#myarc-feedback", label: "feedback", activeGroup: true },
+    { wireTarget: "#dev-open", label: "", activeGroup: false },
+    { wireTarget: "#dev-test", label: "", activeGroup: false },
+  ];
+  expect(channelCandidates("feed", list).map((row) => row.wireTarget)).toEqual(["#myarc-feedback", "#slirc-feedback"]);
+  expect(channelCandidates("dev-", list).map((row) => row.wireTarget)).toEqual(["#dev-open", "#dev-test"]);
+
+  const picker = Object.assign(channelPickerComponent(), {
+    composer: "see #dev-o",
+    emoji: { caret: 10 },
+    mentionableChannels: () => list,
+  });
+  expect((picker as any).matches().map((row: any) => row.wireTarget)).toEqual(["#dev-open"]);
+  // Once the typed token is already the sole exact match, close so Enter sends instead of re-picking.
+  (picker as any).composer = "see #dev-open";
+  (picker as any).emoji.caret = 13;
+  expect((picker as any).matches()).toEqual([]);
 });

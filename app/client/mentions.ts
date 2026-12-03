@@ -4,12 +4,45 @@ import { foldIdentifier } from "./model.ts";
 import { matchRank } from "./match.ts";
 
 const MENTION_TOKEN_RE = /(?:^|\s)@([^\s@]*)$/;
+const CHANNEL_TOKEN_RE = /(?:^|\s)#([a-z0-9_-]*)$/i;
 
 /** The `@partial` token ending at the caret (the end of the draft by default), plus the index of its `@`. */
 export function mentionToken(text: string, caret = text.length): { query: string; start: number } | null {
   const match = MENTION_TOKEN_RE.exec(text.slice(0, Math.max(0, Math.min(caret, text.length))));
   if (!match) return null;
   return { query: match[1], start: match.index + match[0].lastIndexOf("@") };
+}
+
+/** The `#partial` channel token ending at the caret, plus the index of its `#`. */
+export function channelToken(text: string, caret = text.length): { query: string; start: number } | null {
+  const match = CHANNEL_TOKEN_RE.exec(text.slice(0, Math.max(0, Math.min(caret, text.length))));
+  if (!match) return null;
+  return { query: match[1]!, start: match.index + match[0].lastIndexOf("#") };
+}
+
+export interface ChannelCandidate {
+  wireTarget: string;
+  label?: string;
+  icon?: string;
+  activeGroup?: boolean;
+}
+
+/** Channels matching the `#partial` query, deduped, active project group first on ties, max 8. */
+export function channelCandidates<T extends ChannelCandidate>(query: string, channels: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const found: { item: T; rank: number }[] = [];
+  for (const item of channels) {
+    const key = foldIdentifier(item.wireTarget);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const bare = item.wireTarget.replace(/^#/, "");
+    const rank = matchRank(query, bare, item.label);
+    if (rank) found.push({ item, rank });
+  }
+  return found
+    .sort((a, b) => b.rank - a.rank || Number(!!b.item.activeGroup) - Number(!!a.item.activeGroup) || a.item.wireTarget.localeCompare(b.item.wireTarget))
+    .slice(0, 8)
+    .map((entry) => entry.item);
 }
 
 // `/invite ev` or `/invite @ev`: the partial nick, empty right after the command. An email or anything

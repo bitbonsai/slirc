@@ -10,6 +10,12 @@
     </template>
   </div>
 
+  <div class="command-palette channel-palette" x-data="channelPicker" x-ref="list" x-effect="composer; emoji.caret; dismissed; channels.length; channelGroups.length; channel; $nextTick(() => sync())" role="listbox" aria-label="Channels" :style="matches().length ? commandPaletteStyle() : 'display:none'" x-cloak x-show="matches().length" x-on:mousedown.prevent>
+    <template x-for="(row, i) in matches()" :key="row.wireTarget">
+      <button type="button" :class="i === index && 'active'" role="option" :aria-selected="i === index" x-on:mouseenter="index = i" x-on:click="choose(row)"><span class="channel-picker-mark" aria-hidden="true"><template x-if="row.icon"><img class="channel-picker-icon" :src="row.icon" alt="" /></template><span class="channel-picker-hash" x-show="!row.icon">#</span></span><span x-text="row.wireTarget.slice(1)"></span></button>
+    </template>
+  </div>
+
   <div id="emoji-picker" class="command-palette emoji-palette" x-data="emojiPicker" x-ref="list" x-effect="composer; caret; dismissed; browse; custom.length; $nextTick(() => sync())" role="listbox" aria-label="Insert emoji" :style="isOpen() ? commandPaletteStyle() : 'display:none'" x-cloak x-show="isOpen()" x-on:mousedown.prevent>
     <template x-for="(row, i) in matches()" :key="row.code">
       <button type="button" :id="'emoji-option-' + i" role="option" :aria-selected="i === index" :class="i === index && 'active'" x-on:mouseenter="index = i" x-on:click="choose(row)"><span class="emoji-glyph"><template x-if="row.image"><img class="custom-emoji" :src="row.image" :alt="':' + row.code + ':'" /></template><span x-show="!row.image" x-text="row.emoji"></span></span><span class="emoji-code" x-text="':' + row.code + ':'"></span></button>

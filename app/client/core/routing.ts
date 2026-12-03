@@ -256,6 +256,7 @@ export function createRouting(deps: RoutingDeps) {
     ui.mentionOpen = false;
     window.dispatchEvent(new CustomEvent("slirc:slash-reset"));
     window.dispatchEvent(new CustomEvent("slirc:mention-reset"));
+    window.dispatchEvent(new CustomEvent("slirc:channel-reset"));
     // Restore this conversation's staged photo from Dexie (or clear the previous one).
     if (id && selectedDb) void restoreMediaDraft(id);
     else { revokeMedia(ui.media); ui.media = null; }

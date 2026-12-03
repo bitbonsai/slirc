@@ -195,6 +195,7 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // composer's ArrowUp behavior matches the visible list.
     slashOpen: false,
     mentionOpen: false,
+    channelOpen: false,
     roomMembers: [] as string[],
     roomMemberRows: [] as ChannelMember[],
     roomPendingInvitations: [] as { email: string; status: string }[],

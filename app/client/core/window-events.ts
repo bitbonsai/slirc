@@ -1,6 +1,6 @@
 import { inMacApp } from "@client/native-shell.ts";
 import { conversationId } from "@client/model.ts";
-import { inviteToken, mentionToken } from "@client/mentions.ts";
+import { channelToken, inviteToken, mentionToken } from "@client/mentions.ts";
 import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { helpInsert, type HelpTopic } from "@client/help.ts";
 import { isApplePlatform, isJumpShortcut, isWorkspacesShortcut, type JumpRow } from "@client/jump.ts";
@@ -14,7 +14,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface WindowEventsDeps {
   state: Pick<RuntimeState, "roomId">;
-  ui: Pick<ClientState, "authenticated" | "composer" | "mentionOpen" | "slashOpen" | "workspaceDialog"> & { openWorkspaces: () => void };
+  ui: Pick<ClientState, "authenticated" | "composer" | "mentionOpen" | "channelOpen" | "slashOpen" | "workspaceDialog"> & { openWorkspaces: () => void };
   signal: AbortSignal;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -110,6 +110,26 @@ export function createWindowEvents(deps: WindowEventsDeps) {
 
   window.addEventListener("slirc:mention-open", (event) => {
     ui.mentionOpen = !!(event as CustomEvent<{ open?: unknown }>).detail?.open;
+  }, { signal });
+
+  window.addEventListener("slirc:channel-open", (event) => {
+    ui.channelOpen = !!(event as CustomEvent<{ open?: unknown }>).detail?.open;
+  }, { signal });
+
+  window.addEventListener("slirc:channel-pick", (event) => {
+    const channel = (event as CustomEvent<{ channel?: unknown }>).detail?.channel;
+    if (typeof channel !== "string" || !channel) return;
+    const text = String(ui.composer ?? "");
+    const input = document.querySelector<HTMLElement>("#input");
+    const caret = input ? editor().composerSelectionOffset(input) : text.length;
+    const token = channelToken(text, caret);
+    if (!token) return;
+    const after = text.slice(caret);
+    const insert = channel + (after.startsWith(" ") ? "" : " ");
+    const updated = text.slice(0, token.start) + insert + after;
+    replaceComposerText(updated);
+    if (input) editor().setComposerSelection(input, editor().displayOffsetAtSource(updated, token.start + insert.length));
+    emoji().syncCaret();
   }, { signal });
 
   window.addEventListener("slirc:mention-pick", (event) => {

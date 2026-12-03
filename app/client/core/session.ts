@@ -390,6 +390,7 @@ export function createSession(deps: SessionDeps) {
     ui.mentionOpen = false;
     window.dispatchEvent(new CustomEvent("slirc:slash-reset"));
     window.dispatchEvent(new CustomEvent("slirc:mention-reset"));
+    window.dispatchEvent(new CustomEvent("slirc:channel-reset"));
     ui.editingMessageId = ""; ui.editAttachments = []; ui.editServerId = ""; ui.editConversationId = ""; ui.editSavedText = ""; ui.editSavedRevision = null;
     rs.outbox?.stop();
     rs.db?.close();

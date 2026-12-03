@@ -7,7 +7,7 @@ import { modalDirective } from "@client/modal.ts";
 import { tabBarComponent } from "@client/tab-bar.ts";
 import { conversationRowsComponent } from "@client/conversation-rows.ts";
 import { helpDialogComponent, jumpDialogComponent, channelSearchDialogComponent } from "@client/palettes.ts";
-import { slashHelpPanelComponent, mentionPickerComponent } from "@client/composer-pickers.ts";
+import { slashHelpPanelComponent, mentionPickerComponent, channelPickerComponent } from "@client/composer-pickers.ts";
 import { pullRefreshComponent } from "@client/pull-refresh.ts";
 import { repoPickerComponent } from "@client/repo-picker.ts";
 import { groupBadgeComponent } from "@client/group-badge.ts";
@@ -25,6 +25,7 @@ export function registerComponents(Alpine: any, client: ReturnType<typeof create
   Alpine.data("emojiPicker", () => client.emoji);
   Alpine.data("slashHelpPanel", () => slashHelpPanelComponent(client.openPopup));
   Alpine.data("mentionPicker", () => mentionPickerComponent(client.openPopup));
+  Alpine.data("channelPicker", () => channelPickerComponent(client.openPopup));
   Alpine.data("devicePairing", () => client.pairing);
   Alpine.data("signIn", () => client.signIn);
   Alpine.data("openPeek", () => client.peek);

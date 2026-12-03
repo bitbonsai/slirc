@@ -379,6 +379,22 @@ export function createClient(Alpine: any) {
     groupIconUrl,
     // A channel chip in a message shows its project's icon when the channel belongs to one.
     channelChipIcon: (channel: string) => groupIconUrl(groupChannel(channel)?.group),
+    mentionableChannels: () => {
+      const active = ui.direct || ui.notesOpen ? "" : currentParentWire() || String(ui.channel ?? "");
+      const activeGroupSlug = active ? groupChannel(active)?.group.slug ?? "" : "";
+      return (ui.channels as { wireTarget?: string }[])
+        .filter((item) => item.wireTarget && !isGroupRoom(item.wireTarget))
+        .map((item) => {
+          const wireTarget = item.wireTarget!;
+          const found = groupChannel(wireTarget);
+          return {
+            wireTarget,
+            label: found?.name ?? "",
+            icon: groupIconUrl(found?.group),
+            activeGroup: !!activeGroupSlug && found?.group.slug === activeGroupSlug,
+          };
+        });
+    },
     toggleGroup,
     groupBadge: (rows: readonly { conversationId: string }[]) => badgeText(unreadSum(rows)),
     unreadSum,

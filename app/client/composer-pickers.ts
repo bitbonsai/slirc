@@ -1,6 +1,6 @@
 import { foldIdentifier } from "@client/model.ts";
 import { matchRank } from "@client/match.ts";
-import { inviteAtOnly, inviteCandidates, inviteToken, mentionCandidates, mentionToken } from "@client/mentions.ts";
+import { channelCandidates, channelToken, inviteAtOnly, inviteCandidates, inviteToken, mentionCandidates, mentionToken, type ChannelCandidate } from "@client/mentions.ts";
 import { agentInviteMatches, agentLabel, mentionableNick, ownAgentNicks } from "@client/agent-roster.ts";
 import { hiddenCommands, slashSuggestions, type SlashCommand } from "@client/commands.ts";
 import { hasMoreRight } from "@client/presentation.ts";
@@ -282,6 +282,78 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
       const open = this.matches().length > 0;
       if (open && this._onDismiss) openPopup?.(this._onDismiss);
       window.dispatchEvent(new CustomEvent("slirc:mention-open", { detail: { open } }));
+    },
+  };
+}
+
+export function channelPickerComponent(openPopup?: OpenPopup): Record<string, unknown> {
+  return {
+    index: 0,
+    dismissed: false,
+    _onMove: null as ((event: Event) => void) | null,
+    _onDismiss: null as (() => void) | null,
+    _onReset: null as (() => void) | null,
+    _onChoose: null as (() => void) | null,
+    init(this: any): void {
+      this._onMove = (event: Event) => this.move(((event as CustomEvent<{ delta?: number }>).detail?.delta ?? 0));
+      this._onDismiss = () => this.dismiss();
+      this._onReset = () => this.reset();
+      this._onChoose = () => this.choose();
+      window.addEventListener("slirc:channel-move", this._onMove);
+      window.addEventListener("slirc:channel-dismiss", this._onDismiss);
+      window.addEventListener("slirc:channel-reset", this._onReset);
+      window.addEventListener("slirc:channel-choose", this._onChoose);
+    },
+    destroy(this: any): void {
+      if (this._onMove) window.removeEventListener("slirc:channel-move", this._onMove);
+      if (this._onDismiss) window.removeEventListener("slirc:channel-dismiss", this._onDismiss);
+      if (this._onReset) window.removeEventListener("slirc:channel-reset", this._onReset);
+      if (this._onChoose) window.removeEventListener("slirc:channel-choose", this._onChoose);
+      this._onMove = null;
+      this._onDismiss = null;
+      this._onReset = null;
+      this._onChoose = null;
+    },
+    matches(this: any): ChannelCandidate[] {
+      if (this.dismissed) return [];
+      const token = channelToken(String(this.composer ?? ""), this.emoji?.caret ?? undefined);
+      if (!token) return [];
+      const list: ChannelCandidate[] = typeof this.mentionableChannels === "function" ? this.mentionableChannels() : [];
+      const found = channelCandidates(token.query, list);
+      // Once the typed token is already the only exact match, close so Enter sends instead of re-picking.
+      if (found.length === 1 && foldIdentifier(found[0]!.wireTarget) === foldIdentifier(`#${token.query}`)) return [];
+      return found;
+    },
+    move(this: any, delta: number): void {
+      const list = this.matches();
+      if (!list.length) return;
+      this.index = (this.index + delta + list.length) % list.length;
+      void this.$nextTick(() => this.scrollActive());
+    },
+    reset(this: any): void {
+      this.index = 0;
+      this.dismissed = false;
+    },
+    dismiss(this: any): void {
+      this.dismissed = true;
+    },
+    choose(this: any, row?: ChannelCandidate): void {
+      const target = row ?? this.matches()[this.index];
+      if (!target) return;
+      this.reset();
+      window.dispatchEvent(new CustomEvent("slirc:channel-pick", { detail: { channel: target.wireTarget } }));
+    },
+    scrollActive(this: any): void {
+      this.$refs.list?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    },
+    sync(this: any): void {
+      const text = String(this.composer ?? "");
+      if (this.dismissed && !channelToken(text, this.emoji?.caret ?? undefined)) this.reset();
+      const list = this.matches();
+      if (this.index >= list.length) this.index = 0;
+      const open = list.length > 0;
+      if (open && this._onDismiss) openPopup?.(this._onDismiss);
+      window.dispatchEvent(new CustomEvent("slirc:channel-open", { detail: { open } }));
     },
   };
 }
