@@ -212,7 +212,7 @@ test("a stored secret channel stays locked even when the configured open list na
   } finally { client.ui.destroy(); }
 });
 
-test("the header drops the # for a private channel and keeps it for an open one", async () => {
+test("the header drops the # for every channel, since its mark shows it", async () => {
   const client = await boot(["#dev-test", "#dev-open"], ["#dev-open"]);
   const ui = client.ui as any;
   try {
@@ -220,7 +220,7 @@ test("the header drops the # for a private channel and keeps it for an open one"
     Object.assign(ui, { direct: false, notesOpen: false, activeThread: null, channel: "#dev-test", roomLabel: "#dev-test" });
     expect(ui.headerTitle()).toBe("dev-test");
     Object.assign(ui, { channel: "#dev-open", roomLabel: "#dev-open" });
-    expect(ui.headerTitle()).toBe("#dev-open");
+    expect(ui.headerTitle()).toBe("dev-open");
     Object.assign(ui, { channel: "#dev-test", roomLabel: "#release", activeThread: { title: "#release" } });
     expect(ui.headerTitle()).toBe("#release");
   } finally { client.ui.destroy(); }

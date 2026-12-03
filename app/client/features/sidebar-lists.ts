@@ -123,9 +123,9 @@ export function createSidebarLists(deps: SidebarListsDeps) {
 
   function headerTitle(): string {
     const label = agentDirectHeader()?.title || ui.roomLabel || String(ui.channel ?? "").replace(/^#/, "");
-    // A private channel's lock stands in for the "#"; open channels keep it.
-    const privateRoom = !ui.direct && !ui.notesOpen && !ui.activeThread && label === ui.channel && !isOpenRoom(ui.channel);
-    return privateRoom ? label.replace(/^#/, "") : label;
+    // The channel mark beside the title already shows the "#" or the lock.
+    const channelRoom = !ui.direct && !ui.notesOpen && !ui.activeThread && label === ui.channel;
+    return channelRoom ? label.replace(/^#/, "") : label;
   }
 
   function headerSubtitle(): string {
