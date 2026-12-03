@@ -10,7 +10,7 @@
 //   canvas. The Mac app's icon for macOS before 26. iPhone and web keep the opaque tile.
 // - glass: the mark without its inner-shadow filters in a 760 px box on a transparent 1024 canvas,
 //   the one layer of desktop/Slirc/AppIcon.icon. macOS 26 and later draw that Icon Composer icon in
-//   Liquid Glass on their own light or dark tile, and in the Clear and Tinted icon styles.
+//   Liquid Glass on a soft dark gradient (#11111a to #191927), and in the Clear and Tinted styles.
 // - favicon: the bare mark on a transparent canvas, sized full so it reads at 16 px.
 import { $ } from "bun";
 import { mkdirSync } from "node:fs";
@@ -27,8 +27,9 @@ type Layout = "full" | "maskable" | "tile" | "mac" | "glass" | "favicon";
 const layouts: Record<Layout, string> = {
   full: master,
   maskable: `<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-<rect width="1024" height="1024" fill="#11111b"/>
-<svg x="82" y="82" width="860" height="860" viewBox="0 0 1024 1024">${body}</svg>
+<defs><linearGradient id="maskbg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#11111a"/><stop offset="1" stop-color="#191927"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#maskbg)"/>
+<svg x="82" y="82" width="860" height="860" viewBox="0 0 1024 1024">${body.replace(/<rect width="1024" height="1024"[^>]*\/>\n?/, "")}</svg>
 </svg>`,
   tile: `<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
 <defs><clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185.4"/></clipPath></defs>
@@ -110,8 +111,15 @@ if (import.meta.main) {
     // App Store icons must have no alpha channel.
     if (opaque) await $`magick ${target} -background "#11111b" -alpha remove -alpha off ${target}`;
   }
-  // The Icon Composer document around the glass layer. No fill, so macOS picks its own light or dark tile.
+  // The Icon Composer document around the glass layer. Soft dark gradient (#11111a to #191927) so
+  // Default icon style and notifications do not fall back to a white plate.
   await Bun.write(`${out}/desktop/Slirc/AppIcon.icon/icon.json`, JSON.stringify({
+    fill: {
+      "linear-gradient": [
+        "srgb:0.06667,0.06667,0.10196,1.00000",
+        "srgb:0.09804,0.09804,0.15294,1.00000",
+      ],
+    },
     groups: [{
       name: "Mark",
       layers: [{ name: "Mark", "image-name": "mark.png", glass: true }],
