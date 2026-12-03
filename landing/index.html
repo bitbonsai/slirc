@@ -136,7 +136,8 @@
     .hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 0; }
     .hero-copy { display: grid; gap: 1.35rem; justify-items: start; }
     .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem .75rem; margin-top: .4rem; }
-    @media (max-width: 640px) { .hero-actions { width: 100%; justify-content: center; text-align: center; } .hero-actions .button { width: 100%; } }
+    /* Phone: the button spans the two links under it, not the whole column. */
+    @media (max-width: 640px) { .hero-actions { display: grid; grid-template-columns: auto auto; width: 100%; justify-content: center; text-align: center; } .hero-actions .button { grid-column: 1 / -1; } }
     /* Room chip, same treatment as a mention in the app (style.css:627). */
     .chip { display: inline; padding: .08rem .35rem; border-radius: .35rem; background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font: 600 .92em/1 var(--mono); }
     .hero-link { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.1rem; border: 1px solid transparent; border-radius: .55rem; color: var(--text); font: 700 1rem/1 var(--sans); white-space: nowrap; transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
