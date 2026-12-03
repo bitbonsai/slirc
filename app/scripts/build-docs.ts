@@ -143,6 +143,7 @@ function shell(opts: { appMoreHref: string; home: boolean; indexV: string; htmlT
   <meta name="description" content="${escapeHtml(opts.description)}" />
   <title>${escapeHtml(opts.htmlTitle)}</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="alternate" type="text/markdown" href="${opts.mdUrl}" />
   <script src="/theme.js?v=${THEME_JS_V}"></script>
   <link rel="stylesheet" href="/docs/docs.css?v=44" />

@@ -11,7 +11,7 @@
 // - glass: the mark without its inner-shadow filters in a 760 px box on a transparent 1024 canvas,
 //   the one layer of desktop/Slirc/AppIcon.icon. macOS 26 and later draw that Icon Composer icon in
 //   Liquid Glass on their own light or dark tile, and in the Clear and Tinted icon styles.
-// - favicon: the master cropped closer so the mark reads at 16 px, with rounded corners.
+// - favicon: the bare mark on a transparent canvas, sized full so it reads at 16 px.
 import { $ } from "bun";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -41,8 +41,7 @@ const layouts: Record<Layout, string> = {
 <svg x="132" y="132" width="760" height="760" viewBox="0 18.6 51 54">${darkMark.replace(/ filter="url\(#[^)]*\)"/g, "")}</svg>
 </svg>`,
   favicon: `<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-<defs><clipPath id="tile"><rect width="1024" height="1024" rx="225"/></clipPath></defs>
-<g clip-path="url(#tile)"><svg width="1024" height="1024" viewBox="80 80 864 864">${body}</svg></g>
+<svg x="32" y="32" width="960" height="960" viewBox="0 18.6 51 54">${darkMark}</svg>
 </svg>`,
 };
 
