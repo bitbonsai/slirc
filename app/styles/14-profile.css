@@ -167,25 +167,17 @@
 .agent-status[data-state="unverified"]::before { background: transparent; border: 1px solid var(--muted); }
 .agent-row > .link-button { align-self: center; flex-shrink: 0; }
 
-/* Desktop settings sidebar takeover (Option B) and calm flat hairline-row pages. */
-.settings-nav-sheet { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-.settings-back { display: flex; align-items: center; gap: .45rem; width: 100%; padding: .5rem .65rem; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--panel-hi) 52%, transparent); color: var(--text); font: 600 var(--text-sm)/1.2 var(--ui); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-standard); }
-.settings-back svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.settings-back:hover, .settings-back:focus-visible { background: var(--panel-hi); outline: none; }
-.settings-back:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.settings-nav { display: flex; flex-direction: column; gap: var(--space-5); }
-.settings-nav-group { display: flex; flex-direction: column; gap: .15rem; }
-.settings-nav-label { margin: 0 0 .3rem; padding: 0 .65rem; color: var(--muted); font: 650 var(--text-2xs)/1 var(--ui); letter-spacing: .07em; text-transform: uppercase; }
-.settings-nav-sheet .settings-nav-item { display: flex; align-items: center; gap: .6rem; padding: .5rem .65rem; border-radius: var(--radius-md); color: var(--muted); font: 550 var(--text-sm)/1.25 var(--ui); text-decoration: none; transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }
-.settings-nav-sheet .settings-nav-item .menu-icon { color: currentColor; opacity: .85; }
-.settings-nav-sheet .settings-nav-item:hover, .settings-nav-sheet .settings-nav-item:focus-visible { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); outline: none; }
-.settings-nav-sheet .settings-nav-item.active { background: var(--active-fill); box-shadow: inset 0 0 0 1px var(--active-ring); color: var(--text); font-weight: 650; }
-.settings-nav-sheet .settings-nav-item.active .menu-icon { color: var(--brand); opacity: 1; }
-.settings-nav-sheet .settings-nav-item.danger:hover, .settings-nav-sheet .settings-nav-item.danger:focus-visible { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
-.settings-nav-footer { margin-top: auto; display: flex; flex-direction: column; gap: .15rem; padding-top: var(--space-3); border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+/* Desktop settings sidebar takeover (Option B) and calm flat settings pages. */
+.settings-nav-sheet { display: flex; flex-direction: column; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.settings-nav-sheet a.room { text-decoration: none; }
+.settings-nav-sheet .room-mark svg { width: .9rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.settings-back-row { margin-bottom: .35rem; }
+.settings-nav-label { margin: 16px 0 7px; padding: 0 10px 0 1.55rem; color: var(--muted); font: 650 var(--text-xs)/1 var(--ui); letter-spacing: .09em; text-transform: uppercase; }
+.settings-nav-footer { margin-top: auto; padding-top: var(--space-3); }
+.settings-signout:hover, .settings-signout:focus-visible { color: var(--danger); }
 
-/* Shared desktop page header + flat hairline setting rows. */
-.settings-page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-4); margin-bottom: var(--space-5); border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+/* Shared desktop page header + divider-free setting rows. */
+.settings-page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
 .settings-page-head > div:first-child { min-width: 0; flex: 1; }
 .settings-page-head h2 { margin: 0; font: 700 var(--text-xl)/1.2 var(--ui); }
 .settings-page-head p { margin: .25rem 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
@@ -197,20 +189,21 @@
 .settings-drawer .field-hint { margin: 0; }
 .settings-section { display: grid; gap: var(--space-3); margin: 0 0 var(--space-5); }
 
-.settings-rows { display: flex; flex-direction: column; gap: 0; margin-top: 0; padding-top: 0; border-top: 0; }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
-.settings-row:first-child { padding-top: 0; }
-.settings-row:last-child { border-bottom: 0; }
+.settings-rows { display: flex; flex-direction: column; gap: var(--space-4); margin-top: 0; padding-top: 0; border-top: 0; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-2) 0; }
 .settings-row-main { min-width: 0; flex: 1; display: grid; gap: .2rem; }
 .profile-dialog-card .settings-row-title { display: block; margin: 0; color: var(--text); font: 600 var(--text-sm)/1.35 var(--ui); }
 .settings-row-main .field-hint { margin: 0; }
 .profile-dialog-card .settings-select { width: auto; min-width: 11rem; flex: 0 0 auto; }
-.settings-row-switch { width: auto; min-height: 2.25rem; padding: 0; border: 0; background: transparent; gap: 0; flex: 0 0 auto; }
-.settings-row-switch > span:first-child { display: none; }
-.profile-page-desktop .safety-empty { padding: var(--space-3) 0; border: 0; border-radius: 0; background: transparent; font-size: var(--text-sm); }
-.profile-page-desktop .agents-page .admin-agents h3, .agents-page.profile-page-desktop .admin-agents h3 { font: 650 var(--text-sm)/1.3 var(--ui); }
+.profile-welcome .settings-row > .settings-toggle.settings-row-switch { width: auto; min-height: 2.25rem; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; gap: 0; flex: 0 0 auto; }
+.profile-welcome .settings-row > .settings-toggle.settings-row-switch > span:first-child { display: none; }
+.profile-page-desktop .profile-welcome { border-top: 0; padding-top: 0; margin-top: var(--space-5); }
+.profile-page-desktop .profile-welcome.settings-rows { margin-top: 0; }
+.profile-page-desktop .safety-empty { padding: var(--space-2) 0; border: 0; border-radius: 0; background: transparent; font-size: var(--text-sm); }
+.profile-page-desktop .channel-danger.profile-delete { border-top: 0; padding-top: 0; margin-top: var(--space-5); }
+.agents-page.profile-page-desktop .admin-agents h3 { font: 650 var(--text-sm)/1.3 var(--ui); }
 @media (max-width: 540px) {
   .settings-row { flex-direction: column; align-items: stretch; gap: var(--space-2); }
   .profile-dialog-card .settings-select { width: 100%; }
-  .settings-row-switch { align-self: flex-start; }
+  .profile-welcome .settings-row > .settings-toggle.settings-row-switch { align-self: flex-start; }
 }

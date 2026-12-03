@@ -46,28 +46,30 @@
         </div>
     </div>
     <div class="rooms-sheet settings-nav-sheet" x-show="view.inSettings">
-      <button type="button" class="settings-back" x-on:click="exitSettings()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-        <span>Back to chat</span>
-      </button>
+      <div class="channel-row settings-back-row">
+        <button type="button" class="room settings-back" x-on:click="exitSettings()">
+          <span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></span>
+          <span class="room-name">Back to chat</span>
+        </button>
+      </div>
       <nav class="settings-nav" aria-label="Settings">
         <div class="settings-nav-group">
           <p class="settings-nav-label">Account</p>
-          <a href="/profile" class="room settings-nav-item" :class="profileRoute && 'active'" :aria-current="profileRoute ? 'page' : null" x-on:click.prevent="openProfile()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user')"></span><span>Profile</span></a>
-          <a href="/preferences" class="room settings-nav-item" :class="preferencesRoute && 'active'" :aria-current="preferencesRoute ? 'page' : null" x-on:click.prevent="openPreferences()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('settings')"></span><span>Preferences</span></a>
-          <a href="/settings" class="room settings-nav-item" :class="settingsRoute && 'active'" :aria-current="settingsRoute ? 'page' : null" x-on:click.prevent="openSettings()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span>Devices</span></a>
-          <a href="/clients" class="room settings-nav-item" :class="ircRoute && 'active'" :aria-current="ircRoute ? 'page' : null" x-on:click.prevent="openIrc()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('terminal')"></span><span>IRC clients</span></a>
+          <div class="channel-row"><a href="/profile" class="room" :class="profileRoute && 'active'" :aria-current="profileRoute ? 'page' : null" x-on:click.prevent="openProfile()"><!-- include: row-icon-mark icon=user --><span class="room-name">Profile</span></a></div>
+          <div class="channel-row"><a href="/preferences" class="room" :class="preferencesRoute && 'active'" :aria-current="preferencesRoute ? 'page' : null" x-on:click.prevent="openPreferences()"><!-- include: row-icon-mark icon=settings --><span class="room-name">Preferences</span></a></div>
+          <div class="channel-row"><a href="/settings" class="room" :class="settingsRoute && 'active'" :aria-current="settingsRoute ? 'page' : null" x-on:click.prevent="openSettings()"><!-- include: row-icon-mark icon=smartphone --><span class="room-name">Devices</span></a></div>
+          <div class="channel-row"><a href="/clients" class="room" :class="ircRoute && 'active'" :aria-current="ircRoute ? 'page' : null" x-on:click.prevent="openIrc()"><!-- include: row-icon-mark icon=terminal --><span class="room-name">IRC clients</span></a></div>
         </div>
         <div class="settings-nav-group">
           <p class="settings-nav-label">Workspace</p>
-          <a href="/invitations" class="room settings-nav-item" :class="invitationsRoute && 'active'" :aria-current="invitationsRoute ? 'page' : null" x-on:click.prevent="openInvitations()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user-plus')"></span><span>People</span></a>
-          <a href="/agents" class="room settings-nav-item" :class="agentsRoute && 'active'" :aria-current="agentsRoute ? 'page' : null" x-on:click.prevent="openAgents()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bot')"></span><span>Agents</span></a>
-          <a href="/admin" class="room settings-nav-item" x-show="isAdmin" :class="adminRoute && 'active'" :aria-current="adminRoute ? 'page' : null" x-on:click.prevent="openAdmin()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user-star')"></span><span>Admin</span></a>
+          <div class="channel-row"><a href="/invitations" class="room" :class="invitationsRoute && 'active'" :aria-current="invitationsRoute ? 'page' : null" x-on:click.prevent="openInvitations()"><!-- include: row-icon-mark icon=user-plus --><span class="room-name">People</span></a></div>
+          <div class="channel-row"><a href="/agents" class="room" :class="agentsRoute && 'active'" :aria-current="agentsRoute ? 'page' : null" x-on:click.prevent="openAgents()"><!-- include: row-icon-mark icon=bot --><span class="room-name">Agents</span></a></div>
+          <div class="channel-row" x-show="isAdmin"><a href="/admin" class="room" :class="adminRoute && 'active'" :aria-current="adminRoute ? 'page' : null" x-on:click.prevent="openAdmin()"><!-- include: row-icon-mark icon=user-star --><span class="room-name">Admin</span></a></div>
         </div>
       </nav>
       <div class="settings-nav-footer">
-        <button type="button" class="room settings-nav-item" x-show="canSwitchWorkspace" x-on:click="openWorkspaces()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
-        <button type="button" class="room settings-nav-item danger" x-on:click="logout()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('log-out')"></span><span>Sign out</span></button>
+        <div class="channel-row" x-show="canSwitchWorkspace"><button type="button" class="room" x-on:click="openWorkspaces()"><!-- include: row-icon-mark icon=layout-grid --><span class="room-name">Switch workspace</span></button></div>
+        <div class="channel-row"><button type="button" class="room settings-signout" x-on:click="logout()"><!-- include: row-icon-mark icon=log-out --><span class="room-name">Sign out</span></button></div>
       </div>
     </div>
   </aside>
