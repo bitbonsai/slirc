@@ -111,24 +111,30 @@ if (import.meta.main) {
     // App Store icons must have no alpha channel.
     if (opaque) await $`magick ${target} -background "#11111b" -alpha remove -alpha off ${target}`;
   }
-  // The Icon Composer document around the glass layer. Soft dark gradient (#11111a to #191927) so
-  // Default icon style and notifications do not fall back to a white plate.
-  await Bun.write(`${out}/desktop/Slirc/AppIcon.icon/icon.json`, JSON.stringify({
-    fill: {
-      "linear-gradient": [
-        "srgb:0.06667,0.06667,0.10196,1.00000",
-        "srgb:0.09804,0.09804,0.15294,1.00000",
-      ],
-    },
-    groups: [{
-      name: "Mark",
-      layers: [{ name: "Mark", "image-name": "mark.png", glass: true }],
-      shadow: { kind: "neutral", opacity: 0.5 },
-      specular: true,
-      translucency: { enabled: false, value: 0.5 },
-    }],
-    "supported-platforms": { squares: ["macOS"] },
-  }, null, 2) + "\n");
+  // The Icon Composer documents around the glass layer. Soft dark gradient (#11111a to #191927) so
+  // Default icon style and notifications do not fall back to a white plate on either macOS or iOS.
+  for (const [docPath, platform] of [
+    ["desktop/Slirc/AppIcon.icon/icon.json", "macOS"],
+    ["native/ios/App/App/AppIcon.icon/icon.json", "iOS"],
+  ] as const) {
+    mkdirSync(dirname(`${out}/${docPath}`), { recursive: true });
+    await Bun.write(`${out}/${docPath}`, JSON.stringify({
+      fill: {
+        "linear-gradient": [
+          "srgb:0.06667,0.06667,0.10196,1.00000",
+          "srgb:0.09804,0.09804,0.15294,1.00000",
+        ],
+      },
+      groups: [{
+        name: "Mark",
+        layers: [{ name: "Mark", "image-name": "mark.png", glass: true }],
+        shadow: { kind: "neutral", opacity: 0.5 },
+        specular: true,
+        translucency: { enabled: false, value: 0.5 },
+      }],
+      "supported-platforms": { squares: [platform] },
+    }, null, 2) + "\n");
+  }
   // A real .ico holding the 16 and 32 px favicons.
   await $`magick ${out}/landing/favicon-16.png ${out}/landing/favicon-32.png ${out}/landing/favicon.ico`;
   // The bare mark (boot screen, phone Home, logged-in page, landing favicon): the master without its
