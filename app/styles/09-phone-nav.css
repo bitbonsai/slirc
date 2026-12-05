@@ -68,7 +68,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .reaction-tooltip strong { display: inline-flex; align-items: center; gap: .15rem; line-height: 1; color: var(--brand); }
 .reaction-tooltip small { color: var(--text); font: inherit; }
 .reaction-chip small { color: var(--muted); font-size: var(--text-xs); }
-.reaction-chip.mine { background: color-mix(in srgb, var(--brand) 16%, transparent); border-color: color-mix(in srgb, var(--brand) 48%, transparent); color: var(--brand); }
+.reaction-chip.mine { color: var(--brand); }
 .reaction-chip.mine small { color: var(--brand); }
 .reaction-chip.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
 .thread-link {
