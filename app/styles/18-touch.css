@@ -54,7 +54,7 @@
   .msg .body, .msg .body a { -webkit-touch-callout: none; }
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
   .reaction-picker, .message-menu { display: none; }
-  .message-add, .message-more { opacity: .55; width: 1.65rem; height: 1.65rem; }
+  .message-add, .message-more { opacity: .7; width: 1.65rem; height: 1.65rem; }
   .message-add::after, .message-more::after { content: ""; position: absolute; inset: -.4rem; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
   .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }

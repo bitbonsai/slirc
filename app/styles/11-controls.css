@@ -96,11 +96,11 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: .45;
+  opacity: .65;
   cursor: pointer;
   transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .8; }
+.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .9; }
 .message-more svg { width: .9rem; height: .9rem; fill: currentColor; }
 .message-more:hover, .message-more:focus-visible, .message-more[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }

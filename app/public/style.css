@@ -852,11 +852,11 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: .45;
+  opacity: .65;
   cursor: pointer;
   transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .8; }
+.msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .9; }
 /* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
    scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
 .message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
@@ -1296,11 +1296,11 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: .45;
+  opacity: .65;
   cursor: pointer;
   transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .8; }
+.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .9; }
 .message-more svg { width: .9rem; height: .9rem; fill: currentColor; }
 .message-more:hover, .message-more:focus-visible, .message-more[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
@@ -2089,7 +2089,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .msg .body, .msg .body a { -webkit-touch-callout: none; }
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
   .reaction-picker, .message-menu { display: none; }
-  .message-add, .message-more { opacity: .55; width: 1.65rem; height: 1.65rem; }
+  .message-add, .message-more { opacity: .7; width: 1.65rem; height: 1.65rem; }
   .message-add::after, .message-more::after { content: ""; position: absolute; inset: -.4rem; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
   .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }
