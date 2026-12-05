@@ -46,12 +46,12 @@
   .auth-card .login-logo { width: 4.5rem; height: 4.5rem; margin-bottom: .5rem; }
   .auth-card:has(.auth-step:not(.collapsed) .name-step) > .login-logo { display: none; }
   @keyframes nickname-logo-in { from { opacity: 0; transform: rotateY(180deg) scale(.9); } to { opacity: 1; transform: rotateY(360deg) scale(1); } }
-  .msg, .msg.action { grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto; column-gap: .4rem; }
+  .msg, .msg.action { grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: .55rem; }
   .msg .time { display: none; }
   .msg .nick { display: none; }
-  .message-avatar { display: grid; grid-column: 2; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
-  .mobile-time { display: inline; grid-column: 4; grid-row: 1; align-self: baseline; }
-  .msg .body { grid-column: 3; grid-row: 1; }
+  .message-avatar { display: grid; grid-column: 1; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
+  .mobile-time { display: inline; grid-column: 3; grid-row: 1; align-self: baseline; }
+  .msg .body { grid-column: 2; grid-row: 1; }
   .thread-root .body { grid-row: 2; }
   .composer { gap: .25rem; }
   .reaction-picker { display: none !important; }

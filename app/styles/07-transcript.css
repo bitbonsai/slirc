@@ -80,31 +80,45 @@
 @starting-style { .msg.thread-open { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.thread-fade, .msg.thread-open { transition: none; } }
 .msg.thread-open, .msg.thread-open:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
-.msg:focus-visible .message-add, .msg.kb-focus:focus .message-add { opacity: .7; }
+.message-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .2rem;
+  white-space: normal;
+}
+.message-footer .reply-thread-bar,
+.message-footer .thread-link { margin-top: 0; }
+.message-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .15rem;
+  margin-left: -.2rem;
+}
 .message-add {
-  grid-column: 1;
-  align-self: start;
-  justify-self: end;
-  width: 2rem;
-  height: 2rem;
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
   display: grid;
   place-items: center;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: 0;
+  opacity: .45;
   cursor: pointer;
-  transition: opacity var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
+  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-add, .message-add:focus-visible { opacity: .7; }
+.msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .8; }
 /* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
-   scale would drag the open popup a few pixels. Color and opacity carry the feedback instead. */
-.message-add:hover { color: var(--brand); opacity: 1; }
-.message-add:active { color: var(--brand); opacity: .75; }
+   scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
+.message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.message-add:active { opacity: 1; background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
 .message-add.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
-.message-add svg { width: .875rem; height: .875rem; }
+.message-add svg { width: .9rem; height: .9rem; }
 .msg .time {
   grid-column: 2;
   color: color-mix(in srgb, var(--muted) 52%, transparent);

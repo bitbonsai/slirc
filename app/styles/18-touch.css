@@ -1,29 +1,25 @@
 /* Desktop messages: avatar column, name and time on the first row of a run, follow-ups tuck under. */
 @media (not (pointer: coarse)) and (min-width: 641px) {
-  .msg { grid-template-columns: 4.25rem 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .35rem; margin-bottom: .8rem; }
+  .msg { grid-template-columns: 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .45rem; margin-bottom: .8rem; }
   .msg:not(.cont):not(.action) { padding-top: .45rem; }
-  .msg.action { grid-template-columns: 4.25rem 2.25rem auto minmax(0, 1fr); }
+  .msg.action { grid-template-columns: 2.25rem auto minmax(0, 1fr); }
   .message-entry:has(.msg:not(.cont)) { margin-top: .55rem; }
   /* Run spacing lives in the margin so the hover tint stops at the text. */
   .message-entry:has(+ .message-entry .msg.cont) .msg { margin-bottom: 0; }
   /* Hovering, or holding the picker or menu open, tints the row the action lands on. Half the focus tint, no edge. */
   .msg { transition: background-color var(--dur-micro) ease; }
   .msg:hover, .msg.menu-open { background: color-mix(in srgb, var(--panel-hi) 28%, transparent); }
-  /* Both actions sit in the left gutter on the message's first text line: row 2 under a name, row 1 otherwise. */
-  .message-add, .message-more { grid-row: 2; align-self: start; height: 1.55rem; margin: 0; }
-  .message-more { position: static; grid-column: 1; justify-self: start; }
-  .msg.cont .message-add, .msg.action .message-add, .msg.cont .message-more, .msg.action .message-more { grid-row: 1; }
-  .message-avatar { display: grid; grid-column: 2; grid-row: 1 / span 2; align-self: start; width: 2.25rem; height: 2.25rem; margin-top: .1rem; font-size: var(--text-base); }
-  .msg .nick { grid-column: 3; grid-row: 1; justify-self: start; text-align: left; font: 700 var(--text-sm)/1.4 var(--ui); }
-  .msg .time { grid-column: 4; grid-row: 1; align-self: baseline; justify-self: start; text-align: left; transform: translateY(.1875rem); color: color-mix(in srgb, var(--muted) 45%, transparent); font: 400 var(--text-xs)/1.4 var(--ui); }
-  .msg .body { grid-column: 3 / span 2; grid-row: 2; line-height: 1.55; }
+  .message-avatar { display: grid; grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 2.25rem; height: 2.25rem; margin-top: .1rem; font-size: var(--text-base); }
+  .msg .nick { grid-column: 2; grid-row: 1; justify-self: start; text-align: left; font: 700 var(--text-sm)/1.4 var(--ui); }
+  .msg .time { grid-column: 3; grid-row: 1; align-self: baseline; justify-self: start; text-align: left; transform: translateY(.1875rem); color: color-mix(in srgb, var(--muted) 45%, transparent); font: 400 var(--text-xs)/1.4 var(--ui); }
+  .msg .body { grid-column: 2 / span 2; grid-row: 2; line-height: 1.55; }
   .msg.cont .message-avatar, .msg.cont:not(.action) .nick { display: none; }
   .msg.cont .body { grid-row: 1; }
   .msg.cont .time { display: none; }
   .msg.action .message-avatar { display: none; }
-  .msg.action .nick { display: flex; grid-column: 3; grid-row: 1; font: inherit; font-style: italic; color: var(--brand); }
-  .msg.action .body { grid-column: 4; grid-row: 1; }
-  .msg.action .time { grid-column: 4; grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; }
+  .msg.action .nick { display: flex; grid-column: 2; grid-row: 1; font: inherit; font-style: italic; color: var(--brand); }
+  .msg.action .body { grid-column: 3; grid-row: 1; }
+  .msg.action .time { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; }
 }
 
 /* Touch: long-press sheet replaces hover picker + kebab; composer rides the keyboard; 44px targets. */
@@ -57,7 +53,9 @@
   .msg { min-height: 2.75rem; padding: .35rem .25rem; transition: translate var(--dur-micro) ease-out; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .msg .body, .msg .body a { -webkit-touch-callout: none; }
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
-  .message-add, .message-more, .reaction-picker, .message-menu { display: none; }
+  .reaction-picker, .message-menu { display: none; }
+  .message-add, .message-more { opacity: .55; width: 1.65rem; height: 1.65rem; }
+  .message-add::after, .message-more::after { content: ""; position: absolute; inset: -.4rem; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
   .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }
   /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */

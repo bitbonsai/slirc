@@ -824,31 +824,45 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 @starting-style { .msg.thread-open { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.thread-fade, .msg.thread-open { transition: none; } }
 .msg.thread-open, .msg.thread-open:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
-.msg:focus-visible .message-add, .msg.kb-focus:focus .message-add { opacity: .7; }
+.message-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .2rem;
+  white-space: normal;
+}
+.message-footer .reply-thread-bar,
+.message-footer .thread-link { margin-top: 0; }
+.message-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .15rem;
+  margin-left: -.2rem;
+}
 .message-add {
-  grid-column: 1;
-  align-self: start;
-  justify-self: end;
-  width: 2rem;
-  height: 2rem;
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
   display: grid;
   place-items: center;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: 0;
+  opacity: .45;
   cursor: pointer;
-  transition: opacity var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
+  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-add, .message-add:focus-visible { opacity: .7; }
+.msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .8; }
 /* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
-   scale would drag the open popup a few pixels. Color and opacity carry the feedback instead. */
-.message-add:hover { color: var(--brand); opacity: 1; }
-.message-add:active { color: var(--brand); opacity: .75; }
+   scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
+.message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.message-add:active { opacity: 1; background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
 .message-add.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
-.message-add svg { width: .875rem; height: .875rem; }
+.message-add svg { width: .9rem; height: .9rem; }
 .msg .time {
   grid-column: 2;
   color: color-mix(in srgb, var(--muted) 52%, transparent);
@@ -1272,26 +1286,24 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .reaction-search-grid .custom-emoji { width: 1.35rem; height: 1.35rem; margin: 0; }
 .reaction-search-code { margin: .3rem .25rem 0; overflow: hidden; color: var(--muted); font: var(--text-xs)/1.2 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .message-more {
-  position: absolute;
-  z-index: var(--z-control);
-  top: 0;
-  left: 0;
-  width: 2rem;
-  height: 2rem;
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: 0;
+  opacity: .45;
   cursor: pointer;
-  transition: color var(--dur-micro) var(--ease-standard), opacity var(--dur-micro) var(--ease-standard);
+  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.message-more svg { width: .875rem; height: .875rem; fill: currentColor; }
-.msg:hover .message-more, .msg:focus-within .message-more, .message-more[aria-expanded="true"] { opacity: .7; }
-.message-more:hover, .message-more:focus-visible { color: var(--text); opacity: 1; }
-.message-more:active { opacity: .75; }
+.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .8; }
+.message-more svg { width: .9rem; height: .9rem; fill: currentColor; }
+.message-more:hover, .message-more:focus-visible, .message-more[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .message-menu {
   position: absolute;
   z-index: var(--z-sticky);
@@ -2011,42 +2023,38 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .auth-card .login-logo { width: 4.5rem; height: 4.5rem; margin-bottom: .5rem; }
   .auth-card:has(.auth-step:not(.collapsed) .name-step) > .login-logo { display: none; }
   @keyframes nickname-logo-in { from { opacity: 0; transform: rotateY(180deg) scale(.9); } to { opacity: 1; transform: rotateY(360deg) scale(1); } }
-  .msg, .msg.action { grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto; column-gap: .4rem; }
+  .msg, .msg.action { grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: .55rem; }
   .msg .time { display: none; }
   .msg .nick { display: none; }
-  .message-avatar { display: grid; grid-column: 2; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
-  .mobile-time { display: inline; grid-column: 4; grid-row: 1; align-self: baseline; }
-  .msg .body { grid-column: 3; grid-row: 1; }
+  .message-avatar { display: grid; grid-column: 1; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
+  .mobile-time { display: inline; grid-column: 3; grid-row: 1; align-self: baseline; }
+  .msg .body { grid-column: 2; grid-row: 1; }
   .thread-root .body { grid-row: 2; }
   .composer { gap: .25rem; }
   .reaction-picker { display: none !important; }
 }
 /* Desktop messages: avatar column, name and time on the first row of a run, follow-ups tuck under. */
 @media (not (pointer: coarse)) and (min-width: 641px) {
-  .msg { grid-template-columns: 4.25rem 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .35rem; margin-bottom: .8rem; }
+  .msg { grid-template-columns: 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .45rem; margin-bottom: .8rem; }
   .msg:not(.cont):not(.action) { padding-top: .45rem; }
-  .msg.action { grid-template-columns: 4.25rem 2.25rem auto minmax(0, 1fr); }
+  .msg.action { grid-template-columns: 2.25rem auto minmax(0, 1fr); }
   .message-entry:has(.msg:not(.cont)) { margin-top: .55rem; }
   /* Run spacing lives in the margin so the hover tint stops at the text. */
   .message-entry:has(+ .message-entry .msg.cont) .msg { margin-bottom: 0; }
   /* Hovering, or holding the picker or menu open, tints the row the action lands on. Half the focus tint, no edge. */
   .msg { transition: background-color var(--dur-micro) ease; }
   .msg:hover, .msg.menu-open { background: color-mix(in srgb, var(--panel-hi) 28%, transparent); }
-  /* Both actions sit in the left gutter on the message's first text line: row 2 under a name, row 1 otherwise. */
-  .message-add, .message-more { grid-row: 2; align-self: start; height: 1.55rem; margin: 0; }
-  .message-more { position: static; grid-column: 1; justify-self: start; }
-  .msg.cont .message-add, .msg.action .message-add, .msg.cont .message-more, .msg.action .message-more { grid-row: 1; }
-  .message-avatar { display: grid; grid-column: 2; grid-row: 1 / span 2; align-self: start; width: 2.25rem; height: 2.25rem; margin-top: .1rem; font-size: var(--text-base); }
-  .msg .nick { grid-column: 3; grid-row: 1; justify-self: start; text-align: left; font: 700 var(--text-sm)/1.4 var(--ui); }
-  .msg .time { grid-column: 4; grid-row: 1; align-self: baseline; justify-self: start; text-align: left; transform: translateY(.1875rem); color: color-mix(in srgb, var(--muted) 45%, transparent); font: 400 var(--text-xs)/1.4 var(--ui); }
-  .msg .body { grid-column: 3 / span 2; grid-row: 2; line-height: 1.55; }
+  .message-avatar { display: grid; grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 2.25rem; height: 2.25rem; margin-top: .1rem; font-size: var(--text-base); }
+  .msg .nick { grid-column: 2; grid-row: 1; justify-self: start; text-align: left; font: 700 var(--text-sm)/1.4 var(--ui); }
+  .msg .time { grid-column: 3; grid-row: 1; align-self: baseline; justify-self: start; text-align: left; transform: translateY(.1875rem); color: color-mix(in srgb, var(--muted) 45%, transparent); font: 400 var(--text-xs)/1.4 var(--ui); }
+  .msg .body { grid-column: 2 / span 2; grid-row: 2; line-height: 1.55; }
   .msg.cont .message-avatar, .msg.cont:not(.action) .nick { display: none; }
   .msg.cont .body { grid-row: 1; }
   .msg.cont .time { display: none; }
   .msg.action .message-avatar { display: none; }
-  .msg.action .nick { display: flex; grid-column: 3; grid-row: 1; font: inherit; font-style: italic; color: var(--brand); }
-  .msg.action .body { grid-column: 4; grid-row: 1; }
-  .msg.action .time { grid-column: 4; grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; }
+  .msg.action .nick { display: flex; grid-column: 2; grid-row: 1; font: inherit; font-style: italic; color: var(--brand); }
+  .msg.action .body { grid-column: 3; grid-row: 1; }
+  .msg.action .time { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; }
 }
 
 /* Touch: long-press sheet replaces hover picker + kebab; composer rides the keyboard; 44px targets. */
@@ -2080,7 +2088,9 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .msg { min-height: 2.75rem; padding: .35rem .25rem; transition: translate var(--dur-micro) ease-out; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .msg .body, .msg .body a { -webkit-touch-callout: none; }
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
-  .message-add, .message-more, .reaction-picker, .message-menu { display: none; }
+  .reaction-picker, .message-menu { display: none; }
+  .message-add, .message-more { opacity: .55; width: 1.65rem; height: 1.65rem; }
+  .message-add::after, .message-more::after { content: ""; position: absolute; inset: -.4rem; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
   .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }
   /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */
@@ -3302,10 +3312,11 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
 .msg.note .time { display: block; grid-column: 3; grid-row: 1; align-self: baseline; justify-self: end; transform: none; font-size: var(--text-2xs); }
 @media (max-width: 500px) { .msg.note { grid-template-columns: 1.25rem minmax(0, 1fr) auto; } }
 @media (not (pointer: coarse)) and (min-width: 641px) {
-  .msg.note { grid-template-columns: 4.25rem minmax(0, 1fr) auto; }
+  .msg.note { grid-template-columns: minmax(0, 1fr) auto; }
+  .msg.note .body { grid-column: 1; }
+  .msg.note .time { grid-column: 2; }
   .msg.note, .msg.note:not(.cont):not(.action) { margin-bottom: .35rem; padding-top: .25rem; }
   .message-entry:has(.msg.note) { margin-top: 0; }
-  .msg.note .message-more { grid-row: 1; }
 }
 
 /* Poll cards (+slirc/poll=<id>). Like the agent offline card, a poll stands outside the message
@@ -3433,7 +3444,7 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
 .poll-option-remove svg { width: .95rem; height: .95rem; }
 .poll-dialog-card .pair-actions.poll-actions { justify-content: flex-end; }
 /* On desktop the card starts where message avatars do, past the time gutter of .msg. On a phone it fills the column. */
-@media (not (pointer: coarse)) and (min-width: 641px) { .poll-card { margin-left: calc(.35rem + 4.25rem + .6rem); } }
+@media (not (pointer: coarse)) and (min-width: 641px) { .poll-card { margin-left: .45rem; } }
 .poll-dialog-card .poll-votes-question { color: var(--text); }
 /* Job cards: a bot's daily job digest, drawn on the poll card's frame. */
 .job-card { width: min(100%, 36rem); }

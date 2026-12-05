@@ -104,44 +104,91 @@
       ></button
     ></template
   ></span
-  ><button
-    x-show="!activeThread && threadForMessage(message)"
-    type="button"
-    class="thread-link"
-    x-on:click.stop="openThreadForMessage(message)"
-    ><svg viewBox="0 0 24 24" aria-hidden="true"
-      ><path d="M20 4v7a4 4 0 0 1-4 4H4"
-      ></path
-      ><path d="m9 10-5 5 5 5"
-      ></path
-    ></svg
-    ><span
-    >Open thread</span
-  ></button
-  ><template x-if="!activeThread && !threadForMessage(message) && replyThreadSummaryFor(message)"
+  ><span
+    class="message-footer"
+    x-show="(message.state === 'confirmed' && message.serverId) || (!activeThread && (threadForMessage(message) || replyThreadSummaryFor(message)))"
+    ><span class="message-actions" x-show="message.state === 'confirmed' && message.serverId"
+      ><button
+        x-show="!notesOpen"
+        type="button"
+        class="message-add"
+        :style="actions.popupAnchorStyles(message.id, 'add')"
+        aria-label="Add reaction"
+        x-tooltip
+        :disabled="!reactionsReady()"
+        x-on:click.stop="actions.toggleReactionPicker(message)"
+        ><svg viewBox="0 0 24 24" aria-hidden="true"
+          ><path d="M13.267 2.08a10 10 0 108.653 8.653"
+          ></path
+          ><path d="M15 10V9"
+          ></path
+          ><path d="M16 5h6"
+          ></path
+          ><path d="M16.472 15a6 6 0 01-8.943 0"
+          ></path
+          ><path d="M19 2v6"
+          ></path
+          ><path d="M9 10V9"
+          ></path
+        ></svg
+      ></button
+      ><button
+        type="button"
+        class="message-more"
+        :style="actions.popupAnchorStyles(message.id, 'more')"
+        aria-label="More message actions"
+        x-tooltip
+        :aria-expanded="actions.actionMessageId === message.id"
+        x-on:click.stop="actions.toggleThreadMenu(message)"
+        ><svg viewBox="0 0 24 24" aria-hidden="true"
+          ><circle cx="12" cy="5" r="1.25"
+          ></circle
+          ><circle cx="12" cy="12" r="1.25"
+          ></circle
+          ><circle cx="12" cy="19" r="1.25"
+          ></circle
+        ></svg
+      ></button
+    ></span
     ><button
+      x-show="!activeThread && threadForMessage(message)"
       type="button"
-      class="reply-thread-bar"
-      :class="replyThreadRootId === message.serverId && 'selected'"
-      x-on:click.stop="openReplyThread(message)"
-      x-data="{ get summary() { return replyThreadSummaryFor(message); } }"
-      ><span class="reply-thread-avatars" aria-hidden="true"
-        ><template x-for="nick in summary.participants" :key="nick"
-          ><span class="reply-thread-av"
-            ><img
-              :src="avatarUrl(nick)"
-              alt=""
-              x-on:error="$el.hidden = true"
-              x-on:load="$el.hidden = false"
-            ><span x-text="messageView.initial(nick)"
-            ></span
-          ></span
-        ></template
-      ></span
-      ><span class="reply-thread-count" x-text="messageView.replyCountLabel(summary.count)"
-      ></span
-      ><span class="reply-thread-last" x-text="'Last ' + formatTime(summary.lastTime)"
-      ></span
+      class="thread-link"
+      x-on:click.stop="openThreadForMessage(message)"
+      ><svg viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M20 4v7a4 4 0 0 1-4 4H4"
+        ></path
+        ><path d="m9 10-5 5 5 5"
+        ></path
+      ></svg
+      ><span
+      >Open thread</span
     ></button
-  ></template
+    ><template x-if="!activeThread && !threadForMessage(message) && replyThreadSummaryFor(message)"
+      ><button
+        type="button"
+        class="reply-thread-bar"
+        :class="replyThreadRootId === message.serverId && 'selected'"
+        x-on:click.stop="openReplyThread(message)"
+        x-data="{ get summary() { return replyThreadSummaryFor(message); } }"
+        ><span class="reply-thread-avatars" aria-hidden="true"
+          ><template x-for="nick in summary.participants" :key="nick"
+            ><span class="reply-thread-av"
+              ><img
+                :src="avatarUrl(nick)"
+                alt=""
+                x-on:error="$el.hidden = true"
+                x-on:load="$el.hidden = false"
+              ><span x-text="messageView.initial(nick)"
+              ></span
+            ></span
+          ></template
+        ></span
+        ><span class="reply-thread-count" x-text="messageView.replyCountLabel(summary.count)"
+        ></span
+        ><span class="reply-thread-last" x-text="'Last ' + formatTime(summary.lastTime)"
+        ></span
+      ></button
+    ></template
+  ></span
 ></span>

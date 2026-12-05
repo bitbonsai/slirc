@@ -86,26 +86,24 @@
 .reaction-search-grid .custom-emoji { width: 1.35rem; height: 1.35rem; margin: 0; }
 .reaction-search-code { margin: .3rem .25rem 0; overflow: hidden; color: var(--muted); font: var(--text-xs)/1.2 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .message-more {
-  position: absolute;
-  z-index: var(--z-control);
-  top: 0;
-  left: 0;
-  width: 2rem;
-  height: 2rem;
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: 0;
+  opacity: .45;
   cursor: pointer;
-  transition: color var(--dur-micro) var(--ease-standard), opacity var(--dur-micro) var(--ease-standard);
+  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.message-more svg { width: .875rem; height: .875rem; fill: currentColor; }
-.msg:hover .message-more, .msg:focus-within .message-more, .message-more[aria-expanded="true"] { opacity: .7; }
-.message-more:hover, .message-more:focus-visible { color: var(--text); opacity: 1; }
-.message-more:active { opacity: .75; }
+.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .8; }
+.message-more svg { width: .9rem; height: .9rem; fill: currentColor; }
+.message-more:hover, .message-more:focus-visible, .message-more[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .message-menu {
   position: absolute;
   z-index: var(--z-sticky);

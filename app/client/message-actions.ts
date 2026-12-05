@@ -131,6 +131,10 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   }
 
   function toggleReactionPicker(message: Message): void {
+    if (!core.isDesktop) {
+      toggleThreadMenu(message);
+      return;
+    }
     const id = message.id;
     const opening = local.openReactionId !== id;
     if (opening) openPopup(closeActions);
