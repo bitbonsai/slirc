@@ -55,6 +55,7 @@
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
   .reaction-picker, .message-menu, .message-actions { display: none; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
+  .reaction-chips { margin-left: -.65rem; }
   .reaction-chip { min-width: 2.5rem; min-height: 2rem; padding: .2rem .65rem; font-size: var(--text-sm); }
   .reaction-add { min-width: 2.25rem; min-height: 2rem; padding: .2rem .55rem; }
   .reaction-chip::after, .reaction-add::after { content: ""; position: absolute; inset: -.35rem -.15rem; }
