@@ -53,11 +53,11 @@
   .msg { min-height: 2.75rem; padding: .35rem .25rem; transition: translate var(--dur-micro) ease-out; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .msg .body, .msg .body a { -webkit-touch-callout: none; }
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
-  .reaction-picker, .message-menu { display: none; }
-  .message-add, .message-more { opacity: .7; width: 1.65rem; height: 1.65rem; }
-  .message-add::after, .message-more::after { content: ""; position: absolute; inset: -.4rem; }
+  .reaction-picker, .message-menu, .message-actions { display: none; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
-  .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }
+  .reaction-chip { min-width: 2.5rem; min-height: 2rem; padding: .2rem .65rem; font-size: var(--text-sm); }
+  .reaction-add { min-width: 2.25rem; min-height: 2rem; padding: .2rem .55rem; }
+  .reaction-chip::after, .reaction-add::after { content: ""; position: absolute; inset: -.35rem -.15rem; }
   /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */
   .composer { left: 1rem; right: 1rem; bottom: .5rem; width: auto; padding: .5rem calc(.5rem + env(safe-area-inset-right, 0px)) .5rem calc(.5rem + env(safe-area-inset-left, 0px)); border-color: var(--composer-border); background: var(--composer-surface); box-shadow: var(--composer-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); translate: 0 calc(.5rem - var(--composer-bottom)); transition: translate var(--dur-micro) ease-out, border-radius var(--dur-fast) ease, border-color var(--dur-fast) ease; }
   /* One line is a pill: half the 2.25rem button plus the padding and border, an exact radius so it

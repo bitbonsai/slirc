@@ -835,15 +835,30 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 .message-footer .reply-thread-bar,
 .message-footer .thread-link { margin-top: 0; }
 .message-actions {
+  position: absolute;
+  top: -.6rem;
+  right: .45rem;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: .15rem;
-  margin-left: -.2rem;
+  gap: .1rem;
+  padding: .15rem;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-micro) var(--ease-standard);
+}
+.msg:hover .message-actions, .msg:focus-within .message-actions, .msg.menu-open .message-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
 .message-add {
   position: relative;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.65rem;
+  height: 1.65rem;
   display: grid;
   place-items: center;
   margin: 0;
@@ -852,17 +867,15 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: .65;
   cursor: pointer;
-  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
+  transition: background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .9; }
 /* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
    scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
-.message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
-.message-add:active { opacity: 1; background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
+.message-add:hover, .message-add:focus-visible { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.message-add:active { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
 .message-add.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
-.message-add svg { width: .9rem; height: .9rem; }
+.message-add svg { width: .95rem; height: .95rem; }
 .msg .time {
   grid-column: 2;
   color: color-mix(in srgb, var(--muted) 52%, transparent);
@@ -907,8 +920,12 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 .msg .body .list-marker { flex: none; min-width: 2ch; color: var(--muted); text-align: right; }
 .msg .body .list-text { min-width: 0; }
 .msg .body blockquote { display: block; margin: .15rem 0 .3rem; padding: .1rem .6rem; border-left: 2px solid color-mix(in srgb, var(--brand) 70%, transparent); color: var(--muted); font-style: italic; }
-.reaction-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0 0; }
-.reaction-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 1.75rem; padding: .15rem .35rem; border: 0; border-radius: 0; background: transparent; color: var(--text); font: var(--text-sm)/1 var(--mono); white-space: nowrap; cursor: pointer; animation: reaction-in var(--dur-fast) ease-out; }
+.reaction-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .3rem 0 0; }
+.reaction-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 1.65rem; padding: .15rem .5rem; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--panel-hi) 45%, transparent); color: var(--text); font: var(--text-sm)/1 var(--mono); white-space: nowrap; cursor: pointer; animation: reaction-in var(--dur-fast) ease-out; transition: background-color var(--dur-micro) ease, border-color var(--dur-micro) ease; }
+.reaction-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--panel-hi) 75%, transparent); border-color: color-mix(in srgb, var(--text) 20%, transparent); }
+.reaction-add { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 1.65rem; padding: .15rem .45rem; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--panel-hi) 30%, transparent); color: var(--muted); cursor: pointer; transition: background-color var(--dur-micro) ease, border-color var(--dur-micro) ease, color var(--dur-micro) ease; }
+.reaction-add svg { display: block; width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.reaction-add:hover:not(:disabled), .reaction-add:focus-visible { background: color-mix(in srgb, var(--brand) 14%, transparent); border-color: color-mix(in srgb, var(--brand) 38%, transparent); color: var(--brand); }
 /* One fixed column above the composer; a sticky toast sits above the timed one when both show.
    The timed toast lasts 5s plus 1s per 30 characters, capped at 9s, via --toast-ms from toasts.html. */
 .toast-region { position: fixed; z-index: var(--z-toast); left: 50%; bottom: calc(var(--composer-space, 5rem) + .75rem); display: flex; flex-direction: column; align-items: center; gap: .5rem; width: max-content; max-width: min(34rem, calc(100vw - 2rem)); translate: -50% 0; pointer-events: none; }
@@ -1035,8 +1052,8 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .reaction-tooltip strong { display: inline-flex; align-items: center; gap: .15rem; line-height: 1; color: var(--brand); }
 .reaction-tooltip small { color: var(--text); font: inherit; }
 .reaction-chip small { color: var(--muted); font-size: var(--text-xs); }
-.reaction-chip.mine { color: var(--brand); }
-.reaction-chip.mine small { color: var(--muted); }
+.reaction-chip.mine { background: color-mix(in srgb, var(--brand) 16%, transparent); border-color: color-mix(in srgb, var(--brand) 48%, transparent); color: var(--brand); }
+.reaction-chip.mine small { color: var(--brand); }
 .reaction-chip.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
 .thread-link {
   display: inline-flex;
@@ -1287,8 +1304,8 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .reaction-search-code { margin: .3rem .25rem 0; overflow: hidden; color: var(--muted); font: var(--text-xs)/1.2 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .message-more {
   position: relative;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.65rem;
+  height: 1.65rem;
   display: grid;
   place-items: center;
   padding: 0;
@@ -1296,14 +1313,12 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
-  opacity: .65;
   cursor: pointer;
-  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
+  transition: background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
-.msg:hover .message-more, .msg:focus-within .message-more, .msg.menu-open .message-more { opacity: .9; }
-.message-more svg { width: .9rem; height: .9rem; fill: currentColor; }
-.message-more:hover, .message-more:focus-visible, .message-more[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
-.message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.message-more svg { width: .95rem; height: .95rem; fill: currentColor; }
+.message-more:hover, .message-more:focus-visible, .message-more[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.message-more:active { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .message-menu {
   position: absolute;
   z-index: var(--z-sticky);
@@ -2088,11 +2103,11 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .msg { min-height: 2.75rem; padding: .35rem .25rem; transition: translate var(--dur-micro) ease-out; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .msg .body, .msg .body a { -webkit-touch-callout: none; }
   body:has(.sheet-backdrop:not([style*="display: none"])) { user-select: none; -webkit-user-select: none; }
-  .reaction-picker, .message-menu { display: none; }
-  .message-add, .message-more { opacity: .7; width: 1.65rem; height: 1.65rem; }
-  .message-add::after, .message-more::after { content: ""; position: absolute; inset: -.4rem; }
+  .reaction-picker, .message-menu, .message-actions { display: none; }
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
-  .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }
+  .reaction-chip { min-width: 2.5rem; min-height: 2rem; padding: .2rem .65rem; font-size: var(--text-sm); }
+  .reaction-add { min-width: 2.25rem; min-height: 2rem; padding: .2rem .55rem; }
+  .reaction-chip::after, .reaction-add::after { content: ""; position: absolute; inset: -.35rem -.15rem; }
   /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */
   .composer { left: 1rem; right: 1rem; bottom: .5rem; width: auto; padding: .5rem calc(.5rem + env(safe-area-inset-right, 0px)) .5rem calc(.5rem + env(safe-area-inset-left, 0px)); border-color: var(--composer-border); background: var(--composer-surface); box-shadow: var(--composer-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); translate: 0 calc(.5rem - var(--composer-bottom)); transition: translate var(--dur-micro) ease-out, border-radius var(--dur-fast) ease, border-color var(--dur-fast) ease; }
   /* One line is a pill: half the 2.25rem button plus the padding and border, an exact radius so it

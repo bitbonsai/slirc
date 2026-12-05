@@ -499,6 +499,40 @@
               <span aria-hidden="true" :style="messageView.avatarStyle(message.authorAccount || message.authorNick)" x-text="messageView.initial(message.authorNick)"></span>
             </button>
             <span class="mobile-time" x-text="formatTime(message.time)"></span>
+            <span class="message-actions" x-show="message.state === 'confirmed' && message.serverId"
+              ><button
+                x-show="!notesOpen"
+                type="button"
+                class="message-add"
+                :style="actions.popupAnchorStyles(message.id, 'add')"
+                aria-label="Add reaction"
+                x-tooltip
+                :disabled="!reactionsReady()"
+                x-on:click.stop="actions.toggleReactionPicker(message)"
+                ><svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><path d="M13.267 2.08a10 10 0 108.653 8.653"></path
+                  ><path d="M15 10V9"></path
+                  ><path d="M16 5h6"></path
+                  ><path d="M16.472 15a6 6 0 01-8.943 0"></path
+                  ><path d="M19 2v6"></path
+                  ><path d="M9 10V9"></path
+                ></svg
+              ></button
+              ><button
+                type="button"
+                class="message-more"
+                :style="actions.popupAnchorStyles(message.id, 'more')"
+                aria-label="More message actions"
+                x-tooltip
+                :aria-expanded="actions.actionMessageId === message.id"
+                x-on:click.stop="actions.toggleThreadMenu(message)"
+                ><svg viewBox="0 0 24 24" aria-hidden="true"
+                  ><circle cx="12" cy="5" r="1.25"></circle
+                  ><circle cx="12" cy="12" r="1.25"></circle
+                  ><circle cx="12" cy="19" r="1.25"></circle
+                ></svg
+              ></button
+            ></span>
             <span class="body"
   ><button
     x-show="replyThreadBroadcastParent(message)"
@@ -797,53 +831,33 @@
         ></small
       ></button
     ></template
+    ><button
+      x-show="message.state === 'confirmed' && message.serverId && !notesOpen"
+      type="button"
+      class="reaction-add"
+      aria-label="Add reaction"
+      x-tooltip
+      :disabled="!reactionsReady()"
+      x-on:click.stop="actions.toggleReactionPicker(message)"
+      ><svg viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M13.267 2.08a10 10 0 108.653 8.653"
+        ></path
+        ><path d="M15 10V9"
+        ></path
+        ><path d="M16 5h6"
+        ></path
+        ><path d="M16.472 15a6 6 0 01-8.943 0"
+        ></path
+        ><path d="M19 2v6"
+        ></path
+        ><path d="M9 10V9"
+        ></path
+      ></svg
+    ></button
   ></span
   ><span
     class="message-footer"
-    x-show="(message.state === 'confirmed' && message.serverId) || (!activeThread && (threadForMessage(message) || replyThreadSummaryFor(message)))"
-    ><span class="message-actions" x-show="message.state === 'confirmed' && message.serverId"
-      ><button
-        x-show="!notesOpen"
-        type="button"
-        class="message-add"
-        :style="actions.popupAnchorStyles(message.id, 'add')"
-        aria-label="Add reaction"
-        x-tooltip
-        :disabled="!reactionsReady()"
-        x-on:click.stop="actions.toggleReactionPicker(message)"
-        ><svg viewBox="0 0 24 24" aria-hidden="true"
-          ><path d="M13.267 2.08a10 10 0 108.653 8.653"
-          ></path
-          ><path d="M15 10V9"
-          ></path
-          ><path d="M16 5h6"
-          ></path
-          ><path d="M16.472 15a6 6 0 01-8.943 0"
-          ></path
-          ><path d="M19 2v6"
-          ></path
-          ><path d="M9 10V9"
-          ></path
-        ></svg
-      ></button
-      ><button
-        type="button"
-        class="message-more"
-        :style="actions.popupAnchorStyles(message.id, 'more')"
-        aria-label="More message actions"
-        x-tooltip
-        :aria-expanded="actions.actionMessageId === message.id"
-        x-on:click.stop="actions.toggleThreadMenu(message)"
-        ><svg viewBox="0 0 24 24" aria-hidden="true"
-          ><circle cx="12" cy="5" r="1.25"
-          ></circle
-          ><circle cx="12" cy="12" r="1.25"
-          ></circle
-          ><circle cx="12" cy="19" r="1.25"
-          ></circle
-        ></svg
-      ></button
-    ></span
+    x-show="!activeThread && (threadForMessage(message) || replyThreadSummaryFor(message))"
     ><button
       x-show="!activeThread && threadForMessage(message)"
       type="button"
