@@ -90,32 +90,11 @@
 }
 .message-footer .reply-thread-bar,
 .message-footer .thread-link { margin-top: 0; }
-.message-actions {
-  position: absolute;
-  top: -.6rem;
-  right: .45rem;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: .1rem;
-  padding: .15rem;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  box-shadow: var(--shadow-sm);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-micro) var(--ease-standard);
-}
-.msg:hover .message-actions, .msg:focus-within .message-actions, .msg.menu-open .message-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
 .message-add {
   position: relative;
   width: 1.65rem;
   height: 1.65rem;
-  display: grid;
+  display: inline-grid;
   place-items: center;
   margin: 0;
   padding: 0;
@@ -123,13 +102,15 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
+  opacity: .65;
   cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
+  transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
+.msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .9; }
 /* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
    scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
-.message-add:hover, .message-add:focus-visible { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
-.message-add:active { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
+.message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.message-add:active { opacity: 1; background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
 .message-add.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
 .message-add svg { width: .95rem; height: .95rem; }
 .msg .time {
@@ -176,9 +157,6 @@
 .msg .body .list-marker { flex: none; min-width: 2ch; color: var(--muted); text-align: right; }
 .msg .body .list-text { min-width: 0; }
 .msg .body blockquote { display: block; margin: .15rem 0 .3rem; padding: .1rem .6rem; border-left: 2px solid color-mix(in srgb, var(--brand) 70%, transparent); color: var(--muted); font-style: italic; }
-.reaction-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .3rem 0 0 -.35rem; }
+.reaction-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; margin: .25rem 0 0 -.35rem; }
 .reaction-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 1.65rem; padding: .15rem .35rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: var(--text-sm)/1 var(--mono); white-space: nowrap; cursor: pointer; animation: reaction-in var(--dur-fast) ease-out; transition: background-color var(--dur-micro) ease, color var(--dur-micro) ease; }
 .reaction-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
-.reaction-add { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 1.65rem; padding: .15rem .35rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); opacity: .75; cursor: pointer; transition: opacity var(--dur-micro) ease, background-color var(--dur-micro) ease, color var(--dur-micro) ease; }
-.reaction-add svg { display: block; width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.reaction-add:hover:not(:disabled), .reaction-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }

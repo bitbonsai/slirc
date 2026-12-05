@@ -83,7 +83,7 @@
       x-text="messageView.retryRedactLabel(message)"
     ></button
   ></span
-  ><span class="reaction-chips" x-show="reactionChips(message).length"
+  ><span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
     ><template x-for="chip in reactionChips(message)" :key="message.id + chip.emoji"
       ><button
         type="button"
@@ -106,7 +106,8 @@
     ><button
       x-show="message.state === 'confirmed' && message.serverId && !notesOpen"
       type="button"
-      class="reaction-add"
+      class="message-add"
+      :style="actions.popupAnchorStyles(message.id, 'add')"
       aria-label="Add reaction"
       x-tooltip
       :disabled="!reactionsReady()"
@@ -124,6 +125,24 @@
         ></path
         ><path d="M9 10V9"
         ></path
+      ></svg
+    ></button
+    ><button
+      x-show="message.state === 'confirmed' && message.serverId"
+      type="button"
+      class="message-more"
+      :style="actions.popupAnchorStyles(message.id, 'more')"
+      aria-label="More message actions"
+      x-tooltip
+      :aria-expanded="actions.actionMessageId === message.id"
+      x-on:click.stop="actions.toggleThreadMenu(message)"
+      ><svg viewBox="0 0 24 24" aria-hidden="true"
+        ><circle cx="12" cy="5" r="1.25"
+        ></circle
+        ><circle cx="12" cy="12" r="1.25"
+        ></circle
+        ><circle cx="12" cy="19" r="1.25"
+        ></circle
       ></svg
     ></button
   ></span
