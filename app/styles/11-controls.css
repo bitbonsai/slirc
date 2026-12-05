@@ -190,13 +190,14 @@
   border-radius: var(--radius-pill);
   /* Native feel: taps never start a double-tap zoom or a delayed click. */
   touch-action: manipulation;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  background: var(--glass-chrome);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--composer-border);
+  background: var(--composer-surface);
+  box-shadow: var(--composer-edge);
   backdrop-filter: var(--glass-filter);
   translate: -50% 0;
-  transition: background-color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
+.composer:focus-within { border-color: var(--composer-focus-border); }
 
 /* A bot's answer takes a moment (docs search, then the model), so the wait gets a label above the
    composer. It floats: no layout shift, and it lives out its short life without touching the list.

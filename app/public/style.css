@@ -20,6 +20,11 @@
   --nav-glass: var(--blur-medium) saturate(1.6);
   --nav-surface: rgb(49 50 68 / .28);
   --nav-edge: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 0 0 1px rgb(255 255 255 / .04), 0 .5rem 1.5rem -.6rem rgb(0 0 0 / .45);
+  /* Composer sits a clear step lighter than the canvas and chrome so the main input stands out. */
+  --composer-surface: color-mix(in srgb, var(--panel-hi) 62%, transparent);
+  --composer-border: color-mix(in srgb, var(--text) 14%, transparent);
+  --composer-focus-border: color-mix(in srgb, var(--brand) 50%, transparent);
+  --composer-edge: inset 0 1px 0 rgb(255 255 255 / .09), 0 .5rem 1.5rem -.5rem rgb(0 0 0 / .5);
   --nav-active: rgb(255 255 255 / .06);
   --nav-ink: color-mix(in srgb, var(--text) 60%, transparent);
   --nav-ink-active: #fff;
@@ -1371,13 +1376,14 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   border-radius: var(--radius-pill);
   /* Native feel: taps never start a double-tap zoom or a delayed click. */
   touch-action: manipulation;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  background: var(--glass-chrome);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--composer-border);
+  background: var(--composer-surface);
+  box-shadow: var(--composer-edge);
   backdrop-filter: var(--glass-filter);
   translate: -50% 0;
-  transition: background-color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
+.composer:focus-within { border-color: var(--composer-focus-border); }
 
 /* A bot's answer takes a moment (docs search, then the model), so the wait gets a label above the
    composer. It floats: no layout shift, and it lives out its short life without touching the list.
@@ -2078,23 +2084,32 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .room, .profile-card, .thread-link { min-height: 2.75rem; }
   .reaction-chip { min-width: 2.75rem; min-height: 2.75rem; padding: .2rem .7rem; font-size: var(--text-base); }
   /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */
-  .composer { left: 1rem; right: 1rem; bottom: .5rem; width: auto; padding: .5rem calc(.5rem + env(safe-area-inset-right, 0px)) .5rem calc(.5rem + env(safe-area-inset-left, 0px)); box-shadow: none; translate: 0 calc(.5rem - var(--composer-bottom)); transition: translate var(--dur-micro) ease-out, border-radius var(--dur-fast) ease; }
-  /* One line is a pill: half the 2.75rem button plus the padding and border, an exact radius so it
-     can ease into the 18px frame a taller composer (attachments, several lines) uses. A 999px pill put
+  .composer { left: 1rem; right: 1rem; bottom: .5rem; width: auto; padding: .5rem calc(.5rem + env(safe-area-inset-right, 0px)) .5rem calc(.5rem + env(safe-area-inset-left, 0px)); border-color: var(--composer-border); background: var(--composer-surface); box-shadow: var(--composer-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); translate: 0 calc(.5rem - var(--composer-bottom)); transition: translate var(--dur-micro) ease-out, border-radius var(--dur-fast) ease, border-color var(--dur-fast) ease; }
+  /* One line is a pill: half the 2.25rem button plus the padding and border, an exact radius so it
+     can ease into the 18px frame when focused or taller (attachments, several lines). A 999px pill put
      the chips' corners and the send button outside the curve. */
-  .composer { border-radius: calc(1.375rem + .5rem + 1px); }
-  .composer.tall { border-radius: 18px; }
+  .composer { border-radius: calc(1.125rem + .5rem + 1px); }
+  .composer:focus-within, .composer.tall { border-radius: 18px; }
+  /* While typing (or with multiline/attachments), text gets the full top row and + / Send drop below it. */
+  .composer:focus-within .composer-editor, .composer.tall .composer-editor { flex-basis: 100%; padding: .2rem .35rem .1rem; }
+  .composer:focus-within .composer-plus, .composer.tall .composer-plus { order: 1; }
+  .composer:focus-within .composer-send, .composer.tall .composer-send { order: 2; margin-left: auto; }
+  /* Exact numeric radius (half of 2.25rem) so it morphs smoothly to 10px (concentric inside 18px card with 8px padding). */
+  .composer-plus, .composer-send { border-radius: 1.125rem; transition: border-radius var(--dur-fast) ease, transform var(--dur-micro) ease, color var(--dur-fast) ease; }
+  .composer:focus-within .composer-plus, .composer.tall .composer-plus,
+  .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 10px; }
   /* iOS pans the page up under the keyboard; --vv-top (composer-editor.ts) moves the bars back into view. */
   header, .mobile-screen-head { translate: 0 var(--vv-top, 0px); }
   /* The phone message avatar is 24px; a 40px invisible pad makes it an easy tap and long press target. */
   .message-avatar.avatar-status-host::before { content: ""; position: absolute; inset: -.5rem; }
-  .composer { border-color: transparent; background: var(--nav-surface); box-shadow: var(--nav-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); }
   .mobile-settings-body { min-height: 0; flex: 1; overflow-y: auto; padding: .75rem 1rem calc(var(--nav-h) + var(--nav-lift) + 1rem); }
   .channel-settings > .mobile-settings-body, .irc-settings > .mobile-settings-body { display: flex; flex-direction: column; }
   .channel-settings > .mobile-settings-body::before, .irc-settings > .mobile-settings-body::before { content: ""; margin-top: auto; }
   .chat #messages { padding-bottom: calc(var(--composer-space, 4rem) + var(--nav-lift) - var(--kb, 0px)); }
   body.kb-open .chat #messages { padding-bottom: calc(var(--composer-space, 4rem) + .5rem - var(--kb, 0px)); }
-  .composer-plus, .composer-send { width: 2.75rem; height: 2.75rem; }
+  /* Visual buttons sit at 2.25rem (36px) so the 2-row expanded card stays compact; ::after keeps the 44px tap target. */
+  .composer-plus, .composer-send { position: relative; width: 2.25rem; height: 2.25rem; }
+  .composer-plus::after, .composer-send::after { content: ""; position: absolute; inset: -.25rem; }
   .composer-plus img { width: 1.1rem; height: 1.1rem; }
   .composer-send img { width: 1.65rem; height: 1.65rem; }
   header button, .channel-kebab { min-width: 2.75rem; min-height: 2.75rem; }
@@ -2153,7 +2168,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 @keyframes sheet-in { from { translate: 0 1.5rem; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .action-sheet, .msg, .message-entry { animation: none; transition: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .composer, .composer-send { transition: none; }
+  .composer, .composer-plus, .composer-send { transition: none; }
   }
 
 .login input {
@@ -2858,6 +2873,10 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 :root[data-theme="light"] {
   --nav-surface: rgb(255 255 255 / .45);
   --nav-edge: inset 0 1px 0 rgb(255 255 255 / .7), inset 0 0 0 1px rgb(76 79 105 / .06), 0 .5rem 1.5rem -.75rem rgb(76 79 105 / .25);
+  --composer-surface: rgb(255 255 255 / .82);
+  --composer-border: rgb(76 79 105 / .14);
+  --composer-focus-border: color-mix(in srgb, var(--brand) 50%, transparent);
+  --composer-edge: inset 0 1px 0 rgb(255 255 255 / .9), 0 .5rem 1.5rem -.6rem rgb(76 79 105 / .22);
   --nav-active: rgb(76 79 105 / .07);
   --nav-ink: color-mix(in srgb, var(--text) 65%, transparent);
   --nav-ink-active: var(--text);
@@ -2907,7 +2926,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .composer .composer-send:not(:disabled) { opacity: 1; }
 .composer-plus:disabled { opacity: var(--disabled-opacity); cursor: default; }
 .composer-send:focus-visible, .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-danger:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-@media (pointer: coarse), (max-width: 640px) { .composer .composer-plus, .composer .composer-send { width: 2.75rem; height: 2.75rem; } }
+@media (pointer: coarse), (max-width: 640px) { .composer .composer-plus, .composer .composer-send { width: 2.25rem; height: 2.25rem; border-radius: 1.125rem; } }
 :root[data-theme="light"] .channel-row:has(.room.active),
 :root[data-theme="light"] .room.active.draft-room,
 :root[data-theme="light"] .room.active.thread-room { background: var(--active-fill); box-shadow: inset 0 0 0 1px var(--active-ring); }
@@ -3654,11 +3673,13 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
   align-items: center;
   gap: .375rem;
   padding: .35rem .45rem .35rem .9rem;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border: 1px solid var(--composer-border);
   border-radius: var(--radius-pill);
-  background: var(--glass-chrome);
-  box-shadow: var(--shadow-md);
+  background: var(--composer-surface);
+  box-shadow: var(--composer-edge);
+  transition: border-color var(--dur-fast) ease;
 }
+.reply-composer-box:focus-within { border-color: var(--composer-focus-border); }
 .reply-composer-box textarea {
   flex: 1;
   min-width: 0;
@@ -3704,8 +3725,8 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
    The focused one is active; with neither focused, the thread composer is. The other keeps its draft
    and works, but its send button and border go gray until it takes focus. Phones never dock the thread. */
 body.reply-thread-docked .reply-composer-box,
-body.reply-thread-docked .composer:focus-within { border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
-body.reply-thread-docked:has(#composer:focus-within) .reply-composer-box { border-color: color-mix(in srgb, var(--line) 85%, transparent); }
+body.reply-thread-docked .composer:focus-within { border-color: var(--composer-focus-border); }
+body.reply-thread-docked:has(#composer:focus-within) .reply-composer-box { border-color: var(--composer-border); }
 body.reply-thread-docked .composer:not(:focus-within) .composer-send:not(:disabled),
 body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabled) { background: var(--secondary-fill); color: var(--muted); }
 

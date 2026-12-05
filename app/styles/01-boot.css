@@ -20,6 +20,11 @@
   --nav-glass: var(--blur-medium) saturate(1.6);
   --nav-surface: rgb(49 50 68 / .28);
   --nav-edge: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 0 0 1px rgb(255 255 255 / .04), 0 .5rem 1.5rem -.6rem rgb(0 0 0 / .45);
+  /* Composer sits a clear step lighter than the canvas and chrome so the main input stands out. */
+  --composer-surface: color-mix(in srgb, var(--panel-hi) 62%, transparent);
+  --composer-border: color-mix(in srgb, var(--text) 14%, transparent);
+  --composer-focus-border: color-mix(in srgb, var(--brand) 50%, transparent);
+  --composer-edge: inset 0 1px 0 rgb(255 255 255 / .09), 0 .5rem 1.5rem -.5rem rgb(0 0 0 / .5);
   --nav-active: rgb(255 255 255 / .06);
   --nav-ink: color-mix(in srgb, var(--text) 60%, transparent);
   --nav-ink-active: #fff;

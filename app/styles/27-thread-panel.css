@@ -207,11 +207,13 @@
   align-items: center;
   gap: .375rem;
   padding: .35rem .45rem .35rem .9rem;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border: 1px solid var(--composer-border);
   border-radius: var(--radius-pill);
-  background: var(--glass-chrome);
-  box-shadow: var(--shadow-md);
+  background: var(--composer-surface);
+  box-shadow: var(--composer-edge);
+  transition: border-color var(--dur-fast) ease;
 }
+.reply-composer-box:focus-within { border-color: var(--composer-focus-border); }
 .reply-composer-box textarea {
   flex: 1;
   min-width: 0;
@@ -257,8 +259,8 @@
    The focused one is active; with neither focused, the thread composer is. The other keeps its draft
    and works, but its send button and border go gray until it takes focus. Phones never dock the thread. */
 body.reply-thread-docked .reply-composer-box,
-body.reply-thread-docked .composer:focus-within { border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
-body.reply-thread-docked:has(#composer:focus-within) .reply-composer-box { border-color: color-mix(in srgb, var(--line) 85%, transparent); }
+body.reply-thread-docked .composer:focus-within { border-color: var(--composer-focus-border); }
+body.reply-thread-docked:has(#composer:focus-within) .reply-composer-box { border-color: var(--composer-border); }
 body.reply-thread-docked .composer:not(:focus-within) .composer-send:not(:disabled),
 body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabled) { background: var(--secondary-fill); color: var(--muted); }
 
