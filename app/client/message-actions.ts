@@ -83,6 +83,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     remindError: "",
   });
   let stampTimer: ReturnType<typeof setTimeout> | null = null;
+  let reactionTrigger: HTMLElement | null = null;
   function viewportChanged(): void { local.viewportRevision += 1; }
   function stamp(value: string): void {
     if (stampTimer !== null) clearTimeout(stampTimer);
@@ -109,17 +110,21 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     local.panelMenu = false;
     local.menuPoint = null;
     local.openReactionId = "";
+    reactionTrigger = null;
     local.reactionQuery = ""; local.reactionSearch = false;
     local.remindOpen = false; local.remindForm = false;
   }
 
   function toggleThreadMenu(message: Message): void {
     openPopup(closeActions);
-    local.actionMessageId = local.actionMessageId === message.id ? "" : message.id;
+    const opening = local.actionMessageId !== message.id;
+    local.actionMessageId = opening ? message.id : "";
     local.menuPoint = null;
     local.openReactionId = "";
+    reactionTrigger = null;
     local.pressFired = false;
     local.remindOpen = false; local.remindForm = false;
+    if (opening) void nextTick(() => viewportChanged());
   }
 
   // The thread panel's More button: the same actions, in a menu inside the panel. The row's own menu
@@ -130,19 +135,24 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     local.panelMenu = !closing;
   }
 
-  function toggleReactionPicker(message: Message): void {
+  function toggleReactionPicker(message: Message, trigger?: HTMLElement | null): void {
     if (!core.isDesktop) {
       toggleThreadMenu(message);
       return;
     }
     const id = message.id;
-    const opening = local.openReactionId !== id;
+    const sameTrigger = !trigger || !reactionTrigger || trigger === reactionTrigger;
+    const opening = local.openReactionId !== id || !sameTrigger;
     if (opening) openPopup(closeActions);
     local.openReactionId = opening ? id : "";
+    reactionTrigger = opening ? (trigger ?? null) : null;
     local.actionMessageId = "";
     local.reactionQuery = ""; local.reactionSearch = false;
     // The trigger is still focused after the click; drop its tooltip so the picker is unobstructed.
-    if (opening) hideActiveTooltip();
+    if (opening) {
+      hideActiveTooltip();
+      void nextTick(() => viewportChanged());
+    }
   }
 
   function pickEmoji(emoji: string): void {
@@ -152,6 +162,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
 
   function closeReactionPicker(): void {
     local.openReactionId = "";
+    reactionTrigger = null;
     local.reactionQuery = ""; local.reactionSearch = false;
   }
 
@@ -203,6 +214,10 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   // text) would put the popup far below its button. The row box stays as a fallback when the trigger
   // is not rendered.
   function triggerBox(id: string, role: "more" | "add"): PopupTrigger | null {
+    if (role === "add" && reactionTrigger && reactionTrigger.isConnected && reactionTrigger.getClientRects().length) {
+      const r = reactionTrigger.getBoundingClientRect();
+      return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
+    }
     const row = [...document.querySelectorAll<HTMLElement>(".msg[data-message-id]")].find((el) => el.dataset.messageId === id);
     if (!row) return null;
     const trigger = row.querySelector<HTMLElement>(`.message-${role}`);
@@ -216,9 +231,10 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     const box = triggerBox(local.openReactionId, "add");
     const picker = document.querySelector<HTMLElement>(".reaction-picker");
     if (!box || !picker) return "display: none";
-    const size = { width: Math.max(picker.offsetWidth, 240), height: Math.max(picker.offsetHeight, 44) };
+    const size = { width: Math.max(picker.offsetWidth, 340), height: Math.max(picker.offsetHeight, 44) };
     const viewport = visualViewportRect();
-    if (supportsAnchorPositioning()) {
+    const useAnchor = supportsAnchorPositioning() && (!reactionTrigger || reactionTrigger.classList.contains("message-add"));
+    if (useAnchor) {
       const side = popupSide(box, size, viewport);
       const maxHeight = popupMaxHeight(box, size, viewport, side);
       const cap = maxHeight ? `max-height: ${maxHeight}px; overflow-y: auto;` : "";
@@ -260,7 +276,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (target.closest(".message-menu")) return true;
     if (target.closest("input, textarea, select, a, [contenteditable=''], [contenteditable='true']")) return true;
     const button = target.closest("button");
-    return !!button && !button.classList.contains("message-more") && !button.classList.contains("message-add");
+    return !!button && !button.classList.contains("message-more") && !button.classList.contains("message-add") && !button.classList.contains("reaction-add");
   }
 
   function messageKeydown(event: KeyboardEvent, message: Message): void {
@@ -370,6 +386,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     local.panelMenu = false;
     local.menuPoint = null;
     local.openReactionId = "";
+    reactionTrigger = null;
     local.reactionQuery = ""; local.reactionSearch = false;
     local.remindOpen = false; local.remindForm = false;
     if (!focusTrigger || !rowId) return;

@@ -154,7 +154,7 @@
                 aria-label="Add reaction"
                 x-tooltip
                 :disabled="!reactionsReady()"
-                x-on:click.stop="actions.toggleReactionPicker(message)"
+                x-on:click.stop="actions.toggleReactionPicker(message, $event.currentTarget)"
                 ><svg viewBox="0 0 24 24" aria-hidden="true"
                   ><path d="M13.267 2.08a10 10 0 108.653 8.653"></path
                   ><path d="M15 10V9"></path
