@@ -778,25 +778,6 @@
     ></button
   ></span
   ><span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
-    ><template x-for="chip in reactionChips(message)" :key="message.id + chip.emoji"
-      ><button
-        type="button"
-        class="reaction-chip"
-        :class="messageView.chipClass(message, chip)"
-        :disabled="!reactionsReady()"
-        :aria-label="chip.emoji + ', ' + chip.count"
-        :data-tooltip="reactionTooltip(message, chip.emoji)"
-        x-tooltip
-        x-on:click.stop="chooseReaction(message, chip.emoji)"
-        ><template x-if="emoji.urlFor(chip.emoji)"
-          ><img class="custom-emoji" :src="emoji.urlFor(chip.emoji)" :alt="chip.emoji"
-        ></template
-        ><span x-show="!emoji.urlFor(chip.emoji)" x-text="chip.emoji"
-        ></span
-        ><small x-text="chip.count"
-        ></small
-      ></button
-    ></template
     ><button
       x-show="message.state === 'confirmed' && message.serverId && !notesOpen"
       type="button"
@@ -839,6 +820,25 @@
         ></circle
       ></svg
     ></button
+    ><template x-for="chip in reactionChips(message)" :key="message.id + chip.emoji"
+      ><button
+        type="button"
+        class="reaction-chip"
+        :class="messageView.chipClass(message, chip)"
+        :disabled="!reactionsReady()"
+        :aria-label="chip.emoji + ', ' + chip.count"
+        :data-tooltip="reactionTooltip(message, chip.emoji)"
+        x-tooltip
+        x-on:click.stop="chooseReaction(message, chip.emoji)"
+        ><template x-if="emoji.urlFor(chip.emoji)"
+          ><img class="custom-emoji" :src="emoji.urlFor(chip.emoji)" :alt="chip.emoji"
+        ></template
+        ><span x-show="!emoji.urlFor(chip.emoji)" x-text="chip.emoji"
+        ></span
+        ><small x-text="chip.count"
+        ></small
+      ></button
+    ></template
   ></span
   ><span
     class="message-footer"
