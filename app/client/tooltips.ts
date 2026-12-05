@@ -70,8 +70,20 @@ function hideTooltip(): void {
 
 export function hideActiveTooltip(): void { hideTooltip(); }
 
+const OPEN_POPOVER_SELECTOR = ".reaction-picker, .message-menu, .composer-plus-menu, .poll-menu, .link-menu";
+
+function popoverBlocksTooltip(trigger: HTMLElement): boolean {
+  if (trigger.getAttribute("aria-expanded") === "true") return true;
+  if (typeof document === "undefined") return false;
+  for (const pop of document.querySelectorAll<HTMLElement>(OPEN_POPOVER_SELECTOR)) {
+    if (!pop.contains(trigger) && pop.getClientRects().length > 0) return true;
+  }
+  return false;
+}
+
 function showTooltip(trigger: HTMLElement, text: string): void {
   if (!text) return;
+  if (popoverBlocksTooltip(trigger)) { hideTooltip(); return; }
   if (tooltipTrigger === trigger && tooltipNode?.isConnected) return;
   hideTooltip();
   const el = tooltipSurface();
@@ -120,11 +132,13 @@ export function tooltipDirective(
   const hide = (): void => { cancel(); if (tooltipTrigger === el) hideTooltip(); };
   el.addEventListener("pointerenter", hover);
   el.addEventListener("pointerleave", hide);
+  el.addEventListener("pointerdown", hide);
   el.addEventListener("focus", show);
   el.addEventListener("blur", hide);
   cleanup(() => {
     el.removeEventListener("pointerenter", hover);
     el.removeEventListener("pointerleave", hide);
+    el.removeEventListener("pointerdown", hide);
     el.removeEventListener("focus", show);
     el.removeEventListener("blur", hide);
     hide();
