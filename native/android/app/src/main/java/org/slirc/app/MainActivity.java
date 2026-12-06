@@ -46,6 +46,7 @@ public class MainActivity extends BridgeActivity {
     private final WorkspaceNavigationState workspaceState = new WorkspaceNavigationState();
     private StartCover startCover;
     private WorkspaceLoadWatch loadWatch;
+    private boolean initialized = false;
     private ScriptHandler workspaceScriptHandler;
     private Consumer<JSObject> pendingPermissionCallback;
     private ActivityResultLauncher<String> notificationPermissionLauncher;
@@ -89,6 +90,7 @@ public class MainActivity extends BridgeActivity {
         installWebViewClient(webView);
         installBackHandler(webView);
 
+        initialized = true;
         handleIncomingIntent(getIntent());
     }
 
@@ -96,7 +98,7 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleIncomingIntent(intent);
+        if (initialized) handleIncomingIntent(intent);
     }
 
     @Override

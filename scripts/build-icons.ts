@@ -23,7 +23,7 @@ const body = master.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, ""
 // comment, background and placement.
 const darkMark = body.replace(/<!--[\s\S]*?-->\n?/, "").replace(/<defs><linearGradient id="bg"[\s\S]*?<\/defs>\n?/, "").replace(/<rect width="1024" height="1024"[^>]*\/>\n?/, "").replace(/<g transform="[^"]*">\n?/, "").replace(/<\/g>\s*$/, "");
 
-type Layout = "full" | "maskable" | "tile" | "mac" | "glass" | "favicon";
+type Layout = "full" | "maskable" | "tile" | "mac" | "glass" | "favicon" | "android-foreground";
 const layouts: Record<Layout, string> = {
   full: master,
   maskable: `<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
@@ -44,6 +44,12 @@ const layouts: Record<Layout, string> = {
   favicon: `<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
 <svg x="32" y="32" width="960" height="960" viewBox="0 18.6 51 54">${darkMark}</svg>
 </svg>`,
+  // Android adaptive icon foreground: 108 dp canvas with a 72 dp visible viewport (66.7%) and
+  // 66 dp safe circle. Scaling the full icon's mark to 682 px keeps it inside the safe zone and
+  // matches the proportions of ic_launcher_round.png when masked.
+  "android-foreground": `<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+<svg x="171" y="171" width="682" height="682" viewBox="0 0 1024 1024">${body.replace(/<rect width="1024" height="1024"[^>]*\/>\n?/, "")}</svg>
+</svg>`,
 };
 
 // [output path from the repo root, size in px, layout, opaque]
@@ -58,6 +64,14 @@ export const icons: [string, number, Layout, boolean][] = [
   ["landing/favicon-32.png", 32, "favicon", false],
   ["landing/apple-touch-icon.png", 180, "full", true],
   ["native/assets/icon-only.png", 1024, "full", true],
+  ...([["mdpi", 108], ["hdpi", 162], ["xhdpi", 216], ["xxhdpi", 324], ["xxxhdpi", 432]] as const).map(
+    ([density, size]): [string, number, Layout, boolean] => [
+      `native/android/app/src/main/res/mipmap-${density}/ic_launcher_foreground.png`,
+      size,
+      "android-foreground",
+      false,
+    ],
+  ),
   ["native/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png", 1024, "full", true],
   ...[16, 32, 128, 256, 512].flatMap((size): [string, number, Layout, boolean][] => [
     [`desktop/Slirc/Assets.xcassets/AppIcon.appiconset/icon_${size}x${size}.png`, size, "mac", false],
