@@ -47,7 +47,7 @@ test("the iPhone app stores its device token per account, only once APNs is set 
   try {
     await save({ accountId, preference: "none" });
     expect((await register({ accountId, token: device, environment: "sandbox" })).status).toBe(204);
-    expect(await (await app.request(`/push/preference?device=${fingerprint}`, { headers })).json()).toEqual({ preference: "all", subscribed: true, apns: true });
+    expect(await (await app.request(`/push/preference?device=${fingerprint}`, { headers })).json()).toEqual({ preference: "all", subscribed: true, apns: true, fcm: false });
     // Another owner's phone is never reported as this account's.
     const other = "cd".repeat(32);
     db.query("INSERT INTO native_devices (token, nick, environment, updated_at) VALUES (?, 'unrelated-fixture', 'sandbox', ?)").run(other, Date.now());

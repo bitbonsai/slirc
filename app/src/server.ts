@@ -270,6 +270,42 @@ app.get("/.well-known/apple-app-site-association", (c) => {
   c.header("Cache-Control", "public, max-age=3600");
   return c.json({ applinks: { details: [{ appIDs, components: APPLE_APPLINK_COMPONENTS }] } });
 });
+
+// Android App Links. ANDROID_APP_LINKS lists comma-separated "<package>:<SHA256_FINGERPRINT>"
+// entries (or set ANDROID_PACKAGE_NAME and ANDROID_SHA256_FINGERPRINTS).
+export function androidAssetLinks(env: NodeJS.ProcessEnv = process.env): Array<{
+  relation: string[];
+  target: { namespace: "android_app"; package_name: string; sha256_cert_fingerprints: string[] };
+}> {
+  const byPackage = new Map<string, Set<string>>();
+  const add = (pkg: string, fp: string) => {
+    const p = pkg.trim();
+    const f = fp.trim().toUpperCase();
+    if (!p || !/^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(f)) return;
+    let set = byPackage.get(p);
+    if (!set) { set = new Set(); byPackage.set(p, set); }
+    set.add(f);
+  };
+  for (const entry of (env.ANDROID_APP_LINKS || "").split(",")) {
+    const idx = entry.indexOf(":");
+    if (idx > 0) add(entry.slice(0, idx), entry.slice(idx + 1));
+  }
+  const pkg = (env.ANDROID_PACKAGE_NAME || "").trim();
+  if (pkg) {
+    for (const fp of (env.ANDROID_SHA256_FINGERPRINTS || "").split(",")) add(pkg, fp);
+  }
+  return [...byPackage.entries()].map(([package_name, fps]) => ({
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: { namespace: "android_app", package_name, sha256_cert_fingerprints: [...fps] },
+  }));
+}
+
+app.get("/.well-known/assetlinks.json", (c) => {
+  const links = androidAssetLinks();
+  if (!links.length) return c.notFound();
+  c.header("Cache-Control", "public, max-age=3600");
+  return c.json(links);
+});
 // llms.txt convention: agents look at the site root first.
 app.get("/llms.txt", (c) => c.redirect("/docs/llms.txt", 302));
 app.get("/join/:token", serveShell);

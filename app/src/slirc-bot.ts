@@ -9,7 +9,8 @@ import { accountByNick, allAccounts, ergo } from "./accounts.ts";
 import { isConcat } from "../shared/multiline.ts";
 import { agentMetadata } from "./agent-session.ts";
 import { apnsPayload, deadToken, sendApns, type ApnsEnvironment } from "./apns.ts";
-import { apnsConfig } from "./config.ts";
+import { deadFcmToken, fcmPayload, sendFcm } from "./fcm.ts";
+import { apnsConfig, fcmConfig } from "./config.ts";
 import { configuredAppOrigin } from "./request-security.ts";
 import { hasBlocked } from "./safety.ts";
 import { indexMessage, isChannelBackfilled, markChannelBackfilled, removeIndexedMessage } from "./message-search.ts";
@@ -49,6 +50,7 @@ export function pushUrl(target: string, from = ""): string {
 }
 
 let apnsMissingLogged = false;
+let fcmMissingLogged = false;
 async function notify(nick: string, title: string, body: string, tag: string, url = "/", thread = "") {
   // The Mac app shows this with its own notifications while a page of this workspace is open
   // (app/client/native-shell.ts). Browser tabs ignore it.
@@ -71,25 +73,46 @@ async function notify(nick: string, title: string, body: string, tag: string, ur
   }
 }
 
-// The iPhone app's devices, through APNs. Without the APNs env nothing is sent, and the iPhone's
-// Settings says notifications aren't set up on this workspace.
+// Mobile app devices: iPhone through APNs, Android through FCM.
 async function notifyDevices(nick: string, title: string, body: string, tag: string, url: string, thread: string) {
-  const rows = db.query("SELECT token, environment FROM native_devices WHERE nick = ?").all(nick) as { token: string; environment: ApnsEnvironment }[];
+  const rows = db.query("SELECT token, environment, platform FROM native_devices WHERE nick = ?").all(nick) as { token: string; environment: ApnsEnvironment; platform?: string }[];
   if (!rows.length) return;
-  const config = apnsConfig();
-  if (!config) {
-    if (!apnsMissingLogged) console.error("iPhone push skipped: APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID and APNS_TOPIC are not all set");
-    apnsMissingLogged = true;
-    return;
-  }
   const origin = configuredAppOrigin();
-  const payload = apnsPayload({ title, subtitle: pushSubtitle(origin), body, url, thread, origin });
-  for (const row of rows) {
-    // A malformed key throws while signing; the message names the failure, never the key.
-    const { status, reason } = await sendApns(row, payload, tag, config).catch((error: unknown) => ({ status: 0, reason: error instanceof Error ? error.message : "send failed" }));
-    if (status === 200) continue;
-    if (deadToken(status, reason)) db.query("DELETE FROM native_devices WHERE token = ?").run(row.token);
-    else console.error(`iPhone push failed: ${status || "no answer"} ${reason}`);
+  const subtitle = pushSubtitle(origin);
+
+  const apnsRows = rows.filter((row) => (row.platform || "apns") === "apns");
+  if (apnsRows.length) {
+    const config = apnsConfig();
+    if (!config) {
+      if (!apnsMissingLogged) console.error("iPhone push skipped: APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID and APNS_TOPIC are not all set");
+      apnsMissingLogged = true;
+    } else {
+      const payload = apnsPayload({ title, subtitle, body, url, thread, origin });
+      for (const row of apnsRows) {
+        // A malformed key throws while signing; the message names the failure, never the key.
+        const { status, reason } = await sendApns(row, payload, tag, config).catch((error: unknown) => ({ status: 0, reason: error instanceof Error ? error.message : "send failed" }));
+        if (status === 200) continue;
+        if (deadToken(status, reason)) db.query("DELETE FROM native_devices WHERE token = ?").run(row.token);
+        else console.error(`iPhone push failed: ${status || "no answer"} ${reason}`);
+      }
+    }
+  }
+
+  const fcmRows = rows.filter((row) => row.platform === "fcm");
+  if (fcmRows.length) {
+    const config = fcmConfig();
+    if (!config) {
+      if (!fcmMissingLogged) console.error("Android push skipped: FCM_SERVICE_ACCOUNT_JSON (or FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY) not set");
+      fcmMissingLogged = true;
+    } else {
+      const payload = fcmPayload({ title, subtitle, body, url, thread, origin }, tag);
+      for (const row of fcmRows) {
+        const { status, reason } = await sendFcm(row.token, payload, config);
+        if (status >= 200 && status < 300) continue;
+        if (deadFcmToken(status, reason)) db.query("DELETE FROM native_devices WHERE token = ?").run(row.token);
+        else console.error(`Android push failed: ${status || "no answer"} ${reason}`);
+      }
+    }
   }
 }
 

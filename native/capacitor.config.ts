@@ -16,13 +16,17 @@ if (!existsSync(hostsPath) || readFileSync(hostsPath, "utf8") !== hostsScript) {
 }
 
 const config: CapacitorConfig = {
-  appId: process.env.SLIRC_IOS_APP_ID || "com.example.slirc.app",
+  appId: process.env.SLIRC_APP_ID || process.env.SLIRC_IOS_APP_ID || "org.slirc.app",
   appName: "Slirc",
   webDir: "www",
   server: {
     allowNavigation: [],
     // Shown when a page fails to load, such as a saved workspace that is unreachable.
     errorPath: "unreachable.html",
+  },
+  android: {
+    // Allow mixed content only? No — workspaces are always https. Keep defaults strict.
+    allowMixedContent: false,
   },
   ios: {
     contentInset: "never",

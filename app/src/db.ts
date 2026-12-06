@@ -139,6 +139,7 @@ db.exec(`
     token TEXT PRIMARY KEY,
     nick TEXT NOT NULL,
     environment TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'apns',
     updated_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS notification_prefs (
@@ -294,6 +295,7 @@ try { db.exec("ALTER TABLE profiles ADD COLUMN avatar_version INTEGER"); } catch
 // NULL is legacy/unverified, 0 is a reservation, 1 follows confirmed Ergo provisioning.
 // Never backfill readiness from the mapping alone.
 try { db.exec("ALTER TABLE direct_conversations ADD COLUMN provision_ready INTEGER"); } catch {}
+try { db.exec("ALTER TABLE native_devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'apns'"); } catch {}
 // Session-bound agents are additive; legacy connect records stay readable but cannot authorize bindings.
 // Codes minted by Slirc (slirc-agent 2.x) are gone; sessions now ask and the owner allows.
 db.exec("DROP TABLE IF EXISTS agent_connect_codes");

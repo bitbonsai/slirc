@@ -3,12 +3,16 @@
   "private": true,
   "scripts": {
     "hosts": "bun write-hosts.ts",
-    "sync": "bun run hosts && cap sync ios",
+    "sync": "bun run hosts && cap sync ios && cap sync android",
+    "sync:ios": "bun run hosts && cap sync ios",
+    "sync:android": "bun run hosts && cap sync android",
     "test": "bun test",
     "ios": "bun run hosts && cap sync ios && cap open ios",
-    "assets": "capacitor-assets generate --ios"
+    "android": "bun run hosts && cap sync android && cap open android",
+    "assets": "capacitor-assets generate --ios --android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@capacitor/ios": "^8.6.0",
     "@capacitor/preferences": "^8.0.0",

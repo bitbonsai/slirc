@@ -1,2 +1,5 @@
 www/hosts.js
 ios/App/Signing.xcconfig
+android/local.properties
+android/signing.properties
+android/app/google-services.json

@@ -21,8 +21,9 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     preference: "all" as "all" | "mentions" | "none",
     // Where notifications come from here: web push, the Mac app, the iPhone app, or an app build
     // too old to offer them. apns is false for the iPhone app on a workspace without APNs set up.
-    platform: "web" as "web" | "mac" | "ios" | "old-app",
+    platform: "web" as "web" | "mac" | "ios" | "android" | "old-app",
     apns: true,
+    fcm: true,
     sessions: [] as WebSession[],
     sessionsLoaded: false,
     sessionsBusy: false,
@@ -86,10 +87,12 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     if (local.permission === "denied") {
       if (local.platform === "mac") return "Notifications for Slirc are off in macOS. Turn them on in System Settings > Notifications > Slirc, then reopen your profile.";
       if (local.platform === "ios") return "Notifications for Slirc are off on this iPhone. Turn them on in Settings > Notifications > Slirc, then reopen your profile.";
+      if (local.platform === "android") return "Notifications for Slirc are off on this device. Turn them on in Settings > Apps > Slirc > Notifications, then reopen your profile.";
       return "Allow notifications in your browser's site settings, then reopen your profile.";
     }
     if (local.permission !== "unsupported") return "";
     if (local.platform === "ios" && !local.apns) return "This workspace hasn't set up iPhone notifications yet.";
+    if (local.platform === "android" && !local.fcm) return "This workspace hasn't set up Android notifications yet.";
     if (local.platform === "old-app") return "Update the Slirc app to turn on notifications here.";
     return "Web push isn't available here. On iPhone, open Slirc from your Home Screen.";
   }
@@ -100,12 +103,15 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     local.platform = shell.platform;
     const state = await shell.status();
     if (!scope.current()) return;
-    const device = shell.platform === "ios" ? `?device=${state.token ? await sha256(state.token) : ""}` : "";
+    const mobile = shell.platform === "ios" || shell.platform === "android";
+    const device = mobile ? `?device=${state.token ? await sha256(state.token) : ""}` : "";
     const body = await (await request(`/push/preference${device}`)).json();
     if (!scope.current()) return;
     if (!["all", "mentions", "none"].includes(body.preference)) throw new Error("Could not read notification settings.");
     local.apns = shell.platform !== "ios" || body.apns === true;
-    local.permission = local.apns ? state.permission : "unsupported";
+    local.fcm = shell.platform !== "android" || body.fcm === true;
+    const supported = shell.platform === "ios" ? local.apns : shell.platform === "android" ? local.fcm : true;
+    local.permission = supported ? state.permission : "unsupported";
     local.preference = body.preference;
     local.subscribed = shell.platform === "mac" || (!!state.token && body.subscribed === true);
     local.notificationReady = true;
@@ -157,6 +163,9 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
         if (shell.platform === "ios") {
           if (!state.token || !state.environment) throw new Error("This iPhone couldn't register for notifications. Try again.");
           await request("/push/native", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: scope.accountId, token: state.token, environment: state.environment }) });
+        } else if (shell.platform === "android") {
+          if (!state.token) throw new Error("This device couldn't register for notifications. Try again.");
+          await request("/push/native", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: scope.accountId, token: state.token, platform: "fcm" }) });
         } else {
           await request("/push/preference", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: scope.accountId, preference: "all" }) });
         }

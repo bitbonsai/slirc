@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Slirc</string>
+    <string name="title_activity_main">Slirc</string>
+    <string name="package_name">org.slirc.app</string>
+    <string name="custom_url_scheme">org.slirc.app</string>
+</resources>

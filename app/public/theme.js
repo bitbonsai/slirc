@@ -9,7 +9,9 @@
   // paints no reveal. Same test as shellOwnsStart in client/native-shell.ts.
   try {
     const cap = window.Capacitor;
-    if (cap?.isNativePlatform?.() && typeof cap.Plugins?.SlircShell?.ready === "function") root.dataset.shell = "ios";
+    if (cap?.isNativePlatform?.() && typeof cap.Plugins?.SlircShell?.ready === "function") {
+      root.dataset.shell = cap.getPlatform?.() === "android" ? "android" : "ios";
+    }
   } catch { /* A page without Capacitor is a browser. */ }
   let preference = read();
   let accountId = "";

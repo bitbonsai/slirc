@@ -8,7 +8,7 @@ import { workspaceOrigin } from "@client/workspace-mark.ts";
 type Win = {
   webkit?: { messageHandlers?: { slircSwitchWorkspace?: { postMessage: (body: unknown) => void }; slircNotify?: { postMessage: (body: unknown) => Promise<unknown> }; slircUnread?: { postMessage: (body: unknown) => void }; slircReorderWorkspaces?: { postMessage: (body: unknown) => void } } };
   location?: { assign: (url: string) => void };
-  SlircShellInfo?: { version?: unknown; build?: unknown };
+  SlircShellInfo?: { version?: unknown; build?: unknown; platform?: unknown };
   SlircWorkspaces?: unknown;
   SlircUnread?: unknown;
   addEventListener?: (type: string, listener: () => void) => void;
@@ -16,6 +16,7 @@ type Win = {
   SlircOpenWorkspaces?: () => boolean;
   Capacitor?: {
     isNativePlatform?: () => boolean;
+    getPlatform?: () => string;
     isPluginAvailable?: (name: string) => boolean;
     Plugins?: { SlircShell?: { ready?: () => Promise<unknown>; switchWorkspace?: (options?: { link: string }) => Promise<unknown>; workspaces?: () => Promise<{ workspaces?: unknown }>;
       notificationStatus?: () => Promise<unknown>; enableNotifications?: () => Promise<unknown> } };
@@ -73,7 +74,9 @@ export function signedOut(win: Win = globalThis as Win): void {
 // "1.0" and "1". Null in a browser, the Home Screen app and shell builds from before it.
 export function shellVersion(win: Win = globalThis as Win): string | null {
   const info = win.SlircShellInfo;
-  return typeof info?.version === "string" && typeof info?.build === "string" ? `iOS ${info.version} (${info.build})` : null;
+  if (typeof info?.version !== "string" || typeof info?.build !== "string") return null;
+  const label = info.platform === "android" ? "Android" : "iOS";
+  return `${label} ${info.version} (${info.build})`;
 }
 
 // The About row: the product, the client build as its first 7 characters, and the app's version
@@ -193,21 +196,26 @@ export async function openWorkspace(origin: string, win: Win = globalThis as Win
 // token, which the server pushes to. Builds from before these have neither and get null, as do
 // browsers, which keep web push.
 export type ShellPermission = "granted" | "denied" | "default";
-export type ShellNotificationState = { permission: ShellPermission; token?: string; environment?: "sandbox" | "production" };
-export type ShellNotifications = { platform: "mac" | "ios"; status: () => Promise<ShellNotificationState>; request: () => Promise<ShellNotificationState> };
+export type ShellNotificationState = { permission: ShellPermission; token?: string; environment?: "sandbox" | "production"; platform?: "apns" | "fcm" };
+export type ShellNotifications = { platform: "mac" | "ios" | "android"; status: () => Promise<ShellNotificationState>; request: () => Promise<ShellNotificationState> };
 
 export function readShellState(value: unknown): ShellNotificationState {
   const raw = (value || {}) as Record<string, unknown>;
   const permission: ShellPermission = raw.permission === "granted" || raw.permission === "denied" ? raw.permission : "default";
-  const token = typeof raw.token === "string" && /^[0-9a-f]{64,200}$/i.test(raw.token) ? raw.token.toLowerCase() : undefined;
+  const platform = raw.platform === "fcm" ? "fcm" : raw.platform === "apns" ? "apns" : undefined;
+  const isFcm = platform === "fcm";
+  const token = typeof raw.token === "string" && (
+    isFcm ? (raw.token.length >= 32 && raw.token.length <= 512 && /^[\x21-\x7e]+$/.test(raw.token)) : /^[0-9a-f]{64,200}$/i.test(raw.token)
+  ) ? (isFcm ? raw.token : raw.token.toLowerCase()) : undefined;
   const environment = raw.environment === "sandbox" || raw.environment === "production" ? raw.environment : undefined;
-  return { permission, ...(token ? { token } : {}), ...(environment ? { environment } : {}) };
+  return { permission, ...(token ? { token } : {}), ...(environment ? { environment } : {}), ...(platform ? { platform } : {}) };
 }
 
 export function shellNotifications(win: Win = globalThis as Win): ShellNotifications | null {
   const plugin = win.Capacitor?.Plugins?.SlircShell;
   if (iosShell(win) && typeof plugin?.notificationStatus === "function" && typeof plugin.enableNotifications === "function") {
-    return { platform: "ios", status: async () => readShellState(await plugin.notificationStatus!()), request: async () => readShellState(await plugin.enableNotifications!()) };
+    const mobilePlatform = win.Capacitor?.getPlatform?.() === "android" || win.SlircShellInfo?.platform === "android" ? "android" : "ios";
+    return { platform: mobilePlatform, status: async () => readShellState(await plugin.notificationStatus!()), request: async () => readShellState(await plugin.enableNotifications!()) };
   }
   const mac = win.webkit?.messageHandlers?.slircNotify;
   if (typeof mac?.postMessage === "function") {

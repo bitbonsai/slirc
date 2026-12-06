@@ -117,6 +117,28 @@ export function apnsConfig(env: NodeJS.ProcessEnv = process.env): ApnsConfig | n
   return { key, keyId, teamId, topic };
 }
 
+// Android push through Firebase Cloud Messaging (HTTP v1) with a service account key.
+// Accepts either FCM_SERVICE_ACCOUNT_JSON (the downloaded Firebase JSON file) or the three
+// fields FCM_PROJECT_ID, FCM_CLIENT_EMAIL and FCM_PRIVATE_KEY ("\n" sequences unescaped).
+export type FcmConfig = { projectId: string; clientEmail: string; privateKey: string };
+export function fcmConfig(env: NodeJS.ProcessEnv = process.env): FcmConfig | null {
+  const rawJson = (env.FCM_SERVICE_ACCOUNT_JSON || "").trim();
+  if (rawJson) {
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const projectId = typeof parsed.project_id === "string" ? parsed.project_id.trim() : "";
+      const clientEmail = typeof parsed.client_email === "string" ? parsed.client_email.trim() : "";
+      const privateKey = typeof parsed.private_key === "string" ? parsed.private_key.replace(/\\n/g, "\n").trim() : "";
+      if (projectId && clientEmail && privateKey.includes("PRIVATE KEY")) return { projectId, clientEmail, privateKey };
+    } catch {}
+  }
+  const projectId = (env.FCM_PROJECT_ID || "").trim();
+  const clientEmail = (env.FCM_CLIENT_EMAIL || "").trim();
+  const privateKey = (env.FCM_PRIVATE_KEY || "").replace(/\\n/g, "\n").trim();
+  if (!projectId || !clientEmail || !privateKey.includes("PRIVATE KEY")) return null;
+  return { projectId, clientEmail, privateKey };
+}
+
 // Helpers every verified member can find in Contacts and New DM. poll acts only in channels, so it
 // stays out.
 export function contactHelpers(): string[] {
