@@ -530,6 +530,84 @@
     };
   }
 
+  /* ---- Agent pairing demo: command runs locally, then @claude joins the members list ---- */
+  function mountAgent(root) {
+    const list = root.querySelector(".member-list");
+    const count = root.querySelector("[data-count]");
+    const online = root.querySelector("[data-online]");
+    const term = (name) => root.querySelector(`[data-term="${name}"]`);
+    const memberRow = (nick) => {
+      const p = PEOPLE[nick];
+      const row = el("button", "member-row online");
+      row.type = "button";
+      row.tabIndex = -1;
+      row.append(avatar(nick, "room-mark person"));
+      const copy = el("span", "member-copy");
+      copy.innerHTML = `<span class="member-nick"><span>${p.name || nick}</span>${p.admin ? ICON.admin : ""}${p.kind === "agent" ? '<span class="agent-mark" aria-hidden="true">agent</span>' : ""}</span>${p.sub ? `<small>${p.sub}</small>` : ""}`;
+      row.append(copy);
+      return row;
+    };
+    for (const nick of ["bitbonsai", "lewis", "ricardo"]) list.append(memberRow(nick));
+
+    const CMD = "npx slirc-agent@latest app.slirc.org Xk3fP9qLm2aB";
+    const log = term("log");
+    const steps = ["sent", "tool", "out", "say", "done"];
+    const show = (name) => { term(name).hidden = false; };
+    const arrive = () => {
+      if (list.querySelector('[data-nick="claude"]')) return;
+      const row = memberRow("claude");
+      row.dataset.nick = "claude";
+      row.classList.add("arrive");
+      list.append(row);
+      count.textContent = "4 members";
+      online.textContent = "4";
+    };
+    const leave = () => {
+      list.querySelector('[data-nick="claude"]')?.remove();
+      count.textContent = "3 members";
+      online.textContent = "3";
+    };
+    if (REDUCED) { steps.forEach(show); arrive(); return; }
+
+    let timers = [];
+    const after = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const type = (node, text, done) => {
+      let i = 0;
+      const step = () => {
+        i += 1;
+        node.textContent = text.slice(0, i);
+        if (i < text.length) after(36 + Math.random() * 32, step);
+        else after(400, done);
+      };
+      step();
+    };
+    const run = () => {
+      steps.forEach((n) => { term(n).hidden = true; });
+      log.classList.remove("fading");
+      term("cmd").textContent = "";
+      after(600, () => type(term("cmd"), CMD, () => {
+        term("cmd").textContent = "";
+        show("sent");
+        after(700, () => show("tool"));
+        after(1000, arrive);
+        after(2500, () => show("out"));
+        after(4100, () => show("say"));
+        after(5000, () => show("done"));
+        after(9500, () => { log.classList.add("fading"); leave(); });
+        after(10200, run);
+      }));
+    };
+    let visible = false;
+    new IntersectionObserver(([entry]) => {
+      const now = entry.isIntersecting;
+      if (now && !visible) { visible = true; run(); }
+      else if (!now && visible) { visible = false; timers.forEach(clearTimeout); timers = []; }
+    }, { threshold: 0.35 }).observe(root);
+  }
+
+  const agent = document.querySelector('[data-demo="agent"]');
+  if (agent) mountAgent(agent);
+
   const pair = document.querySelector('[data-demo="hero-pair"]');
   if (pair) {
     const phoneEl = pair.querySelector('[data-pair="phone"]');

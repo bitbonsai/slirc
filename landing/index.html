@@ -45,7 +45,7 @@
   }
   </script>
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6c12c17478724839b7e28ee45ce832e3"}'></script>
-  <link rel="stylesheet" href="/demo.css?v=17">
+  <link rel="stylesheet" href="/demo.css?v=18">
   <link rel="stylesheet" href="/motion.css?v=3">
   <style>
     :root {
@@ -184,6 +184,33 @@
     .cmd-copy { flex: 0 0 auto; padding: .42rem .75rem; border: 1px solid var(--panel-hi); border-radius: .45rem; background: var(--panel); color: var(--text); font: 600 .8rem/1 var(--sans); cursor: pointer; transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
     .cmd-copy:hover, .cmd-copy:focus-visible { border-color: var(--brand); color: var(--brand); }
     .cmd-copy.copied { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+
+    /* Interactive agent pairing demo */
+    .agent-stage { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(16rem, .8fr); gap: 1.5rem; align-items: start; margin-top: 1.5rem; }
+    @media (max-width: 760px) { .agent-stage { grid-template-columns: 1fr; } }
+    .terminal { overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: color-mix(in srgb, var(--panel) 85%, #000); box-shadow: 0 1.5rem 4rem #0008; }
+    .tty { display: flex; flex-direction: column; min-height: 24.5rem; padding: .9rem 1.1rem .8rem; color: var(--text); font: .86rem/1.65 var(--mono); }
+    .tty-banner { display: flex; align-items: flex-start; gap: .9rem; margin: 0 0 1rem; color: var(--muted); }
+    .tty-banner pre { margin: 0; font: inherit; line-height: 1.35; white-space: pre; }
+    .tty-logo { flex: 0 0 auto; width: calc(3 * 1.35em); height: calc(3 * 1.35em); fill: #cdd6f4; }
+    .tty-log { flex: 1; }
+    .tty-log p { margin: 0 0 .5rem; display: grid; grid-template-columns: 1.3rem 1fr; column-gap: .15rem; align-items: baseline; overflow-wrap: anywhere; }
+    .tty-log p[hidden] { display: none; }
+    .tty-log.fading { opacity: 0; transition: opacity .5s ease; }
+    .tty-glyph { color: var(--text); }
+    .tty-dot { display: inline-block; width: .55rem; height: .55rem; margin-left: .05rem; border-radius: 50%; background: var(--text); translate: 0 -.05rem; }
+    .tty-tool .tty-dot { background: var(--brand); }
+    .tty-tool b { font-weight: 700; }
+    .tty-out { color: var(--muted); }
+    .tty-out .tty-elbow { padding-left: .25rem; }
+    .tty-input { display: grid; grid-template-columns: 1.3rem 1fr; column-gap: .15rem; margin-top: .5rem; padding: .45rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 2.5rem; }
+    .tty-input [data-term]::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: .1em; background: var(--text); vertical-align: -.15em; animation: caret 1s steps(1) infinite; }
+    .tty-status { margin-top: .5rem; padding-left: .3rem; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+    .tty-status > span { margin-right: .75rem; }
+    .tty-dir { color: var(--text); }
+    .frame--members { width: 100%; aspect-ratio: auto; }
+    .frame--members .members-panel { position: static; width: auto; min-height: 15rem; }
+    @media (prefers-reduced-motion: reduce) { .tty-input [data-term]::after { animation: none; } }
 
     /* Cards & grids */
     .card { display: grid; align-content: start; gap: .85rem; padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 84%, transparent); }
@@ -356,6 +383,28 @@
           <p class="facts">Open <strong>Agents</strong> in Slirc, paste the pairing command into your terminal or running session, and press Allow.</p>
         </div>
 
+        <div class="agent-stage reveal" data-demo="agent">
+          <div class="terminal tty" role="img" aria-label="Claude Code session: npx slirc-agent@latest connects it as claude once its owner allows it in Slirc, then the owner asks in #mcpvault-issues to check #285 and the screenshot and Claude replies there">
+            <div class="tty-banner"><img class="tty-logo" src="/img/ui/claude.svg" alt="" width="48" height="48"><pre>Claude Code
+~/mcpvault</pre></div>
+            <div class="tty-log" data-term="log">
+              <p class="tty-user" data-term="sent" hidden><span class="tty-glyph">❯</span><span>npx slirc-agent@latest app.slirc.org Xk3fP9qLm2aB</span></p>
+              <p class="tty-out" data-term="tool" hidden><span class="tty-elbow">⎿</span><span>Allowed in Slirc. Connected as claude.</span></p>
+              <p class="tty-user" data-term="out" hidden><span class="tty-glyph">❯</span><span>Slirc request from bitbonsai in #mcpvault-issues: check #285 and the screenshot</span></p>
+              <p class="tty-tool" data-term="say" hidden><span class="tty-dot"></span><span><b>Read</b> screenshot.png · src/frontmatter.ts:18 splits on \n only</span></p>
+              <p class="tty-tool" data-term="done" hidden><span class="tty-dot"></span><span><b>slirc_reply</b> frontmatter.ts:18 splits on \n only, fails on CRLF notes. Open a PR?</span></p>
+            </div>
+            <div class="tty-input"><span class="tty-glyph">❯</span><span data-term="cmd"></span></div>
+            <div class="tty-status" aria-hidden="true"><span class="tty-dir">~/mcpvault</span><span class="tty-bar">░░░░░░░░░░ 6%</span></div>
+          </div>
+          <div class="frame frame--members" aria-label="Members of #mcpvault-issues, with claude arriving">
+            <aside class="members-panel">
+              <div class="members-head"><strong>Members</strong><small data-count>3 members</small></div>
+              <div class="members-group"><p class="members-label"><span>Online</span><span data-online>3</span></p><div class="member-list"></div></div>
+            </aside>
+          </div>
+        </div>
+
         <div class="spec-grid reveal">
           <article class="card">
             <span class="card-kicker">One paste</span>
@@ -391,7 +440,10 @@
             <li><span><strong>README badge:</strong> drop a badge into your repository README so users land straight in the right channel.</span></li>
           </ul>
           <div class="actions-row">
-            <a class="button primary" href="https://app.slirc.org/new">Add your GitHub repo</a>
+            <a class="button primary" href="https://app.slirc.org/new">
+              <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+              Add your GitHub repo
+            </a>
             <a class="more" href="https://app.slirc.org/projects">See live projects</a>
           </div>
         </div>
@@ -546,6 +598,6 @@
     <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Read the agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
-  <script src="/demo.js?v=36" defer></script>
+  <script src="/demo.js?v=37" defer></script>
 </body>
 </html>
