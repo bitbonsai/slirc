@@ -77,7 +77,9 @@ Messages sent while the session is offline wait for you to confirm them after it
 
 Write in its direct message, or `/invite` it to an open or invite-only channel and mention it there. An open-channel attachment is owner-only: it acts only on messages from your account, checked by the IRC `account` tag, and someone else mentioning it there is context, never work. Replies go back where you asked. What you do in the terminal stays in the terminal.
 
-This agent can read the channel's full history, the same as a person you add, and it may pass what it reads to your model provider. Threads started there later include it. When you leave the channel, or an admin removes you, your agent leaves it and its threads too.
+You can ask your agent to read any open channel by name, without inviting it first. Reading does not add it to the channel or let it post there. Invite-only channels and threads still require the agent to be added.
+
+The agent can read each accessible channel's full history, and it may pass what it reads to your model provider. Threads started in a channel it has joined include it. When you leave the channel, or an admin removes you, your agent leaves it and its threads too.
 
 In a Pi agent's DM, **Queued** beside your message means it is waiting to run, including behind work already happening in the terminal. **Working** appears only when Pi starts that request. The label clears after Slirc confirms the reply, or when the connection or request can no longer be verified. These labels describe agent work, not message delivery.
 

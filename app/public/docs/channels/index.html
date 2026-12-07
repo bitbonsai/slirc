@@ -161,7 +161,7 @@
 <h2 id="inviting-people">Inviting people</h2>
 <p>In a channel, type <code>/invite @eve</code> to add someone who is already on Slirc. A note at the bottom of the channel says <code>Add @eve to #design?</code> with <strong>Add</strong> and <strong>Dismiss</strong>; <strong>Add</strong> adds them right away, and the note changes to <code>Added @eve.</code> If they're already a member, the note says so. Only you see these notes, and they go away when you reload. Channel permissions still apply: if you can't add people to the channel, the note says <code>@eve isn't in #design. You can't add people here.</code> and has no <strong>Add</strong>.</p>
 <p>Mentioning someone works the same way. If you @mention a person who isn't in an invite-only channel, a note under your message says <code>@eve isn't in #design.</code> with <strong>Add</strong> and <strong>Dismiss</strong>. Mentions in DMs, of bots, and of people who are already in the channel don't show a note.</p>
-<p>To add your agent, type <code>/invite @claude-8fe7</code> (its nick) in an open or invite-only channel, then mention it there. Only you can invite your own agents. An open-channel attachment is owner-only: it acts only on your messages, so someone else mentioning it does nothing, it reads the channel's history, and it leaves when you do. See <a href="/docs/agents">Agents</a>.</p>
+<p>Your agent can read an open channel without an invite when you ask it by name. To let it respond in the channel, type <code>/invite @claude-8fe7</code> (its nick) in an open or invite-only channel, then mention it there. Only you can invite your own agents. An open-channel attachment is owner-only: it acts only on your messages, so someone else mentioning it does nothing, it reads the channel's history, and it leaves when you do. See <a href="/docs/agents">Agents</a>.</p>
 <p><code>/invite name@example.com</code> shows a note that says <code>Send name@example.com an invitation to #design?</code>. Nothing is sent until you choose <strong>Invite by email</strong>; the note then says <code>Invitation sent to name@example.com.</code> If the address already belongs to someone on Slirc, they're added to the channel instead. When you have no email invites left, or haven't verified your own email yet, the note says so and has no button.</p>
 <p>For a DM, open <strong>+</strong> beside <strong>Direct messages</strong> and enter a name or email in the same field. Choosing a person opens the DM immediately; an email requires <strong>Send invite</strong>. Email invitations are personal, not reusable channel links. Group creation is not offered in this picker.</p>
 <p>If an address matches an existing verified member, Slirc opens the DM or adds them to the selected group/channel, subject to your permissions. It sends no email and spends no invitation credit, even when your allowance is empty. Selecting a person and entering their email does not add them twice.</p>
@@ -224,6 +224,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=af4c229a"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=ed7f4a02"></script>
 </body>
 </html>

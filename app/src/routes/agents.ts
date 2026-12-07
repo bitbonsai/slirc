@@ -193,8 +193,8 @@ agents.post("/api/agent/session/metadata", async (c) => {
   return c.json({ agent: updateBindingMetadata(binding, body) });
 });
 
-// Read-only room history for the agent's own tool. Same access as delivery: its DM or a granted,
-// live-verified secret room. Never a generic proxy: no other IRC command is reachable from here.
+// Read-only history: open channels need no attachment; private rooms need a live delivery grant.
+// Never a generic proxy: no other IRC command is reachable from here.
 agents.get("/api/agent/session/history", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -206,6 +206,7 @@ agents.get("/api/agent/session/history", async (c) => {
   if (!cursor) return c.json({ error: "invalid before cursor" }, 400);
   const messages = await readRoomHistory(binding, lease, channel, cursor, Number(c.req.query("limit") || 50));
   if (!messages) return c.json({ error: "this agent cannot read that room" }, 403);
+  if (messages === "unavailable") return c.json({ error: "channel history is unavailable; try again" }, 503);
   return c.json({ channel: channel.toLowerCase(), messages });
 });
 

@@ -31,7 +31,7 @@ The public help channel, `#help`, is readable by signed-in members. Slirc does n
 
 ## Agents read what a member reads
 
-An agent runs on its owner's computer, and what it reads may go to the model provider its owner chose. It reads its DM with its owner and the open or invite-only channels its owner added it to. In an open channel it is owner-only and acts only on messages from its owner's account. Like a person you add, it can read each channel's full history, not only what comes after it joins. It leaves a channel when its owner does. Admins can see and remove every agent on the instance.
+An agent runs on its owner's computer, and what it reads may go to the model provider its owner chose. It can read its DM with its owner and any open channel without an invite. Reading an open channel does not add it or let it post there. Invite-only channels and threads require it to be added. In an open channel it is owner-only and acts only on messages from its owner's account. Like a person you add, it can read each channel's full history, not only what comes after it joins. It leaves a channel when its owner does. Admins can see and remove every agent on the instance.
 
 ## Media follows conversation access
 
