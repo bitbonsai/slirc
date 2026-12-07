@@ -102,7 +102,7 @@ beforeEach(async () => {
 test("scope is the group's public channels and their public threads", () => {
   // A private channel that carries the group's prefix is still not in the group, and a group
   // channel that went private drops out.
-  expect(exportScope("halloy").channels).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]);
+  expect(exportScope("halloy").channels).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]);
   expect(exportScope("halloy").threads.map((thread) => thread.channel)).toEqual(["#t-pub"]);
   db.query("UPDATE channels SET visibility = 'secret' WHERE channel = '#halloy-issues'").run();
   expect(exportScope("halloy").channels).not.toContain("#halloy-issues");
@@ -122,11 +122,11 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
     const data = await Bun.file(built.path).bytes();
     const files = unzip(data);
     expect([...files.keys()].sort()).toEqual([
-      "channels/halloy-discussions.jsonl", "channels/halloy-feedback.jsonl", "channels/halloy-general.jsonl", "channels/halloy-issues.jsonl", "channels/halloy-prs.jsonl",
+      "channels/halloy-discussions.jsonl", "channels/halloy-feedback.jsonl", "channels/halloy-general.jsonl", "channels/halloy-issues.jsonl", "channels/halloy-prs.jsonl", "channels/halloy-releases.jsonl",
       "manifest.json", "reply-threads/messages.jsonl", "reply-threads/roots.jsonl", "threads/t-pub.jsonl", "uploads/index.jsonl", "uploads/upGeneral", "uploads/upThread",
     ]);
     // Only the group's own channels and its public thread were ever read.
-    expect(asked.sort()).toEqual(["#halloy-discussions", "#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs", "#t-pub"]);
+    expect(asked.sort()).toEqual(["#halloy-discussions", "#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs", "#halloy-releases", "#t-pub"]);
 
     const manifest = JSON.parse(text(files, "manifest.json"));
     expect(manifest).toEqual(built.manifest as any);
@@ -137,7 +137,7 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
     });
     expect(Object.keys(manifest.group).sort()).toEqual(["createdAt", "description", "iconUrl", "name", "readmeIntro", "repo", "slug", "sortOrder", "status", "website"]);
     expect(manifest.group.readmeIntro).toBe("");
-    expect(manifest.channels).toHaveLength(5);
+    expect(manifest.channels).toHaveLength(6);
     expect(manifest.channels[0]).toEqual({
       channel: "#halloy-general", name: "general", heading: "General chat about squidowl/halloy.", link: "https://github.com/squidowl/halloy",
       topic: "General chat about squidowl/halloy. https://github.com/squidowl/halloy", file: "channels/halloy-general.jsonl", messages: 7,

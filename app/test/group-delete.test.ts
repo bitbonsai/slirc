@@ -40,7 +40,7 @@ db.query("INSERT OR IGNORE INTO sessions (token_hash, nick, created_at) VALUES (
 const headers = (token = "admin-session") => ({ Cookie: `slirc_session=${token}`, Origin: "https://app.example.test", "Content-Type": "application/json", "X-Slirc-Admin": "1" });
 const call = (method: string, path: string, body: unknown = {}, token?: string) => app.request(path, { method, headers: headers(token), body: JSON.stringify(body) });
 const channels = () => (db.query("SELECT channel FROM channels ORDER BY channel").all() as { channel: string }[]).map((row) => row.channel);
-const FIVE = ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"];
+const FIVE = ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"];
 
 async function halloy() {
   await makeProject();

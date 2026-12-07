@@ -118,7 +118,7 @@ describe("reading the zip", () => {
   test("channels lose the group's prefix unless names are kept; threads keep theirs", async () => {
     const plan = await planOf(exported);
     expect(plan.channels.map((channel) => [channel.source, channel.target])).toEqual([
-      ["#halloy-general", "#general"], ["#halloy-feedback", "#feedback"], ["#halloy-issues", "#issues"], ["#halloy-prs", "#prs"], ["#halloy-discussions", "#discussions"],
+      ["#halloy-general", "#general"], ["#halloy-feedback", "#feedback"], ["#halloy-issues", "#issues"], ["#halloy-prs", "#prs"], ["#halloy-discussions", "#discussions"], ["#halloy-releases", "#releases"],
     ]);
     expect(plan.threads.map((thread) => [thread.channel, thread.parent, thread.root])).toEqual([["#t-pub", "#general", "m1"]]);
     expect(plan.target("#halloy-issues")).toBe("#issues");
@@ -164,7 +164,7 @@ describe("history", () => {
     const path = ergoDb();
     expect(await importHistory(exported, path, { ergoStopped: true })).toEqual([
       { channel: "#general", written: 5, present: 0, invalid: 0 }, { channel: "#feedback", written: 0, present: 0, invalid: 0 }, { channel: "#issues", written: 0, present: 0, invalid: 0 },
-      { channel: "#prs", written: 0, present: 0, invalid: 0 }, { channel: "#discussions", written: 0, present: 0, invalid: 0 }, { channel: "#t-pub", written: 1, present: 0, invalid: 0 },
+      { channel: "#prs", written: 0, present: 0, invalid: 0 }, { channel: "#discussions", written: 0, present: 0, invalid: 0 }, { channel: "#releases", written: 0, present: 0, invalid: 0 }, { channel: "#t-pub", written: 1, present: 0, invalid: 0 },
     ]);
     const general = rows(path, "#general");
     expect(general.map((row) => row.msgid)).toEqual(["m1", "m3", "m4", "m5", "m6"]);
@@ -235,7 +235,7 @@ describe("channels, uploads and threads", () => {
   test("channels and the thread are made, and uploads, threads and reply threads follow their channel", async () => {
     const accounts = db.query("SELECT COUNT(*) AS n FROM accounts").get();
     const report = await run();
-    expect(created).toEqual(["#general bitbonsai workspace", "#feedback bitbonsai workspace", "#issues bitbonsai workspace", "#prs bitbonsai workspace", "#discussions bitbonsai workspace", "#t-pub bitbonsai workspace"]);
+    expect(created).toEqual(["#general bitbonsai workspace", "#feedback bitbonsai workspace", "#issues bitbonsai workspace", "#prs bitbonsai workspace", "#discussions bitbonsai workspace", "#releases bitbonsai workspace", "#t-pub bitbonsai workspace"]);
     expect(report.channels[0]).toEqual({ channel: "#general", from: "#halloy-general", created: true });
     expect(report).toMatchObject({ threads: [{ channel: "#t-pub", parent: "#general", created: true }], uploads: { added: 1, present: 0 }, replyThreads: { roots: 1, messages: 1 }, group: null });
     expect(db.query("SELECT channel, owner, visibility, topic FROM channels WHERE channel = '#general'").get()).toEqual({ channel: "#general", owner: "bitbonsai", visibility: "workspace", topic: "General chat about squidowl/halloy. https://github.com/squidowl/halloy" });
@@ -262,10 +262,10 @@ describe("channels, uploads and threads", () => {
     expect(created[0]).toBe("#halloy-general bitbonsai workspace");
     const group = channelGroup("halloy")!;
     expect(group).toMatchObject({ name: "Halloy", repo: "squidowl/halloy", status: "active" });
-    expect(group.channels.map((channel) => channel.channel)).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]);
+    expect(group.channels.map((channel) => channel.channel)).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]);
     expect(group.channels[2]).toMatchObject({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
     await run(true);
-    expect(channelGroup("halloy")!.channels).toHaveLength(5);
+    expect(channelGroup("halloy")!.channels).toHaveLength(6);
   });
 
   test("an upload id used by another file refuses the whole import", async () => {

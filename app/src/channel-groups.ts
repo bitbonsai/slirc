@@ -6,7 +6,7 @@
 import { db } from "./db.ts";
 
 export const GROUP_CHANNEL_LIMIT = 8;
-export const DEFAULT_GROUP_CHANNELS = ["general", "feedback", "issues", "prs", "discussions"];
+export const DEFAULT_GROUP_CHANNELS = ["general", "feedback", "issues", "prs", "discussions", "releases"];
 
 // t, dm and g prefix the channels the server mints for threads, DMs and group DMs.
 const SLUG = /^[a-z][a-z0-9-]{0,14}[a-z0-9]$/;
@@ -85,6 +85,7 @@ export function defaultHeading(repo: string, name: string): { heading: string; l
   if (name === "issues") return { heading: `Issues from ${repo}, posted here as they change.`, link: `${url}/issues` };
   if (name === "prs") return { heading: `Pull requests from ${repo}, posted here as they change.`, link: `${url}/pulls` };
   if (name === "discussions") return { heading: `Discussions from ${repo}, posted here as they change.`, link: `${url}/discussions` };
+  if (name === "releases") return { heading: `Releases from ${repo}, posted here as they are published.`, link: `${url}/releases` };
   if (name === "general") return { heading: `General chat about ${repo}.`, link: url };
   if (name === "feedback") return { heading: `Ideas and questions about ${repo} that are not GitHub issues yet.`, link: url };
   return { heading: "", link: "" };
@@ -184,7 +185,7 @@ export function groupOrigin(slug: string): { githubId: string; githubLogin: stri
   return { githubId: row?.github_owner_id ?? "", githubLogin: row?.github_login ?? "", createdBy: row?.created_by ?? "" };
 }
 
-// Who runs a live group's five channels: the member who connected it, and any admin.
+// Who runs a live group's channels: the member who connected it, and any admin.
 export function canManageGroup(slug: string, account: { id: string; role: string }): boolean {
   return account.role === "admin" || (!!account.id && groupOrigin(slug).createdBy === account.id);
 }

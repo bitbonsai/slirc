@@ -255,7 +255,7 @@ describe("checks", () => {
 });
 
 describe("the project", () => {
-  test("a good repository goes live with five channels for that member, and the token is kept nowhere", async () => {
+  test("a good repository goes live with six channels for that member, and the token is kept nowhere", async () => {
     const outcome = await attempt();
     expect(outcome).toEqual({ ok: true, message: "squidowl/halloy is live. Its channels are in your sidebar.", slug: "halloy", repo: "squidowl/halloy", live: true, badge: true, location: "/channels" });
     expect(await result()).toBeNull();
@@ -264,7 +264,7 @@ describe("the project", () => {
       slug: "halloy", name: "halloy", description: "An IRC client <b>in</b> Rust", repo_full_name: "squidowl/halloy", icon_url: "",
       readme_intro: "", github_owner_id: "4242", github_login: "casperstorm", status: "active",
     });
-    expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace"]);
+    expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace", "#halloy-releases ada workspace"]);
 
     // The code went to GitHub once with the client secret; the token only ever rode in a header.
     expect(calls.map((call) => call.url.replace(/\?.*/, ""))).toEqual([
@@ -452,7 +452,7 @@ describe("webhook", () => {
     expect(posted).toEqual([
       { channel: "#halloy-prs", text: "Pull request #7 merged by ada in squidowl/halloy: Fix crash\nhttps://github.com/squidowl/halloy/pull/7" },
       { channel: "#halloy-discussions", text: "Discussion #3 opened by bob in squidowl/halloy: Roadmap?\nhttps://github.com/squidowl/halloy/discussions/3" },
-      { channel: "#halloy-general", text: "Release v1.2.0 published by casperstorm in squidowl/halloy: Spring release\nhttps://github.com/squidowl/halloy/releases/tag/v1.2.0" },
+      { channel: "#halloy-releases", text: "Release v1.2.0 published by casperstorm in squidowl/halloy: Spring release\nhttps://github.com/squidowl/halloy/releases/tag/v1.2.0" },
     ]);
     posted.length = 0;
     // Nothing to say: another action, a draft release, an event Slirc does not post, a line break in a title.
@@ -490,7 +490,7 @@ describe("webhook", () => {
     expect((await manage("eve-session", "PUT", "/api/groups/halloy/channels/issues", { on: false })).status).toBe(404);
 
     const view = ((await (await manage("ada-session", "GET", "/api/groups/halloy/manage")).json()) as any).group;
-    expect(view.channels.map((row: any) => [row.name, row.on])).toEqual([["general", true], ["feedback", true], ["issues", true], ["prs", true], ["discussions", true]]);
+    expect(view.channels.map((row: any) => [row.name, row.on])).toEqual([["general", true], ["feedback", true], ["issues", true], ["prs", true], ["discussions", true], ["releases", true]]);
 
     const off = await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: false });
     expect(off.status).toBe(200);

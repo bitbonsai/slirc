@@ -61,6 +61,7 @@ describe("validation helpers", () => {
     expect(groups.defaultHeading("o/r", "issues")).toEqual({ heading: "Issues from o/r, posted here as they change.", link: "https://github.com/o/r/issues" });
     expect(groups.defaultHeading("o/r", "prs").link).toBe("https://github.com/o/r/pulls");
     expect(groups.defaultHeading("o/r", "discussions").link).toBe("https://github.com/o/r/discussions");
+    expect(groups.defaultHeading("o/r", "releases")).toEqual({ heading: "Releases from o/r, posted here as they are published.", link: "https://github.com/o/r/releases" });
     expect(groups.defaultHeading("o/r", "general").link).toBe("https://github.com/o/r");
     expect(groups.defaultHeading("o/r", "feedback").link).toBe("https://github.com/o/r");
     expect(groups.defaultHeading("o/r", "dev")).toEqual({ heading: "", link: "" });
@@ -78,12 +79,12 @@ describe("admin", () => {
       expect((await call(method, path, { status: "suspended" }, "admin-session", "X-Slirc-Other")).status).toBe(403);
     }
     expect(groups.channelGroup("halloy")).toMatchObject({ status: "active" });
-    expect(groups.channelGroup("halloy")!.channels).toHaveLength(5);
+    expect(groups.channelGroup("halloy")!.channels).toHaveLength(6);
   });
 
-  test("a live project has five public channels with default headings and topics", async () => {
+  test("a live project has six public channels with default headings and topics", async () => {
     const group = await halloy();
-    expect(group.channels.map((item) => item.channel)).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]);
+    expect(group.channels.map((item) => item.channel)).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]);
     expect(created).toEqual(group.channels.map((item) => `${item.channel} workspace`));
     const visibility = db.query("SELECT DISTINCT visibility FROM channels").all() as { visibility: string }[];
     expect(visibility).toEqual([{ visibility: "workspace" }]);
@@ -105,7 +106,7 @@ describe("admin", () => {
   test("a deleted channel leaves its group", async () => {
     await halloy();
     await deleteChannelTree("#halloy-prs", async () => {});
-    expect(groups.channelGroup("halloy")!.channels.map((item) => item.name)).toEqual(["general", "feedback", "issues", "discussions"]);
+    expect(groups.channelGroup("halloy")!.channels.map((item) => item.name)).toEqual(["general", "feedback", "issues", "discussions", "releases"]);
     expect((await call("DELETE", "/api/admin/groups/nope")).status).toBe(404);
   });
 });
@@ -125,10 +126,10 @@ describe("public group page", () => {
     const { group } = await response.json() as any;
     expect(Object.keys(group).sort()).toEqual(["channels", "description", "iconUrl", "name", "preview", "readmeVersion", "repo", "slug", "website"]);
     expect(group).toMatchObject({ slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy", preview: "#halloy-general" });
-    expect(group.channels.map((item: any) => item.name)).toEqual(["general", "feedback", "issues", "prs", "discussions"]);
+    expect(group.channels.map((item: any) => item.name)).toEqual(["general", "feedback", "issues", "prs", "discussions", "releases"]);
     expect(group.channels[2]).toEqual({ channel: "#halloy-issues", name: "issues", heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
 
-    for (const channel of ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions"]) expect(peekable(channel)).toBe(true);
+    for (const channel of ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]) expect(peekable(channel)).toBe(true);
     for (const channel of ["#team", "#lobby"]) expect(peekable(channel)).toBe(false);
     // 503 is the stubbed reader failing: the request got past the gate. Non-group rooms never reach it.
     expect((await app.request("/api/peek/halloy-general")).status).toBe(503);
@@ -144,7 +145,7 @@ describe("public group page", () => {
     expect(peekable("#halloy-feedback")).toBe(true);
     const withArchived = ((await (await app.request("/api/groups/halloy/public")).json()) as any).group;
     expect(withArchived.preview).toBe("#halloy-feedback");
-    expect(withArchived.channels.map((item: any) => item.name)).toEqual(["feedback", "issues", "prs", "discussions"]);
+    expect(withArchived.channels.map((item: any) => item.name)).toEqual(["feedback", "issues", "prs", "discussions", "releases"]);
     db.query("UPDATE channels SET archived_at = 1").run();
     expect(((await (await app.request("/api/groups/halloy/public")).json()) as any).group.preview).toBeNull();
     db.query("UPDATE channels SET archived_at = NULL, visibility = 'secret' WHERE channel = '#halloy-general'").run();
@@ -176,7 +177,7 @@ describe("join and leave", () => {
 
     let response = await member("POST", "/api/groups/halloy/join");
     expect(response.status).toBe(200);
-    const joined = ["#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs"];
+    const joined = ["#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs", "#halloy-releases"];
     expect(((await response.json()) as any).channels.sort()).toEqual(joined);
     expect(membersOf("ada")).toEqual(joined);
 

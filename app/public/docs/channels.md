@@ -86,7 +86,7 @@ A project shows a small icon beside its name. It is the icon of the website the 
 
 When the repository has a README, the project's `#general` opens with it: a card at the top of the channel shows the first lines, and **Read more** opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped except for links to http or https addresses, pictures are not loaded, and links open in a new tab. The GitHub mark beside the card's title opens the repository. Admins can fetch it again with **Refresh README** in the project's menu in **Admin**, in **Projects**.
 
-A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. `#issues`, `#prs` and `#discussions` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
+A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. `#issues`, `#prs`, `#discussions` and `#releases` link to that page on GitHub, and `#general` and `#feedback` link to the repository.
 
 ### Connecting a GitHub repository
 
@@ -95,7 +95,7 @@ On a Slirc that has its GitHub app set up, the same page offers **Connect a GitH
 1. Open `/new`, or the page that **+** beside **Channels** opens, and press **Connect a GitHub repo**. GitHub opens and asks you to confirm your account.
 2. The first time, GitHub then asks where to install the Slirc app. Choose **Only select repositories** and pick the one repository for the project.
 3. Back on the Channels page, press **Connect a GitHub repo** once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, type a few letters of the one you want in **Repository**, pick it from the matches with the mouse or the arrow keys and Enter, and press **Connect**. The matches show the most recently pushed first. Forks, private repositories and ones you don't administer are left out.
-4. The project appears with `#general`, `#feedback`, `#issues`, `#prs` and `#discussions`, and you own those channels.
+4. The project appears with `#general`, `#feedback`, `#issues`, `#prs`, `#discussions` and `#releases`, and you own those channels.
 
 A repository can be connected when all of these hold:
 
@@ -107,14 +107,14 @@ A repository can be connected when all of these hold:
 
 The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the project. The project's short name comes from the repository name, and its description and website are shown with it. A repository without a description gets the opening of its README instead.
 
-Once it is live, new and closed issues, pull requests and discussions are posted in their channels, and published releases in `#general`, when the instance has GitHub's webhook turned on.
+Once it is live, new and closed issues, pull requests, discussions and published releases are posted in their channels when the instance has GitHub's webhook turned on.
 
 ### Running your project
 
-The member who connected the project sees **Manage** beside it in the list of projects. Admins see it too. **Manage** shows the project's five channels, each with a switch:
+The member who connected the project sees **Manage** beside it in the list of projects. Admins see it too. **Manage** shows the project's channels, each with a switch:
 
 - Turning a channel off takes it out of the project. It stays as an ordinary open channel with all its messages, and turning it back on brings it back into the project. Neither asks first, since nothing is lost.
-- GitHub updates for a channel that's off are dropped, not saved for later. Releases go to `#general`, so they are dropped while `#general` is off.
+- GitHub updates for a channel that's off are dropped, not saved for later.
 - **Edit headings** opens one form for the channels that are on. A field left empty keeps the default, which follows the repository. Clear a heading you wrote to go back to the default. A link can be typed without `https://`: `example.com/docs` is saved as `https://example.com/docs`, and an `http://` address is saved as `https://`. Only web addresses are accepted.
 
 If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.

@@ -202,7 +202,7 @@ groups.get("/api/groups/:slug/icon", (c) => {
   return new Response(icon.data as BodyInit, { headers });
 });
 
-// Makes a connected group live: its five channels are created, owned by the member who connected
+// Makes a connected group live: its standard channels are created, owned by the member who connected
 // it. A failure leaves the group not live, with the channels made so far.
 export async function activateGroup(slug: string, names: string[] = DEFAULT_GROUP_CHANNELS): Promise<void> {
   const group = channelGroup(slug);
@@ -400,7 +400,7 @@ groups.delete("/api/groups/:slug/membership", async (c) => {
 });
 
 
-// A maintainer's own page for a live group: the five channels, each on or off, and their headings.
+// A maintainer's own page for a live group: its standard channels, each on or off, and their headings.
 // The member who connected the group runs it; an admin may too. Writes need same Origin, JSON and
 // the X-Slirc-Groups header.
 function manager(c: any, write: boolean): { group: ChannelGroup; nick: string; admin: boolean } | Response {
@@ -414,13 +414,13 @@ function manager(c: any, write: boolean): { group: ChannelGroup; nick: string; a
   return { group, nick: account.nick, admin: account.role === "admin" };
 }
 
-// One of the five standard names, or null.
+// One of the standard names, or null.
 const standardName = (value: string): string | null => {
   const name = value.replace(/^#+/, "").toLowerCase();
   return DEFAULT_GROUP_CHANNELS.includes(name) ? name : null;
 };
 
-// The five channels in their fixed order. A channel that is off still has its default heading, so
+// The standard channels in their fixed order. A channel that is off still has its default heading, so
 // the page can show what turning it on brings. "written" means the maintainer changed the heading.
 export function manageView(group: ChannelGroup) {
   return {

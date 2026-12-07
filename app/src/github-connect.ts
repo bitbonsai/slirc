@@ -49,7 +49,7 @@ export function connectRefusal(repo: GithubRepo, user: GithubUser, hasReadme: bo
   return null;
 }
 
-// A short name from the repository name, then with a digit, whose five channel names are all
+// A short name from the repository name, then with a digit, whose standard channel names are all
 // free. An existing channel is never taken over for a group nobody has approved yet.
 export async function freeGroupSlug(repoName: string): Promise<string | null> {
   const base = repoName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[0-9]+/, "");

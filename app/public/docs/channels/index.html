@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="alternate" type="text/markdown" href="/docs/channels.md" />
-  <script src="/theme.js?v=6472cd7b"></script>
+  <script src="/theme.js?v=9edd7d33"></script>
   <link rel="stylesheet" href="/docs/docs.css?v=44" />
 </head>
 <body>
@@ -120,14 +120,14 @@
 <p>Projects are listed under <strong>Projects</strong> on the page that <strong>+</strong> beside <strong>Channels</strong> opens, with each one's description, repository, and number of channels and members. <strong>Join</strong> adds all of a project's channels to your sidebar at once. <strong>Leave project</strong> takes them all out again.</p>
 <p>A project shows a small icon beside its name. It is the icon of the website the GitHub repository names as its homepage, and the GitHub mark when the repository names none. Slirc fetches that icon once and keeps its own copy, so your browser never loads anything from the project's site or from GitHub.</p>
 <p>When the repository has a README, the project's <code>#general</code> opens with it: a card at the top of the channel shows the first lines, and <strong>Read more</strong> opens the whole README in place. The card is drawn by Slirc and is not a message, so IRC clients don't see it. Slirc keeps its own copy of the README, up to 200 KB, and shows its text, lists, tables and links: raw HTML in it is dropped except for links to http or https addresses, pictures are not loaded, and links open in a new tab. The GitHub mark beside the card's title opens the repository. Admins can fetch it again with <strong>Refresh README</strong> in the project's menu in <strong>Admin</strong>, in <strong>Projects</strong>.</p>
-<p>A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. <code>#issues</code>, <code>#prs</code> and <code>#discussions</code> link to that page on GitHub, and <code>#general</code> and <code>#feedback</code> link to the repository.</p>
+<p>A channel in a project can show a one-line heading under its name, with a link beside it. The same line is the channel's IRC topic. <code>#issues</code>, <code>#prs</code>, <code>#discussions</code> and <code>#releases</code> link to that page on GitHub, and <code>#general</code> and <code>#feedback</code> link to the repository.</p>
 <h3 id="connecting-a-github-repository">Connecting a GitHub repository</h3>
 <p>On a Slirc that has its GitHub app set up, the same page offers <strong>Connect a GitHub repo</strong>. This is the only way to add a project: a maintainer connects its repository, and the project goes live at once.</p>
 <ol>
 <li>Open <code>/new</code>, or the page that <strong>+</strong> beside <strong>Channels</strong> opens, and press <strong>Connect a GitHub repo</strong>. GitHub opens and asks you to confirm your account.</li>
 <li>The first time, GitHub then asks where to install the Slirc app. Choose <strong>Only select repositories</strong> and pick the one repository for the project.</li>
 <li>Back on the Channels page, press <strong>Connect a GitHub repo</strong> once more if Slirc asks you to. It checks the repository and shows the result there. If the app is on several repositories you could connect, type a few letters of the one you want in <strong>Repository</strong>, pick it from the matches with the mouse or the arrow keys and Enter, and press <strong>Connect</strong>. The matches show the most recently pushed first. Forks, private repositories and ones you don't administer are left out.</li>
-<li>The project appears with <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code> and <code>#discussions</code>, and you own those channels.</li>
+<li>The project appears with <code>#general</code>, <code>#feedback</code>, <code>#issues</code>, <code>#prs</code>, <code>#discussions</code> and <code>#releases</code>, and you own those channels.</li>
 </ol>
 <p>A repository can be connected when all of these hold:</p>
 <ul>
@@ -138,12 +138,12 @@
 <li>Your GitHub account has connected fewer than two repositories here.</li>
 </ul>
 <p>The app reads the repository; it cannot change it. Slirc uses your GitHub sign-in for these checks only and keeps nothing but your GitHub user name and id, which admins see beside the project. The project's short name comes from the repository name, and its description and website are shown with it. A repository without a description gets the opening of its README instead.</p>
-<p>Once it is live, new and closed issues, pull requests and discussions are posted in their channels, and published releases in <code>#general</code>, when the instance has GitHub's webhook turned on.</p>
+<p>Once it is live, new and closed issues, pull requests, discussions and published releases are posted in their channels when the instance has GitHub's webhook turned on.</p>
 <h3 id="running-your-project">Running your project</h3>
-<p>The member who connected the project sees <strong>Manage</strong> beside it in the list of projects. Admins see it too. <strong>Manage</strong> shows the project's five channels, each with a switch:</p>
+<p>The member who connected the project sees <strong>Manage</strong> beside it in the list of projects. Admins see it too. <strong>Manage</strong> shows the project's channels, each with a switch:</p>
 <ul>
 <li>Turning a channel off takes it out of the project. It stays as an ordinary open channel with all its messages, and turning it back on brings it back into the project. Neither asks first, since nothing is lost.</li>
-<li>GitHub updates for a channel that's off are dropped, not saved for later. Releases go to <code>#general</code>, so they are dropped while <code>#general</code> is off.</li>
+<li>GitHub updates for a channel that's off are dropped, not saved for later.</li>
 <li><strong>Edit headings</strong> opens one form for the channels that are on. A field left empty keeps the default, which follows the repository. Clear a heading you wrote to go back to the default. A link can be typed without <code>https://</code>: <code>example.com/docs</code> is saved as <code>https://example.com/docs</code>, and an <code>http://</code> address is saved as <code>https://</code>. Only web addresses are accepted.</li>
 </ul>
 <p>If someone else made a channel with one of the project's names while it was off, only an admin can turn it on.</p>
@@ -224,6 +224,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=abbb930b"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=af4c229a"></script>
 </body>
 </html>

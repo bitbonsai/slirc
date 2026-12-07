@@ -223,8 +223,15 @@ describe("update-note CLI", () => {
     expect(dry.code).toBe(0);
     expect(dry.out).toBe("We fixed reconnects.\n");
 
+    const targeted = await runCli(["say", "--channel", "#myarc-general", "--dry-run"], { dbPath, stdin: "- Fixed folders.\n" });
+    expect(targeted.code).toBe(0);
+    expect(targeted.out).toBe("- Fixed folders.\n");
+
+    const badChannel = await runCli(["say", "--channel", "bad", "--dry-run"], { dbPath, stdin: "hi\n" });
+    expect(badChannel.code).toBe(2);
+
     const removed = await runCli(["post", "--to", "47977a72"], { dbPath, stdin: "abc123 change" });
     expect(removed.code).toBe(2);
-    expect(removed.err).toContain("usage: bun scripts/update-note.ts last | facts | say [--dry-run] < note | record --to <sha>");
+    expect(removed.err).toContain("usage: bun scripts/update-note.ts last | facts | say [--channel <#channel>] [--dry-run] < note | record --to <sha>");
   });
 });

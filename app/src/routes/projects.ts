@@ -129,9 +129,10 @@ projects.post("/api/webhooks/github/:owner/:repo", async (c) => {
 
 // The GitHub App's webhook: one URL for every repository a group was connected for, signed with
 // the App's own secret. Off (404) until GITHUB_APP_WEBHOOK_SECRET is set. Each event goes to its
-// channel in the repository's group: issues, pull requests and discussions to theirs, releases to
-// #general. A repository without an active group, or a group without that channel, is ignored.
-const APP_EVENT_CHANNEL: Record<string, string> = { issues: "issues", pull_request: "prs", discussion: "discussions", release: "general" };
+// channel in the repository's group: issues, pull requests, discussions and releases each go to
+// their own channel. A repository without an active group, or a group without that channel, is
+// ignored.
+const APP_EVENT_CHANNEL: Record<string, string> = { issues: "issues", pull_request: "prs", discussion: "discussions", release: "releases" };
 
 projects.use("/api/github/app-webhook", bodyLimit({ maxSize: 2 * 1024 * 1024 }));
 
