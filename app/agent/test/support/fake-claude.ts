@@ -63,7 +63,7 @@ export function fakeClaude(options: { version?: string } = {}): FakeClaude {
   writeFileSync(join(root, "version"), options.version ?? "2.1.326");
   const forget = fakeBin(root, "claude", import.meta.path, "claudeCli", claudeCli);
   const env = {
-    PATH: [join(root, "bin"), "/usr/bin", "/bin"].join(":"), HOME: home, XDG_STATE_HOME: join(root, "state"), XDG_DATA_HOME: join(root, "data"),
+    PATH: join(root, "bin"), HOME: home, XDG_STATE_HOME: join(root, "state"), XDG_DATA_HOME: join(root, "data"),
     CLAUDE_CONFIG_DIR: join(home, ".claude"), SLIRC_FOLDER: project, SLIRC_CLAUDE_MANAGED_DIR: join(root, "managed"), SLIRC_CLAUDE_RUNTIME: "/usr/bin/true",
   };
   const read = () => JSON.parse(readFileSync(db, "utf8"));

@@ -65,7 +65,7 @@ export function fakeCodex(options: { version?: string } = {}): FakeCodex {
   writeFileSync(join(root, "version"), options.version ?? "0.170.0");
   const forget = fakeBin(root, "codex", import.meta.path, "codexCli", codexCli);
   const env = {
-    PATH: [join(root, "bin"), "/usr/bin", "/bin"].join(":"), HOME: home, XDG_STATE_HOME: join(root, "state"), XDG_DATA_HOME: join(root, "data"),
+    PATH: join(root, "bin"), HOME: home, XDG_STATE_HOME: join(root, "state"), XDG_DATA_HOME: join(root, "data"),
     CODEX_HOME: join(home, ".codex"), SLIRC_CODEX_RUNTIME: "/usr/bin/true",
   };
   const read = () => JSON.parse(readFileSync(db, "utf8"));

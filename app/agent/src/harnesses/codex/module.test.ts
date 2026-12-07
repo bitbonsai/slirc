@@ -15,7 +15,7 @@ test("detect finds codex on PATH and knows when it runs inside a Codex shell", (
   fake = fakeCodex({ version: "0.170.0" });
   expect(codex.detect(fake.env)).toEqual({ installed: true, inside: false, version: "0.170.0" });
   expect(codex.detect({ ...fake.env, CODEX_THREAD_ID: "01a1ef73-22d7-7e61-90ef-5cf508a89f58" }).inside).toBe(true);
-  expect(codex.detect({ ...fake.env, PATH: "/usr/bin:/bin" })).toEqual({ installed: false, inside: false });
+  expect(codex.detect({ ...fake.env, PATH: "" })).toEqual({ installed: false, inside: false });
 });
 
 test("install adds the plugin from a local marketplace, and a second run changes nothing", () => {

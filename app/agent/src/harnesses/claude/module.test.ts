@@ -14,7 +14,7 @@ test("detect finds claude on PATH and knows when it runs inside Claude Code's sh
   fake = fakeClaude({ version: "2.1.326" });
   expect(claudeCode.detect(fake.env)).toEqual({ installed: true, inside: false, version: "2.1.326" });
   expect(claudeCode.detect({ ...fake.env, CLAUDECODE: "1" }).inside).toBe(true);
-  expect(claudeCode.detect({ ...fake.env, PATH: "/usr/bin:/bin" })).toEqual({ installed: false, inside: false });
+  expect(claudeCode.detect({ ...fake.env, PATH: "" })).toEqual({ installed: false, inside: false });
 });
 
 const folderOf = (env: Record<string, string>) => realpathSync(env.SLIRC_FOLDER);

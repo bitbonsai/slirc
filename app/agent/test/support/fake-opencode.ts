@@ -24,7 +24,7 @@ export function fakeOpencode(version = "2.3.2") {
   writeFileSync(join(source, "package.json"), JSON.stringify({ name: "slirc-agent-opencode", version: "3.1.2" }));
   writeFileSync(join(source, "index.js"), "export default {}\n");
   writeFileSync(join(source, "tui.js"), "export default {}\n");
-  const env = { PATH: [join(root, "bin"), "/usr/bin", "/bin"].join(":"), HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "config"), SLIRC_OPENCODE_SOURCE: source };
+  const env = { PATH: join(root, "bin"), HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "config"), SLIRC_OPENCODE_SOURCE: source };
   return {
     root, env, source,
     calls: () => readFileSync(join(root, "calls.log"), "utf8").split("\n").filter(Boolean),

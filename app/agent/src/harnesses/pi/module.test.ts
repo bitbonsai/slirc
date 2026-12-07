@@ -11,7 +11,7 @@ test("detect finds pi on PATH and knows when it runs inside Pi's shell", () => {
   fake = fakePi({ version: "1.5.2" });
   expect(pi.detect(fake.env)).toEqual({ installed: true, inside: false, version: "1.5.2" });
   expect(pi.detect({ ...fake.env, PI_CODING_AGENT: "true" }).inside).toBe(true);
-  expect(pi.detect({ ...fake.env, PATH: "/usr/bin:/bin" })).toEqual({ installed: false, inside: false });
+  expect(pi.detect({ ...fake.env, PATH: "" })).toEqual({ installed: false, inside: false });
 });
 
 test("install pins this version, and a second run changes nothing", () => {

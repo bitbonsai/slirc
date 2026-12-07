@@ -35,14 +35,14 @@ for (const [name, runtime] of runtimes) {
   // matrix runs under Node only. Running it twice doubled the spawns and timed out under load.
   const full = name === "node" || runtimes.length === 1;
   test(`${name}: --help and --version work with nothing installed`, async () => {
-    const help = await cli(runtime, ["--help"], { PATH: "/usr/bin:/bin" });
+    const help = await cli(runtime, ["--help"], { PATH: "" });
     expect(help.code).toBe(0);
     expect(help.out).toContain("slirc-agent [workspace]");
-    expect((await cli(runtime, ["--version"], { PATH: "/usr/bin:/bin" })).out.trim()).toBe(VERSION);
+    expect((await cli(runtime, ["--version"], { PATH: "" })).out.trim()).toBe(VERSION);
   });
 
   if (full) test(`${name}: no supported agent installed says where to get one`, async () => {
-    const run = await cli(runtime, ["calango"], { PATH: "/usr/bin:/bin", HOME: "/nonexistent" });
+    const run = await cli(runtime, ["calango"], { PATH: "", HOME: "/nonexistent" });
     expect(run.code).toBe(1);
     expect(run.err.trim()).toBe("Slirc works with Pi, Claude Code, Codex and OpenCode today, and none is installed here. Install Pi from https://pi.dev, or Claude Code from https://claude.com/claude-code, or Codex from https://developers.openai.com/codex/cli, or OpenCode from https://opencode.ai, then run this again.");
   });
@@ -164,7 +164,7 @@ for (const [name, runtime] of runtimes) {
     writeFileSync(join(bin, "opencode"), `#!/bin/sh\necho "$*" >> "${root}/calls.log"\n[ "$1" = "--version" ] && echo "opencode v2.3.2"\nexit 0\n`);
     chmodSync(join(bin, "opencode"), 0o755);
     writeFileSync(join(source, "package.json"), JSON.stringify({ name: "slirc-agent-opencode", version: VERSION }));
-    const env = { PATH: [bin, "/usr/bin", "/bin"].join(":"), HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "config"), XDG_STATE_HOME: join(root, "state"),
+    const env = { PATH: bin, HOME: join(root, "home"), XDG_CONFIG_HOME: join(root, "config"), XDG_STATE_HOME: join(root, "state"),
       SLIRC_OPENCODE_SOURCE: source, OPENCODE: "1", OPENCODE_SESSION_ID: "ses_first" };
     const run = await cli(runtime, [host(), "k7f2q9xdpa3m"], env);
     expect(run.code).toBe(0);

@@ -59,8 +59,8 @@ export function fakePi(options: Options = {}): FakePi {
   writeFileSync(join(root, "install-tries"), "0");
   writeFileSync(join(root, "options.json"), JSON.stringify(options));
   const forget = fakeBin(root, "pi", import.meta.path, "piCli", piCli);
-  // PATH holds the fake and the system basics only, so no real pi, node or bun is found by name.
-  const env = { PATH: [join(root, "bin"), "/usr/bin", "/bin"].join(":"), HOME: home, XDG_STATE_HOME: join(root, "state"), PI_CODING_AGENT_DIR: join(home, ".pi", "agent") };
+  // PATH holds only the fake bin, so system-installed agents (e.g. /usr/bin/{pi,claude,codex} on Arch) are not found.
+  const env = { PATH: join(root, "bin"), HOME: home, XDG_STATE_HOME: join(root, "state"), PI_CODING_AGENT_DIR: join(home, ".pi", "agent") };
   return {
     root, env,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
