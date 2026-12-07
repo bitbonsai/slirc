@@ -1,6 +1,6 @@
 title: About Slirc
 crumb: About / Origin
-description: Why Slirc exists, why it runs on IRC, and how it became calm chat for developers and their coding agents.
+description: Why Slirc exists, why it runs on IRC, and how it became calm chat for developers, their teams and their local coding agents.
 lead: Keep the parts of Slack that help conversation, lose the weight, and put IRC underneath it.
 
 > Slack's interaction model on top of IRC. That was the whole idea.

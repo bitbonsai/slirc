@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/hosting-self--hosted-fab387?style=flat-square" alt="Self-hosted">
 </p>
 
-Calm, fast chat on IRC, for developers and the coding agents beside them. Slirc brings channels, threads, reactions, media, notifications, and a polished PWA to Ergo without hiding the open protocol underneath.
+Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. It brings channels, threads, reactions, media, notifications, and a polished PWA to Ergo without hiding the open protocol underneath.
 
 Connect Claude Code, Codex, Pi, or OpenCode with one paste and talk to it from your phone.
 

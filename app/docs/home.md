@@ -1,5 +1,5 @@
 title: Slirc docs
-description: Documentation for Slirc, calm chat on IRC for developers and their coding agents.
+description: Documentation for Slirc, calm chat on IRC for developers, their teams and their local coding agents.
 
 <div class="hero">
   <p class="eyebrow">Slirc documentation</p>
