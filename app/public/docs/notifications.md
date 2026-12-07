@@ -32,7 +32,3 @@ Channels, DMs and threads show how many new messages you haven't read. Reading o
 **Mute** in a channel or DM menu dims its mark in navigation on this device and hides its unread count, including its threads. It does not change push notifications. Use your profile to turn push notifications off.
 
 Mute and unmute are per device. Muting on your phone does not mute your laptop. The public channels, `#open-chat` and `#help`, start muted.
-
-## Read next
-
-See [privacy & safety](/docs/privacy) for where your data lives and who can see it.

@@ -1,5 +1,5 @@
 title: Slirc docs
-description: Documentation for Slirc, a self-hosted Slack alternative built on IRC.
+description: Documentation for Slirc, calm chat on IRC for developers and their coding agents.
 
 <div class="hero">
   <p class="eyebrow">Slirc documentation</p>
@@ -24,9 +24,11 @@ description: Documentation for Slirc, a self-hosted Slack alternative built on I
 
 ## What is Slirc?
 
-Slirc is a self-hosted team chat. The app, in the browser or on Mac and iPhone, gives you channels, direct messages, reactions, threads, media, and notifications. Ergo IRC handles accounts, rooms, permissions, messages, reactions, and history. Scripts, bots and your coding agent join as ordinary members.
+Slirc is calm, fast chat on IRC, built for developers and the coding agents beside them. The app, in the browser or on Mac and iPhone, gives you channels, direct messages, reactions, threads, media, and notifications. Ergo IRC handles accounts, rooms, permissions, messages, reactions, and history. Scripts, bots and your coding agent join as ordinary members.
 
-Everything stays legible in an ordinary IRC client. Threads are channels, uploads are URLs, and history does not depend on one proprietary interface.
+Open-source projects chat on [app.slirc.org](https://app.slirc.org) for free. Run it yourself under the Elastic License 2.0, or take a private managed instance for your team at [slirc.app](https://slirc.app) for €29 a month flat.
+
+Everything stays legible in an ordinary IRC client. A thread reply is an ordinary message carrying an IRCv3 `+reply` tag, uploads are URLs, and history does not depend on one proprietary interface.
 
 ## How to use these guides
 

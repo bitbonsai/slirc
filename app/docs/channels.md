@@ -13,7 +13,7 @@ Slirc uses IRC channels for group chat. Three kinds:
 
 Verified members can create both kinds.
 
-The rooms panel shows rooms you belong to, open channels you can join, threads, direct messages, and a **Starred** section for channels and DMs you pin on this device.
+The rooms panel shows rooms you belong to, open channels you can join, threads you take part in, direct messages, and a **Starred** section for channels and DMs you pin on this device.
 
 ### Public help channel
 
@@ -202,6 +202,7 @@ Slirc channels are ordinary IRC channels, so the mechanics are standard IRC unde
 | --- | --- |
 | Open channel | registered-only (`+R`), so guests and unregistered nicks can't join |
 | Invite-only channel | secret and invite-only (`+si`), hidden from lists and blocked without an invite |
+| Thread reply | an ordinary message in the same channel or DM, tagged with IRCv3 `+reply` |
 | Archive | moderated (`+m`), so nobody can post. Members still read it, and it stays in the list |
 | Delete | unregisters the channel; its name becomes reusable after the channel empties |
 
@@ -214,5 +215,3 @@ On desktop, drag any channel in **Channels** up or down to set your own order, o
 ### GitHub project channels
 
 Verified members can bind a GitHub repository (`owner/repo`) to a channel through `POST /api/projects`, which creates or adopts `#repo` (or `#owner-repo`) and returns a webhook URL and secret. Signed GitHub webhooks (`X-Hub-Signature-256`) then post issue and pull request updates straight into the channel.
-
-Read next: [messages and media](/docs/messages), or [threads](/docs/threads) for focused conversations.

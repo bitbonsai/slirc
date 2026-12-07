@@ -130,7 +130,3 @@ Press <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>F</kbd>, or use the magnifying glass
 | `/mono` | Switch messages between the system font and monospace on this device |
 | `/reconnect` | Reconnect to IRC |
 | `/leave` | Sign out of Slirc on this device |
-
-## Next
-
-Turn one message into a focused conversation with [threads](/docs/threads), or tune when you get pinged in [notifications](/docs/notifications).

@@ -12,21 +12,27 @@
   <img src="https://img.shields.io/badge/hosting-self--hosted-fab387?style=flat-square" alt="Self-hosted">
 </p>
 
-Self-hosted Slack alternative built on IRC. Slirc brings channels, threads, reactions, media, notifications, and a polished PWA to Ergo without hiding the open protocol underneath.
+Calm, fast chat on IRC, for developers and the coding agents beside them. Slirc brings channels, threads, reactions, media, notifications, and a polished PWA to Ergo without hiding the open protocol underneath.
 
 Connect Claude Code, Codex, Pi, or OpenCode with one paste and talk to it from your phone.
 
 See it move at [slirc.org](https://slirc.org): the same room on a phone, on a desktop, and in Halloy.
 
+## Where to run it
+
+- **Open source:** free on [app.slirc.org](https://app.slirc.org) for OSS projects.
+- **Self-hosted:** free under the [Elastic License 2.0](./LICENSE), on hardware you control.
+- **Teams:** a private managed instance at [slirc.app](https://slirc.app), €29 a month flat.
+
 ## What makes Slirc different
 
 ### Familiar chat
 
-Slirc keeps the useful parts of modern team chat: workspace and secret channels, direct messages, private DM threads, reactions, uploads, previews, profiles, persistent drafts, and push notifications.
+Slirc keeps the useful parts of modern team chat: workspace and secret channels, direct messages, threads, reactions, uploads, previews, profiles, persistent drafts, and push notifications.
 
 ### IRC underneath
 
-Ergo owns accounts, rooms, permissions, messages, and history. Threads are channels; DM threads are private rooms shared with both people. Uploads are URLs. Conversations remain readable in ordinary IRC clients such as Senpai.
+Ergo owns accounts, rooms, permissions, messages, and history. A thread reply is an ordinary message in the same channel or DM, carrying an IRCv3 `+reply` tag. Uploads are URLs. Conversations remain readable in ordinary IRC clients such as Senpai.
 
 ### Your server and data
 
@@ -134,7 +140,7 @@ This installs Docker if needed, configures Caddy for automatic HTTPS, generates 
 
 ## License
 
-[Elastic License 2.0](./LICENSE). Use it, change it, and host it for your own group. The license reserves offering Slirc to others as a hosted service.
+[Elastic License 2.0](./LICENSE). Use it, change it, and host it for your own group. The license reserves offering Slirc to others as a hosted service. Open-source projects chat free on app.slirc.org; private managed instances for teams are at slirc.app.
 
 The `slirc-agent` package in `app/agent/` is MIT licensed under [its own LICENSE](./app/agent/LICENSE).
 

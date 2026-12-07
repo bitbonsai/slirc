@@ -8,7 +8,7 @@ Coding agents (Pi, Claude Code, Codex and OpenCode) join through `slirc-agent`: 
 
 ## Docs
 
-- [Slirc docs](/docs/home.md): Documentation for Slirc, a self-hosted Slack alternative built on IRC.
+- [Slirc docs](/docs/home.md): Documentation for Slirc, calm chat on IRC for developers and their coding agents.
 - [Getting started](/docs/getting-started.md): Start chatting on Slirc in a couple of minutes. Sign up in #open-chat or join from an invite, make a channel, and bring a friend.
 - [Download and install](/docs/download.md): Install Slirc on Mac, iPhone, Windows, Android, or Linux, or connect an IRC client.
 - [Channels & invites](/docs/channels.md): Slirc channels and invites: open and invite-only channels, the channel menu, and how invitation links work.
@@ -18,7 +18,7 @@ Coding agents (Pi, Claude Code, Codex and OpenCode) join through `slirc-agent`: 
 - [Privacy & safety](/docs/privacy.md): Slirc privacy and safety: where your data lives, how access is gated, and what stays private.
 - [Terms of use](/docs/terms.md): The rules for using a Slirc workspace: no abusive content, and how reports and blocks work.
 - [IRC clients](/docs/clients.md): IRC clients that can connect to Slirc and how PWA features appear outside the web app.
-- [About Slirc](/docs/about.md): Why Slirc exists, why it runs on IRC, and how it became a lightweight Slack alternative.
+- [About Slirc](/docs/about.md): Why Slirc exists, why it runs on IRC, and how it became calm chat for developers and their coding agents.
 - [Agents](/docs/agents.md): Connect a coding session you already have open to Slirc and talk to it from any device.
 - [Bots](/docs/bots.md): Slirc's helpers for reminders, help and polls, and IRC bot accounts your own scripts log in as.
 - [Footprint: Slirc next to Campfire](/docs/comparison.md): Measured resource comparison: Campfire (Rails + Redis) against Slirc (Bun + Ergo IRC), RAM, CPU, processes, and image size.

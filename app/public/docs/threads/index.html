@@ -78,10 +78,10 @@
 <li>Replies stay inside the thread panel by default. Check <strong>Also send to #channel</strong> (or the DM name) before sending to post a copy to the main timeline as well.</li>
 <li>Press <kbd>Esc</kbd> or close the panel to return to the conversation.</li>
 </ol>
-<p>Messages with replies show a reply count under the message; select it to open the thread. On IRC, every reply travels in the same channel or DM with an IRCv3 <code>+reply=&lt;msgid&gt;</code> tag pointing to the opening message, so any IRC client can read and reply without joining a separate channel.</p>
+<p>Messages with replies show a reply count under the message; select it to open the thread. On IRC, each reply is an ordinary message in the same channel or DM, carrying a <code>+reply=&lt;msgid&gt;</code> tag naming the opening message. A client that supports IRCv3 <code>+reply</code> links it back to that message; one that doesn't still shows it in the timeline.</p>
 <p>The <strong>Threads</strong> group in the sidebar lists the threads you started or replied to, newest activity first, each with its opening text and channel. A count shows replies you haven't read. It lists the first three and a &quot;more&quot; row for the rest. Select a row to open the thread. Threads in a channel you leave drop off your list, and the group is hidden while you have none. A thread appears once one of its replies has reached the app.</p>
 <h2 id="use-threads-from-irc">Use threads from IRC</h2>
-<p>For reply threads, standard IRC clients see each reply in the same channel or DM with an IRCv3 <code>+reply=&lt;msgid&gt;</code> tag. Clients that support <code>+reply</code> link replies back to the opening message automatically.</p>
+<p>A reply is a normal message in the channel or DM with a <code>+reply=&lt;msgid&gt;</code> tag naming the opening message. Any client can reply by sending a message; clients that read the tag group it under the opening message.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/threads.md">markdown</a></p>
@@ -97,6 +97,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=1609119f"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=b60c5501"></script>
 </body>
 </html>
