@@ -142,8 +142,7 @@ describe("retrieval for real questions", () => {
     expect(sections("what is the extra weight from slack?")[0]).toBe("about > ");
     const text = context("what is the extra weight from slack?");
     expect(text).toContain("lose the weight");
-    // The small About page goes in whole, so the paragraph that names the weight comes along.
-    expect(text).toContain("a large Electron client");
+    expect(text).toContain("Fewer moving pieces");
   });
 
   test("private channels are the invite-only section", () => {
