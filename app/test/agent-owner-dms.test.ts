@@ -30,7 +30,8 @@ mock.module("../src/irc.ts", () => ({
   },
 }));
 const grants = await import("../src/grants.ts");
-mock.module("../src/grants.ts", () => ({ ...grants, readPrivateChannelMode: async () => ({ secret: true, inviteOnly: true }) }));
+const modes = new Map<string, { secret: boolean; inviteOnly: boolean } | null>();
+mock.module("../src/grants.ts", () => ({ ...grants, readPrivateChannelMode: async (room: string) => modes.has(room) ? modes.get(room) : { secret: true, inviteOnly: true } }));
 
 function deliver(conn: Conn, message: any) {
   conn.options.onMessage?.(message);
@@ -38,9 +39,14 @@ function deliver(conn: Conn, message: any) {
 }
 
 let beforeAnswer: (() => void) | null = null;
+let refuseHistory = false;
 function answer(conn: Conn, channel: string) {
   beforeAnswer?.();
   beforeAnswer = null;
+  if (refuseHistory) {
+    deliver(conn, { command: "FAIL", params: ["CHATHISTORY", "INVALID_TARGET", channel], tags: {} });
+    return;
+  }
   deliver(conn, { command: "BATCH", params: ["+h1", "chathistory", channel], tags: {} });
   let n = 0;
   for (const item of scripted.get(channel) || []) {
@@ -215,4 +221,62 @@ test("a draft goes only to the owner's own tabs, never to IRC, behind the same g
   expect((await draft("ada", "again")).status).toBe(403);
   expect(seen.length).toBe(1);
   for (const stop of stops) stop();
+});
+
+const openRoom = "#project-issues";
+db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'workspace',1)").run(openRoom, owner.nick);
+scripted.set(openRoom, [{ nick: "ada", text: "startup crashes after updating", msgid: "report-1" }]);
+for (const room of [openRoom, "#help"]) modes.set(room, { secret: false, inviteOnly: false });
+const openHistory = (channel = openRoom, extra = "") => asAgent(`/history?channel=${encodeURIComponent(channel)}${extra}`);
+
+test("open-channel history needs no invite, membership, or DM-reading setting and grants no posting access", async () => {
+  const read = await openHistory("#PROJECT-ISSUES", "&limit=500&before=report-2");
+  expect(read.status).toBe(200);
+  expect(await read.json()).toEqual({ channel: openRoom, messages: [
+    { messageId: "report-1", nick: "ada", text: "startup crashes after updating", time: "2026-11-27T09:00:01.000Z" },
+  ] });
+  expect(historyQueries().at(-1)).toBe(`slirc CHATHISTORY BEFORE ${openRoom} msgid=report-2 100`);
+  expect((await openHistory("#help")).status).toBe(200); // Configured open channel, no channels row.
+  expect(agentConn.sent.filter((line) => line.includes(openRoom) || line.includes("#help"))).toEqual([]);
+  expect(validTarget(bit.binding, openRoom, openRoom)).toBe(false);
+  expect(db.query("SELECT 1 FROM channel_members WHERE channel=? AND nick=?").get(openRoom, bit.binding.nick)).toBeNull();
+  agentConn.options.onMessage({ command: "PRIVMSG", params: [openRoom, `@${bit.binding.nick} do this`], tags: { account: owner.nick, msgid: "unattached-1" }, prefix: `${owner.nick}!u@host` });
+  expect(db.query("SELECT 1 FROM agent_session_requests WHERE original_msgid='unattached-1'").get()).toBeNull();
+});
+
+test("open reads fail closed for private rooms, unknown channels, archived channels, threads and live private modes", async () => {
+  db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#t-public-looking',?,'workspace',1)").run(owner.nick);
+  db.query("INSERT INTO threads (channel,parent,root,title,url,created_by,created_at,last_activity) VALUES ('#t-public-looking',?,'root','test','/thread',?,1,1)").run(openRoom, owner.nick);
+  const before = historyQueries().length;
+  expect((await openHistory(adaDm)).status).toBe(403);
+  expect((await openHistory("#unknown")).status).toBe(403);
+  expect((await openHistory("#t-public-looking")).status).toBe(403);
+  db.query("UPDATE channels SET archived_at=1 WHERE channel=?").run(openRoom);
+  expect((await openHistory()).status).toBe(403);
+  db.query("UPDATE channels SET archived_at=NULL WHERE channel=?").run(openRoom);
+  for (const mode of [null, { secret: true, inviteOnly: false }, { secret: false, inviteOnly: true }]) {
+    modes.set(openRoom, mode);
+    expect((await openHistory()).status).toBe(403);
+  }
+  modes.set(openRoom, { secret: false, inviteOnly: false });
+  expect((await asAgent(`/history?channel=${encodeURIComponent(openRoom)}`, bit, "wrong-lease")).status).toBe(401);
+  expect(historyQueries().length).toBe(before);
+});
+
+test("open reads discard pages when visibility, live modes or the lease change during the read", async () => {
+  beforeAnswer = () => { db.query("UPDATE channels SET visibility='secret' WHERE channel=?").run(openRoom); };
+  expect((await openHistory()).status).toBe(403);
+  db.query("UPDATE channels SET visibility='workspace' WHERE channel=?").run(openRoom);
+  beforeAnswer = () => { modes.set(openRoom, { secret: true, inviteOnly: true }); };
+  expect((await openHistory()).status).toBe(403);
+  modes.set(openRoom, { secret: false, inviteOnly: false });
+  beforeAnswer = () => { db.query("UPDATE agent_session_bindings SET lease_expires_at=0 WHERE id=?").run(bit.binding.id); };
+  expect((await openHistory()).status).toBe(403);
+  db.query("UPDATE agent_session_bindings SET lease_expires_at=? WHERE id=?").run(Date.now() + 60_000, bit.binding.id);
+});
+
+test("an incomplete open-channel page is unavailable, not empty history", async () => {
+  refuseHistory = true;
+  try { expect((await openHistory()).status).toBe(503); }
+  finally { refuseHistory = false; }
 });

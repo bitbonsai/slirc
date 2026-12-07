@@ -10,43 +10,20 @@
 // await, so turning the setting off stops the next read at once.
 
 import { db } from "./db.ts";
-import { pageHistoryResult } from "./history.ts";
-import { IrcClient, type ParsedMessage } from "./irc.ts";
+import { type ParsedMessage } from "./irc.ts";
 import { authorizedBindingById, type Binding } from "./agent-session.ts";
 import { directConversations } from "./rooms.ts";
 import { peekMessages } from "./peek.ts";
-import { relayPassword } from "./slirc-bot.ts";
+import { readRelayHistory } from "./relay-history.ts";
 import { publish } from "./live.ts";
 
 export const OWNER_DM_LIMIT = 100;
-const PAGE_TIMEOUT_MS = 5_000;
 
 export type OwnerDmMessage = { messageId: string; nick: string; text: string; time: string; replyTo?: string };
 export type OwnerDmReader = (channel: string, before: string, limit: number) => Promise<ParsedMessage[] | null>;
 
-// One page of history over a relay session. Null when the relay can't sign in or Ergo answers
-// incompletely: a slow page is never passed off as an empty DM.
-async function relayReader(channel: string, before: string, limit: number): Promise<ParsedMessage[] | null> {
-  const password = relayPassword();
-  if (!password) return null;
-  const client = new IrcClient({
-    host: process.env.ERGO_HOST || "127.0.0.1", port: Number(process.env.ERGO_PORT || 6667),
-    nick: "slirc", realname: "notification relay", saslUser: "slirc", saslPass: password,
-    capabilities: ["draft/chathistory", "batch", "message-tags", "server-time", "draft/multiline"],
-  });
-  try {
-    await client.connect();
-    const page = await pageHistoryResult(client, channel, before, limit, PAGE_TIMEOUT_MS, true);
-    return page.complete ? page.items : null;
-  } catch {
-    return null;
-  } finally {
-    try { client.quit(); } catch {}
-  }
-}
-
-let reader: OwnerDmReader = relayReader;
-export function setOwnerDmReaderForTests(next: OwnerDmReader = relayReader): void { reader = next; }
+let reader: OwnerDmReader = readRelayHistory;
+export function setOwnerDmReaderForTests(next: OwnerDmReader = readRelayHistory): void { reader = next; }
 
 // The binding as it stands now, only while it is ready, authorized and the owner has the setting on.
 export function ownerDmBinding(id: string): Binding | null {

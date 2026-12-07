@@ -125,6 +125,23 @@ test("a link card that lands after the rows keeps the pinned view at the bottom"
   } finally { globalThis.fetch = realFetch; }
 });
 
+test("update bot links skip preview fetches without suppressing the same link from a person", async () => {
+  const { transcript } = setup();
+  const url = "https://example.test/release";
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_input: unknown, init: RequestInit) => {
+    calls.push(JSON.parse(init.body as string).url);
+    return Response.json({ title: "Release" });
+  }) as typeof fetch;
+  try {
+    await transcript.loadEmbeds([{ text: url, authorNick: "Updates", authorAccount: "updates" }] as never);
+    expect(calls).toEqual([]);
+    await transcript.loadEmbeds([{ text: url, authorNick: "ada", authorAccount: "ada" }] as never);
+    expect(calls).toEqual([url]);
+  } finally { globalThis.fetch = realFetch; }
+});
+
 test("a reader scrolled up is not pulled down by a card that lands", async () => {
   const { chat, transcript, gap, core } = setup();
   core.messages = [{ id: "m1", serverId: "s1", text: "see https://example.test/post" }] as never;

@@ -95,7 +95,7 @@ The daily agent implements small tasks directly. Delegation is optional, not a r
 ## Data and protocol invariants
 
 - Ergo owns identity, membership, modes and conversation history. SQLite metadata alone does not create a real room. Use existing oper/grant helpers; never authenticate server management as a human account.
-- Private membership has two halves: SQLite `channel_members` and Ergo `+si`/`+I`. Thread access requires parent access **and** child readability; public parent does not imply public child. Bots are admin-managed; personal agents remain owner-scoped.
+- Private membership has two halves: SQLite `channel_members` and Ergo `+si`/`+I`. Thread access requires parent access **and** child readability; public parent does not imply public child. Bots are admin-managed; personal agents remain owner-scoped. Agents can read open-channel history without attachment through `relay-history.ts`; posting and thread access still require grants.
 - Provision/register threads before opening them. Keep membership/self-op checks. Never delete a `thread-provision:<parent>:<root>` reservation to force a retry. Use `deleteChannelTree()` for room/DM teardown so child threads are removed first.
 - Client account scope uses immutable account ID. Any tab can enqueue, but only the Web Lock owner sends after authorized conversation recovery. Preserve uncertain-send handling and newer draft revisions; proxies/object identity cannot prove draft ownership.
 - Composer DOM is a view; drafts and IRC keep Markdown. Paste HTML as text, and escape code before Glow renders it.

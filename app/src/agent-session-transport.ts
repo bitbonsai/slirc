@@ -8,6 +8,8 @@ import { publish } from "./live.ts";
 import { configuredAppOrigin } from "./request-security.ts";
 import { harnessInfoById as harnessById } from "../shared/harnesses.ts";
 import { isConcat, wireParts } from "../shared/multiline.ts";
+import { readRelayHistory } from "./relay-history.ts";
+import { peekMessages } from "./peek.ts";
 
 // Verified live state of one room the agent has joined. `verified` means Ergo reported +s and +i for
 // a private channel (and every thread ancestor) before the JOIN was sent; a later MODE that drops
@@ -125,13 +127,38 @@ async function requestContext(binding: Binding, channel: string, msgid: string):
   return context;
 }
 
-// Agent-initiated history read: only a room this binding may deliver through right now, proved
-// live again, and rechecked after the await before any content is returned.
-export async function readRoomHistory(binding: Binding, leaseId: string, channel: string, before: string, limit: number): Promise<HistoryEntry[] | null> {
+// Open channels are readable without attachment. A public parent never grants thread access.
+function openHistoryChannel(room: string): boolean {
+  if (db.query("SELECT 1 FROM threads WHERE channel=?").get(room)) return false;
+  const info = channelInfo(room);
+  return isOpenChannel(room) || (info?.visibility === "workspace" && !info.archived);
+}
+
+async function openHistoryAllowed(binding: Binding, leaseId: string, room: string): Promise<boolean> {
+  if (!openHistoryChannel(room)) return false;
+  const mode = await readPrivateChannelMode(room);
+  return !!mode && !mode.secret && !mode.inviteOnly && openHistoryChannel(room)
+    && validLease(binding, leaseId) && !!authorizedBindingById(binding.id);
+}
+
+// Reading an open channel does not attach the agent or allow it to post there. Private reads
+// still require the delivery grant. Both paths recheck access after Ergo answers.
+export async function readRoomHistory(binding: Binding, leaseId: string, channel: string, before: string, limit: number): Promise<HistoryEntry[] | null | "unavailable"> {
   const room = normalized(channel);
   const runtime = runtimes.get(binding.id);
-  if (!runtime || !validLease(binding, leaseId) || !await deliveryChainLive(binding, room)) return null;
-  const entries = await roomHistory(runtime, room, before, Math.max(1, Math.min(MAX_HISTORY_LIMIT, Math.floor(limit) || ROOM_CONTEXT_LIMIT)));
+  if (!runtime || !validLease(binding, leaseId) || !authorizedBindingById(binding.id)) return null;
+  const size = Math.max(1, Math.min(MAX_HISTORY_LIMIT, Math.floor(limit) || ROOM_CONTEXT_LIMIT));
+  if (openHistoryChannel(room)) {
+    if (!await openHistoryAllowed(binding, leaseId, room)) return null;
+    const items = await readRelayHistory(room, before, size);
+    if (!await openHistoryAllowed(binding, leaseId, room)) return null;
+    if (!items) return "unavailable";
+    return peekMessages(items, size).map((message) => ({
+      messageId: message.id, nick: message.nick, text: (message.action ? `* ${message.text}` : message.text).slice(0, MAX_HISTORY_TEXT), time: message.time,
+    }));
+  }
+  if (!await deliveryChainLive(binding, room)) return null;
+  const entries = await roomHistory(runtime, room, before, size);
   if (!validLease(binding, leaseId) || !authorizedBindingById(binding.id) || !validTarget(binding, room, room) || !deliveryAllowed(binding, room)) return null;
   return entries;
 }
@@ -802,7 +829,7 @@ export function introduceAgent(binding: Binding, leaseId: string): string {
   if (!runtime?.dmReady || !deliveryAllowed(binding, binding.dm || "")) return "pending";
   const cid = crypto.randomUUID();
   const session = binding.session_name ? ` session "${binding.session_name.replace(/[\r\n]/g, " ").slice(0, 80)}"` : " session";
-  const text = `Connected to your ${harnessById(binding.harness)?.name ?? binding.harness}${session}. Talk to me here, or use /invite @${binding.nick} in an invite-only channel to add me. Open channels are unsupported. Only you can give me instructions.`;
+  const text = `Connected to your ${harnessById(binding.harness)?.name ?? binding.harness}${session}. Talk to me here, or use /invite @${binding.nick} in an open or invite-only channel to add me. I can read open channels without an invite. Only you can give me instructions.`;
   const reserved = db.query(`UPDATE agent_session_bindings SET intro_state='sending',intro_cid=?,intro_text=?
     WHERE id=? AND intro_state='pending' AND lease_id=? AND lease_expires_at>?`).run(cid, text, binding.id, leaseId, Date.now());
   if (!reserved.changes) return (db.query("SELECT intro_state FROM agent_session_bindings WHERE id=?").get(binding.id) as { intro_state: string }).intro_state;

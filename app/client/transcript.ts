@@ -6,6 +6,7 @@ import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
 import { dateDividerLabel, groupsWithPrevious, nearBottom } from "@client/presentation.ts";
 import { isHiddenThreadAnnouncement } from "@client/threads.ts";
 import { buildReplyIndex, isLegacyThreadAnnouncement } from "@client/reply-threads.ts";
+import { UPDATES_NICK } from "../shared/service-bots.ts";
 export function createTranscript({ core, nextTick, authorized, stopped, linkOpen, closeLink, onPinChange, menuOpenId = () => "", hidden = () => false, rememberEmbed }: {
   core: Pick<ClientState, "messages" | "threads" | "embeds" | "currentConversationId" | "notesOpen" | "replyThreadRootId" | "replyThreadFaded">;
   nextTick: (callback?: () => void) => Promise<void>;
@@ -56,7 +57,8 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
   async function loadEmbeds(messages: readonly Message[]): Promise<void> {
     const epoch = embedEpoch;
     const conversation = core.currentConversationId;
-    const urls = new Set(messages.flatMap((message) => textSegments(message.text).flatMap((segment) => segment.href ? [segment.href] : [])));
+    const urls = new Set(messages.filter((message) => (message.authorAccount || message.authorNick || "").toLowerCase() !== UPDATES_NICK)
+      .flatMap((message) => textSegments(message.text).flatMap((segment) => segment.href ? [segment.href] : [])));
     for (const url of urls) {
       if (embedAttempts.size >= 32 && !embedAttempts.has(url)) continue;
       const attempts = embedAttempts.get(url) ?? 0;

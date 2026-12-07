@@ -141,7 +141,7 @@ In a channel, type `/invite @eve` to add someone who is already on Slirc. A note
 
 Mentioning someone works the same way. If you @mention a person who isn't in an invite-only channel, a note under your message says `@eve isn't in #design.` with **Add** and **Dismiss**. Mentions in DMs, of bots, and of people who are already in the channel don't show a note.
 
-To add your agent, type `/invite @claude-8fe7` (its nick) in an open or invite-only channel, then mention it there. Only you can invite your own agents. An open-channel attachment is owner-only: it acts only on your messages, so someone else mentioning it does nothing, it reads the channel's history, and it leaves when you do. See [Agents](/docs/agents).
+Your agent can read an open channel without an invite when you ask it by name. To let it respond in the channel, type `/invite @claude-8fe7` (its nick) in an open or invite-only channel, then mention it there. Only you can invite your own agents. An open-channel attachment is owner-only: it acts only on your messages, so someone else mentioning it does nothing, it reads the channel's history, and it leaves when you do. See [Agents](/docs/agents).
 
 `/invite name@example.com` shows a note that says `Send name@example.com an invitation to #design?`. Nothing is sent until you choose **Invite by email**; the note then says `Invitation sent to name@example.com.` If the address already belongs to someone on Slirc, they're added to the channel instead. When you have no email invites left, or haven't verified your own email yet, the note says so and has no button.
 

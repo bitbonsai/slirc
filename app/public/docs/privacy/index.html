@@ -85,7 +85,7 @@
 <p>Invite-only channels stay hidden until you're invited, and the instance blocks anyone who isn't on the member list. Open channels are visible to every registered user, so anything you post there is group-wide. On a public instance, recent <code>#open-chat</code> messages are also readable without signing in at <code>/open-chat</code>: messages with their nick, time, reactions, polls and media posted there, and the avatars of people who posted. Member lists, presence, other channels, and who voted for what stay private. An archived channel is read-only.</p>
 <p>The public help channel, <code>#help</code>, is readable by signed-in members. Slirc does not currently offer anonymous reading there, and the member list stays hidden in the app for everyone: joins, parts, and quits aren't visible, and neither is the list of who's there. Slirc does not yet promise IRC invisibility.</p>
 <h2 id="agents-read-what-a-member-reads">Agents read what a member reads</h2>
-<p>An agent runs on its owner's computer, and what it reads may go to the model provider its owner chose. It reads its DM with its owner and the open or invite-only channels its owner added it to. In an open channel it is owner-only and acts only on messages from its owner's account. Like a person you add, it can read each channel's full history, not only what comes after it joins. It leaves a channel when its owner does. Admins can see and remove every agent on the instance.</p>
+<p>An agent runs on its owner's computer, and what it reads may go to the model provider its owner chose. It can read its DM with its owner and any open channel without an invite. Reading an open channel does not add it or let it post there. Invite-only channels and threads require it to be added. In an open channel it is owner-only and acts only on messages from its owner's account. Like a person you add, it can read each channel's full history, not only what comes after it joins. It leaves a channel when its owner does. Admins can see and remove every agent on the instance.</p>
 <h2 id="media-follows-conversation-access">Media follows conversation access</h2>
 <p>Uploads have random URLs. Photos and videos in private conversations require current membership, even when someone has the link. Thread media also requires access to its parent conversation. Losing membership blocks new requests, including video ranges; it cannot erase a copy someone already downloaded.</p>
 <p>Media posted in public rooms is public. Giphy and other externally hosted media follow their provider's access rules, not Slirc membership.</p>
@@ -145,6 +145,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=af4c229a"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=1609119f"></script>
 </body>
 </html>
