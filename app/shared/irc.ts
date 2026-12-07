@@ -126,7 +126,7 @@ export class IrcClient {
             }
           })();
         });
-        socket.on("data", (data) => this.onData(data));
+        socket.on("data", (data) => this.onData(typeof data === "string" ? Buffer.from(data) : data));
         socket.on("close", close);
         socket.on("error", fail);
         return;

@@ -44,7 +44,7 @@ function peekExtras(channel: string, messages: PeekMessage[]) {
       polls[poll.id] = { ...view, mine: [], options: view.options.map(({ label, count }) => ({ label, count })) };
     }
   }
-  const embeds: Record<string, Record<string, string>> = {};
+  const embeds: Record<string, Record<string, unknown>> = {};
   for (const message of messages) {
     for (const found of message.text.match(PEEK_URL) ?? []) {
       for (const url of new Set([found, found.replace(/[).,!?:;'\]]+$/, "")])) {

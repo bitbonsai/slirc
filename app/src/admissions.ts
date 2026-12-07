@@ -143,13 +143,15 @@ export function admissionForToken(token: string): (AdmissionFence & Pick<Admissi
     ? { ...row, tokenHash, claimHash: "", name: "" } : null;
 }
 
-export function beginRedemption(token: string, browserClaim: string, name: string):
+type RedemptionOutcome =
   | { status: "claimed"; admission: AdmissionRow; fence: AdmissionFence }
-  | { status: "spent" | "invalid" | "claim-mismatch" | "name-mismatch" } {
+  | { status: "spent" | "invalid" | "claim-mismatch" | "name-mismatch" };
+
+export function beginRedemption(token: string, browserClaim: string, name: string): RedemptionOutcome {
   if (token.length < 32 || token.length > 100 || !/^[A-Za-z0-9_-]{32,128}$/.test(browserClaim)) return { status: "invalid" };
   const tokenHash = hash(token);
   const claimHash = hash(browserClaim);
-  return db.transaction(() => {
+  return db.transaction((): RedemptionOutcome => {
     const row = db.query("SELECT * FROM admissions WHERE token_hash=?").get(tokenHash) as AdmissionRow | null;
     if (!row) return { status: "invalid" };
     if (row.state === "redeemed") return { status: "spent" };

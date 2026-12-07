@@ -213,7 +213,7 @@ export function createMediaSender(deps: MediaSenderDeps): MediaSender {
     const kept = previous?.photos ?? [];
     const room = MAX_PHOTOS - kept.length;
     if (read.length > room) refusal ||= `Up to ${MAX_PHOTOS} photos per message.`;
-    const added = read.slice(0, Math.max(0, room)).map((photo) => ({ ...photo, objectUrl: URL.createObjectURL(new Blob([photo.bytes], { type: photo.mime })) }));
+    const added = read.slice(0, Math.max(0, room)).map((photo) => ({ ...photo, objectUrl: URL.createObjectURL(new Blob([photo.bytes as Uint8Array<ArrayBuffer>], { type: photo.mime })) }));
     if (!added.length) { if (refusal) deps.setError(refusal); return; }
     const revokeAdded = () => { for (const photo of added) deps.revoke(photo.objectUrl); };
     const revision = deps.randomId();

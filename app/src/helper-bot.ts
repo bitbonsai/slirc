@@ -302,6 +302,7 @@ export function pollReply(nick: string, from: string, channel: string, request: 
     return { lines: [answer], addressed: false, private: true };
   }
   if (open) return { lines: alreadyOpenLines(open), addressed: true };
+  if (intent.kind !== "create") return { lines: [pollUsage(nick)], addressed: true };
   const parsed = parsePoll(intent.text);
   // The app opens its poll dialog instead of sending a poll it would refuse, so this reply reaches
   // IRC clients: what went wrong and one line to copy. A bad duration already says how to fix it.

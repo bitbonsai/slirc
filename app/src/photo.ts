@@ -1,10 +1,12 @@
 // Native message-photo normalization and upload authorization.
 //
+
 // Bun.Image sniffs the real container from the bytes; we never trust the declared
 // MIME or a filename (untrusted strings are never used as paths or URLs). All
 // supported stills are re-encoded to WebP so EXIF/GPS and unknown chunks do not
 // survive the trip, alpha is retained, and orientation is applied before resize.
 
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { db } from "./db.ts";
 import { peekable } from "./peek.ts";
 import { channelInfo, isMember, isOpenChannel, normalized } from "./rooms.ts";
@@ -53,8 +55,8 @@ export async function withUploadSlot<T>(work: (signal: AbortSignal) => Promise<T
 }
 
 export class PhotoError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
+  status: ContentfulStatusCode;
+  constructor(status: ContentfulStatusCode, message: string) {
     super(message);
     this.status = status;
   }

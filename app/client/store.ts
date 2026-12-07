@@ -150,7 +150,7 @@ async function readRedactions(db: ClientDatabase, conversationId: string): Promi
   const ops = await db.operations.where("conversationId").equals(conversationId).filter((op) => op.kind === "redact" || op.kind === "admin-redact").toArray();
   const redactions: RedactMap = {};
   for (const op of ops) {
-    if (!op.redactId || op.state === "confirmed" || op.state === "saving") continue;
+    if (!op.redactId || op.state === "confirmed") continue;
     redactions[op.redactId] = { state: op.state as RedactState, operationId: op.id };
   }
   return redactions;

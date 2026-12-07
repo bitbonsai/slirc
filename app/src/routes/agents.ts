@@ -316,7 +316,7 @@ agents.get("/api/agent/session/events/poll", async (c) => {
   const deadline = Date.now() + wait * 1000;
   const signal = c.req.raw.signal;
   const known = polled.get(binding.id);
-  const seen = known?.lease === lease ? known : { lease, rename: null, requests: "" };
+  const seen = known && known.lease === lease ? known : { lease, rename: null, requests: "" };
   let wake: (() => void) | undefined;
   const unsubscribe = subscribeAgent(binding.id, () => { wake?.(); wake = undefined; });
   const abort = () => { wake?.(); wake = undefined; };
@@ -413,15 +413,14 @@ agents.post("/api/agent/session/requests/:id/delete", async (c) => {
   catch (error) { return c.json({ error: error instanceof Error ? error.message : "delete failed" }, 409); }
 });
 
-agents.post("/api/agent/session/requests/:id/fail", (c) => {
+agents.post("/api/agent/session/requests/:id/fail", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
   if (!binding || !lease) return c.json({ error: "session lease required" }, 401);
-  return c.req.json().catch(() => ({})).then(async (value: any) => {
-    const reason = typeof value.reason === "string" ? value.reason.slice(0, 500) : "Agent could not complete this request.";
-    try { return c.json({ status: await failRequest(binding, lease, c.req.param("id"), reason) }); }
-    catch (error) { return c.json({ error: error instanceof Error ? error.message : "request failure could not be reported" }, 409); }
-  });
+  const value: any = await c.req.json().catch(() => ({}));
+  const reason = typeof value.reason === "string" ? value.reason.slice(0, 500) : "Agent could not complete this request.";
+  try { return c.json({ status: await failRequest(binding, lease, c.req.param("id"), reason) }); }
+  catch (error) { return c.json({ error: error instanceof Error ? error.message : "request failure could not be reported" }, 409); }
 });
 
 agents.post("/api/agent/session/requests/:id/confirm", (c) => {

@@ -2,12 +2,12 @@ import { isIP } from "node:net";
 // OpenGraph / twitter-card extraction from raw HTML, plus the SSRF guard
 // used by the embed proxy. Pure functions, unit-tested.
 
-export interface EmbedMeta {
+export type EmbedMeta = {
   title?: string;
   description?: string;
   image?: string;
   site?: string;
-}
+};
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 // Meta content is HTML attribute text: `&amp;` in a signed image URL must reach the fetch as `&`.
@@ -24,9 +24,10 @@ export function parseOg(html: string): EmbedMeta {
   const tagRe = /<meta\b[^<>]*>/gi;
   let tag: RegExpExecArray | null;
   while ((tag = tagRe.exec(html))) {
+    const tagText = tag[0];
     const attr = (name: string) => {
       const re = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i");
-      const m = tag[0].match(re);
+      const m = tagText.match(re);
       return m ? m[1].trim() : "";
     };
     const key = (attr("property") || attr("name") || "").toLowerCase();

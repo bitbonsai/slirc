@@ -206,7 +206,7 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     if (!draft) return; // nothing to restore; never clear a newer in-memory stage
     // A photo staged while the read was in flight wins.
     if (ui.media) return;
-    const photos = draftPhotos(draft).map((photo) => ({ ...photo, objectUrl: URL.createObjectURL(new Blob([photo.bytes], { type: photo.mime })) }));
+    const photos = draftPhotos(draft).map((photo) => ({ ...photo, objectUrl: URL.createObjectURL(new Blob([photo.bytes as Uint8Array<ArrayBuffer>], { type: photo.mime })) }));
     if (photos.length) ui.media = { revision: draft.revision, photos };
   }
 

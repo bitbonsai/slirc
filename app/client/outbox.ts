@@ -345,7 +345,7 @@ export function createOutbox({
     const changed = await db.transaction("rw", db.operations, db.messages, async () => {
       const operation = await db.operations.get(operationId);
       if (!operation || operation.state !== "uncertain") return false;
-      const next = deliveryState(operation.state, "explicit-resend-after-recovery");
+      const next = deliveryState(operation.state, "explicit-resend-after-recovery") as Exclude<SendState, "saving">;
       const message = await db.messages.get(operation.messageId);
       await db.operations.put({ ...operation, state: next, error: undefined, attemptedAt: undefined });
       if (message) await db.messages.put({ ...message, state: next, error: undefined });

@@ -226,7 +226,7 @@ uploads.get("/api/workspace-icon", (c) => {
   c.header("ETag", etag);
   if (c.req.header("If-None-Match") === etag) return c.body(null, 304);
   for (const [name, value] of Object.entries(untrustedMediaHeaders("image/webp", "workspace-icon"))) c.header(name, value);
-  return c.body(row.data as Uint8Array);
+  return c.body(row.data as Uint8Array<ArrayBuffer>);
 });
 
 uploads.post("/api/admin/workspace-icon", async (c) => {
@@ -301,7 +301,7 @@ uploads.get("/uploads/:id", (c) => {
   // A session agent has no cookie; it sends its binding secret as a Bearer token and may read
   // only media from conversations it could read through Slirc's agent rules.
   const binding = nick ? null : bindingForRequest(c);
-  const allowed = customEmoji || canReadUploadChannel(nick, row.channel)
+  const allowed = customEmoji || canReadUploadChannel(nick ?? null, row.channel)
     || (!!binding && agentCanReadChannel(binding.nick, row.channel));
   if (!allowed) return c.body(null, nick || binding ? 403 : 401);
   // Emoji bytes are tenant data in a private workspace, never a public asset.
@@ -317,7 +317,7 @@ uploads.get("/uploads/:id", (c) => {
   const range = c.req.header("Range");
   if (!range) {
     c.header("Content-Type", row.mime);
-    return c.body(row.data as Uint8Array);
+    return c.body(row.data as Uint8Array<ArrayBuffer>);
   }
   const match = range.match(/^bytes=(\d*)-(\d*)$/);
   if (!match) return c.body(null, 416);
@@ -328,5 +328,5 @@ uploads.get("/uploads/:id", (c) => {
   c.header("Content-Type", row.mime);
   c.header("Content-Range", `bytes ${start}-${end}/${total}`);
   c.header("Accept-Ranges", "bytes");
-  return c.body(row.data.subarray(start, end + 1) as Uint8Array);
+  return c.body(row.data.subarray(start, end + 1) as Uint8Array<ArrayBuffer>);
 });

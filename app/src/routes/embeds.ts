@@ -34,7 +34,7 @@ embeds.get("/giphy", async (c) => {
 
 // Small in-process cache for unfurls; a repeated link is a repeated fetch otherwise.
 // ponytail: single Map, no TTL sweep — size is bounded by distinct links in a session.
-export const embedCache = new Map<string, Record<string, string>>();
+export const embedCache = new Map<string, Record<string, unknown>>();
 
 // Player hosts we will frame. Anything else degrades to the link card. Vimeo gets do-not-track.
 export const PLAYER_HOSTS = new Set([
@@ -76,7 +76,7 @@ function playerFromOembed(data: Record<string, unknown>, page: URL): { src: stri
 // production never sets it.
 const embedAllowPrivate = process.env.EMBED_ALLOW_PRIVATE === "true";
 
-const imageCache = new Map<string, { type: string; body: Uint8Array; at: number }>();
+const imageCache = new Map<string, { type: string; body: Uint8Array<ArrayBuffer>; at: number }>();
 
 // Raster types only: an SVG served from the app origin can run script when opened directly.
 const RASTER_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
@@ -111,7 +111,7 @@ embeds.get("/api/embed/image", async (c) => {
       response.close();
       return c.body(null, 404);
     }
-    const body = await response.bytes(3_000_000);
+    const body = await response.bytes(3_000_000) as Uint8Array<ArrayBuffer>;
     if (imageCache.size >= 80) imageCache.delete([...imageCache.keys()][0]);
     imageCache.set(target.href, { type, body, at: Date.now() });
     c.header("Cache-Control", "private, max-age=86400");
@@ -144,7 +144,7 @@ embeds.post("/api/embed", async (c) => {
     if (directImage) {
       let dimensions: { width: number; height: number } | undefined;
       try {
-        const bytes = await page.bytes(3_000_000);
+        const bytes = await page.bytes(3_000_000) as Uint8Array<ArrayBuffer>;
         const meta = await new Bun.Image(bytes, { maxPixels: IMAGE_LIMITS.maxPixels, autoOrient: true }).metadata();
         if (meta.width && meta.height && meta.width * meta.height <= IMAGE_LIMITS.maxPixels) {
           dimensions = { width: meta.width, height: meta.height };

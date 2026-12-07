@@ -12,7 +12,7 @@ import { instanceHost, offeredHarnesses } from "./agent-connect.ts";
 import { type Binding } from "./agent-session.ts";
 import { syncAgentPresence, connectAgentTransport, resetAgentSessionState } from "./agent-session-transport.ts";
 import { observeReplyLine } from "./reply-threads.ts";
-import { handleRelayUpgrade, relayWebsocketHandlers } from "./relay.ts";
+import { handleRelayUpgrade, relayWebsocketHandlers, type RelaySocketData } from "./relay.ts";
 import { configuredAppOrigin, isAllowedClientOrigin } from "./request-security.ts";
 import { escapeHtml } from "../shared/escape-html.ts";
 import { sessionByToken, currentUser, devLinks, appOrigin } from "./http/session.ts";
@@ -392,7 +392,7 @@ if (process.env.NODE_ENV !== "test") {
 
 // No IRC key, no start: every IRC password derives from it (irc-key.ts).
 ircKey();
-const server = process.env.NODE_ENV === "test" ? null : Bun.serve({
+const server = process.env.NODE_ENV === "test" ? null : Bun.serve<RelaySocketData>({
   port,
   idleTimeout: 255,
   fetch(req, server) {

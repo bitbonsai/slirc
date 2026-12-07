@@ -1,6 +1,6 @@
 import { prepareProfilePhoto, profileFields, reconcileProfileFields, sameProfileFields } from "@client/profile.ts";
 import { placePopup, visualViewportRect } from "@client/popups.ts";
-import { normalizeProfileBadge, profileBadgeOptions } from "../shared/profile-badges.ts";
+import { normalizeProfileBadge, profileBadgeOptions, type ProfileBadge } from "../shared/profile-badges.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
 export function createProfilePage(reactive: <T extends object>(value: T) => T, { core, nextTick, session, welcome, setName, accountDeleted }: {
@@ -81,7 +81,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     try {
       // Serialize rapid choices; each write touches only badge, never unsaved profile text.
       while (current()) {
-        const submitted = local.profileForm.badge;
+        const submitted: ProfileBadge = local.profileForm.badge;
         try {
           const response = await fetch("/profile", {
             method: "PATCH", credentials: "same-origin",

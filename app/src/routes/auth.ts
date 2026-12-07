@@ -236,7 +236,8 @@ auth.get("/auth/link-status", (c) => {
 
 auth.get("/auth/verify", async (c) => {
   const token = c.req.query("token") || "";
-  const next = isValidNext(c.req.query("next")) ? c.req.query("next") : "/";
+  const requestedNext = c.req.query("next");
+  const next = isValidNext(requestedNext) && requestedNext ? requestedNext : "/";
   const tokenHash = hash(token);
   const link = db.query("SELECT nick, expires_at FROM magic_links WHERE token_hash = ?").get(tokenHash) as { nick: string; expires_at: number } | null;
   db.query("DELETE FROM magic_links WHERE token_hash = ?").run(tokenHash);
@@ -320,7 +321,7 @@ auth.get("/auth/verify", async (c) => {
 
 auth.get("/auth/me", (c) => {
   const auth = devUser ? { nick: devUser.nick, token: "", kind: "dev" as const } : sessionOrBearer(c);
-  const row = auth ? db.query("SELECT nick, email, verified_at, provisional_expires_at, theme, irc_reset_notice FROM accounts WHERE nick = ? COLLATE NOCASE").get(auth.nick) : null;
+  const row = auth ? db.query("SELECT nick, email, verified_at, provisional_expires_at, theme, irc_reset_notice FROM accounts WHERE nick = ? COLLATE NOCASE").get(auth.nick) as { nick: string; email: string; verified_at: number | null; provisional_expires_at: number; theme: string | null; irc_reset_notice: string | null } | null : null;
   // Local dev can't click email links; treat any provisional account as verified so testing never hits
   // the expiry wall. Not on the public playground, where only the mailed link verifies an address.
   if (devLinks && slircMode() !== "public_playground" && row && !row.verified_at) { markVerified(row.nick); enqueueWelcomeJob(row.nick); }

@@ -99,12 +99,13 @@ export function createConnection(deps: ConnectionDeps) {
 
   async function pullRefresh(): Promise<"current" | "offline" | "failed"> {
     if (rs.stopped || rs.signingOut || rs.suspended || !ui.authenticated) return "failed";
-    if (navigator.onLine === false) return "offline";
+    const online = navigator.onLine;
+    if (online === false) return "offline";
     const open = ui.mobileNav === null && rs.roomId && rs.authorized.some((item) => item.conversationId === rs.roomId) ? rs.roomId : null;
     if (!(await pingServer(4_000))) {
       reconnect();
       if (await waitLive(10_000, open)) return "current";
-      return navigator.onLine === false ? "offline" : "failed";
+      return online ? "failed" : "offline";
     }
     if (!open || !rs.sync) return "current";
     const caught = await Promise.race([rs.sync.catchUp([open]), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8_000))]);

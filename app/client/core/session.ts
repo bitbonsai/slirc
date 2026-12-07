@@ -317,7 +317,8 @@ export function createSession(deps: SessionDeps) {
     if (rs.pendingInitialRoute && openChannelList.length) {
       const reparsed = parseRoute(rs.pendingInitialRoute, instance, openChannelList);
       rs.pendingInitialRoute = "";
-      if (reparsed && nav.$state.get().screen.kind === "tab" && nav.$state.get().screen.tab === "home") {
+      const screen = nav.$state.get().screen;
+      if (reparsed && screen.kind === "tab" && screen.tab === "home") {
         nav.open(reparsed, { replace: true });
       }
     }

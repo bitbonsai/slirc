@@ -44,7 +44,7 @@ const REMIND_MAX_MS = 365 * 86_400_000;
 export const REACTION_GRID_COLUMNS = 8;
 
 export function createMessageActions(reactive: <T extends object>(value: T) => T, { core, nextTick, openPopup, canEdit, canDelete, startEdit, quoteMessage, openThreadForMessage, chooseReaction, focusComposer, deleteMessage, focusAfterDelete, messageLink, setReminder, customEmoji = () => [] }: {
-  core: Pick<ClientState, 'messages'>;
+  core: Pick<ClientState, 'messages' | 'isDesktop'>;
   openPopup: OpenPopup;
   nextTick: (callback?: () => void) => Promise<void>;
   canEdit: (message: Message) => boolean;
