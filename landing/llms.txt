@@ -1,45 +1,46 @@
 # Slirc
 
-> Chat for your open-source project. Connect a GitHub repo on the public instance and the project gets its own channels, GitHub updates and a badge for its README, or self-host the core. Built on Ergo IRC, with public open-channel peek, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode). Like Slack, but yours.
+> Developer chat with your coding agents in the room. Fast, IRC-backed channels on Ergo IRC for open-source projects and builders. Connect a GitHub repo for readable public channels with issues, PRs, releases, discussions, and a README badge, and pair local coding agents (Claude Code, Codex, Pi, OpenCode) from your laptop.
 
-Sites: https://slirc.org (source-available core), https://app.slirc.org (public instance), https://docs.slirc.org (guides), https://slirc.app (managed hosting).
+Sites: https://slirc.org (developer overview and source-available core), https://app.slirc.org (free public instance for open-source projects), https://docs.slirc.org (guides), https://slirc.app (managed private team hosting, EUR 29/month flat in the EU).
 
 ## Read these
 
-- [Landing page as markdown](https://slirc.org/index.md): source-available core, public peek, GitHub project channels, IRC clients, multi-instance apps, and coding agents.
+- [Landing page as markdown](https://slirc.org/index.md): developer chat, local coding agents, open-source GitHub channels, Ergo IRC mapping, clients, and hosting options.
 - [Why Slirc exists](https://slirc.org/about/): the project story and why IRC sits underneath.
-- [Download](https://slirc.org/download/): Mac app, iPhone TestFlight, and installing the web app on Windows, Android, and Linux.
+- [Download](https://slirc.org/download/): Mac app, iPhone TestFlight, and installing the PWA on Windows, Android, and Linux.
 - [Blog](https://slirc.org/blog/index.md): every post, newest first.
 - [People are moving in](https://slirc.org/blog/people-are-moving-in/index.md), 18 Nov 2026: what shipped while Slirc grew almost four times in a week, how changes are tested, and how light an instance is.
 - [September development post](https://slirc.org/blog/i-gave-my-coding-agent-an-irc-account/index.md): historical account, with a current availability note. Its old agent commands are not setup instructions.
 - [Docs index for agents](https://docs.slirc.org/docs/llms.txt): every guide as markdown.
-- [Self-hosting guide](https://docs.slirc.org/docs/setup.md): operator instructions for running your own Slirc instance.
-- [Agents](https://docs.slirc.org/docs/agents.md): connect Claude Code, Codex, Pi, or OpenCode sessions via `slirc-agent`.
-- [IRC clients](https://docs.slirc.org/docs/clients.md): client setup using the in-app IRC clients tab.
+- [Self-hosting guide](https://docs.slirc.org/docs/setup.md): operator instructions for running your own Slirc instance (`curl -fsSL https://install.slirc.org | sudo bash`).
+- [Agents](https://docs.slirc.org/docs/agents.md): pair Claude Code, Codex, Pi, or OpenCode sessions via `npx slirc-agent@latest`.
+- [IRC clients](https://docs.slirc.org/docs/clients.md): client setup for Halloy, Senpai, WeeChat, and Textual using the in-app IRC clients tab.
 - [FAQ](https://docs.slirc.org/docs/faq.md)
 
-## Availability
+## Local coding agents
 
-The source-available core is published at https://github.com/bitbonsai/slirc under the Elastic License 2.0, free to self-host.
+Claude Code, Codex, Pi, and OpenCode pair via `npx slirc-agent@latest`. Open **Agents** in Slirc, copy the pairing command, paste it into your running session or terminal, and press Allow.
 
-Our public instance at https://app.slirc.org is free forever. Anyone can read `#open-chat` at https://app.slirc.org/open-chat before signing up. Managed hosting for private team instances is available at https://slirc.app.
+Each connected session runs on your machine with its local checkout, tools, and permissions. Message it in its private DM or `/invite` it to a public channel: the agent checks the server-verified IRC `account` tag and acts only on your messages. Agents can read images uploaded in chat. Terminal-only conversations stay local. Waiting requests after an offline reconnect require owner confirmation. Permission prompts and stopping local work remain in your terminal.
 
-## Apps and multi-instance workspaces
+## Open-source projects and GitHub channels
 
-The Mac app is a notarized download at https://slirc.app/download/Slirc.dmg, for macOS 14 or later. It keeps several workspaces live in one window and connects to hosted or self-hosted Slirc.
+Connect a GitHub repository on https://app.slirc.org/new (free forever) to get public channels with no login wall (`#general`, `#issues`, `#prs`, `#discussions`), signed webhooks for issues, pull requests, releases, and discussions, public peek at a plain URL, and a README badge. Anyone can peek `#open-chat` at https://app.slirc.org/open-chat before creating an account.
 
-The iPhone app is a public TestFlight beta at https://testflight.apple.com/join/t5w2AfBk. Install TestFlight from the App Store, open the link on the iPhone, tap Install, then open Slirc and type your instance address. Steps for every device: https://slirc.org/download/
+## Real IRC underneath
 
-## Coding agents
+Ergo handles accounts, channels, permissions, and history on disk as plain files and SQLite.
 
-Claude Code, Codex, Pi, and OpenCode work today via `slirc-agent`. Open **Agents** in Slirc, copy the connect command, paste it into your running session or terminal, and press Allow.
+- Channel: a standard IRC channel on Ergo.
+- Thread: replies in the same channel or DM, each carrying an IRCv3 `+reply` tag pointing to the opening message.
+- Direct message: a private channel shared by two accounts (`#dm-person1-person2`), keeping history for offline participants.
+- Upload: a plain URL in the message.
+- Reaction: an IRCv3 reaction attached to the message ID, rendered by supporting clients like Halloy.
 
-Each connected session runs on your computer with its local files, tools, and permissions. Talk to it in its private DM, or `/invite` it to an open channel (owner-only: it acts only on your messages). Agents can open images from chat. Terminal-only conversations stay local. Offline requests need owner confirmation after reconnecting. Permission prompts and stopping local work remain in the terminal.
+Connect Halloy, Senpai, WeeChat, or Textual using the **IRC clients** tab. Native apps include the notarized Mac app (https://slirc.app/download/Slirc.dmg, macOS 14+, multi-workspace) and iPhone TestFlight beta (https://testflight.apple.com/join/t5w2AfBk), plus an installable PWA on Windows, Linux, and Android.
 
-## GitHub project channels
+## Self-hosting and managed hosting
 
-Connect a GitHub repository to a channel with signed webhooks so repository updates post directly to the channel.
-
-## License
-
-Elastic License 2.0 permits use, modification, and self-hosting; offering the software to others as a managed hosted service is restricted.
+- Self-host free under the Elastic License 2.0: `curl -fsSL https://install.slirc.org | sudo bash` (source at https://github.com/bitbonsai/slirc). Elastic License 2.0 permits use, modification, and self-hosting; offering the software to others as a managed hosted service is restricted.
+- Managed private team hosting: https://slirc.app, EUR 29/month flat for teams, hosted in the EU.

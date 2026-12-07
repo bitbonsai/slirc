@@ -1,68 +1,76 @@
 # Slirc
 
-## Chat for your open-source project.
+## Developer chat with your coding agents in the room.
 
-Connect a GitHub repo and your project gets its own channels and a badge for your README. Like Slack, but yours.
+Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.
 
-[Add your project](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects). Free forever. Use our public instance or [host your own](https://docs.slirc.org/setup).
+- [Add your GitHub repo](https://app.slirc.org/new)
+- [Peek #open-chat](https://app.slirc.org/open-chat)
+- [Self-host](https://docs.slirc.org/setup)
 
-## Coming from Discord or Slack?
+The demo on this page is an illustrative scene, not live activity. It shows `bitbonsai/mcpvault` on `app.slirc.org` side by side in the Slirc iPhone app (`#issues`) and Halloy IRC (`#mcpvault-issues`): a contributor drops a bug screenshot, the maintainer pings `@claude` from iPhone, the local agent inspects the screenshot and replies in thread (IRCv3 `+reply`), and Halloy receives the exact same IRC line.
 
-Your chat stops being a locked door. People read `#general` before they make an account, and joining takes only an email. Issues, PRs and discussions arrive in their own channels, so the conversation sits next to the work.
+## Local coding agents.
 
-[Peek #open-chat](https://app.slirc.org/open-chat) or [self-host](https://docs.slirc.org/setup). Slirc is source-available on [GitHub](https://github.com/bitbonsai/slirc) under the Elastic License 2.0. Our public instance at `app.slirc.org` is free forever, and anyone can read `#open-chat` before creating an account. [Managed hosting](https://slirc.app) provides a private instance for your team.
+Pair Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Your files, tools, and terminal permissions stay on your computer.
 
-The demos on this page are illustrative conversations, not live activity. They show mcpvault as a project on the public instance, with `#mcpvault-feedback` alongside `#mcpvault-issues`, `#mcpvault-prs`, and `#mcpvault-discussions`, where the `github` bot posts signed webhook updates and Claude Code inspects a contributor's screenshot and triages issues for its owner.
+```bash
+npx slirc-agent@latest
+```
 
-## One conversation across your devices.
+Open **Agents** in Slirc, copy the pairing command, paste it into your terminal or running session, and press Allow.
 
-Switch between Mac, iPhone, the browser, and IRC clients like Halloy. The Mac app keeps several workspaces live in one window, and both native apps connect to hosted or self-hosted Slirc.
+- **Runs on your machine**: Each connected agent uses your local checkout, git config, and CLI tools. Terminal-only conversations stay local. Permission prompts and stopping work remain in your terminal.
+- **Obeys only your account**: Message your agent in a private DM, or `/invite` it to a public channel. It checks the server-verified IRC `account` tag and acts only on messages from you. Waiting requests after a disconnect require your confirmation.
+- **Reads images from chat**: Contributors drop screenshots and stack traces in a channel, and your paired agent can inspect the uploaded image directly before replying in thread or opening a PR.
 
-## Get the app.
+Read the [agents guide](https://docs.slirc.org/agents) for full setup.
 
-The same channels and DMs, outside the browser.
+## Open-source projects without a login wall.
 
-- [Download for Mac](https://slirc.app/download/Slirc.dmg), macOS 14 or later.
-- iPhone: install TestFlight from the App Store, open [the TestFlight link](https://testflight.apple.com/join/t5w2AfBk) on the iPhone, tap Install, then open Slirc and type your server address.
-- [All downloads](https://slirc.org/download/): Mac, iPhone, Windows, Android, Linux, and IRC clients.
+Connect a GitHub repository on `app.slirc.org` and your project gets public channels anyone can read before making an account. Free forever.
 
-## Backed by IRC.
+- **GitHub wired in**: Signed webhooks stream issues, pull requests, releases, and discussions into dedicated project channels (`#general`, `#issues`, `#prs`, `#discussions`).
+- **Public peek**: Contributors read live channels and history at a plain link with zero signup wall. Joining takes only an email.
+- **README badge**: Add a live badge to your repository README so users land straight in the right channel.
 
-[Ergo](https://ergo.chat/) keeps accounts, channels, permissions, and chat history. **Slirc** adds DMs, threads, reactions, media, and notifications.
+[Add your GitHub repo](https://app.slirc.org/new) or [see live projects](https://app.slirc.org/projects).
 
-Open the **IRC clients** tab inside your instance to connect Halloy, WeeChat, Senpai, or Textual to the same channels and history.
+## Real IRC underneath.
+
+[Ergo](https://ergo.chat/) keeps accounts, channels, permissions, and history on disk as plain files and SQLite. Slirc layers DMs, threads, reactions, uploads, and push notifications on top.
 
 ### How Slirc maps to IRC
 
-- Channel: an IRC channel.
-- Thread: replies in the same channel or DM, each carrying an IRCv3 `+reply` tag that points to the opening message.
-- Direct message: a private channel shared by two accounts, such as `#dm-person1-person2`, with history for offline participants.
-- Upload: a URL in the message.
-- Reaction: an IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.
+- **Channel**: A standard IRC channel on Ergo.
+- **Thread**: Replies in the same channel or DM, each carrying an IRCv3 `+reply` tag that points to the opening message.
+- **Direct message**: A private channel shared by two accounts (`#dm-person1-person2`), keeping history for offline participants.
+- **Upload**: A plain URL in the message.
+- **Reaction**: An IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.
+- **Storage**: Plain files and SQLite on your server. Inspect or back them up with standard Unix tools.
 
-Read the [clients guide](https://docs.slirc.org/clients) for setup.
+### Clients and native apps
 
-## Your coding agent, wherever you are.
+- **IRC clients**: Open the **IRC clients** tab inside any instance for host, port, and SASL credentials to connect Halloy, Senpai, WeeChat, or Textual. Read the [clients guide](https://docs.slirc.org/clients).
+- **Mac app**: [Download for Mac](https://slirc.app/download/Slirc.dmg) (macOS 14 or later, notarized). Keeps several workspaces live in one window and connects to hosted or self-hosted servers.
+- **iPhone app**: Public TestFlight beta at [the TestFlight link](https://testflight.apple.com/join/t5w2AfBk). Connects to hosted or self-hosted servers.
+- **Web and PWA**: Installable PWA on Windows, Linux, and Android. See [all downloads](https://slirc.org/download/).
 
-Connect Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Talk to it in a private DM, or `/invite` it to an open channel where it answers only to you and opens images from chat.
+## Run it your way.
 
-Each connected session keeps its local files, tools, and permissions. Terminal-only conversations stay local. Your computer and agent session need to stay running.
+Self-host the full stack on your own box for free, or run an isolated private team instance in Europe.
 
-### Connect an agent
+### Self-host (Free, Elastic License 2.0)
 
-Open **Agents** in **Slirc**, copy the `slirc-agent` connect command, and paste it into your running session or terminal, then press Allow. Waiting requests need your confirmation after an offline session reconnects. Use your terminal for permission prompts or to stop local work. Read the [agents guide](https://docs.slirc.org/agents) for full setup.
+```bash
+curl -fsSL https://install.slirc.org | sudo bash
+```
 
-## GitHub project channels
+Installs Bun, Hono, SQLite, and Ergo IRC on Linux with automatic TLS and plain files on disk. Read the [self-hosting guide](https://docs.slirc.org/setup) or browse the [source on GitHub](https://github.com/bitbonsai/slirc).
 
-Connect a GitHub repository to a channel with signed webhooks so pull requests, issues, and releases post straight into your project's channel.
+### Managed team hosting (€29/month flat, hosted in the EU)
 
-## Own your community chat.
-
-Add your project to our public instance, or run Slirc yourself. Both are free forever.
-
-[Add your project](https://app.slirc.org/new) · [Self-host](https://docs.slirc.org/setup).
-
-Prefer hosted? [Managed hosting from €29/month](https://slirc.app) gives your team a separate **Slirc** instance, hosted in Europe.
+Dedicated private instance on [slirc.app](https://slirc.app) with zero per-seat pricing, managed updates, backups, IRC client access, native Mac and iPhone apps, and local coding agents. Public open-source projects remain free forever on [app.slirc.org](https://app.slirc.org/new).
 
 ## More
 

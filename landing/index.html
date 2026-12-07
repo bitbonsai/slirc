@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#11111b">
-  <meta name="description" content="Chat for your open-source project. Connect a GitHub repo and the project gets its own channels, GitHub updates and a badge for its README, on Ergo IRC. Free forever. Like Slack, but yours.">
+  <meta name="description" content="Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -15,19 +15,19 @@
   <link rel="alternate" type="text/markdown" href="/index.md" title="This page as markdown">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Slirc - chat for your open-source project">
-  <meta name="twitter:description" content="Connect a GitHub repo and your project gets its own channels and a badge for its README. Anyone can read before signing up. Free forever, on Ergo IRC.">
+  <meta name="twitter:title" content="Slirc - Developer chat with your coding agents in the room">
+  <meta name="twitter:description" content="Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
   <meta name="twitter:image" content="https://slirc.org/img/og.png">
   <meta property="og:site_name" content="Slirc">
-  <meta property="og:title" content="Slirc - chat for your open-source project">
-  <meta property="og:description" content="Connect a GitHub repo and your project gets its own channels and a badge for its README. Anyone can read before signing up. Free forever, on Ergo IRC.">
+  <meta property="og:title" content="Slirc - Developer chat with your coding agents in the room">
+  <meta property="og:description" content="Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://slirc.org/">
   <meta property="og:image" content="https://slirc.org/img/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Slirc landing page: an open-source project channel with GitHub updates and a coding agent">
-  <title>Slirc - chat for your open-source project</title>
+  <meta property="og:image:alt" content="Slirc on iPhone beside Halloy IRC showing the same #issues channel with a bug screenshot and Claude Code replying in thread">
+  <title>Slirc - Developer chat with your coding agents in the room</title>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -35,8 +35,8 @@
     "name": "Slirc",
     "url": "https://slirc.org",
     "applicationCategory": "CommunicationApplication",
-    "operatingSystem": "Web, macOS, iOS",
-    "description": "Source-available team and community chat on Ergo IRC with public open-channel peek, GitHub project channels, multi-instance native apps, and local coding agents (Claude Code, Codex, Pi, OpenCode).",
+    "operatingSystem": "Web, macOS, iOS, Linux",
+    "description": "Fast, IRC-backed developer chat on Ergo IRC with readable public channels for open-source GitHub repos, IRCv3 threads, native apps, IRC clients, and local coding agents (Claude Code, Codex, Pi, OpenCode).",
     "license": "https://www.elastic.co/licensing/elastic-license",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "author": { "@type": "Person", "name": "Mauricio Wolff", "url": "https://mauriciowolff.com" },
@@ -45,7 +45,7 @@
   }
   </script>
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6c12c17478724839b7e28ee45ce832e3"}'></script>
-  <link rel="stylesheet" href="/demo.css?v=14">
+  <link rel="stylesheet" href="/demo.css?v=15">
   <link rel="stylesheet" href="/motion.css?v=3">
   <style>
     :root {
@@ -76,27 +76,27 @@
     button, a { -webkit-tap-highlight-color: transparent; }
     code, .mono { font-family: var(--mono); }
     .wrap { width: min(1120px, calc(100% - 2.5rem)); margin-inline: auto; }
-    h1, h2 { margin: 0; line-height: 1.02; letter-spacing: -.04em; text-wrap: balance; }
-    .heading-dot { color: var(--brand); opacity: .5; transition: opacity .16s ease; }
+    h1, h2, h3 { margin: 0; line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; }
+    .heading-dot { color: var(--brand); opacity: .55; transition: opacity .16s ease; }
     :is(h1, h2):hover .heading-dot { opacity: 1; }
-    .lede a { color: var(--brand); border-bottom: 1px solid transparent; transition: border-color .16s ease; }
-    .lede a:is(:hover, :focus-visible) { border-color: currentColor; }
-    h1 { max-width: none; font-size: clamp(2.4rem, 4.8vw, 3.85rem); font-weight: 700; }
-    h2 { font-size: clamp(2.2rem, 5vw, 4.4rem); font-weight: 700; }
+    .lede a, .card a.inline { color: var(--brand); border-bottom: 1px solid transparent; transition: border-color .16s ease; }
+    .lede a:is(:hover, :focus-visible), .card a.inline:is(:hover, :focus-visible) { border-color: currentColor; }
+    h1 { max-width: 18ch; font-size: clamp(2.4rem, 4.8vw, 3.85rem); font-weight: 700; }
+    h2 { font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 700; }
+    h3 { font-size: 1.15rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; }
     p { margin: 0; }
-    .lede { color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: clamp(1.08rem, 2vw, 1.3rem); line-height: 1.5; }
+    .lede { max-width: 62ch; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: clamp(1.05rem, 1.8vw, 1.24rem); line-height: 1.55; }
     .quiet { color: var(--muted); }
+    .inline-code { padding: .08rem .35rem; border-radius: .3rem; background: var(--panel-hi); color: var(--mine); font-size: .88em; }
     :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: .3rem; }
 
-    /* Buttons: the app's .btn-primary / .btn-secondary (app/public/style.css:721-760) at landing sizes. */
-    .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.25rem; border: 0; border-radius: .55rem; background: var(--panel-hi); color: var(--text); font: 700 1rem/1 var(--sans); white-space: nowrap; cursor: pointer; transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
+    /* Buttons */
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.25rem; border: 0; border-radius: .55rem; background: var(--panel-hi); color: var(--text); font: 700 .98rem/1 var(--sans); white-space: nowrap; cursor: pointer; transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
     .button.primary { background: var(--brand); color: var(--bg); }
     .button.ghost { border: 1px solid var(--panel-hi); background: transparent; }
-    /* Diagonal FREE ribbon: a band whose centre sits on the corner diagonal at --rib from the top-left. */
     .button:hover, .button:focus-visible { outline: none; background: #45475a; transform: translateY(-1px); box-shadow: 0 .4rem 1rem #0006, 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent); }
     .button.primary:hover, .button.primary:focus-visible { background: color-mix(in srgb, var(--brand) 86%, white); }
-    .button.ghost:hover, .button.ghost:focus-visible { border-color: #45475a; background: transparent; }
-    .button.ghost:hover { transform: translateY(-2px); box-shadow: 0 .4rem 1rem #0006; }
+    .button.ghost:hover, .button.ghost:focus-visible { border-color: #45475a; background: color-mix(in srgb, var(--text) 5%, transparent); }
     .button:active { transform: translateY(1px); box-shadow: none; transition-duration: .06s; }
     @media (pointer: coarse) { .button:hover:not(:focus-visible) { transform: none; box-shadow: none; } }
     @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
@@ -111,7 +111,6 @@
     .nav .button { min-height: 2.5rem; padding-inline: .9rem; font-size: .9rem; }
     .nav-links .gh { display: inline-flex; align-items: center; color: var(--muted); }
     .nav-links .gh:hover { color: var(--text); }
-    /* Phones: fixed bar. body overflow-x:hidden makes sticky drift on mobile engines. */
     @media (max-width: 640px) {
       .nav { position: fixed; inset: 0 0 auto; }
       body { padding-top: 4.3rem; }
@@ -134,145 +133,115 @@
 
     /* Hero */
     .hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 0; }
-    .hero-copy { display: grid; gap: 1.35rem; justify-items: start; }
-    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem .75rem; margin-top: .4rem; }
-    /* Phone: the button spans the two links under it, not the whole column. */
-    @media (max-width: 640px) { .hero-actions { display: grid; grid-template-columns: auto auto; width: 100%; justify-content: center; text-align: center; } .hero-actions .button { grid-column: 1 / -1; } }
-    /* Room chip, same treatment as a mention in the app (style.css:627). */
-    .chip { display: inline; padding: .08rem .35rem; border-radius: .35rem; background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font: 600 .92em/1 var(--mono); }
-    .hero-link { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.1rem; border: 1px solid transparent; border-radius: .55rem; color: var(--text); font: 700 1rem/1 var(--sans); white-space: nowrap; transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
-    .hero-link:is(:hover, :focus-visible) { outline: none; background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 16%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, white 10%, transparent), 0 .4rem 1.2rem #0005; backdrop-filter: blur(12px) saturate(1.3); -webkit-backdrop-filter: blur(12px) saturate(1.3); }
+    .hero-copy { display: grid; gap: 1.25rem; justify-items: start; }
+    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .25rem; }
+    @media (max-width: 640px) {
+      .hero-actions { display: grid; grid-template-columns: auto auto; width: 100%; justify-content: start; }
+      .hero-actions .button { grid-column: 1 / -1; justify-self: start; }
+    }
+    .hero-link { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.05rem; border: 1px solid transparent; border-radius: .55rem; color: var(--text); font: 650 .98rem/1 var(--sans); white-space: nowrap; transition: background-color .18s ease, border-color .18s ease; }
+    .hero-link:is(:hover, :focus-visible) { outline: none; background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 16%, transparent); }
     @media (prefers-reduced-motion: reduce) { .hero-link { transition: none; } }
-    .hero-note { color: var(--muted); font-size: .95rem; }
-    .hero-note strong { color: var(--brand); }
-    .hero-stage { position: relative; display: grid; justify-items: start; margin-top: clamp(3rem, 6vw, 4.5rem); }
-    .hero-stage::after { content: ""; position: absolute; inset: auto 0 0; height: 8rem; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
-    .hero-stage .frame--desktop { width: 70rem; aspect-ratio: 16 / 10.5; box-shadow: 0 2rem 6rem #0009; }
-    .hero-stage .frame--phone { box-shadow: 0 2rem 6rem #0009; }
-    .hero-stage .frame--desktop .members-panel { display: none; }
-    .hero-stage .frame--desktop .chat, .hero-stage .frame--desktop .composer { right: var(--gutter); }
-    /* On a phone the hero shows the phone frame alone, so it sits in the middle. */
-    @media (max-width: 759px) { .hero-stage { justify-items: center; } }
+
+    /* Hero interactive pair: iPhone + Halloy IRC side by side */
+    .hero-stage { margin-top: clamp(2.5rem, 5vw, 3.75rem); }
+    .hero-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2rem); align-items: stretch; }
+    .pair-pane { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+    .pair-pane--phone { align-items: center; }
+    .pair-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; color: var(--muted); font: 600 .8rem/1.2 var(--mono); }
+    .pair-label strong { color: var(--text); font-weight: 600; }
+    .pair-pane .frame { box-shadow: 0 1.5rem 4.5rem #0009; }
+    .pair-pane--irc .frame { flex: 1; }
+    .pair-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-top: 1rem; color: var(--muted); font-size: .88rem; }
+    .pair-replay { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem; border: 1px solid var(--line); border-radius: .45rem; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--text); font: 600 .82rem/1 var(--mono); cursor: pointer; transition: border-color .15s ease, color .15s ease; }
+    .pair-replay:hover, .pair-replay:focus-visible { border-color: var(--brand); color: var(--brand); }
+    @media (max-width: 880px) {
+      .hero-pair { grid-template-columns: 1fr; }
+      .pair-pane--phone .pair-label { max-width: 21rem; }
+    }
 
     /* Chapters */
-    .chapter { padding: clamp(5rem, 12vw, 10rem) 0 0; }
-    .chapter-head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 5vw, 3.5rem); }
-
-    /* Switcher */
-    .switcher { display: grid; justify-items: center; gap: 1.75rem; }
-    #download { overflow-x: clip; }
-    .tabs { display: inline-flex; gap: .25rem; padding: .25rem; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--panel) 80%, transparent); }
-    .tabs [role="tab"] { min-height: 2.5rem; padding: 0 1.15rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 .95rem/1 var(--sans); cursor: pointer; }
-    .tabs [role="tab"][aria-selected="true"] { background: var(--panel-hi); color: var(--text); }
-    .tabs [role="tab"]:focus-visible { outline-offset: -2px; }
-    .switcher .stage { position: relative; width: 100%; cursor: pointer; }
-    .switcher .stage > .frame.is-active { cursor: default; }
-    /* A fan of three cards: the chosen view upright in front, the other two tilted out behind it, one to each side. */
-    .switcher .stage > .frame { position: absolute; top: 0; left: 50%; translate: -50% 0; transform-origin: 50% 100%; }
-    .switcher .stage > .frame[data-depth="0"] { z-index: 3; clip-path: inset(-6rem); opacity: 1; scale: 1; rotate: 0deg; }
-    .switcher .stage > .frame[data-depth="1"] { z-index: 2; clip-path: inset(-6rem 38% -6rem -6rem); opacity: .2; translate: calc(-50% - 7rem) 1.5rem; scale: .92; rotate: -8deg; pointer-events: none; }
-    .switcher .stage > .frame[data-depth="2"] { z-index: 1; clip-path: inset(-6rem -6rem -6rem 38%); opacity: .2; translate: calc(-50% + 7rem) 1.5rem; scale: .92; rotate: 8deg; pointer-events: none; }
-    /* Phones: no deck, the cards just crossfade in place. */
-    @media (max-width: 759px) {
-      .switcher .stage > .frame[data-depth="1"], .switcher .stage > .frame[data-depth="2"] { opacity: 0; translate: -50% 0; scale: 1; rotate: 0deg; }
-    }
-    .switcher .after { margin-top: .5rem; color: var(--text); font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 600; letter-spacing: -.02em; opacity: 0; translate: 0 .5rem; }
-    .switcher.switched .after { opacity: 1; translate: 0 0; }
-
-    /* Copy chapters */
-    .chapter-copy { display: grid; gap: 1.25rem; justify-items: start; }
-    .facts { color: var(--muted); font-size: 1rem; }
-    .eu { width: 1.1em; height: 1.1em; fill: currentColor; vertical-align: -.15em; }
+    .chapter { padding: clamp(4.5rem, 10vw, 8.5rem) 0 0; }
+    .chapter-head { display: grid; gap: 1rem; justify-items: start; margin-bottom: clamp(1.75rem, 4vw, 2.75rem); }
+    .facts { color: var(--muted); font-size: .98rem; }
+    .eu { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -.15em; }
     .ext { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.12em; }
-    .more, .alt a { transform-origin: left center; }
-    .more:hover, .more:focus-visible, .alt a:hover, .alt a:focus-visible { color: var(--brand); scale: 1.05; text-decoration: none; }
-    .more { display: inline-flex; align-items: center; gap: .4rem; color: var(--brand); font-weight: 600; }
-    .downloads { display: flex; flex-wrap: wrap; gap: .75rem; }
+    .more { display: inline-flex; align-items: center; gap: .4rem; color: var(--brand); font-weight: 600; transform-origin: left center; }
+    .more:hover, .more:focus-visible { color: var(--brand); scale: 1.04; text-decoration: none; }
 
-    /* IRC never left */
-    .move-stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; }
-    @media (max-width: 900px) { .move-stage { grid-template-columns: 1fr; } }
-    .move { display: grid; place-items: center; }
-    .move { view-timeline: --move block; }
-    .move > svg { width: 100%; max-width: 26rem; height: auto; overflow: visible; }
-    .move-wire { fill: none; stroke: url(#move-grad); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; }
-    .move-src { fill: #fff; }
-    .move-ring { fill: none; stroke: var(--brand); stroke-width: 1.5; opacity: 0; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; animation: move-ring-grow 3.6s linear infinite, move-ring-fade 3.6s linear infinite; }
-    .move-ring-b { animation-delay: 1.8s; }
-    .move-mark { transform-box: fill-box; transform-origin: center; animation: move-breathe 3.6s ease-in-out infinite; }
-    .move-bob { opacity: .5; animation: move-bob 5s ease-in-out infinite; }
-    .move-bob-b { animation-delay: -2.5s; }
-    @keyframes move-ring-grow { from { transform: scale(.9); } to { transform: scale(1.75); } }
-    @keyframes move-ring-fade { 0%, 32% { opacity: .03; } 52% { opacity: .42; } 100% { opacity: 0; } }
-    @keyframes move-breathe { 50% { transform: scale(1.05); } }
-    @keyframes move-bob { 50% { translate: 0 -5px; } }
-    @supports (animation-timeline: view()) {
-      @media (prefers-reduced-motion: no-preference) {
-        .move-wire { animation: move-draw linear both; animation-timeline: --move; animation-range: entry 35% cover 45%; }
-        .move-src { animation: move-in-left linear both; animation-timeline: --move; animation-range: entry 10% cover 30%; }
-        .move-dest { transform-box: fill-box; transform-origin: center; animation: move-in-pop linear both; animation-timeline: --move; animation-range: cover 25% cover 45%; }
-      }
+    /* Copyable command bar */
+    .cmd { display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 44rem; padding: .75rem .85rem .75rem 1.1rem; border: 1px solid var(--line); border-radius: .75rem; background: color-mix(in srgb, var(--panel) 92%, #000); font: .92rem/1.45 var(--mono); }
+    .cmd-code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; color: var(--text); scrollbar-width: thin; }
+    .cmd-prompt { color: var(--brand); user-select: none; margin-right: .5rem; }
+    .cmd-copy { flex: 0 0 auto; padding: .42rem .75rem; border: 1px solid var(--panel-hi); border-radius: .45rem; background: var(--panel); color: var(--text); font: 600 .8rem/1 var(--sans); cursor: pointer; transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
+    .cmd-copy:hover, .cmd-copy:focus-visible { border-color: var(--brand); color: var(--brand); }
+    .cmd-copy.copied { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+
+    /* Cards & grids */
+    .card { display: grid; align-content: start; gap: .85rem; padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 84%, transparent); }
+    .card p { color: color-mix(in srgb, var(--text) 84%, var(--muted)); font-size: .96rem; line-height: 1.55; }
+    .card-kicker { color: var(--brand); font: 650 .76rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .spec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; margin-top: 1.5rem; }
+    @media (max-width: 860px) { .spec-grid { grid-template-columns: 1fr; } }
+
+    .split-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(1.75rem, 4vw, 3rem); align-items: start; }
+    @media (max-width: 880px) { .split-grid { grid-template-columns: 1fr; } }
+
+    /* Section 3: GitHub repo channel preview */
+    .oss-list { display: grid; gap: .75rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+    .oss-list li { display: flex; gap: .6rem; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: .98rem; }
+    .oss-list li::before { content: "#"; color: var(--brand); font: 700 .95rem/1.6 var(--mono); }
+    .oss-list strong { color: var(--text); }
+    .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: .5rem; }
+
+    .repo-card { display: grid; gap: 1rem; padding: 1.35rem 1.4rem; border: 1px solid var(--line); border-radius: .95rem; background: var(--panel); box-shadow: 0 1.25rem 3.5rem #0007; }
+    .repo-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line); }
+    .repo-id { display: flex; align-items: center; gap: .6rem; font: 650 .95rem/1.2 var(--mono); }
+    .repo-id img { width: 1.45rem; height: 1.45rem; border-radius: .35rem; }
+    .repo-pill { padding: .2rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font: 650 .74rem/1 var(--mono); }
+    .repo-channels { display: grid; gap: .45rem; }
+    .repo-row { display: grid; grid-template-columns: minmax(8.5rem, auto) minmax(0, 1fr); gap: .75rem; align-items: baseline; padding: .48rem .65rem; border-radius: .5rem; background: color-mix(in srgb, var(--bg) 75%, transparent); font-size: .9rem; }
+    .repo-ch { color: var(--text); font: 650 .88rem/1.3 var(--mono); }
+    .repo-ch span { color: var(--brand); }
+    .repo-desc { color: var(--muted); font-size: .86rem; }
+    .readme-badge-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding-top: .85rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .84rem; }
+    .readme-badge { display: inline-flex; overflow: hidden; border: 1px solid var(--panel-hi); border-radius: .35rem; font: 650 .76rem/1 var(--mono); }
+    .readme-badge span:first-child { padding: .35rem .55rem; background: #1e1e2e; color: var(--text); }
+    .readme-badge span:last-child { padding: .35rem .55rem; background: var(--brand); color: var(--bg); }
+
+    /* Section 4: IRC mapping + clients */
+    .irc-map { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .75rem 1.35rem; margin: 0; padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 84%, transparent); }
+    .irc-map dt { color: var(--brand); font: 650 .9rem/1.5 var(--mono); }
+    .irc-map dd { margin: 0; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: .95rem; line-height: 1.5; }
+    @media (max-width: 560px) {
+      .irc-map { grid-template-columns: 1fr; gap: .2rem; }
+      .irc-map dd { margin-bottom: .75rem; }
+      .irc-map dd:last-child { margin-bottom: 0; }
     }
-    @keyframes move-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-    @keyframes move-in-left { from { opacity: 0; translate: -2.5rem 0; } to { opacity: 1; translate: 0 0; } }
-    @keyframes move-in-pop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
-    @media (prefers-reduced-motion: reduce) { .move-bubbles { display: none; } .move-ring, .move-mark, .move-bob { animation: none; } }
-    .irc-stage { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; }
-    .irc-stage .frame { box-shadow: 0 1.5rem 4rem #0008; }
-    @media (max-width: 900px) { .irc-stage { grid-template-columns: 1fr; } }
+    .client-tags { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .client-tag { padding: .28rem .6rem; border: 1px solid var(--panel-hi); border-radius: .4rem; background: var(--bg); color: var(--text); font: 600 .82rem/1 var(--mono); }
 
-    /* Agent */
-    .agent-stage { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(16rem, .8fr); gap: 1.5rem; align-items: start; margin-top: clamp(2rem, 5vw, 3.5rem); }
-    @media (max-width: 760px) { .agent-stage { grid-template-columns: 1fr; } }
-    .terminal { overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: color-mix(in srgb, var(--panel) 85%, #000); box-shadow: 0 1.5rem 4rem #0008; }
-    .tty { display: flex; flex-direction: column; min-height: 26rem; padding: .9rem 1.1rem .8rem; color: var(--text); font: .86rem/1.65 var(--mono); }
-    .tty-banner { display: flex; align-items: flex-start; gap: .9rem; margin: 0 0 1rem; color: var(--muted); }
-    .tty-banner pre { margin: 0; font: inherit; line-height: 1.35; white-space: pre; }
-    .tty-logo { flex: 0 0 auto; width: calc(3 * 1.35em); height: calc(3 * 1.35em); fill: #cdd6f4; }
-    .tty-log { flex: 1; }
-    .tty-log p { margin: 0 0 .5rem; display: grid; grid-template-columns: 1.3rem 1fr; column-gap: .15rem; align-items: baseline; overflow-wrap: anywhere; }
-    .tty-log p[hidden] { display: none; }
-    .tty-log.fading { opacity: 0; transition: opacity .5s ease; }
-    .tty-glyph { color: var(--text); }
-    .tty-dot { display: inline-block; width: .55rem; height: .55rem; margin-left: .05rem; border-radius: 50%; background: var(--text); translate: 0 -.05rem; }
-    .tty-tool .tty-dot { background: var(--brand); }
-    .tty-tool b { font-weight: 700; }
-    .tty-out { color: var(--muted); }
-    .tty-out .tty-elbow { padding-left: .25rem; }
-    .agent-request-status { margin-left: .5rem; color: var(--muted); font-size: .75rem; font-style: normal; font-family: system-ui, -apple-system, sans-serif; }
-    .tty-say code { padding: .05rem .3rem; border-radius: .3rem; background: var(--panel-hi); color: var(--mine); font-size: .92em; }
-    .tty-done { color: var(--muted); }
-    .tty-star { color: #f5c2e7; }
-    .tty-input { display: grid; grid-template-columns: 1.3rem 1fr; column-gap: .15rem; margin-top: .5rem; padding: .45rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 2.5rem; }
-    .tty-input [data-term]::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: .1em; background: var(--text); vertical-align: -.15em; animation: caret 1s steps(1) infinite; }
-    .tty-status { margin-top: .5rem; padding-left: .3rem; color: var(--muted); font-size: .8rem; line-height: 1.5; }
-    .tty-status > span { margin-right: .75rem; }
-    .tty-dir { color: var(--text); }
-    .frame--members { width: 100%; aspect-ratio: auto; }
-    .frame--members .members-panel { position: static; width: auto; min-height: 15rem; }
+    /* Section 5: Run it your way */
+    .run-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    @media (max-width: 820px) { .run-grid { grid-template-columns: 1fr; } }
+    .run-card { display: flex; flex-direction: column; gap: 1.1rem; padding: 1.65rem; border: 1px solid var(--line); border-radius: 1rem; background: color-mix(in srgb, var(--panel) 88%, transparent); }
+    .run-card--managed { border-color: color-mix(in srgb, var(--brand) 32%, var(--line)); }
+    .run-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
+    .run-price { color: var(--brand); font: 700 1.25rem/1 var(--mono); }
+    .run-meta { color: var(--muted); font-size: .88rem; }
+    .run-card p { color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: .98rem; line-height: 1.55; }
+    .run-card .cmd { max-width: none; padding: .65rem .75rem .65rem .95rem; font-size: .84rem; }
+    .run-foot { margin-top: auto; padding-top: .35rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
 
-    /* Exit */
-    .exit { padding-top: clamp(6rem, 14vw, 12rem); }
-    .exit-copy { display: grid; gap: 1.25rem; justify-items: center; text-align: center; }
-    .exit-copy h2 { max-width: none; }
-    .button.big { min-height: 3.5rem; padding-inline: 1.75rem; font-size: 1.1rem; margin-top: .5rem; border-radius: .7rem; }
-
-    .sheet p strong { color: var(--brand); }
-    .sheet .chip { background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
-
-    .alt { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem 2rem; margin-top: 1.5rem; color: var(--muted); }
-    .alt a { display: inline-flex; align-items: center; gap: .4rem; }
-
-    /* Dialogs: a short answer with a link to the guide. Backdrop blurs the page. */
+    /* Dialogs */
     .sheet { width: min(40rem, calc(100% - 2rem)); max-height: min(85dvh, 44rem); margin: auto; padding: 2rem clamp(1.25rem, 4vw, 2.25rem) 1.75rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--panel); color: var(--text); box-shadow: 0 2.5rem 6rem #000b; }
     .sheet::backdrop { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1); }
-    .sheet h3 { margin: 0 0 1rem; font-size: 1.6rem; letter-spacing: -.03em; line-height: 1.1; }
+    .sheet h3 { margin: 0 0 1rem; font-size: 1.55rem; letter-spacing: -.03em; line-height: 1.15; }
     .sheet p { margin: 0 0 1rem; color: color-mix(in srgb, var(--text) 88%, var(--muted)); }
+    .sheet p strong { color: var(--brand); }
     .sheet p a { color: var(--brand); }
     .sheet p a:hover { text-decoration: underline; text-underline-offset: .2em; }
     .sheet code { white-space: nowrap; padding: .08rem .35rem; border-radius: .3rem; background: var(--panel-hi); color: var(--mine); font-size: .9em; }
-    .sheet .code { margin: 0 0 1rem; padding: .9rem 1.1rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--bg); overflow-x: auto; }
-    .sheet .code code { padding: 0; background: transparent; color: var(--text); font-size: .95rem; }
     .sheet .map { display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.25rem; margin: 0 0 1.25rem; }
     .sheet .map dt { color: var(--brand); font-weight: 650; }
     .sheet .map dd { margin: 0; color: color-mix(in srgb, var(--text) 88%, var(--muted)); }
@@ -281,9 +250,10 @@
     .sheet-close { position: absolute; top: .8rem; right: .8rem; width: 2.25rem; height: 2.25rem; border: 0; border-radius: .6rem; background: transparent; color: var(--muted); font: 400 1.4rem/1 var(--sans); cursor: pointer; }
     .sheet-close:hover { background: var(--panel-hi); color: var(--text); }
 
-    footer { padding: clamp(5rem, 12vw, 9rem) 0 calc(3rem + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: .9rem; }
+    /* Footer */
+    footer { padding: clamp(5rem, 11vw, 8rem) 0 calc(3rem + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: .9rem; }
     footer .wrap { display: grid; gap: 1.5rem; justify-items: start; }
-    .footer-links { display: flex; flex-wrap: nowrap; gap: .75rem 1.5rem; white-space: nowrap; font-weight: 600; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; white-space: nowrap; font-weight: 600; }
     @media (max-width: 640px) {
       footer { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
       footer .wrap { justify-items: end; }
@@ -304,6 +274,7 @@
       <div class="nav-links">
         <a href="/blog/">Blog</a>
         <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
+        <a href="/download/">Download</a>
         <a href="/about/">About</a>
         <a class="gh" href="https://github.com/bitbonsai/slirc" aria-label="Slirc on GitHub" title="GitHub" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
         <a href="https://app.slirc.org/open-chat">Peek #open-chat</a>
@@ -315,135 +286,206 @@
     <nav class="menu-links" aria-label="Menu">
       <a href="/blog/">Blog</a>
       <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
+      <a href="/download/">Download</a>
       <a href="/about/">About</a>
       <a href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://slirc.app" target="_blank" rel="noopener noreferrer">slirc.app</a>
-      <a class="button primary big" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
+      <a class="button primary" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
     </nav>
   </div>
 
   <main>
     <section class="hero">
       <div class="wrap hero-copy">
-        <h1>Chat for your open-source project<span class="heading-dot">.</span></h1>
-        <p class="lede">Connect a GitHub repo and your project gets its own channels and a badge for your README. Like Slack, but yours.</p>
+        <h1>Developer chat with your coding agents in the room<span class="heading-dot">.</span></h1>
+        <p class="lede">Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.</p>
         <div class="hero-actions">
-          <a class="button primary" href="https://app.slirc.org/new" aria-label="Add your GitHub project">Add your <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> project</a>
-          <a class="hero-link" href="https://app.slirc.org/projects">See live projects</a>
+          <a class="button primary" href="https://app.slirc.org/new">
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            Add your GitHub repo
+          </a>
+          <a class="hero-link" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
           <a class="hero-link" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-host</a>
         </div>
-        <p class="hero-note"><strong>Free forever.</strong> Use our public instance or host your own.</p>
       </div>
-      <div class="wrap hero-stage">
-        <div data-demo="hero" role="img" aria-label="Illustrative Slirc window showing the mcpvault project and its channels on slirc.org, a contributor screenshot, and Claude Code inspecting the image"></div>
-      </div>
-    </section>
 
-    <section class="chapter" id="discord" aria-labelledby="h-discord">
-      <div class="wrap move-stage">
-        <div class="chapter-copy reveal">
-          <h2 id="h-discord">Coming from Discord or Slack?</h2>
-          <p class="lede">Your chat stops being a locked door. People read #general before they make an account, and joining takes only an email.</p>
-          <p class="facts">Issues, PRs and discussions arrive in their own channels, so the conversation sits next to the work.</p>
-          <a class="more" href="https://app.slirc.org/new">Add your project</a>
+      <div class="wrap hero-stage" data-demo="hero-pair">
+        <div class="hero-pair">
+          <div class="pair-pane pair-pane--phone">
+            <div class="pair-label"><span><strong>Slirc on iPhone</strong> · #issues</span><span>mcpvault</span></div>
+            <div data-pair="phone" role="img" aria-label="Illustrative Slirc iPhone view in #issues showing a bug screenshot, the maintainer pinging @claude, and the local agent replying in thread"></div>
+          </div>
+          <div class="pair-pane pair-pane--irc">
+            <div class="pair-label"><span><strong>Halloy IRC</strong> · #mcpvault-issues</span><span>IRCv3 +reply</span></div>
+            <div data-pair="irc" role="img" aria-label="Illustrative Halloy IRC view showing the exact same #mcpvault-issues channel lines and +reply tags in real time"></div>
+          </div>
         </div>
-        <div class="move reveal" role="img" aria-label="Messages flowing from Discord and Slack into Slirc">
-          <svg viewBox="0 0 360 240" aria-hidden="true">
-            <defs><radialGradient id="move-glow"><stop offset="0" stop-color="#a6e3a1" stop-opacity=".1"/><stop offset="1" stop-color="#a6e3a1" stop-opacity="0"/></radialGradient><linearGradient id="move-grad" gradientUnits="userSpaceOnUse" x1="66" y1="0" x2="250" y2="0"><stop offset="0" stop-color="#313244"/><stop offset="1" stop-color="#a6e3a1"/></linearGradient></defs>
-            <path id="move-w1" class="move-wire" pathLength="1" d="M66 60C150 60 160 120 250 120"/>
-            <path id="move-w2" class="move-wire" pathLength="1" d="M66 180C150 180 160 120 250 120"/>
-            <g class="move-bubbles"><rect x="-9" y="-3.5" width="18" height="7" rx="3.5" opacity="0"><animateMotion dur="3.6s" begin="0s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#move-w1"/></animateMotion><animate attributeName="opacity" dur="3.6s" begin="0s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.82;1"/><animate attributeName="fill" dur="3.6s" begin="0s" repeatCount="indefinite" values="#7f849c;#7f849c;#a6e3a1;#a6e3a1" keyTimes="0;.35;.75;1"/></rect><rect x="-6" y="-3.5" width="12" height="7" rx="3.5" opacity="0"><animateMotion dur="3.6s" begin="0.6s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#move-w2"/></animateMotion><animate attributeName="opacity" dur="3.6s" begin="0.6s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.82;1"/><animate attributeName="fill" dur="3.6s" begin="0.6s" repeatCount="indefinite" values="#7f849c;#7f849c;#a6e3a1;#a6e3a1" keyTimes="0;.35;.75;1"/></rect><rect x="-5" y="-3.5" width="10" height="7" rx="3.5" opacity="0"><animateMotion dur="3.6s" begin="1.3s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#move-w1"/></animateMotion><animate attributeName="opacity" dur="3.6s" begin="1.3s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.82;1"/><animate attributeName="fill" dur="3.6s" begin="1.3s" repeatCount="indefinite" values="#7f849c;#7f849c;#a6e3a1;#a6e3a1" keyTimes="0;.35;.75;1"/></rect><rect x="-10" y="-3.5" width="20" height="7" rx="3.5" opacity="0"><animateMotion dur="3.6s" begin="1.9s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#move-w2"/></animateMotion><animate attributeName="opacity" dur="3.6s" begin="1.9s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.82;1"/><animate attributeName="fill" dur="3.6s" begin="1.9s" repeatCount="indefinite" values="#7f849c;#7f849c;#a6e3a1;#a6e3a1" keyTimes="0;.35;.75;1"/></rect><rect x="-7" y="-3.5" width="14" height="7" rx="3.5" opacity="0"><animateMotion dur="3.6s" begin="2.5s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#move-w1"/></animateMotion><animate attributeName="opacity" dur="3.6s" begin="2.5s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.82;1"/><animate attributeName="fill" dur="3.6s" begin="2.5s" repeatCount="indefinite" values="#7f849c;#7f849c;#a6e3a1;#a6e3a1" keyTimes="0;.35;.75;1"/></rect><rect x="-4.5" y="-3.5" width="9" height="7" rx="3.5" opacity="0"><animateMotion dur="3.6s" begin="3.1s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#move-w2"/></animateMotion><animate attributeName="opacity" dur="3.6s" begin="3.1s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.82;1"/><animate attributeName="fill" dur="3.6s" begin="3.1s" repeatCount="indefinite" values="#7f849c;#7f849c;#a6e3a1;#a6e3a1" keyTimes="0;.35;.75;1"/></rect></g>
-            <g class="move-src"><svg class="move-bob" x="10" y="38" width="44" height="44" viewBox="0 0 24 24"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg></g>
-            <g class="move-src"><svg class="move-bob move-bob-b" x="12" y="160" width="40" height="40" viewBox="0 0 24 24"><path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></svg></g>
-            <g class="move-dest"><circle cx="302" cy="120" r="78" fill="url(#move-glow)"/><circle class="move-ring" cx="302" cy="120" r="40"/><circle class="move-ring move-ring-b" cx="302" cy="120" r="40"/><image class="move-mark" href="/img/ui/logo.svg" x="258" y="76" width="88" height="88"/></g>
-          </svg>
+        <div class="pair-bar">
+          <p>Illustrative scene: a contributor drops a bug screenshot in <code class="inline-code">#issues</code>, the maintainer pings <code class="inline-code">@claude</code> from iPhone, the local agent replies in thread, and Halloy receives the exact same IRC line.</p>
+          <button type="button" class="pair-replay" data-replay>Replay scene</button>
         </div>
       </div>
     </section>
 
-    <section class="chapter" id="download" aria-labelledby="h-windows">
+    <section class="chapter" id="agents" aria-labelledby="h-agents">
       <div class="wrap">
         <div class="chapter-head reveal">
-          <h2 id="h-windows">One conversation across your devices<span class="heading-dot">.</span></h2>
-          <p class="lede">Switch between Mac, iPhone, the browser, and IRC clients like Halloy. The Mac app keeps several workspaces live in one window, and both native apps connect to hosted or self-hosted Slirc.</p>
-          <div class="downloads">
-            <a class="button" href="https://slirc.app/download/Slirc.dmg">Download for Mac <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a>
-            <a class="button" href="/download/">Get it on iPhone</a>
+          <h2 id="h-agents">Local coding agents<span class="heading-dot">.</span></h2>
+          <p class="lede">Pair Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Your files, tools, and terminal permissions stay on your computer.</p>
+          <div class="cmd">
+            <div class="cmd-code"><span class="cmd-prompt">$</span>npx slirc-agent@latest</div>
+            <button type="button" class="cmd-copy" data-copy="npx slirc-agent@latest" aria-label="Copy npx slirc-agent@latest">Copy</button>
           </div>
-          <p class="facts">macOS 14 or later. <a class="more" href="/download/">All downloads</a></p>
+          <p class="facts">Open <strong>Agents</strong> in Slirc, paste the pairing command into your terminal or running session, and press Allow.</p>
         </div>
-        <div class="switcher reveal" data-demo="switcher">
-          <div class="tabs" role="tablist" aria-label="Choose a view of the same channel">
-            <button type="button" role="tab" id="tab-phone" data-view="phone" aria-controls="view-phone">Phone</button>
-            <button type="button" role="tab" id="tab-desktop" data-view="desktop" aria-controls="view-desktop">Desktop</button>
-            <button type="button" role="tab" id="tab-irc" data-view="irc" aria-controls="view-irc">IRC</button>
-          </div>
-          <div class="stage">
-            <div role="tabpanel" id="view-phone" aria-labelledby="tab-phone" data-view="phone"></div>
-            <div role="tabpanel" id="view-desktop" aria-labelledby="tab-desktop" data-view="desktop"></div>
-            <div role="tabpanel" id="view-irc" aria-labelledby="tab-irc" data-view="irc"></div>
-          </div>
-          <p class="after" aria-live="polite">Same conversation.</p>
-        </div>
-      </div>
-    </section>
 
-    <section class="chapter" aria-labelledby="h-irc">
-      <div class="wrap irc-stage">
-        <div class="chapter-copy reveal">
-          <h2 id="h-irc">Backed by IRC<span class="heading-dot">.</span></h2>
-          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> keeps accounts, channels, permissions, and history. Slirc adds DMs, threads, reactions, media, and notifications.</p>
-          <p class="facts">Open the IRC clients tab in your instance to connect Halloy, WeeChat, Senpai, or Textual.</p>
-          <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">How Slirc maps to IRC <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+        <div class="spec-grid reveal">
+          <article class="card">
+            <span class="card-kicker">One paste</span>
+            <h3>Runs on your machine</h3>
+            <p>Each connected agent uses your local checkout, git config, and CLI tools. Terminal-only conversations stay local. Your computer and session stay in control of permission prompts and stopping work.</p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Verified IRC tag</span>
+            <h3>Obeys only your account</h3>
+            <p>Message your agent in a private DM, or <code class="inline-code">/invite</code> it to a public channel. It checks the server-verified IRC <code class="inline-code">account</code> tag and acts only on messages from you. Waiting requests after a disconnect require your confirmation.</p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Claude · Codex · Pi · OpenCode</span>
+            <h3>Reads images from chat</h3>
+            <p>Contributors drop screenshots and stack traces in a channel, and your paired agent can inspect the uploaded image directly before replying in thread or opening a PR.</p>
+          </article>
         </div>
-        <div class="reveal" data-demo="irc-busy" role="img" aria-label="Illustrative Halloy conversation in #mcpvault-feedback, with people and an upload link"></div>
-      </div>
-    </section>
 
-    <section class="chapter" aria-labelledby="h-agent">
-      <div class="wrap">
-        <div class="chapter-copy reveal">
-          <h2 id="h-agent">Your coding agent, wherever you are<span class="heading-dot">.</span></h2>
-          <p class="lede">Connect Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Message it in a private DM, or <code>/invite</code> it to an open channel where it answers only to you and reads images from chat.</p>
-          <p class="facts">Terminal work stays local, and your computer and agent session need to stay running.</p>
+        <div class="actions-row" style="margin-top: 1.5rem;">
           <a class="more" href="https://docs.slirc.org/agents" data-dialog="dlg-agent" target="_blank" rel="noopener noreferrer">How agents connect <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
         </div>
-        <div class="agent-stage reveal" data-demo="agent">
-          <div class="terminal tty" role="img" aria-label="Claude Code session: slirc-agent connects it as claude-issues once its owner allows it in Slirc, then the owner asks in #mcpvault-feedback to check issue #285 and Claude answers there">
-            <div class="tty-banner"><img class="tty-logo" src="/img/ui/claude.svg" alt="" width="48" height="48"><pre>Claude Code
-~/mcpvault</pre></div>
-            <div class="tty-log" data-term="log">
-              <p class="tty-user" data-term="sent" hidden><span class="tty-glyph">❯</span><span>bunx slirc-agent@latest app.slirc.org Xk3fP9qLm2aB</span></p>
-              <p class="tty-out" data-term="tool" hidden><span class="tty-elbow">⎿</span><span>Allowed in Slirc. Connected as claude-issues.</span></p>
-              <p class="tty-user" data-term="out" hidden><span class="tty-glyph">❯</span><span>Slirc request from bitbonsai in #mcpvault-feedback: can you check #285?</span></p>
-              <p class="tty-tool" data-term="say" hidden><span class="tty-dot"></span><span><b>Read</b> screenshot.png · src/frontmatter.ts:18 splits on \n only</span></p>
-              <p class="tty-tool" data-term="done" hidden><span class="tty-dot"></span><span><b>slirc_reply</b> frontmatter.ts splits on \n only, fails on CRLF notes. Open a PR?</span></p>
-            </div>
-            <div class="tty-input"><span class="tty-glyph">❯</span><span data-term="cmd"></span></div>
-            <div class="tty-status" aria-hidden="true"><span class="tty-dir">~/mcpvault</span><span class="tty-bar">░░░░░░░░░░ 6%</span></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="open-source" aria-labelledby="h-oss">
+      <div class="wrap split-grid">
+        <div class="chapter-head reveal" style="margin-bottom: 0;">
+          <h2 id="h-oss">Open-source projects without a login wall<span class="heading-dot">.</span></h2>
+          <p class="lede">Connect a GitHub repository on <code class="inline-code">app.slirc.org</code> and your project gets public channels anyone can read before making an account. Free forever.</p>
+          <ul class="oss-list">
+            <li><span><strong>GitHub wired in:</strong> signed webhooks stream issues, pull requests, releases, and discussions into dedicated project channels.</span></li>
+            <li><span><strong>Public peek:</strong> contributors read live channels and history at a plain link with zero signup wall. Joining takes only an email.</span></li>
+            <li><span><strong>README badge:</strong> drop a badge into your repository README so users land straight in the right channel.</span></li>
+          </ul>
+          <div class="actions-row">
+            <a class="button primary" href="https://app.slirc.org/new">Add your GitHub repo</a>
+            <a class="more" href="https://app.slirc.org/projects">See live projects</a>
           </div>
-          <div class="frame frame--members" aria-label="Members of #mcpvault-feedback, with the agent arriving">
-            <aside class="members-panel">
-              <div class="members-head"><strong>Members</strong><small data-count>3 members</small></div>
-              <div class="members-group"><p class="members-label"><span>Online</span><span data-online>3</span></p><div class="member-list"></div></div>
-            </aside>
+        </div>
+
+        <div class="repo-card reveal" aria-label="Example GitHub project channels for bitbonsai/mcpvault on app.slirc.org">
+          <div class="repo-head">
+            <div class="repo-id"><img src="/img/ui/mcpvault.svg" alt="" width="24" height="24"><span>bitbonsai/mcpvault</span></div>
+            <span class="repo-pill">app.slirc.org</span>
+          </div>
+          <div class="repo-channels">
+            <div class="repo-row"><span class="repo-ch"><span>#</span>general</span><span class="repo-desc">Public peek, readable without an account</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>issues</span><span class="repo-desc">GitHub issues and bug reports</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>prs</span><span class="repo-desc">Pull requests and new releases</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>discussions</span><span class="repo-desc">GitHub Discussions updates</span></div>
+          </div>
+          <div class="readme-badge-box">
+            <span>Included for your README.md</span>
+            <span class="readme-badge" aria-label="Slirc README badge preview"><span>slirc</span><span>#mcpvault</span></span>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="chapter exit" id="open-chat" aria-labelledby="h-exit">
-      <div class="wrap exit-copy reveal">
-        <h2 id="h-exit">Own your community chat<span class="heading-dot">.</span></h2>
-        <p class="lede">Add your project to our public instance, or run Slirc yourself. Both are free forever.</p>
-        <p class="facts">Connect a GitHub repo to a channel with signed webhooks, then bring in your coding agents.</p>
-        <div class="hero-actions" style="justify-content:center">
-          <a class="button primary big" href="https://app.slirc.org/new">Add your project</a>
-          <a class="button ghost big" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-host</a>
+    <section class="chapter" id="irc" aria-labelledby="h-irc">
+      <div class="wrap">
+        <div class="chapter-head reveal">
+          <h2 id="h-irc">Real IRC underneath<span class="heading-dot">.</span></h2>
+          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> keeps accounts, channels, permissions, and history on disk as plain files and SQLite. Slirc layers DMs, threads, reactions, uploads, and notifications on top.</p>
         </div>
-        <p class="alt">
-          <a class="button ghost" href="https://slirc.app" target="_blank" rel="noopener noreferrer" title="Hosted in the EU">Prefer hosted? From €29/month <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg></a>
-        </p>
+
+        <div class="split-grid reveal">
+          <dl class="irc-map" aria-label="How Slirc maps to IRC">
+            <dt>Channel</dt>
+            <dd>A standard IRC channel on Ergo.</dd>
+            <dt>Thread</dt>
+            <dd>Replies in the same channel or DM, each carrying an IRCv3 <code class="inline-code">+reply</code> tag that points to the opening message.</dd>
+            <dt>Direct message</dt>
+            <dd>A private channel shared by two accounts (<code class="inline-code">#dm-person1-person2</code>), keeping history for offline participants.</dd>
+            <dt>Upload</dt>
+            <dd>A plain URL in the message.</dd>
+            <dt>Reaction</dt>
+            <dd>An IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.</dd>
+            <dt>Storage</dt>
+            <dd>Plain files and SQLite on your server. Inspect or back them up with standard Unix tools.</dd>
+          </dl>
+
+          <div class="card">
+            <span class="card-kicker">IRC clients + native apps</span>
+            <h3>Use whatever client fits your workflow</h3>
+            <p>Open the <strong>IRC clients</strong> tab inside any Slirc instance for host, port, and SASL credentials. Connect from terminal or desktop IRC clients alongside everyone in the browser or mobile app.</p>
+            <div class="client-tags" aria-label="Supported clients and platforms">
+              <span class="client-tag">Halloy</span>
+              <span class="client-tag">Senpai</span>
+              <span class="client-tag">WeeChat</span>
+              <span class="client-tag">macOS 14+</span>
+              <span class="client-tag">iPhone</span>
+              <span class="client-tag">PWA</span>
+            </div>
+            <p>The notarized Mac app keeps several workspaces live in one window, and both the Mac and iPhone TestFlight apps connect to <code class="inline-code">app.slirc.org</code>, <code class="inline-code">slirc.app</code>, or your self-hosted server.</p>
+            <div class="actions-row">
+              <a class="button" href="https://slirc.app/download/Slirc.dmg">Download for Mac <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a>
+              <a class="more" href="/download/">All downloads</a>
+              <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">IRC mapping</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="run" aria-labelledby="h-run">
+      <div class="wrap">
+        <div class="chapter-head reveal">
+          <h2 id="h-run">Run it your way<span class="heading-dot">.</span></h2>
+          <p class="lede">Self-host the full stack on your own box for free, or let us run an isolated private instance for your team in Europe.</p>
+        </div>
+
+        <div class="run-grid reveal">
+          <article class="run-card">
+            <div class="run-top">
+              <div>
+                <span class="card-kicker">Self-host</span>
+                <h3>Your server, your files</h3>
+              </div>
+              <span class="run-price">Free</span>
+            </div>
+            <p>Install Bun, Hono, SQLite, and Ergo IRC on Linux with automatic TLS. Source-available under the <a class="inline" href="https://github.com/bitbonsai/slirc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>.</p>
+            <div class="cmd">
+              <div class="cmd-code"><span class="cmd-prompt">$</span>curl -fsSL https://install.slirc.org | sudo bash</div>
+              <button type="button" class="cmd-copy" data-copy="curl -fsSL https://install.slirc.org | sudo bash" aria-label="Copy self-host install command">Copy</button>
+            </div>
+            <div class="run-foot">
+              <a class="button" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-hosting guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+              <a class="more" href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+            </div>
+          </article>
+
+          <article class="run-card run-card--managed">
+            <div class="run-top">
+              <div>
+                <span class="card-kicker">Managed team hosting</span>
+                <h3>Private instance on slirc.app</h3>
+              </div>
+              <span class="run-price">€29/mo</span>
+            </div>
+            <p class="run-meta">Flat rate for your whole team, hosted in the EU <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg></p>
+            <p>Dedicated private team instance with zero per-seat pricing, managed updates, backups, IRC client access, native Mac and iPhone apps, and local coding agents. Public open-source projects stay free forever on <a class="inline" href="https://app.slirc.org/new">app.slirc.org</a>.</p>
+            <div class="run-foot">
+              <a class="button primary" href="https://slirc.app" target="_blank" rel="noopener noreferrer">Managed hosting on slirc.app <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
   </main>
@@ -455,6 +497,7 @@
         <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
         <a href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://www.npmjs.com/package/slirc-agent" target="_blank" rel="noopener noreferrer">slirc-agent</a>
+        <a href="/download/">Download</a>
         <a href="/about/">About</a>
         <a href="/privacy/">Privacy</a>
         <a href="https://slirc.app" target="_blank" rel="noopener noreferrer">slirc.app</a>
@@ -466,7 +509,7 @@
   <dialog id="dlg-irc" class="sheet" aria-labelledby="dlg-irc-title">
     <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
     <h3 id="dlg-irc-title">How Slirc maps to IRC</h3>
-    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> is a standard IRC daemon. Every Slirc feature below is a channel, a message, or a URL underneath.</p>
+    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> is a standard IRC daemon. Every Slirc feature below is a channel, a message, an IRCv3 tag, or a URL underneath.</p>
     <dl class="map">
       <dt>Channel</dt><dd>An IRC channel.</dd>
       <dt>Thread</dt><dd>Replies in the same channel or DM, each carrying an IRCv3 <code>+reply</code> tag that points to the opening message.</dd>
@@ -480,12 +523,12 @@
 
   <dialog id="dlg-agent" class="sheet" aria-labelledby="dlg-agent-title">
     <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
-    <h3 id="dlg-agent-title">Connect an agent</h3>
-    <p>Claude Code, Codex, Pi, and OpenCode work through <code>slirc-agent</code>. Open <strong>Agents</strong> in Slirc, copy the command, paste it into your running session or terminal, and press Allow.</p>
-    <p>Message the agent in its private DM or <code>/invite</code> it to an open channel, where it answers only to you. It reads images from chat and uses your local repo and tools. Terminal work stays local. If it goes offline, waiting requests need your confirmation after it reconnects. Permission prompts and stopping local work stay in your terminal.</p>
+    <h3 id="dlg-agent-title">Connect a local coding agent</h3>
+    <p>Claude Code, Codex, Pi, and OpenCode pair through <code>npx slirc-agent@latest</code>. Open <strong>Agents</strong> in Slirc, copy the pairing command, paste it into your running session or terminal, and press Allow.</p>
+    <p>Message the agent in its private DM or <code>/invite</code> it to a public channel. It verifies the server-signed IRC <code>account</code> tag and responds only to you. It reads images from chat using your local repo and tools. Terminal-only conversations stay local, and permission prompts or stopping local work remain in your terminal.</p>
     <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Read the agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
-  <script src="/demo.js?v=34" defer></script>
+  <script src="/demo.js?v=35" defer></script>
 </body>
 </html>
