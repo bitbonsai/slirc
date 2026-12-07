@@ -479,6 +479,14 @@ describe("webhook", () => {
     expect(posted).toEqual([]);
   });
 
+  test("release news falls back to #general when the group has no releases channel", async () => {
+    await attempt();
+    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/releases", { on: false })).status).toBe(200);
+    const release = { action: "published", repository, release: { tag_name: "v3.0.0", name: "Big one", html_url: "https://github.com/squidowl/halloy/releases/tag/v3.0.0", author: { login: "ada" } } };
+    expect((await deliver("release", release)).status).toBe(202);
+    expect(posted).toEqual([{ channel: "#halloy-general", text: "Release v3.0.0 published by ada in squidowl/halloy: Big one\nhttps://github.com/squidowl/halloy/releases/tag/v3.0.0" }]);
+  });
+
   // The member who connected the group runs its five channels; nobody else but an admin may.
 
   test("the maintainer switches a channel off and on, and its events are dropped while it's off", async () => {

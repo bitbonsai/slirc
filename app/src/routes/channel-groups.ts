@@ -450,7 +450,7 @@ groups.get("/api/groups/:slug/manage", (c) => {
 // On puts #<slug>-<name> in the group: made fresh, or taken back with its members and messages
 // when it was switched off before. Off takes it out of the group and keeps it as a plain public
 // channel, so nothing is lost. GitHub events for a channel that is off are dropped, not queued
-// (routes/projects.ts finds no channel for them).
+// (routes/projects.ts finds no channel for them, except release news, which falls back to #general).
 groups.put("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 1_024 }), async (c) => {
   const found = manager(c, true);
   if (found instanceof Response) return found;
