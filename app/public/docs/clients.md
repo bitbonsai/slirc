@@ -3,7 +3,7 @@ crumb: Connect / IRC clients
 description: IRC clients that can connect to Slirc and how PWA features appear outside the web app.
 lead: Slirc remains IRC underneath, so the conversation does not depend on one client.
 
-Everything Slirc shows in the app is also on the IRC server. This page is for people who want a terminal or desktop client next to the PWA, or instead of it.
+Everything Slirc shows in the app is also on the IRC server. This page shows how to put a terminal or desktop client next to the PWA, or in place of it.
 
 ## Client shortlist
 
@@ -21,7 +21,7 @@ These clients support registered IRC accounts through SASL. Exact history and me
 
 - Channels remain ordinary IRC conversations. PWA direct messages appear as private `#dm-*` channels in terminal clients, so offline messages persist without fake presence.
 - Email invitations only deliver the link. Whoever accepts is a normal account with normal channel access, so `/list`, auto-join and history behave as in any other room.
-- Thread replies arrive in the same channel or DM with an IRCv3 `+reply` tag.
+- Thread replies are ordinary messages in the same channel or DM, carrying an IRCv3 `+reply` tag. There is no separate room to join.
 - Images, videos, GIFs, and previews remain readable URLs.
 - Topics use the standard IRC topic.
 - Edits and reactions use IRCv3 metadata. Halloy renders reactions under their message; clients without reaction support ignore them.

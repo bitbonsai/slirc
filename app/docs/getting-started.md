@@ -58,9 +58,9 @@ Open your profile by choosing your avatar on desktop, or **More → Profile** on
 
 ## Good to know
 
-Only members post in `#open-chat` and `#help`. On a public instance, a visitor who isn't signed in can read recent `#open-chat` messages at `/open-chat`: the text, who wrote it and when, and nothing else. Only signed-in members can read `#help`, and it keeps participant presence hidden in the Slirc app.
+Only members post in `#open-chat` and `#help`. On a public instance, a visitor who isn't signed in can read recent `#open-chat` messages at `/open-chat`. [Privacy & safety](/docs/privacy) covers what is readable and who can see it.
 
-Questions, bugs or ideas? Ask `@help` or message your instance's admin inside **Slirc**. For more detail, read [channels and invites](/docs/channels) and [messages and media](/docs/messages).
+Questions, bugs or ideas? Ask `@help` or message your instance's admin inside **Slirc**.
 
 ## Save Slirc to your Home Screen
 

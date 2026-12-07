@@ -79,7 +79,7 @@
 <li>Invite-only channels, invisible until you're invited.</li>
 </ul>
 <p>Verified members can create both kinds.</p>
-<p>The rooms panel shows rooms you belong to, open channels you can join, threads, direct messages, and a <strong>Starred</strong> section for channels and DMs you pin on this device.</p>
+<p>The rooms panel shows rooms you belong to, open channels you can join, threads you take part in, direct messages, and a <strong>Starred</strong> section for channels and DMs you pin on this device.</p>
 <h3 id="public-help-channel">Public help channel</h3>
 <p>The public help channel is open to every registered member. Members can read it; writing requires an account. Slirc does not currently offer anonymous reading. In the Slirc app, its member list, joins, parts, and quits stay hidden. Slirc does not yet promise IRC invisibility, so ordinary IRC clients connected to the channel may still see who is present.</p>
 <h3 id="open-channels">Open channels</h3>
@@ -199,6 +199,7 @@
 <tbody>
 <tr><td>Open channel</td><td>registered-only (<code>+R</code>), so guests and unregistered nicks can't join</td></tr>
 <tr><td>Invite-only channel</td><td>secret and invite-only (<code>+si</code>), hidden from lists and blocked without an invite</td></tr>
+<tr><td>Thread reply</td><td>an ordinary message in the same channel or DM, tagged with IRCv3 <code>+reply</code></td></tr>
 <tr><td>Archive</td><td>moderated (<code>+m</code>), so nobody can post. Members still read it, and it stays in the list</td></tr>
 <tr><td>Delete</td><td>unregisters the channel; its name becomes reusable after the channel empties</td></tr>
 </tbody>
@@ -208,7 +209,6 @@
 <p>On desktop, drag any channel in <strong>Channels</strong> up or down to set your own order, or focus a channel and press <kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> (<kbd>Option</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> on a Mac). The order saves per account in this browser.</p>
 <h3 id="github-project-channels">GitHub project channels</h3>
 <p>Verified members can bind a GitHub repository (<code>owner/repo</code>) to a channel through <code>POST /api/projects</code>, which creates or adopts <code>#repo</code> (or <code>#owner-repo</code>) and returns a webhook URL and secret. Signed GitHub webhooks (<code>X-Hub-Signature-256</code>) then post issue and pull request updates straight into the channel.</p>
-<p>Read next: <a href="/docs/messages">messages and media</a>, or <a href="/docs/threads">threads</a> for focused conversations.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/channels.md">markdown</a></p>
@@ -224,6 +224,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=1609119f"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=b60c5501"></script>
 </body>
 </html>

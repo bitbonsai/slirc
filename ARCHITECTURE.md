@@ -6,7 +6,7 @@ Slirc is a chat app on top of an IRC server. This file says how the pieces fit a
 
 A browser (or a native shell around one) talks HTTP and a WebSocket to the app. The app is a Bun process running the Hono web framework. It relays IRC lines to Ergo, the IRC server, and keeps its own metadata in SQLite.
 
-- **Ergo** owns accounts, channels, membership, modes, messages and history. Threads are channels. Reactions are IRCv3 events that Ergo stores. The app never keeps a second copy of conversations.
+- **Ergo** owns accounts, channels, membership, modes, messages and history. A thread reply is an ordinary message in the same channel or DM, tagged with IRCv3 `+reply`. Reactions are IRCv3 events that Ergo stores. The app never keeps a second copy of conversations.
 - **SQLite** holds what IRC has no place for: sessions, invitations, pairing codes, profiles, push subscriptions, link metadata, reminders and similar. `app/src/db.ts` opens it and creates the tables. A SQLite row alone does not make a real room; Ergo must have it too.
 - **The app** (`app/src`) serves the shell, the HTTP API and the `/irc` relay. It signs people in, checks who may do what, and talks to Ergo as an operator for server management.
 - **The client** (`app/client`) is TypeScript bundled by Bun and driven by Alpine.js, a small browser UI library. It keeps account-scoped state in IndexedDB.

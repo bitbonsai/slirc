@@ -5,7 +5,7 @@ lead: The questions people bring first, answered in a paragraph each. The linked
 
 ## Is it free?
 
-Running your own Slirc instance is free under the Elastic License 2.0. You can use it, change it, and host it for your own group. The license reserves offering Slirc to others as a hosted service, and it stays under the Elastic License 2.0 permanently.
+Open-source projects chat free on app.slirc.org. Running your own Slirc instance is free too, under the Elastic License 2.0: use it, change it, and host it for your own group. A team that wants someone else to run it takes a private managed instance at slirc.app for €29 a month flat. The license reserves offering Slirc to others as a hosted service, and it stays under the Elastic License 2.0 permanently.
 
 ## Do I need to know IRC?
 

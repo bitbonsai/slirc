@@ -71,7 +71,7 @@
       <p class="crumb">Connect / IRC clients</p>
       <h1>IRC clients</h1>
       <p class="lead">Slirc remains IRC underneath, so the conversation does not depend on one client.</p>
-<p>Everything Slirc shows in the app is also on the IRC server. This page is for people who want a terminal or desktop client next to the PWA, or instead of it.</p>
+<p>Everything Slirc shows in the app is also on the IRC server. This page shows how to put a terminal or desktop client next to the PWA, or in place of it.</p>
 <h2 id="client-shortlist">Client shortlist</h2>
 <table>
 <thead>
@@ -90,7 +90,7 @@
 <ul>
 <li>Channels remain ordinary IRC conversations. PWA direct messages appear as private <code>#dm-*</code> channels in terminal clients, so offline messages persist without fake presence.</li>
 <li>Email invitations only deliver the link. Whoever accepts is a normal account with normal channel access, so <code>/list</code>, auto-join and history behave as in any other room.</li>
-<li>Thread replies arrive in the same channel or DM with an IRCv3 <code>+reply</code> tag.</li>
+<li>Thread replies are ordinary messages in the same channel or DM, carrying an IRCv3 <code>+reply</code> tag. There is no separate room to join.</li>
 <li>Images, videos, GIFs, and previews remain readable URLs.</li>
 <li>Topics use the standard IRC topic.</li>
 <li>Edits and reactions use IRCv3 metadata. Halloy renders reactions under their message; clients without reaction support ignore them.</li>
@@ -193,6 +193,6 @@ key = &quot;/path/to/{{server}}-{{nick}}.key&quot;
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=1609119f"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=b60c5501"></script>
 </body>
 </html>
