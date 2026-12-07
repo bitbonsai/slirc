@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
-    "test": "(cd app/agent && bun run build) && cd app && for f in test/*.test.ts; do bun test \"$f\" || exit 1; done && cd agent && for f in test/*.test.ts src/harnesses/*/*.test.ts; do bun test \"$f\" || exit 1; done && cd ../../native && bun test",
+    "test": "bun scripts/test-parallel.ts",
     "agent": "bun app/agent/src/cli.ts",
     "agent:test": "cd app/agent && bun run build && bun test",
     "test:agent-proofs": "(cd app/agent && bun run build) && cd app && for f in ./test/agent-session-pi-proof.live.ts ./test/agent-session-codex-proof.live.ts; do SLIRC_AGENT_PROOFS=true bun test \"$f\" || exit 1; done && cd agent && SLIRC_AGENT_PROOFS=true bun test ./src/harnesses/codex/runtime.live.ts",
