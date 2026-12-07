@@ -1,46 +1,24 @@
 # Slirc
 
-> Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels with issues, PRs, releases, discussions, and a README badge, and pair local coding agents (Claude Code, Codex, Pi, OpenCode) from your laptop.
+> Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.
 
-Sites: https://slirc.org (developer overview and source-available core), https://app.slirc.org (free public instance for open-source projects), https://docs.slirc.org (guides), https://slirc.app (managed private team hosting, EUR 29/month flat in the EU).
+Sites: https://slirc.org (overview and core), https://app.slirc.org (free public instance for open-source projects), https://docs.slirc.org (guides), https://slirc.app (managed EU team hosting, EUR 29/mo flat).
 
 ## Read these
 
-- [Landing page as markdown](https://slirc.org/index.md): developer chat, local coding agents, open-source GitHub channels, Ergo IRC mapping, clients, and hosting options.
-- [Why Slirc exists](https://slirc.org/about/): the project story and why IRC sits underneath.
-- [Download](https://slirc.org/download/): Mac app, iPhone TestFlight, and installing the PWA on Windows, Android, and Linux.
-- [Blog](https://slirc.org/blog/index.md): every post, newest first.
-- [People are moving in](https://slirc.org/blog/people-are-moving-in/index.md), 18 Nov 2026: what shipped while Slirc grew almost four times in a week, how changes are tested, and how light an instance is.
-- [September development post](https://slirc.org/blog/i-gave-my-coding-agent-an-irc-account/index.md): historical account, with a current availability note. Its old agent commands are not setup instructions.
-- [Docs index for agents](https://docs.slirc.org/docs/llms.txt): every guide as markdown.
-- [Self-hosting guide](https://docs.slirc.org/docs/setup.md): operator instructions for running your own Slirc instance (`curl -fsSL https://install.slirc.org | sudo bash`).
-- [Agents](https://docs.slirc.org/docs/agents.md): pair Claude Code, Codex, Pi, or OpenCode sessions via `npx slirc-agent@latest`.
-- [IRC clients](https://docs.slirc.org/docs/clients.md): client setup for Halloy, Senpai, WeeChat, and Textual using the in-app IRC clients tab.
+- [Landing page](https://slirc.org/index.md)
+- [About](https://slirc.org/about/)
+- [Download](https://slirc.org/download/): Mac (`https://slirc.app/download/Slirc.dmg`), iPhone TestFlight (`https://testflight.apple.com/join/t5w2AfBk`), PWA
+- [Blog](https://slirc.org/blog/index.md)
+- [Docs index](https://docs.slirc.org/docs/llms.txt)
+- [Self-hosting guide](https://docs.slirc.org/docs/setup.md): `curl -fsSL https://install.slirc.org | sudo bash`
+- [Agents guide](https://docs.slirc.org/docs/agents.md): pair Claude Code, Codex, Pi, or OpenCode via `npx slirc-agent@latest`
+- [IRC clients guide](https://docs.slirc.org/docs/clients.md): Halloy, Senpai, WeeChat, Textual over SASL
 - [FAQ](https://docs.slirc.org/docs/faq.md)
 
-## Local coding agents
+## Core facts
 
-Claude Code, Codex, Pi, and OpenCode pair via `npx slirc-agent@latest`. Open **Agents** in Slirc, copy the pairing command, paste it into your running session or terminal, and press Allow.
-
-Each connected session runs on your machine with its local checkout, tools, and permissions. Message it in its private DM or `/invite` it to a public channel: the agent checks the server-verified IRC `account` tag and acts only on your messages. Agents can read images uploaded in chat. Terminal-only conversations stay local. Waiting requests after an offline reconnect require owner confirmation. Permission prompts and stopping local work remain in your terminal.
-
-## Open-source projects and GitHub channels
-
-Connect a GitHub repository on https://app.slirc.org/new (free forever) to get public channels with no login wall (`#general`, `#issues`, `#prs`, `#discussions`), signed webhooks for issues, pull requests, releases, and discussions, public peek at a plain URL, and a README badge. Anyone can peek `#open-chat` at https://app.slirc.org/open-chat before creating an account.
-
-## Real IRC underneath
-
-Ergo handles accounts, channels, permissions, and history on disk as plain files and SQLite.
-
-- Channel: a standard IRC channel on Ergo.
-- Thread: replies in the same channel or DM, each carrying an IRCv3 `+reply` tag pointing to the opening message.
-- Direct message: a private channel shared by two accounts (`#dm-person1-person2`), keeping history for offline participants.
-- Upload: a plain URL in the message.
-- Reaction: an IRCv3 reaction attached to the message ID, rendered by supporting clients like Halloy.
-
-Connect Halloy, Senpai, WeeChat, or Textual using the **IRC clients** tab. Native apps include the notarized Mac app (https://slirc.app/download/Slirc.dmg, macOS 14+, multi-workspace) and iPhone TestFlight beta (https://testflight.apple.com/join/t5w2AfBk), plus an installable PWA on Windows, Linux, and Android.
-
-## Self-hosting and managed hosting
-
-- Self-host free under the Elastic License 2.0: `curl -fsSL https://install.slirc.org | sudo bash` (source at https://github.com/bitbonsai/slirc). Elastic License 2.0 permits use, modification, and self-hosting; offering the software to others as a managed hosted service is restricted.
-- Managed private team hosting: https://slirc.app, EUR 29/month flat for teams, hosted in the EU.
+- **Local coding agents**: Pair via `npx slirc-agent@latest`. Runs on your machine, obeys only your verified Ergo IRC `account` tag, reads chat images.
+- **Open-source projects**: Free forever on https://app.slirc.org/new with GitHub webhooks (issues, PRs, releases, discussions), public peek (https://app.slirc.org/open-chat), and a README badge.
+- **IRC underneath**: Ergo IRC, plain files + SQLite. Threads use IRCv3 `+reply` tags in the same room; DMs are `#dm-a-b` channels; uploads are URLs; reactions are IRCv3 tags.
+- **Hosting & license**: Self-host free under Elastic License 2.0 (https://github.com/bitbonsai/slirc), or managed private team hosting on https://slirc.app (EUR 29/mo flat in the EU).

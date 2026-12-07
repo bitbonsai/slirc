@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#11111b">
-  <meta name="description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
+  <meta name="description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -16,11 +16,11 @@
   <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Slirc - Developer chat with your coding agents in the room">
-  <meta name="twitter:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
+  <meta name="twitter:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.">
   <meta name="twitter:image" content="https://slirc.org/img/og.png">
   <meta property="og:site_name" content="Slirc">
   <meta property="og:title" content="Slirc - Developer chat with your coding agents in the room">
-  <meta property="og:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
+  <meta property="og:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://slirc.org/">
   <meta property="og:image" content="https://slirc.org/img/og.png">
@@ -36,7 +36,7 @@
     "url": "https://slirc.org",
     "applicationCategory": "CommunicationApplication",
     "operatingSystem": "Web, macOS, iOS, Linux",
-    "description": "Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Includes readable public channels for open-source GitHub repos, IRCv3 threads, native Mac and iPhone apps, IRC clients, and local coding agents (Claude Code, Codex, Pi, OpenCode).",
+    "description": "Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.",
     "license": "https://www.elastic.co/licensing/elastic-license",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "author": { "@type": "Person", "name": "Mauricio Wolff", "url": "https://mauriciowolff.com" },
@@ -333,7 +333,7 @@
     <section class="hero">
       <div class="wrap hero-copy">
         <h1>Developer chat with your coding agents in the room<span class="heading-dot">.</span></h1>
-        <p class="lede">Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.</p>
+        <p class="lede">Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://app.slirc.org/new">
             <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
@@ -375,12 +375,11 @@
       <div class="wrap">
         <div class="chapter-head reveal">
           <h2 id="h-agents">Local coding agents<span class="heading-dot">.</span></h2>
-          <p class="lede">Pair Claude Code, Codex, Pi, or OpenCode from the machine where your repo lives. Your files, tools, and terminal permissions stay on your computer.</p>
+          <p class="lede">Pair Claude Code, Codex, Pi, or OpenCode straight from your laptop.</p>
           <div class="cmd">
             <div class="cmd-code"><span class="cmd-prompt">$</span>npx slirc-agent@latest</div>
             <button type="button" class="cmd-copy" data-copy="npx slirc-agent@latest" aria-label="Copy npx slirc-agent@latest">Copy</button>
           </div>
-          <p class="facts">Open <strong>Agents</strong> in Slirc, paste the pairing command into your terminal or running session, and press Allow.</p>
         </div>
 
         <div class="agent-stage reveal" data-demo="agent">
@@ -407,24 +406,21 @@
 
         <div class="spec-grid reveal">
           <article class="card">
-            <span class="card-kicker">One paste</span>
             <h3>Runs on your machine</h3>
-            <p>Each connected agent uses your local checkout, git config, and CLI tools. Terminal-only conversations stay local. Your computer and session stay in control of permission prompts and stopping work.</p>
+            <p>Uses your local repo and tools. Nothing uploads your keys.</p>
           </article>
           <article class="card">
-            <span class="card-kicker">Verified IRC tag</span>
-            <h3>Obeys only your account</h3>
-            <p>Message your agent in a private DM, or <code class="inline-code">/invite</code> it to a public channel. It checks the server-verified IRC <code class="inline-code">account</code> tag and acts only on messages from you. Waiting requests after a disconnect require your confirmation.</p>
+            <h3>Obeys only you</h3>
+            <p>Verified by Ergo's IRC <code class="inline-code">account</code> tag. Other people's pings are ignored.</p>
           </article>
           <article class="card">
-            <span class="card-kicker">Claude · Codex · Pi · OpenCode</span>
-            <h3>Reads images from chat</h3>
-            <p>Contributors drop screenshots and stack traces in a channel, and your paired agent can inspect the uploaded image directly before replying in thread or opening a PR.</p>
+            <h3>Sees chat images</h3>
+            <p>Reads uploaded screenshots and replies right in the thread.</p>
           </article>
         </div>
 
         <div class="actions-row" style="margin-top: 1.5rem;">
-          <a class="more" href="https://docs.slirc.org/agents" data-dialog="dlg-agent" target="_blank" rel="noopener noreferrer">How agents connect <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+          <a class="more" href="https://docs.slirc.org/agents" data-dialog="dlg-agent" target="_blank" rel="noopener noreferrer">Agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
         </div>
       </div>
     </section>
@@ -433,11 +429,11 @@
       <div class="wrap split-grid">
         <div class="chapter-head reveal" style="margin-bottom: 0;">
           <h2 id="h-oss">Open-source projects without a login wall<span class="heading-dot">.</span></h2>
-          <p class="lede">Connect a GitHub repository on <code class="inline-code">app.slirc.org</code> and your project gets public channels anyone can read before making an account. Free forever.</p>
+          <p class="lede">Connect a GitHub repo on <code class="inline-code">app.slirc.org</code> for readable public channels. Free forever.</p>
           <ul class="oss-list">
-            <li><span><strong>GitHub wired in:</strong> signed webhooks stream issues, pull requests, releases, and discussions into dedicated project channels.</span></li>
-            <li><span><strong>Public peek:</strong> contributors read live channels and history at a plain link with zero signup wall. Joining takes only an email.</span></li>
-            <li><span><strong>README badge:</strong> drop a badge into your repository README so users land straight in the right channel.</span></li>
+            <li><span><strong>GitHub webhooks:</strong> issues, PRs, releases, and discussions in dedicated channels.</span></li>
+            <li><span><strong>Public peek:</strong> anyone reads history before signing up.</span></li>
+            <li><span><strong>README badge:</strong> link straight from your repo to the room.</span></li>
           </ul>
           <div class="actions-row">
             <a class="button primary" href="https://app.slirc.org/new">
@@ -454,13 +450,13 @@
             <span class="repo-pill">app.slirc.org</span>
           </div>
           <div class="repo-channels">
-            <div class="repo-row"><span class="repo-ch"><span>#</span>general</span><span class="repo-desc">Public peek, readable without an account</span></div>
-            <div class="repo-row"><span class="repo-ch"><span>#</span>issues</span><span class="repo-desc">GitHub issues and bug reports</span></div>
-            <div class="repo-row"><span class="repo-ch"><span>#</span>prs</span><span class="repo-desc">Pull requests and new releases</span></div>
-            <div class="repo-row"><span class="repo-ch"><span>#</span>discussions</span><span class="repo-desc">GitHub Discussions updates</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>general</span><span class="repo-desc">Public peek, no login</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>issues</span><span class="repo-desc">Issues and bug reports</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>prs</span><span class="repo-desc">Pull requests and releases</span></div>
+            <div class="repo-row"><span class="repo-ch"><span>#</span>discussions</span><span class="repo-desc">GitHub Discussions</span></div>
           </div>
           <div class="readme-badge-box">
-            <span>Included for your README.md</span>
+            <span>README badge</span>
             <span class="readme-badge" aria-label="Slirc README badge preview"><span>slirc</span><span>#mcpvault</span></span>
           </div>
         </div>
@@ -471,29 +467,26 @@
       <div class="wrap">
         <div class="chapter-head reveal">
           <h2 id="h-irc">Real IRC underneath<span class="heading-dot">.</span></h2>
-          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> keeps accounts, channels, permissions, and history on disk as plain files and SQLite. Slirc layers DMs, threads, reactions, uploads, and notifications on top.</p>
+          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> stores accounts, channels, and history in plain files and SQLite.</p>
         </div>
 
         <div class="split-grid reveal">
           <dl class="irc-map" aria-label="How Slirc maps to IRC">
             <dt>Channel</dt>
-            <dd>A standard IRC channel on Ergo.</dd>
+            <dd>Standard IRC channel on Ergo.</dd>
             <dt>Thread</dt>
-            <dd>Replies in the same channel or DM, each carrying an IRCv3 <code class="inline-code">+reply</code> tag that points to the opening message.</dd>
-            <dt>Direct message</dt>
-            <dd>A private channel shared by two accounts (<code class="inline-code">#dm-person1-person2</code>), keeping history for offline participants.</dd>
+            <dd>Replies in the same room with an IRCv3 <code class="inline-code">+reply</code> tag.</dd>
+            <dt>DM</dt>
+            <dd>Private two-person channel (<code class="inline-code">#dm-a-b</code>).</dd>
             <dt>Upload</dt>
-            <dd>A plain URL in the message.</dd>
+            <dd>Plain URL in the message.</dd>
             <dt>Reaction</dt>
-            <dd>An IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.</dd>
-            <dt>Storage</dt>
-            <dd>Plain files and SQLite on your server. Inspect or back them up with standard Unix tools.</dd>
+            <dd>IRCv3 reaction tag rendered by clients like Halloy.</dd>
           </dl>
 
           <div class="card">
-            <span class="card-kicker">IRC clients + native apps</span>
-            <h3>Use whatever client fits your workflow</h3>
-            <p>Open the <strong>IRC clients</strong> tab inside any Slirc instance for host, port, and SASL credentials. Connect from terminal or desktop IRC clients alongside everyone in the browser or mobile app.</p>
+            <h3>Any client, any device</h3>
+            <p>Connect over SASL from IRC clients, or use the Mac, iPhone, and web apps.</p>
             <div class="client-tags" aria-label="Supported clients and platforms">
               <span class="client-tag">Halloy</span>
               <span class="client-tag">Senpai</span>
@@ -502,11 +495,10 @@
               <span class="client-tag">iPhone</span>
               <span class="client-tag">PWA</span>
             </div>
-            <p>The notarized Mac app keeps several workspaces live in one window, and both the Mac and iPhone TestFlight apps connect to <code class="inline-code">app.slirc.org</code>, <code class="inline-code">slirc.app</code>, or your self-hosted server.</p>
             <div class="actions-row">
               <a class="button" href="https://slirc.app/download/Slirc.dmg">Download for Mac <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a>
               <a class="more" href="/download/">All downloads</a>
-              <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">IRC mapping</a>
+              <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">Clients guide</a>
             </div>
           </div>
         </div>
@@ -517,7 +509,7 @@
       <div class="wrap">
         <div class="chapter-head reveal">
           <h2 id="h-run">Run it your way<span class="heading-dot">.</span></h2>
-          <p class="lede">Self-host the full stack on your own box for free, or let us run an isolated private instance for your team in Europe.</p>
+          <p class="lede">Self-host free on your own box, or get a private EU team instance.</p>
         </div>
 
         <div class="run-grid reveal">
@@ -529,14 +521,14 @@
               </div>
               <span class="run-price">Free</span>
             </div>
-            <p>Install Bun, Hono, SQLite, and Ergo IRC on Linux with automatic TLS. Source-available under the <a class="inline" href="https://github.com/bitbonsai/slirc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>.</p>
+            <p>Bun, Hono, SQLite, and Ergo IRC on Linux. <a class="inline" href="https://github.com/bitbonsai/slirc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>.</p>
             <div class="cmd">
               <div class="cmd-code"><span class="cmd-prompt">$</span>curl -fsSL https://install.slirc.org | sudo bash</div>
               <button type="button" class="cmd-copy" data-copy="curl -fsSL https://install.slirc.org | sudo bash" aria-label="Copy self-host install command">Copy</button>
             </div>
             <div class="run-foot">
               <a class="button" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-hosting guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
-              <a class="more" href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+              <a class="more" href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
             </div>
           </article>
 
@@ -548,8 +540,7 @@
               </div>
               <span class="run-price">€29/mo</span>
             </div>
-            <p class="run-meta">Flat rate for your whole team, hosted in the EU <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg></p>
-            <p>Dedicated private team instance with zero per-seat pricing, managed updates, backups, IRC client access, native Mac and iPhone apps, and local coding agents. Public open-source projects stay free forever on <a class="inline" href="https://app.slirc.org/new">app.slirc.org</a>.</p>
+            <p>Flat team pricing in the EU <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg>. Managed backups, native apps, and agents.</p>
             <div class="run-foot">
               <a class="button primary" href="https://slirc.app" target="_blank" rel="noopener noreferrer">Managed hosting on slirc.app <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
             </div>
@@ -578,24 +569,23 @@
   <dialog id="dlg-irc" class="sheet" aria-labelledby="dlg-irc-title">
     <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
     <h3 id="dlg-irc-title">How Slirc maps to IRC</h3>
-    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> is a standard IRC daemon. Every Slirc feature below is a channel, a message, an IRCv3 tag, or a URL underneath.</p>
+    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> runs standard IRC underneath. Grab host, port, and SASL credentials from the <strong>IRC clients</strong> tab.</p>
     <dl class="map">
-      <dt>Channel</dt><dd>An IRC channel.</dd>
-      <dt>Thread</dt><dd>Replies in the same channel or DM, each carrying an IRCv3 <code>+reply</code> tag that points to the opening message.</dd>
-      <dt>Direct message</dt><dd>A private channel shared by two people, <code>#dm-person1-person2</code>, so messages wait for whoever is offline.</dd>
-      <dt>Upload</dt><dd>A URL in the message.</dd>
-      <dt>Reaction</dt><dd>An IRCv3 reaction attached to the message ID. Supporting clients such as Halloy render it.</dd>
+      <dt>Channel</dt><dd>Standard IRC channel.</dd>
+      <dt>Thread</dt><dd>Replies in the same room carrying an IRCv3 <code>+reply</code> tag.</dd>
+      <dt>DM</dt><dd>Private two-person channel, <code>#dm-a-b</code>.</dd>
+      <dt>Upload</dt><dd>Plain URL in the message.</dd>
+      <dt>Reaction</dt><dd>IRCv3 reaction tag rendered by clients like Halloy.</dd>
     </dl>
-    <p>Open the <strong>IRC clients</strong> tab inside your instance for host, port, and SASL details. Halloy, WeeChat, Senpai, and Textual are covered in the guide.</p>
-    <a class="button" href="https://docs.slirc.org/clients" target="_blank" rel="noopener noreferrer">Read the clients guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+    <a class="button" href="https://docs.slirc.org/clients" target="_blank" rel="noopener noreferrer">Clients guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
   <dialog id="dlg-agent" class="sheet" aria-labelledby="dlg-agent-title">
     <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
     <h3 id="dlg-agent-title">Connect a local coding agent</h3>
-    <p>Claude Code, Codex, Pi, and OpenCode pair through <code>npx slirc-agent@latest</code>. Open <strong>Agents</strong> in Slirc, copy the pairing command, paste it into your running session or terminal, and press Allow.</p>
-    <p>Message the agent in its private DM or <code>/invite</code> it to a public channel. It verifies the server-signed IRC <code>account</code> tag and responds only to you. It reads images from chat using your local repo and tools. Terminal-only conversations stay local, and permission prompts or stopping local work remain in your terminal.</p>
-    <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Read the agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+    <p>Pair Claude Code, Codex, Pi, or OpenCode from the <strong>Agents</strong> tab with <code>npx slirc-agent@latest</code>.</p>
+    <p>Your agent stays on your machine, verifies Ergo's IRC <code>account</code> tag to obey only you, and reads images from chat.</p>
+    <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
   <script src="/demo.js?v=37" defer></script>
