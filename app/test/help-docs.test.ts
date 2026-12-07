@@ -135,7 +135,7 @@ describe("retrieval for real questions", () => {
 
   test("what Slirc is", () => {
     expect(sections("what even is slirc")[0]).toBe("home > What is Slirc?");
-    expect(context("what even is slirc")).toContain("Slirc is a self-hosted team chat.");
+    expect(context("what even is slirc")).toContain("Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.");
   });
 
   test("what it drops from Slack", () => {
