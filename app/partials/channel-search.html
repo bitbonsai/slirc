@@ -34,11 +34,16 @@
         </template>
         <p class="palette-empty" x-show="hasQuery && !searching && !hits.length" role="status" x-text="scope === 'all' ? 'No matches found.' : 'No matches in loaded messages.'"></p>
       </div>
-      <div class="palette-foot channel-search-foot" x-show="hasQuery || loadError">
+      <div class="palette-foot channel-search-foot" x-show="hasQuery || loadError || (scope === 'all' && searchIndex.running)">
+        <span class="channel-search-progress" x-show="scope === 'all' && searchIndex.running" role="status">
+          <span class="channel-search-progress-track" aria-hidden="true"><span class="channel-search-progress-fill" :style="'width:' + searchIndex.percent + '%'"></span></span>
+          <span class="channel-search-progress-text" x-text="'Indexing older messages (' + searchIndex.percent + '%)'"></span>
+        </span>
         <span class="channel-search-status" role="status" x-show="hasQuery || loadError" x-text="statusText()"></span>
         <span class="channel-search-actions">
           <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !hits.length && !searching && _searchGlobalFn" x-on:click="widenToAll()">Search everywhere</button>
           <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !isNotes && !exhausted" :aria-disabled="String(loadingOlder)" x-on:click="loadOlder(); $refs.search.focus()" x-text="loadingOlder ? 'Loading…' : 'Load older'"></button>
+          <button type="button" class="channel-search-older search-older-history" x-show="scope === 'all' && searchIndex.capped" x-on:click="searchOlder()">Search older history</button>
         </span>
       </div>
       </div></div>

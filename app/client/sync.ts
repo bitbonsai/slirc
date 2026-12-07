@@ -83,6 +83,21 @@ export interface LoadOlderResult {
   hasMore: boolean;
 }
 
+/** One background search-index page: how much landed, where it starts, and whether more exists. */
+export interface HistorySlice {
+  loaded: number;
+  oldest?: { msgid?: string; time?: string };
+  hasMore: boolean;
+}
+
+interface IndexRequest {
+  conversation: AuthorizedConversation;
+  epoch: number;
+  limit: number;
+  resolve: (slice: HistorySlice) => void;
+  reject: (error: Error) => void;
+}
+
 interface OlderRequest {
   conversation: AuthorizedConversation;
   epoch: number;
@@ -392,6 +407,9 @@ export class SyncEngine implements ReadinessSource {
   private readonly ready = new Set<string>();
   private readonly pending = new Map<string, PendingRoom>();
   private readonly olderRequests = new Map<string, OlderRequest>();
+  // Background search-index pages. Kept apart from olderRequests so a "Load older" tap and the
+  // backfill can never answer each other's batch; at most one page per target is in flight.
+  private readonly indexRequests = new Map<string, IndexRequest>();
   private readonly exhausted = new Set<string>();
   private readonly inflight = new Set<Promise<void>>();
   // One AROUND lookup per conversation. It is sent only while no page is in flight there, and the
@@ -488,8 +506,29 @@ export class SyncEngine implements ReadinessSource {
     return promise;
   }
 
-  /** The caller's complete authorized set: every conversation to join and catch up. Not capped. */
-  recover(conversations: AuthorizedConversation[]): void {
+  /**
+   * One background page of older history for the local search index, oldest-first backwards from
+   * `anchor` (undefined asks for the newest page). Docs only: no message rows, no checkpoint and no
+   * prune window, so this never moves the transcript. Resolves null when it cannot ask right now
+   * (not connected, not ready, or another page for that conversation is in flight); the caller
+   * retries later. Errors carry the server's refusal.
+   */
+  indexHistory(conversationId: string, anchor: string | undefined, limit = 500): Promise<HistorySlice | null> {
+    const conversation = this.authorized.get(conversationId);
+    if (!conversation || !this.isReady(conversationId)) return Promise.resolve(null);
+    if (this.indexRequests.has(conversationId) || this.olderRequests.has(conversationId)) return Promise.resolve(null);
+    if (this.pending.get(conversationId)?.awaiting || this.arounds.has(conversationId)) return Promise.resolve(null);
+    return new Promise<HistorySlice | null>((resolve, reject) => {
+      const request: IndexRequest = { conversation, epoch: this.epoch, limit, resolve, reject };
+      this.indexRequests.set(conversationId, request);
+      if (!this.opts.send(buildBeforeCommand(conversation.wireTarget, anchor, limit))) {
+        this.indexRequests.delete(conversationId);
+        reject(new Error(`Send failed for ${conversation.wireTarget}`));
+      }
+    });
+  }
+
+  /** The caller's complete authorized set: every conversation to join and catch up. Not capped. */  recover(conversations: AuthorizedConversation[]): void {
     const previous = new Map(this.authorized);
     for (const id of [...this.ready]) this.unready(id);
     this.clearPending();
@@ -730,6 +769,12 @@ export class SyncEngine implements ReadinessSource {
         this.track(this.applyOlderPage(older, batch));
         return;
       }
+      const index = this.indexRequests.get(conversation.conversationId);
+      if (index && index.epoch === this.epoch) {
+        this.indexRequests.delete(conversation.conversationId);
+        this.track(this.applyIndexPage(index, batch));
+        return;
+      }
       return;
     }
     if (batch.type === "draft/multiline" || batch.type === "draft/event-playback") {
@@ -801,6 +846,11 @@ export class SyncEngine implements ReadinessSource {
       this.olderRequests.delete(conversationId);
       older.reject(new Error("Conversation closed"));
     }
+    const index = this.indexRequests.get(conversationId);
+    if (index) {
+      this.indexRequests.delete(conversationId);
+      index.reject(new Error("Conversation closed"));
+    }
   }
 
   private clearPending(): void {
@@ -808,6 +858,8 @@ export class SyncEngine implements ReadinessSource {
     this.pending.clear();
     for (const older of this.olderRequests.values()) older.reject(new Error("Disconnected"));
     this.olderRequests.clear();
+    for (const index of this.indexRequests.values()) index.reject(new Error("Disconnected"));
+    this.indexRequests.clear();
   }
 
   private onJoin(message: IrcMessage): void {
@@ -887,6 +939,12 @@ export class SyncEngine implements ReadinessSource {
       if (!conversation && target && target !== "*") conversation = this.byTarget.get(foldTarget(target));
     }
     if (conversation && !this.arounds.has(conversation.conversationId)) {
+      const index = this.indexRequests.get(conversation.conversationId);
+      if (index) {
+        this.indexRequests.delete(conversation.conversationId);
+        index.reject(new Error(`CHATHISTORY refused for ${conversation.wireTarget}: ${message.params.at(-1) || "history request refused"}`));
+        return;
+      }
       const older = this.olderRequests.get(conversation.conversationId);
       if (older && !this.pending.get(conversation.conversationId)?.awaiting) {
         this.olderRequests.delete(conversation.conversationId);
@@ -1018,6 +1076,25 @@ export class SyncEngine implements ReadinessSource {
       older.resolve({ loaded, hasMore });
     } catch (error) {
       older.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
+  private async applyIndexPage(request: IndexRequest, batch: IrcBatch): Promise<void> {
+    const { conversationId } = request.conversation;
+    if (!this.authenticated || request.epoch !== this.epoch) {
+      request.reject(new Error("Disconnected"));
+      return;
+    }
+    try {
+      const events = eventsFromBatch(conversationId, batch);
+      const loaded = await this.opts.db.indexSearchEvents(conversationId, events);
+      const oldest = events
+        .map((event) => event.type === "message" ? { msgid: event.message.serverId, time: event.message.time } : undefined)
+        .filter((position): position is { msgid: string | undefined; time: string } => !!position?.time)
+        .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))[0];
+      request.resolve({ loaded, oldest, hasMore: rawEventLineCount(batch) >= request.limit });
+    } catch (error) {
+      request.reject(error instanceof Error ? error : new Error(String(error)));
     }
   }
 

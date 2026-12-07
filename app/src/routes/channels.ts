@@ -8,7 +8,6 @@ import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
 import { appError } from "../http/common.ts";
 import { renameLinksChannel, deleteScopedLinks } from "../links.ts";
-import { renameIndexedChannel, removeIndexedMessage } from "../message-search.ts";
 import { listEmailInvites } from "../email-invites.ts";
 import { normalizeProfileBadge } from "../../shared/profile-badges.ts";
 import { avatarVersion } from "../http/profiles.ts";
@@ -108,7 +107,6 @@ channels.patch("/api/channels/:channel", async (c) => {
         db.query("UPDATE invites SET channel = ? WHERE channel = ?").run(next, channel);
         db.query("UPDATE uploads SET channel = ? WHERE channel = ?").run(next, channel);
         renameLinksChannel(channel, next);
-        renameIndexedChannel(channel, next);
         db.query("UPDATE meta SET key = ? WHERE key = ?").run(`seeded:${next}`, `seeded:${channel}`);
         db.query("UPDATE threads SET parent = ? WHERE parent = ?").run(next, channel);
         db.query("UPDATE project_repos SET channel = ? WHERE channel = ?").run(next, channel);
@@ -322,7 +320,6 @@ channels.post("/api/messages/redact", async (c) => {
   };
   try {
     const result = await redactMessage(channel, msgid, clientId, stillAuthorized);
-    removeIndexedMessage(msgid, channel);
     return c.json(result === "gone" ? { ok: true, gone: true } : { ok: true });
   } catch (error) {
     if (error instanceof NotAuthorizedError) return c.json({ error: "moderation access changed" }, 403);

@@ -1,6 +1,7 @@
 import { conversationId, foldIdentifier, scopeKey } from "@client/model.ts";
 import { ClientDatabase } from "@client/db.ts";
 import { cachedDirectIsAuthorized } from "@client/access.ts";
+import { noteUserActivity } from "@client/search-index.ts";
 import { isAgentNick } from "@client/agent-roster.ts";
 import type { createNavigation } from "@client/navigation.ts";
 import type { RuntimeState } from "@client/core/runtime-state.ts";
@@ -154,6 +155,8 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
   // Contacts, so that press skips the optimistic path and lets the server's discovery gate decide.
   async function openDirect(nick: string, deliberate = false): Promise<void> {
     if (ui.account && foldIdentifier(nick) === foldIdentifier(ui.account)) { openNotes(); return; }
+    // Opening a conversation reads its history: the search backfill steps aside for a moment.
+    noteUserActivity();
     const direct = ui.directs.find((item: { nick: string }) => foldIdentifier(item.nick) === foldIdentifier(nick));
     // Only a direct the server still authorizes may short-circuit. A local row whose conversation
     // is absent from the last authoritative set is stale (e.g. just deleted) and must not be

@@ -4,7 +4,8 @@ import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { jumpRows, type JumpRow } from "@client/jump.ts";
 import { agentFor } from "@client/agent-roster.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
-import { mapGlobalSearchHits, parseGlobalSearchQuery, searchConversation, searchNotes, type GlobalApiSearchHit, type SearchKind, type SearchScope } from "@client/search.ts";
+import { mapGlobalSearchHits, parseGlobalSearchQuery, searchConversation, searchNotes, type SearchKind, type SearchScope } from "@client/search.ts";
+import { searchIndexed, type SearchTarget } from "@client/search-index.ts";
 import { recallStep, sentTexts, type Recall } from "@client/composer-history.ts";
 import type { createPopupOpener } from "@client/popups.ts";
 import type { createLinksView } from "@client/links-view.ts";
@@ -16,7 +17,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SearchDeps {
   state: Pick<RuntimeState, "authorized" | "db" | "directories" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
   openPopup: ReturnType<typeof createPopupOpener>;
   notes: ReturnType<typeof createNotes>;
   library: () => ReturnType<typeof createLinksView>;
@@ -29,11 +30,33 @@ export interface SearchDeps {
   contactList: () => string[];
   activeChannelArchived: () => boolean;
   offlineFolded: (message: Message) => boolean;
+  /** Nicks this member blocked; their messages and conversations stay out of search. */
+  blockedNicks: () => string[];
   replaceComposerText: (text: string) => void;
 }
 
 export function createSearch(deps: SearchDeps) {
-  const { state: rs, ui, openPopup, notes, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, replaceComposerText } = deps;
+  const { state: rs, ui, openPopup, notes, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, blockedNicks, replaceComposerText } = deps;
+
+  // Every authorized conversation as the local index sees it: a wire target to open, a label to
+  // show, and the peer for a DM (whose blocked state hides it from results).
+  function searchTargets(): SearchTarget[] {
+    const peers = new Map<string, string>();
+    for (const item of ui.directs as { nick: string; channel: string }[]) peers.set(conversationIdForDm(item.channel), item.nick);
+    const blocked = new Set(blockedNicks().map((nick) => nick.toLowerCase()));
+    return rs.authorized.map((conversation) => {
+      const peer = peers.get(conversation.conversationId) ?? "";
+      const isDirect = conversation.kind === "dm" || !!peer;
+      return {
+        conversationId: conversation.conversationId,
+        channel: conversation.wireTarget,
+        label: isDirect && peer ? `@${peer}` : conversation.wireTarget,
+        isDirect,
+        directNick: peer,
+        blocked: !!peer && blocked.has(peer.toLowerCase()),
+      };
+    });
+  }
 
   // Cmd/Ctrl+K: channels (starred ones too), groups, DMs including agents, then contacts.
   function openJump(): void {
@@ -100,20 +123,18 @@ export function createSearch(deps: SearchDeps) {
             hidden: (message) => polls().hidesTally(message) || offlineFolded(message),
           });
         },
+        // Everywhere: the device's own index, no request. Readable conversations are filtered here,
+        // so leaving a channel or blocking someone hides their hits immediately.
         searchGlobal: async (query: string, kind: SearchKind | null = null) => {
-          const params = new URLSearchParams();
-          if (query.trim()) params.set("q", query.trim());
-          if (kind) params.set("kind", kind);
-          const response = await fetch(`/api/search?${params.toString()}`, { credentials: "same-origin" });
-          if (!response.ok) throw new Error(`search failed (${response.status})`);
-          const data = await response.json() as { hits?: GlobalApiSearchHit[]; total?: number };
           const parsed = parseGlobalSearchQuery(query);
-          return {
-            hits: mapGlobalSearchHits(data.hits ?? [], query, { embeds: ui.embeds }),
-            total: typeof data.total === "number" ? data.total : (data.hits?.length ?? 0),
-            parsed: { from: parsed.from, terms: parsed.terms },
-          };
+          const parsedTerms = { from: parsed.from, terms: parsed.terms };
+          const db = rs.db;
+          if (!db) return { hits: [], total: 0, parsed: parsedTerms };
+          const { rows, total } = await searchIndexed(db, searchTargets(), parsed, { kind, blocked: blockedNicks() });
+          return { hits: mapGlobalSearchHits(rows, query, { embeds: ui.embeds }), total, parsed: parsedTerms };
         },
+        // Past the 6-month / 50k cap: keep walking backwards on this device.
+        searchOlder: () => ui.searchIndexMore(),
         // Cards for links this device has not rendered yet: ask the server once per link while the palette is open.
         previews: async (urls: string[]) => {
           const fresh = urls.filter((url) => !ui.embeds[url] && !previewTried.has(url)).slice(0, 12);

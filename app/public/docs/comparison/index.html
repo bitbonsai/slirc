@@ -126,7 +126,7 @@
 <p>Memory stays the cheap axis (Ergo idles at ~17 MiB and peaks under 40 MiB for 250 chatty users); the growth curve is CPU and the WebSocket fanout, which is why it climbs slower than Campfire's ladder.</p>
 <p>Personal agents add no server load. They run on your machine and connect as one more IRC client.</p>
 <h2 id="what-slirc-does-not-have">What Slirc does not have</h2>
-<p>Campfire and Slack both have server-side search. Slirc does not yet. Slack has voice and video; Slirc pastes a link. Matrix federates and encrypts end to end; Slirc does neither. This page is about what the same group chat costs to run, and the numbers only make sense next to that list.</p>
+<p>Campfire and Slack both have server-side search. Slirc searches on the device instead, over an index that browser builds for itself, so there is no search table on the server to run or pay for. Slack has voice and video; Slirc pastes a link. Matrix federates and encrypts end to end; Slirc does neither. This page is about what the same group chat costs to run, and the numbers only make sense next to that list.</p>
 <h2 id="method">Method</h2>
 <p>Both hosts measured 2026-09-07 with <code>podman stats</code> (three samples, two seconds apart), <code>podman images</code>, and <code>podman system df</code>. Load numbers measured 2026-09-15 with a 250-client synthetic script against the local stack.</p>
 
@@ -144,6 +144,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=11de7bd4"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=ce15e798"></script>
 </body>
 </html>

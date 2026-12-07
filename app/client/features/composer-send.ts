@@ -5,6 +5,7 @@ import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { closeUnclosedCodeFence } from "@client/render.ts";
 import { parseSlash } from "@client/commands.ts";
 import { randomId, validateMultiline, validateText } from "@client/protocol.ts";
+import { noteUserActivity } from "@client/search-index.ts";
 import { queuedTextFor } from "@client/drafts.ts";
 import { pollPrefill, type createPolls } from "@client/polls.ts";
 import { mentionedHelpers, mentionedPeople, type createAddPrompts } from "@client/add-prompts.ts";
@@ -90,6 +91,8 @@ export function createComposerSend(deps: ComposerSendDeps) {
   }
 
   async function send(): Promise<void> {
+    // Live chat first: the background search backfill steps aside for a couple of seconds.
+    noteUserActivity();
     if (ui.threadCommandBusy) return;
     // A thread still being created holds the reply; it sends from the thread once the server answers.
     if (ui.pendingThread) { if (String(ui.composer ?? "").trim()) ui.pendingThread.sendOnReady = true; return; }

@@ -130,3 +130,12 @@
 .join-error svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin-top: .15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .join-accept.btn-primary { width: 100%; }
 
+
+/* Local search index progress: shown while a fresh device walks older history backwards. The bar
+   fills with the fraction of the 6-month window this device has reached. */
+.channel-search-progress { display: inline-flex; flex: 1 1 auto; align-items: center; gap: .45rem; min-width: 0; }
+.channel-search-progress-track { flex: 0 0 auto; width: 3.5rem; height: .25rem; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; }
+.channel-search-progress-fill { display: block; height: 100%; background: var(--brand); transition: width var(--dur-base) var(--ease-standard); }
+.channel-search-progress-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.channel-search-older.search-older-history { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) { .channel-search-progress-fill { transition: none; } }

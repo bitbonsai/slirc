@@ -4,6 +4,7 @@ import type { ReplyThreadItem, createReplyThreadList } from "@client/reply-threa
 import { validateMultiline, validateText } from "@client/protocol.ts";
 import { pendingThreadFallbackText } from "@client/threads.ts";
 import { broadcastParent, buildReplyIndex, replyThreadReplies, replyThreadRoot, replyThreadSummary, type ReplyThreadSummary } from "@client/reply-threads.ts";
+import { noteUserActivity } from "@client/search-index.ts";
 import type { createMessageActions } from "@client/message-actions.ts";
 import type { createMembersPanel } from "@client/members-panel.ts";
 import type { createTranscript } from "@client/transcript.ts";
@@ -43,6 +44,8 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   function openReplyThread(target: Message | string | null | undefined): void {
     const rootId = typeof target === "string" ? target : target?.serverId;
     if (!rootId || ui.activeThread || ui.notesOpen) return;
+    // Opening a thread pulls its history: the search backfill holds off, as it does for a send.
+    noteUserActivity();
     actions().closeActions();
     if (members().open) members().dismiss();
     ui.replyThreadRootId = rootId;

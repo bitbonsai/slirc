@@ -59,7 +59,7 @@ Personal agents add no server load. They run on your machine and connect as one 
 
 ## What Slirc does not have
 
-Campfire and Slack both have server-side search. Slirc does not yet. Slack has voice and video; Slirc pastes a link. Matrix federates and encrypts end to end; Slirc does neither. This page is about what the same group chat costs to run, and the numbers only make sense next to that list.
+Campfire and Slack both have server-side search. Slirc searches on the device instead, over an index that browser builds for itself, so there is no search table on the server to run or pay for. Slack has voice and video; Slirc pastes a link. Matrix federates and encrypts end to end; Slirc does neither. This page is about what the same group chat costs to run, and the numbers only make sense next to that list.
 
 ## Method
 

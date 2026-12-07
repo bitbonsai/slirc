@@ -2,6 +2,7 @@ import { phoneShortcutDismissed } from "@client/phone-offer.ts";
 import { signedOut } from "@client/native-shell.ts";
 import { conversationId, foldIdentifier, scopeKey, type Message } from "@client/model.ts";
 import { ClientDatabase } from "@client/db.ts";
+import { createSearchIndexer, type SearchIndexer } from "@client/search-index.ts";
 import { createSyncEngine, type AuthorizedConversation } from "@client/sync.ts";
 import { createConversationProjection, createUnreadProjection } from "@client/store.ts";
 import { NOTES_CONVERSATION_ID, parseRoute, sharedDmScreen, type createNavigation, type Screen } from "@client/navigation.ts";
@@ -44,7 +45,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -100,12 +101,17 @@ export function createSession(deps: SessionDeps) {
 
   // After DELETE /api/me the server has already ended every session and the local copy belongs to
   // no account, so { deleted: true } skips the draft check and the sign-out request.
+  // One background search backfill per opened scope; it reads the same database the transcript does.
+  let searchIndexer: SearchIndexer | null = null;
+
   async function logout(options?: { deleted?: boolean }): Promise<void> {
     if (rs.signingOut) return;
     rs.signingOut = true;
     const deleted = options?.deleted === true;
     let pending = 0;
     let drafts = 0;
+    searchIndexer?.stop();
+    searchIndexer = null;
     try {
       if (rs.db && !deleted) [pending, drafts] = await Promise.all([
         rs.db.operations.filter((operation) => operation.state !== "confirmed").count(),
@@ -417,6 +423,16 @@ export function createSession(deps: SessionDeps) {
     controllers().replyThreads.restore();
     void refreshDrafts(accountDb);
     rs.sync = createSyncEngine({ db: accountDb, send: wireSend, nick: access.scope.account, hooks: hooks() });
+    searchIndexer?.stop();
+    searchIndexer = createSearchIndexer({
+      db: () => (rs.db === accountDb ? accountDb : null),
+      sync: () => rs.sync,
+      conversations: () => rs.authorized,
+      onChange: (status) => { ui.searchIndex = status; },
+    });
+    ui.searchIndexMore = () => searchIndexer?.more();
+    ui.searchIndex = { ...searchIndexer.status() };
+    searchIndexer.start();
     rs.projection = createConversationProjection(accountDb);
     rs.projection.view.subscribe((view) => {
       if (rs.db !== accountDb || rs.stopped || view.conversationId !== rs.roomId) return;

@@ -13,8 +13,6 @@ import { deadFcmToken, fcmPayload, sendFcm } from "./fcm.ts";
 import { apnsConfig, fcmConfig } from "./config.ts";
 import { configuredAppOrigin } from "./request-security.ts";
 import { hasBlocked } from "./safety.ts";
-import { indexMessage, isChannelBackfilled, markChannelBackfilled, removeIndexedMessage } from "./message-search.ts";
-import { pageHistoryResult } from "./history.ts";
 
 export function vapidContact(env: NodeJS.ProcessEnv = process.env): string | null {
   const direct = env.VAPID_CONTACT?.trim();
@@ -122,8 +120,8 @@ function preference(nick: string) {
 
 // Multiline messages arrive as one BATCH of PRIVMSGs; notify once with the
 // joined text instead of once per line.
-const multiline = new Map<string, { from: string; target: string; lines: string[]; edit: boolean; msgid: string; account: string; at: number; replyRoot: string; replaces: string }>();
-// Active CHATHISTORY batches being read for search backfill; ignored by live notification handling.
+const multiline = new Map<string, { from: string; target: string; lines: string[]; edit: boolean }>();
+// A CHATHISTORY replay is never news: a nested multiline batch inside one is ignored too.
 const chathistoryBatches = new Set<string>();
 
 export function wantsChannelPush(nick: string, _from: string, text: string): boolean {
@@ -200,104 +198,6 @@ export function forgetRefusedJoin(m: ParsedMessage, channels: Set<string>): bool
   return channels.delete((m.params[1] || "").toLowerCase());
 }
 
-function messageTime(tags: ParsedMessage["tags"]): number {
-  const parsed = tags.time ? Date.parse(tags.time) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : Date.now();
-}
-
-// Index a batch of CHATHISTORY items (including nested draft/multiline batches) into the FTS5 table.
-export function indexHistoryItems(channel: string, items: readonly ParsedMessage[]): number {
-  const batches = new Map<string, { from: string; account: string; lines: string[]; msgid: string; at: number; replyRoot: string; replaces: string }>();
-  const batchOrder: string[] = [];
-  let indexed = 0;
-
-  for (const item of items) {
-    if (item.command === "BATCH") {
-      const ref = item.params[0] || "";
-      if (ref.startsWith("+") && item.params[1] === "draft/multiline") {
-        const id = ref.slice(1);
-        batches.set(id, {
-          from: nickOf(item.prefix),
-          account: item.tags.account || "",
-          lines: [],
-          msgid: item.tags.msgid || "",
-          at: messageTime(item.tags),
-          replyRoot: item.tags["+reply"] || "",
-          replaces: item.tags["+draft/edit"] || "",
-        });
-        batchOrder.push(id);
-      }
-      continue;
-    }
-    if (item.command !== "PRIVMSG") continue;
-    const batchId = item.tags.batch;
-    const batch = batchId ? batches.get(batchId) : undefined;
-    const text = item.params[1] || "";
-    if (batch) {
-      if (!batch.from) batch.from = nickOf(item.prefix);
-      if (!batch.account && item.tags.account) batch.account = item.tags.account;
-      if (!batch.msgid && item.tags.msgid) batch.msgid = item.tags.msgid;
-      if (isConcat(item.tags) && batch.lines.length) batch.lines[batch.lines.length - 1] += text;
-      else batch.lines.push(text);
-      continue;
-    }
-    const from = nickOf(item.prefix);
-    const msgid = item.tags.msgid || "";
-    if (!from || from === "slirc" || !msgid) continue;
-    if (indexMessage({
-      msgid,
-      channel,
-      author: from,
-      account: item.tags.account || "",
-      body: text,
-      at: messageTime(item.tags),
-      replyRoot: item.tags["+reply"] || "",
-      replaces: item.tags["+draft/edit"] || "",
-    })) indexed += 1;
-  }
-
-  for (const id of batchOrder) {
-    const batch = batches.get(id);
-    if (!batch || !batch.from || batch.from === "slirc" || !batch.msgid) continue;
-    if (indexMessage({
-      msgid: batch.msgid,
-      channel,
-      author: batch.from,
-      account: batch.account,
-      body: batch.lines.join("\n"),
-      at: batch.at,
-      replyRoot: batch.replyRoot,
-      replaces: batch.replaces,
-    })) indexed += 1;
-  }
-
-  return indexed;
-}
-
-const BACKFILL_PAGE_SIZE = 200;
-const BACKFILL_MAX_PAGES = 20;
-
-async function backfillChannelHistory(client: IrcClient, channel: string): Promise<void> {
-  if (isChannelBackfilled(channel)) return;
-  let before = "*";
-  for (let page = 0; page < BACKFILL_MAX_PAGES; page++) {
-    const { items, complete } = await pageHistoryResult(client, channel, before, BACKFILL_PAGE_SIZE, 8_000, true);
-    if (!complete) return;
-    if (!items.length) {
-      markChannelBackfilled(channel);
-      return;
-    }
-    indexHistoryItems(channel, items);
-    const oldest = items.map((item) => item.tags.time).filter(Boolean).sort()[0];
-    if (!oldest || items.length < BACKFILL_PAGE_SIZE) {
-      markChannelBackfilled(channel);
-      return;
-    }
-    before = `timestamp=${oldest}`;
-  }
-  markChannelBackfilled(channel);
-}
-
 export function isChathistoryReplay(m: ParsedMessage, batches: Set<string>): boolean {
   if (m.command === "BATCH") {
     const ref = m.params[0] || "";
@@ -315,52 +215,22 @@ export function isChathistoryReplay(m: ParsedMessage, batches: Set<string>): boo
   return !!(m.tags.batch && batches.has(m.tags.batch));
 }
 
-async function handle(m: ParsedMessage, channels: Set<string>, onJoined?: (channel: string) => void) {
+async function handle(m: ParsedMessage, channels: Set<string>) {
   if (forgetRefusedJoin(m, channels)) return;
   if (isChathistoryReplay(m, chathistoryBatches)) return;
-  if (m.command === "JOIN") {
-    const joined = (m.params[0] || "").toLowerCase();
-    if (nickOf(m.prefix).toLowerCase() === "slirc" && joined.startsWith("#")) onJoined?.(joined);
-    return;
-  }
-  if (m.command === "REDACT") {
-    const [target = "", msgid = ""] = m.params;
-    if (target && msgid) removeIndexedMessage(msgid, target);
-    return;
-  }
+  if (m.command === "JOIN") return;
+  if (m.command === "REDACT") return;
   if (m.command === "BATCH") {
     const ref = m.params[0] || "";
     const id = ref.slice(1);
     if (ref.startsWith("+") && m.params[1] === "draft/multiline") {
-      multiline.set(id, {
-        from: nickOf(m.prefix),
-        target: m.params[2] || "",
-        lines: [],
-        edit: isEdit(m.tags),
-        msgid: m.tags.msgid || "",
-        account: m.tags.account || "",
-        at: messageTime(m.tags),
-        replyRoot: m.tags["+reply"] || "",
-        replaces: m.tags["+draft/edit"] || "",
-      });
+      multiline.set(id, { from: nickOf(m.prefix), target: m.params[2] || "", lines: [], edit: isEdit(m.tags) });
     } else if (ref.startsWith("-")) {
       const batch = multiline.get(id);
       if (batch) {
         multiline.delete(id);
         const body = batch.lines.join("\n");
         if (batch.from && batch.from !== "slirc" && channels.has(batch.target.toLowerCase())) {
-          if (batch.msgid) {
-            indexMessage({
-              msgid: batch.msgid,
-              channel: batch.target,
-              author: batch.from,
-              account: batch.account,
-              body,
-              at: batch.at,
-              replyRoot: batch.replyRoot,
-              replaces: batch.replaces,
-            });
-          }
           reopenDirect(batch.target, batch.from);
         }
         if (!batch.edit) await notifyChannel(batch.from, batch.target, body, channels);
@@ -379,24 +249,10 @@ async function handle(m: ParsedMessage, channels: Set<string>, onJoined?: (chann
   }
   const batch = typeof m.tags.batch === "string" ? multiline.get(m.tags.batch) : null;
   if (batch) {
-    if (!batch.msgid && m.tags.msgid) batch.msgid = m.tags.msgid;
-    if (!batch.account && m.tags.account) batch.account = m.tags.account;
     // A concat part continues the line before it (a long line cut to fit Ergo's 512 bytes).
     if (isConcat(m.tags) && batch.lines.length) batch.lines[batch.lines.length - 1] += text;
     else batch.lines.push(text);
     return;
-  }
-  if (m.tags.msgid) {
-    indexMessage({
-      msgid: m.tags.msgid,
-      channel: target,
-      author: from,
-      account: m.tags.account || "",
-      body: text,
-      at: messageTime(m.tags),
-      replyRoot: m.tags["+reply"] || "",
-      replaces: m.tags["+draft/edit"] || "",
-    });
   }
   reopenDirect(target, from);
   if (!isEdit(m.tags)) await notifyChannel(from, target, text, channels);
@@ -444,29 +300,6 @@ async function connect() {
     return;
   }
   let alive = true;
-  const backfillQueue: string[] = [];
-  const backfillQueued = new Set<string>();
-  let backfilling = false;
-  const drainBackfill = async () => {
-    if (backfilling) return;
-    backfilling = true;
-    try {
-      while (alive && backfillQueue.length) {
-        const channel = backfillQueue.shift()!;
-        backfillQueued.delete(channel);
-        if (!channels.has(channel) || isChannelBackfilled(channel)) continue;
-        await backfillChannelHistory(client, channel).catch(() => {});
-      }
-    } finally {
-      backfilling = false;
-    }
-  };
-  const enqueueBackfill = (channel: string) => {
-    if (!alive || isChannelBackfilled(channel) || backfillQueued.has(channel)) return;
-    backfillQueued.add(channel);
-    backfillQueue.push(channel);
-    void drainBackfill();
-  };
   const client = new IrcClient({
     host: process.env.ERGO_HOST || "127.0.0.1",
     port: Number(process.env.ERGO_PORT || 6667),
@@ -476,7 +309,7 @@ async function connect() {
     // Without these Ergo strips the `account` and `msgid` tags, and public-author evidence
     // (the fix for dead Message actions on people met in open channels) never records.
     capabilities: ["account-tag", "message-tags", "batch", "draft/multiline", "server-time", "draft/message-redaction", "draft/chathistory"],
-    onMessage: (message) => void handle(message, channels, enqueueBackfill),
+    onMessage: (message) => void handle(message, channels),
     onClose: () => {
       alive = false;
       chathistoryBatches.clear();

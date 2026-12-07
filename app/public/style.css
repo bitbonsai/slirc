@@ -505,6 +505,13 @@ header select { max-width: 10.5rem; }
 .rooms-visible { opacity: 1; }
 .rooms-visible .rooms-sheet { translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { .rooms-enter, .rooms-leave, .rooms-enter .rooms-sheet, .rooms-leave .rooms-sheet { transition: none; } }
+
+/* A filling ring on the search button while this device indexes older messages in the background.
+   Conic-gradient needs no animation: the ring is the progress. */
+header > .channel-search-toggle { position: relative; }
+header > .channel-search-toggle.indexing { color: var(--text); }
+.search-index-ring { position: absolute; inset: .12rem; border-radius: 50%; pointer-events: none; color: var(--brand); background: conic-gradient(currentColor var(--fill, 0%), transparent 0); opacity: .45; -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
+@media (prefers-reduced-motion: reduce) { .search-index-ring { opacity: .35; } }
 /* Desktop: the sidebar docks as a fixed rail and the chat leans right of it. */
 /* ponytail: rail is 15rem (240px); keep the rail width in one place if it ever varies. */
 @media (not (pointer: coarse)) and (min-width: 641px) {
@@ -2396,6 +2403,15 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .join-error svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin-top: .15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .join-accept.btn-primary { width: 100%; }
 
+
+/* Local search index progress: shown while a fresh device walks older history backwards. The bar
+   fills with the fraction of the 6-month window this device has reached. */
+.channel-search-progress { display: inline-flex; flex: 1 1 auto; align-items: center; gap: .45rem; min-width: 0; }
+.channel-search-progress-track { flex: 0 0 auto; width: 3.5rem; height: .25rem; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; }
+.channel-search-progress-fill { display: block; height: 100%; background: var(--brand); transition: width var(--dur-base) var(--ease-standard); }
+.channel-search-progress-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.channel-search-older.search-older-history { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) { .channel-search-progress-fill { transition: none; } }
 /* An agent's offline notice (+slirc/agent-offline). It stands outside the message layout, like the
    date divider: no author row, aligned to the column's left edge, in the conversation intro's look,
    so it reads as Slirc speaking. Once the agent is back the card leaves the transcript. */

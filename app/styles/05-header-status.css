@@ -139,3 +139,10 @@ header select { max-width: 10.5rem; }
 .rooms-visible { opacity: 1; }
 .rooms-visible .rooms-sheet { translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { .rooms-enter, .rooms-leave, .rooms-enter .rooms-sheet, .rooms-leave .rooms-sheet { transition: none; } }
+
+/* A filling ring on the search button while this device indexes older messages in the background.
+   Conic-gradient needs no animation: the ring is the progress. */
+header > .channel-search-toggle { position: relative; }
+header > .channel-search-toggle.indexing { color: var(--text); }
+.search-index-ring { position: absolute; inset: .12rem; border-radius: 50%; pointer-events: none; color: var(--brand); background: conic-gradient(currentColor var(--fill, 0%), transparent 0); opacity: .45; -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
+@media (prefers-reduced-motion: reduce) { .search-index-ring { opacity: .35; } }

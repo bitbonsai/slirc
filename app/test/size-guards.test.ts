@@ -35,7 +35,7 @@ test("source files stay under their line limit", () => {
 // environment variables the docs promise it reads. Both are today's count, so a new table or a new
 // documented variable has to be a deliberate edit here too. Wave 2/3 ratchets these down to <= 40
 // tables and <= 45 variables; lower the number when one goes away, never raise it without a reason.
-const TABLE_CEILING = 68;
+const TABLE_CEILING = 66;
 const ENV_VAR_CEILING = 95;
 
 test("the app declares no new database tables", async () => {

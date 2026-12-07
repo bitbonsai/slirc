@@ -7,6 +7,7 @@ import { DEV_CHANNEL } from "@client/protocol.ts";
 import { expandedThreadParent, nestedThreads, toggleCollapsedParent, type NestedThreads } from "@client/threads.ts";
 import { buildReplyIndex } from "@client/reply-threads.ts";
 import { Composer } from "@client/drafts.ts";
+import { noteUserActivity } from "@client/search-index.ts";
 import type { createNotes } from "@client/notes.ts";
 import type { createTranscript } from "@client/transcript.ts";
 import type { createMediaView } from "@client/media-view.ts";
@@ -310,7 +311,7 @@ export function createRouting(deps: RoutingDeps) {
 
   function openRoom(room: string = DEV_CHANNEL): void {
     const item = rs.authorized.find((entry) => entry.kind !== "dm" && foldIdentifier(entry.wireTarget) === foldIdentifier(room));
-    if (item) { rs.navIntent += 1; nav.open({ kind: "room", room: item.wireTarget }); }
+    if (item) { rs.navIntent += 1; noteUserActivity(); nav.open({ kind: "room", room: item.wireTarget }); }
   }
 
   function openHome(): void { rs.navIntent += 1; nav.tab("home"); }

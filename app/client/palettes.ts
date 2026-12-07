@@ -161,6 +161,8 @@ export interface ChannelSearchOpenDetail {
   searchGlobal?: (query: string, kind?: SearchKind | null) => Promise<SearchResult>;
   previews?: (urls: string[]) => Promise<boolean>;
   loadOlder: () => Promise<LoadOlderResult>;
+  /** Index past the 6-month / 50k cap on this device. */
+  searchOlder?: () => void;
 }
 
 // Cmd+F (Ctrl+F off Apple) channel search palette over cached messages, Notes, and workspace-wide FTS5 search.
@@ -193,6 +195,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
     _searchGlobalFn: null as ((query: string, kind?: SearchKind | null) => Promise<SearchResult>) | null,
     _loadOlderFn: null as (() => Promise<LoadOlderResult>) | null,
     _previewFn: null as ((urls: string[]) => Promise<boolean>) | null,
+    _searchOlderFn: null as (() => void) | null,
     init(this: any): void {
       this._dialog = document.querySelector<HTMLDialogElement>("#channel-search-dialog");
       // The panel grows and shrinks with its content: the body height follows the inner block and CSS eases it.
@@ -229,6 +232,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
         this._searchGlobalFn = detail.searchGlobal ?? null;
         this._loadOlderFn = detail.loadOlder;
         this._previewFn = detail.previews ?? null;
+        this._searchOlderFn = detail.searchOlder ?? null;
         this.query = "";
         this.kind = null;
         this.hasQuery = false;
@@ -288,6 +292,12 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       if (this.isNotes) return "";
       if (this.exhausted) return `Start of ${this.label}`;
       return "Loaded messages only";
+    },
+    // Past the cap: extend the window, then search again with whatever has landed so far.
+    searchOlder(this: any): void {
+      this._searchOlderFn?.();
+      if (this.hasQuery) void this.runSearch();
+      this.$refs.search?.focus();
     },
     setScope(this: any, next: SearchScope): void {
       if (next === "local" && !this.hasLocal) return;
@@ -467,6 +477,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       this._searchGlobalFn = null;
       this._loadOlderFn = null;
       this._previewFn = null;
+      this._searchOlderFn = null;
       this.wrapNote = "";
       clearTimeout(this._wrapTimer);
       if (this._dialog?.open) this._dialog.close();

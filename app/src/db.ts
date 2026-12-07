@@ -713,21 +713,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS webhooks (
 )`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_webhooks_channel ON webhooks(channel)`);
 
-// Full-text search index over channel, DM, and thread messages. Populated live by slirc-bot and
-// backfilled once per channel via CHATHISTORY. Every read filters by live membership in SQLite.
-db.exec(`CREATE TABLE IF NOT EXISTS messages_index (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  msgid TEXT NOT NULL UNIQUE,
-  channel TEXT NOT NULL,
-  author TEXT NOT NULL,
-  account TEXT NOT NULL DEFAULT '',
-  body TEXT NOT NULL,
-  at INTEGER NOT NULL,
-  reply_root TEXT NOT NULL DEFAULT ''
-)`);
-db.exec(`CREATE INDEX IF NOT EXISTS idx_messages_index_channel_at ON messages_index(channel, at DESC, id DESC)`);
-db.exec(`CREATE INDEX IF NOT EXISTS idx_messages_index_at ON messages_index(at DESC, id DESC)`);
-db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(body, author, tokenize = "unicode61 remove_diacritics 2", prefix = '2 3')`);
+// Search moved to the client's account-scoped IndexedDB index, so an upgraded database drops the
+// server-side FTS tables here. DROP, never CREATE: the tables stay gone.
+db.exec(`DROP TABLE IF EXISTS messages_fts`);
+db.exec(`DROP TABLE IF EXISTS messages_index`);
+db.exec(`DELETE FROM meta WHERE key LIKE 'search:backfilled:%'`);
 
 type VapidKeys = { publicKey: string; privateKey: string };
 

@@ -50,6 +50,10 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     roomsOpen: !coarse,
     mobileNav: null as "home" | "dms" | "more" | null,
     note: "",
+    // Local search-index progress for this device: the filling search icon and the palette's
+    // "Indexing older messages" line read it. `more()` lifts the 6-month / 50k cap.
+    searchIndex: { running: false, indexed: 0, percent: 0, capped: false },
+    searchIndexMore: (() => {}) as () => void,
     // A toast that waits for the person to act; separate from the timed `note`.
     stickies: [] as StickyNote[],
     error: "",

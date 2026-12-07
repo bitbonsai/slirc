@@ -16,6 +16,7 @@ import {
   type MediaDraft,
   type Message,
   type Operation,
+  type ProtocolEvent,
   type QueueText,
   type Reaction,
   type SyncProgress,
@@ -30,6 +31,51 @@ export interface ReadMarker {
 
 export type ReactionKey = [string, string, string, string];
 export type TombstoneKey = [string, string];
+
+// Search docs are a separate projection of confirmed messages: the message table holds a bounded
+// window, this one keeps the backfilled history search reads. `terms` is a multiEntry index, which
+// is the word -> message keys index Dexie maintains for us. Redactions delete the doc.
+export interface SearchDoc {
+  id: string;
+  conversationId: string;
+  serverId: string;
+  author: string;
+  account: string;
+  time: string;
+  body: string;
+  inThread: 0 | 1;
+  terms: string[];
+}
+
+// Where the local index stops in one conversation: the anchor for the next CHATHISTORY BEFORE page,
+// how much is indexed, and whether that conversation is finished here.
+export interface SearchCursor {
+  conversationId: string;
+  oldestMsgid?: string;
+  oldestTime?: string;
+  indexed: number;
+  /** Stopped here: the horizon, or the start of this conversation's history. */
+  done?: boolean;
+  /** The server had nothing older, so a wider window would never ask again. */
+  exhausted?: boolean;
+}
+
+// Bounded so one pasted wall of text cannot bloat the index; words shorter than two letters carry
+// no search weight.
+const SEARCH_TERM_LIMIT = 48;
+
+export function searchTokens(text: string): string[] {
+  const found = new Set<string>();
+  for (const word of text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []) {
+    found.add(word);
+    if (found.size >= SEARCH_TERM_LIMIT) break;
+  }
+  return [...found];
+}
+
+export function searchDocId(conversationId: string, serverId: string): string {
+  return JSON.stringify([conversationId, serverId]);
+}
 
 const SEND_STATES = new Set(["saving", "queued", "sending", "uncertain", "confirmed", "failed"]);
 
@@ -99,6 +145,8 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
   readonly reactions!: Table<Reaction, ReactionKey>;
   readonly tombstones!: Table<Tombstone, TombstoneKey>;
   readonly readMarkers!: Table<ReadMarker, string>;
+  readonly searchDocs!: Table<SearchDoc, string>;
+  readonly searchCursors!: Table<SearchCursor, string>;
 
   constructor(scope: AccountScope) {
     const key = scopeKey(scope); // throws before Dexie is constructed on an invalid scope
@@ -119,6 +167,9 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     this.version(2).stores({ mediaDrafts: "conversationId" });
     // Read markers for unread counts. Additive like v2.
     this.version(3).stores({ readMarkers: "conversationId" });
+    // The local search index replaces the server's SQLite FTS5 tables: docs plus per-conversation
+    // backfill cursors, both in this account's scope only.
+    this.version(4).stores({ searchDocs: "id, *terms, conversationId, [conversationId+time]", searchCursors: "conversationId" });
   }
 
   // Forward only: a late or replayed marker can never resurrect counts the reader already cleared.
@@ -247,7 +298,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
   async applyBatch(batch: CompleteBatch): Promise<void> {
     assertBatch(batch);
     if (batch.events.length === 0 && !batch.window) return;
-    await this.transaction("rw", this.messages, this.operations, this.reactions, this.progress, this.tombstones, async () => {
+    await this.transaction("rw", [this.messages, this.operations, this.reactions, this.progress, this.tombstones, this.searchDocs], async () => {
       if (batch.window) await this.pruneWindow(batch);
       for (const event of batch.events) {
         if (event.type === "message") await this.applyMessage(event.message);
@@ -299,6 +350,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
       }
       await this.messages.add({ ...incoming });
       await this.applyEditAssociation(incoming, incoming.id);
+      await this.syncSearchDoc(incoming);
       const confirmed = await this.confirmOwnOperation(incoming, incoming.id);
       if (confirmed?.editOf) await this.enqueueEditRedaction(incoming.conversationId, confirmed.editOf);
       return;
@@ -311,7 +363,9 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     }
     // A tombstoned or already-deleted row must never regain content from a delayed history replay.
     const deleted = !!tombstone || existing.deleted || incoming.deleted;
-    await this.messages.put({ ...existing, ...incoming, id: existing.id, text: deleted ? "" : incoming.text, deleted });
+    const stored = { ...existing, ...incoming, id: existing.id, text: deleted ? "" : incoming.text, deleted };
+    await this.messages.put(stored);
+    await this.syncSearchDoc(stored);
     await this.applyEditAssociation({ ...existing, ...incoming }, existing.id);
     const confirmed = await this.confirmOwnOperation(incoming, existing.id);
     if (confirmed?.editOf) await this.enqueueEditRedaction(incoming.conversationId, confirmed.editOf);
@@ -328,6 +382,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
       const old = await this.messages.where("[conversationId+serverId]").equals([incoming.conversationId, incoming.replaces]).first();
       if (old && this.sameAccount(old.authorAccount, incoming.authorAccount)) {
         await this.messages.put({ ...old, deleted: true });
+        await this.syncSearchDoc({ ...old, deleted: true });
         await this.anchorEdit(rowId, incoming.time, old.at ?? old.time, [...(old.chain ?? []), incoming.replaces]);
       }
     }
@@ -337,7 +392,9 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
         .first();
       if (replacement) {
         const self = await this.messages.get(rowId);
-        await this.messages.put({ ...incoming, ...(self?.at ? { at: self.at, chain: self.chain } : {}), id: rowId, deleted: true });
+        const hidden = { ...incoming, ...(self?.at ? { at: self.at, chain: self.chain } : {}), id: rowId, deleted: true };
+        await this.messages.put(hidden);
+        await this.syncSearchDoc(hidden);
         // The original arrived after its replacement: move the replacement (and any edit of it) back.
         let at = self?.at ?? incoming.time;
         let chain = [...(self?.chain ?? []), incoming.serverId];
@@ -415,6 +472,52 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     return undefined;
   }
 
+  // The search doc is derived from the stored row, so an edit, a redaction or a merge can never leave
+  // a stale body or a resurrected one. A row with no server msgid or no body is not searchable and
+  // has no doc at all: deletion is removal, not a flag.
+  private async syncSearchDoc(row: Message): Promise<void> {
+    if (!row.serverId) return;
+    const id = searchDocId(row.conversationId, row.serverId);
+    const body = row.text.trim();
+    if (row.deleted || !body) {
+      await this.searchDocs.delete(id);
+      return;
+    }
+    await this.searchDocs.put({
+      id,
+      conversationId: row.conversationId,
+      serverId: row.serverId,
+      author: row.authorNick,
+      account: row.authorAccount,
+      time: row.time,
+      body,
+      inThread: row.replyTo ? 1 : 0,
+      terms: searchTokens(body),
+    });
+  }
+
+  // Background backfill writes docs only: older pages grow the search index without pushing the
+  // transcript window back or moving its checkpoint. Returns how many messages it took.
+  async indexSearchEvents(conversationId: string, events: readonly ProtocolEvent[]): Promise<number> {
+    let indexed = 0;
+    await this.transaction("rw", this.searchDocs, this.tombstones, async () => {
+      for (const event of events) {
+        if (event.type !== "message") continue;
+        const message = { ...event.message, conversationId };
+        if (!message.serverId) continue;
+        if (message.replaces) await this.searchDocs.delete(searchDocId(conversationId, message.replaces));
+        // A tombstoned msgid is not content that came back; the redaction wins over a replayed page.
+        if (message.deleted || await this.tombstones.get([conversationId, message.serverId])) {
+          await this.searchDocs.delete(searchDocId(conversationId, message.serverId));
+          continue;
+        }
+        await this.syncSearchDoc(message);
+        indexed += 1;
+      }
+    });
+    return indexed;
+  }
+
   private async applyReaction(reaction: Reaction, remove: boolean): Promise<void> {
     const key: ReactionKey = [reaction.conversationId, reaction.messageServerId, reaction.account, reaction.emoji];
     // A reconnect commonly replays history from the last checkpoint, which can deliver an older
@@ -439,6 +542,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     // Delete is content removal, not a flag: drop the text/media reference from IndexedDB and
     // keep only the non-content row identity. The tombstone above is the resurrection guard.
     if (row) await this.messages.put({ ...row, text: "", deleted: true });
+    if (row) await this.syncSearchDoc({ ...row, text: "", deleted: true });
     const pending = await this.operations.where("conversationId").equals(conversationId)
       .filter((op) => (op.kind === "redact" || op.kind === "admin-redact") && op.redactId === serverId && op.state !== "confirmed")
       .toArray();
