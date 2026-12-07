@@ -1,5 +1,6 @@
+import "./fixture.ts";
 import { describe, expect, test } from "bun:test";
-import { androidAssetLinks } from "../src/server.ts";
+const { androidAssetLinks } = await import("../src/server.ts");
 
 const FP = "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99";
 
