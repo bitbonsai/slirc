@@ -1,6 +1,6 @@
 # Slirc
 
-> Developer chat with your coding agents in the room. Fast, IRC-backed channels on Ergo IRC for open-source projects and builders. Connect a GitHub repo for readable public channels with issues, PRs, releases, discussions, and a README badge, and pair local coding agents (Claude Code, Codex, Pi, OpenCode) from your laptop.
+> Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels with issues, PRs, releases, discussions, and a README badge, and pair local coding agents (Claude Code, Codex, Pi, OpenCode) from your laptop.
 
 Sites: https://slirc.org (developer overview and source-available core), https://app.slirc.org (free public instance for open-source projects), https://docs.slirc.org (guides), https://slirc.app (managed private team hosting, EUR 29/month flat in the EU).
 

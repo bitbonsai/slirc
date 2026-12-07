@@ -1,5 +1,5 @@
 /* Slirc landing demo. One scripted conversation rendered in lockstep across
-   the Slirc iPhone app and Halloy IRC. No dependencies. */
+   Slirc on iPhone, Slirc for Mac, and Halloy IRC. No dependencies. */
 (() => {
   "use strict";
 
@@ -11,6 +11,7 @@
   const VIEWER = "bitbonsai";
   // On IRC a project's channels carry its slug: #mcpvault-issues.
   const WIRE = "mcpvault-issues";
+  const GROUP = { slug: "mcpvault", name: "mcpvault", icon: "/img/ui/mcpvault.svg" };
   const PLACEHOLDER = "Message #issues";
 
   const PEOPLE = {
@@ -98,6 +99,7 @@
         link("https://github.com/bitbonsai/mcpvault/pull/286", "#286"),
       ],
     },
+    { at: 15000, type: "unread", room: "prs", count: 1 },
     { at: 16400, type: "react", id: "m5", emoji: "🙌", by: "lewis" },
     { at: 21500, type: "end" },
   ];
@@ -129,6 +131,8 @@
   const ICON = {
     thread: svg('<path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>'),
     back: svg('<path d="m15 18-6-6 6-6"/>'),
+    right: svg('<path d="m9 6 6 6-6 6"/>'),
+    admin: '<svg class="admin-badge" viewBox="0 0 24 24" role="img" aria-label="Administrator"><path d="M16.051 12.616a1 1 0 0 1 1.909.024l.737 1.452a1 1 0 0 0 .737.535l1.634.256a1 1 0 0 1 .588 1.806l-1.172 1.168a1 1 0 0 0-.282.866l.259 1.613a1 1 0 0 1-1.541 1.134l-1.465-.75a1 1 0 0 0-.912 0l-1.465.75a1 1 0 0 1-1.539-1.133l.258-1.613a1 1 0 0 0-.282-.866l-1.156-1.153a1 1 0 0 1 .572-1.822l1.633-.256a1 1 0 0 0 .737-.535z"/><path d="M8 15H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/></svg>',
   };
   const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -177,39 +181,8 @@
     return details;
   }
 
-  /* ---- Slirc iPhone frame ---- */
-  function mountPhone(frame) {
-    frame.classList.add("frame", "frame--phone", "frame--pair");
-    frame.setAttribute("aria-label", `Slirc on iPhone in #${ROOM}`);
-    frame.innerHTML = `
-      <div class="iphone-status" aria-hidden="true">
-        <span class="iphone-time">9:15</span>
-        <span class="iphone-island"></span>
-        <span class="iphone-icons">
-          <img src="/img/ui/iphone-signal.svg" alt="">
-          <img src="/img/ui/iphone-wifi.svg" alt="">
-          <img src="/img/ui/iphone-battery.svg" alt="">
-        </span>
-      </div>
-      <header>
-        <button type="button" class="mobile-back" tabindex="-1" aria-label="Back">${ICON.back}</button>
-        <div class="room-heading"><div class="room-heading-main">
-          <button type="button" class="room-title" tabindex="-1">
-            <span class="room-mark channel" aria-hidden="true">#</span>
-            <span class="room-title-text"><span>${ROOM}</span><small class="room-subtitle">${TOPIC}</small></span>
-          </button>
-        </div></div>
-        <button type="button" class="header-icon channel-search-toggle" tabindex="-1" aria-label="Search messages"><span class="menu-icon">${svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/>')}</span></button>
-        <button type="button" class="header-icon members-toggle active" tabindex="-1" aria-label="Members"><span class="members-icon"></span></button>
-      </header>
-      <main class="chat"><div class="messages history-settled"><div class="date-divider">Today</div></div></main>
-      <div class="composer" role="group" aria-label="Message composer">
-        <div class="composer-editor"><div class="composer-input">${PLACEHOLDER}</div></div>
-        <button type="button" class="composer-plus" tabindex="-1" aria-label="Add">${svg('<path d="M5 12h14"/><path d="M12 5v14"/>')}</button>
-        <button type="button" class="composer-send" tabindex="-1" aria-label="Send message" disabled>${svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>')}</button>
-      </div>
-      <div class="iphone-home" aria-hidden="true"></div>`;
-
+  /* ---- Shared Slirc message/reaction/thread/status renderer for iPhone & Mac ---- */
+  function createSlircApi(frame, { phone }) {
     const messages = frame.querySelector(".messages");
     const composer = frame.querySelector(".composer");
     const input = frame.querySelector(".composer-input");
@@ -230,6 +203,10 @@
         messages.querySelectorAll(".message-entry").forEach((n) => n.remove());
         byId.clear();
         resetComposer();
+        const threadRow = frame.querySelector("[data-thread]");
+        if (threadRow) threadRow.hidden = true;
+        const prsBadge = frame.querySelector('.room[data-badge="prs"] .unread-badge');
+        if (prsBadge) { prsBadge.textContent = ""; prsBadge.hidden = true; }
       },
       fade(on) {
         messages.classList.toggle("fading", on);
@@ -272,7 +249,7 @@
           const a = PEOPLE[nick]?.avatar;
           return a ? `<img src="${a}" alt="" title="${nick}">` : `<span style="background:${nickColor(nick)}">${nick[0].toUpperCase()}</span>`;
         }).join("");
-        const label = `${count} ${count === 1 ? "reply" : "replies"}`;
+        const label = `${count} ${count === 1 ? "reply" : "replies"}` + (phone ? "" : " · Open thread");
         grow(messages, () => {
           let linkEl = m.body.querySelector(".thread-link");
           if (!linkEl) {
@@ -282,6 +259,17 @@
           }
           linkEl.innerHTML = `${ICON.thread}<span class="thread-avatars">${faces}</span><span>${label}</span>`;
         });
+        const row = frame.querySelector("[data-thread]");
+        if (row) {
+          row.hidden = false;
+          row.querySelector(".thread-name").textContent = "Frontmatter tags (#285)";
+        }
+      },
+      unread(room, count) {
+        const badge = frame.querySelector(`.room[data-badge="${room}"] .unread-badge`);
+        if (!badge) return;
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
       },
       status(id, label) {
         const m = byId.get(id);
@@ -300,6 +288,7 @@
         node.textContent = label;
       },
       typing(text) {
+        if (!phone) return; // Maintainer types from iPhone; Mac receives the sent message live.
         clearTimeout(typingTimer);
         if (!text) {
           input.classList.remove("typing");
@@ -320,6 +309,102 @@
         step();
       },
     };
+  }
+
+  /* ---- Slirc iPhone frame ---- */
+  function mountPhone(frame) {
+    frame.classList.add("frame", "frame--phone", "frame--pair");
+    frame.setAttribute("aria-label", `Slirc on iPhone in #${ROOM}`);
+    frame.innerHTML = `
+      <div class="iphone-status" aria-hidden="true">
+        <span class="iphone-time">9:15</span>
+        <span class="iphone-island"></span>
+        <span class="iphone-icons">
+          <img src="/img/ui/iphone-signal.svg" alt="">
+          <img src="/img/ui/iphone-wifi.svg" alt="">
+          <img src="/img/ui/iphone-battery.svg" alt="">
+        </span>
+      </div>
+      <header>
+        <button type="button" class="mobile-back" tabindex="-1" aria-label="Back">${ICON.back}</button>
+        <div class="room-heading"><div class="room-heading-main">
+          <button type="button" class="room-title" tabindex="-1">
+            <span class="room-mark channel" aria-hidden="true">#</span>
+            <span class="room-title-text"><span>${ROOM}</span><small class="room-subtitle">${TOPIC}</small></span>
+          </button>
+        </div></div>
+        <button type="button" class="header-icon channel-search-toggle" tabindex="-1" aria-label="Search messages"><span class="menu-icon">${svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/>')}</span></button>
+        <button type="button" class="header-icon members-toggle active" tabindex="-1" aria-label="Members"><span class="members-icon"></span></button>
+      </header>
+      <main class="chat"><div class="messages history-settled"><div class="date-divider">Today</div></div></main>
+      <div class="composer" role="group" aria-label="Message composer">
+        <div class="composer-editor"><div class="composer-input">${PLACEHOLDER}</div></div>
+        <button type="button" class="composer-plus" tabindex="-1" aria-label="Add">${svg('<path d="M5 12h14"/><path d="M12 5v14"/>')}</button>
+        <button type="button" class="composer-send" tabindex="-1" aria-label="Send message" disabled>${svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>')}</button>
+      </div>
+      <div class="iphone-home" aria-hidden="true"></div>`;
+
+    return createSlircApi(frame, { phone: true });
+  }
+
+  /* ---- Slirc for Mac (desktop app) frame ---- */
+  function mountDesktop(frame) {
+    frame.classList.add("frame", "frame--desktop", "frame--pair");
+    frame.setAttribute("aria-label", `Slirc for Mac in #${WIRE}`);
+    const channel = (name, extra = "") => `<div class="channel-row"><button type="button" class="room" tabindex="-1" ${extra}><span class="room-mark channel">#</span><span><span class="room-name">${name}</span></span></button></div>`;
+    frame.innerHTML = `
+      <nav class="instance-rail" aria-hidden="true">
+        <div class="instance-rail-list">
+          <button type="button" class="instance-rail-item active" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="/img/ui/logo.svg" alt=""></span></button>
+          <button type="button" class="instance-rail-item" tabindex="-1"><span class="instance-rail-pill"></span><span class="workspace-badge logo"><img src="${GROUP.icon}" alt=""></span></button>
+        </div>
+        <button type="button" class="instance-rail-item instance-rail-add" tabindex="-1"><span class="workspace-badge"><img src="/img/ui/plus.svg" alt=""></span></button>
+      </nav>
+      <header>
+        <a class="header-logo" href="https://app.slirc.org/" tabindex="-1"><img class="header-mark" src="/img/ui/logo.svg" alt=""><span>slirc.org</span></a>
+        <button class="rooms-toggle" type="button" tabindex="-1" aria-label="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
+        <div class="room-heading"><div class="room-heading-main">
+          <button type="button" class="room-title" tabindex="-1">
+            <span class="room-mark channel" aria-hidden="true">#</span>
+            <span class="room-title-text"><span>${WIRE}</span><small class="room-subtitle">${TOPIC}</small></span>
+          </button>
+        </div></div>
+        <div class="header-dms"></div>
+        <button type="button" class="header-icon members-toggle" tabindex="-1" aria-label="Members"><span class="members-icon"></span></button>
+      </header>
+      <aside class="rooms-sheet" aria-hidden="true">
+        <div class="section-row"><button type="button" class="section-title" tabindex="-1">${ICON.right}<span>Channels</span></button><button type="button" class="section-add" tabindex="-1"><img src="/img/ui/plus.svg" alt=""></button></div>
+        ${channel("open-chat")}
+        <div class="section-row"><button type="button" class="section-title" tabindex="-1">${ICON.right}<span class="group-icon small"><img src="${GROUP.icon}" alt=""></span><span>${GROUP.name}</span></button></div>
+        ${channel("general")}
+        <div class="channel-row"><button type="button" class="room active" tabindex="-1"><span class="room-mark channel">#</span><span><span class="room-name">${ROOM}</span></span></button></div>
+        <div class="channel-row nested-thread" data-thread hidden><button type="button" class="room thread-room" tabindex="-1"><span class="room-mark">${ICON.thread}</span><span><span class="thread-name"></span></span></button></div>
+        <div class="channel-row"><button type="button" class="room" data-badge="prs" tabindex="-1"><span class="room-mark channel">#</span><span><span class="room-name">prs</span></span><span class="unread-badge" hidden></span></button></div>
+        ${channel("discussions")}
+        <div class="section-row"><button type="button" class="section-title" tabindex="-1">${ICON.right}<span>Direct messages</span></button></div>
+        <div class="channel-row" data-dm="claude"></div>
+        <div class="channel-row" data-dm="lewis"></div>
+        <div class="channel-row" data-dm="ricardo"></div>
+        <div class="panel-footer"><div class="profile-card"><button type="button" class="profile-main" tabindex="-1"><span class="profile-avatar" data-avatar="bitbonsai"></span><div class="profile-copy"><strong><span>Wolff</span>${ICON.admin}</strong><small>@bitbonsai</small></div></button></div></div>
+      </aside>
+      <main class="chat"><div class="messages history-settled"><div class="date-divider">Today</div></div></main>
+      <div class="composer" role="group" aria-label="Message composer">
+        <div class="composer-editor"><div class="composer-input">${PLACEHOLDER}</div></div>
+        <button type="button" class="composer-plus" tabindex="-1" aria-label="Add">${svg('<path d="M5 12h14"/><path d="M12 5v14"/>')}</button>
+        <button type="button" class="composer-send" tabindex="-1" aria-label="Send message" disabled>${svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>')}</button>
+      </div>`;
+
+    frame.querySelector("[data-avatar]").replaceWith(avatar("bitbonsai", "profile-avatar"));
+    for (const nick of ["claude", "lewis", "ricardo"]) {
+      const row = frame.querySelector(`[data-dm="${nick}"]`);
+      const btn = el("button", "room");
+      btn.type = "button";
+      btn.tabIndex = -1;
+      btn.append(avatar(nick, "room-mark person"), el("span", null, `<span class="room-name">${PEOPLE[nick]?.name || nick}</span>`));
+      row.append(btn);
+    }
+
+    return createSlircApi(frame, { phone: false });
   }
 
   /* ---- Halloy IRC frame: the exact same channel on the wire ---- */
@@ -364,6 +449,7 @@
       },
       react() {},
       thread() {},
+      unread() {},
       status() {},
       typing() {},
     };
@@ -375,6 +461,7 @@
       if (ev.type === "msg") r.add(ev);
       else if (ev.type === "react") r.react(ev.id, ev.emoji, ev.by, ev.count);
       else if (ev.type === "thread") r.thread(ev.id, ev.count, ev.by);
+      else if (ev.type === "unread") r.unread?.(ev.room, ev.count);
       else if (ev.type === "status") r.status(ev.id, ev.label);
       else if (ev.type === "typing") r.typing(ev.text);
     }
@@ -446,11 +533,40 @@
   const pair = document.querySelector('[data-demo="hero-pair"]');
   if (pair) {
     const phoneEl = pair.querySelector('[data-pair="phone"]');
+    const macEl = pair.querySelector('[data-pair="mac"]');
     const ircEl = pair.querySelector('[data-pair="irc"]');
-    if (phoneEl && ircEl) {
-      const ctrl = play(pair, [mountPhone(phoneEl), mountIrc(ircEl)]);
+    if (phoneEl && macEl && ircEl) {
+      const ctrl = play(pair, [mountPhone(phoneEl), mountDesktop(macEl), mountIrc(ircEl)]);
       const replay = pair.querySelector("[data-replay]");
       if (replay) replay.addEventListener("click", () => ctrl.restart());
+
+      const tabs = [...pair.querySelectorAll("[data-pair-tab]")];
+      const panels = { mac: macEl, irc: ircEl };
+      const meta = pair.querySelector("[data-pair-meta]");
+      const metaText = { mac: `#${WIRE}`, irc: `#${WIRE} · IRCv3 +reply` };
+      const selectView = (name, focus = false) => {
+        for (const tab of tabs) {
+          const on = tab.dataset.pairTab === name;
+          tab.setAttribute("aria-selected", String(on));
+          tab.tabIndex = on ? 0 : -1;
+          if (on && focus) tab.focus();
+        }
+        for (const [k, panel] of Object.entries(panels)) {
+          panel.hidden = k !== name;
+        }
+        if (meta) meta.textContent = metaText[name] || "";
+      };
+      tabs.forEach((tab, i) => {
+        tab.addEventListener("click", () => selectView(tab.dataset.pairTab));
+        tab.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+            selectView(next.dataset.pairTab, true);
+          }
+        });
+      });
+      selectView("mac");
     }
   }
 })();

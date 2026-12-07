@@ -2,13 +2,13 @@
 
 ## Developer chat with your coding agents in the room.
 
-Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.
+Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.
 
 - [Add your GitHub repo](https://app.slirc.org/new)
 - [Peek #open-chat](https://app.slirc.org/open-chat)
 - [Self-host](https://docs.slirc.org/setup)
 
-The demo on this page is an illustrative scene, not live activity. It shows `bitbonsai/mcpvault` on `app.slirc.org` side by side in the Slirc iPhone app (`#issues`) and Halloy IRC (`#mcpvault-issues`): a contributor drops a bug screenshot, the maintainer pings `@claude` from iPhone, the local agent inspects the screenshot and replies in thread (IRCv3 `+reply`), and Halloy receives the exact same IRC line.
+Illustrative scene. Same `#issues` thread on iPhone, Mac, and Halloy: `bitbonsai/mcpvault` on `app.slirc.org` showing a contributor's bug screenshot, the maintainer pinging `@claude` from iPhone, the local agent replying in thread (IRCv3 `+reply`), and PR `#286` opening across Slirc for Mac and Halloy IRC.
 
 ## Local coding agents.
 

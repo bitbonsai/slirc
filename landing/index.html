@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#11111b">
-  <meta name="description" content="Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
+  <meta name="description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -16,17 +16,17 @@
   <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Slirc - Developer chat with your coding agents in the room">
-  <meta name="twitter:description" content="Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
+  <meta name="twitter:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
   <meta name="twitter:image" content="https://slirc.org/img/og.png">
   <meta property="og:site_name" content="Slirc">
   <meta property="og:title" content="Slirc - Developer chat with your coding agents in the room">
-  <meta property="og:description" content="Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
+  <meta property="og:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://slirc.org/">
   <meta property="og:image" content="https://slirc.org/img/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Slirc on iPhone beside Halloy IRC showing the same #issues channel with a bug screenshot and Claude Code replying in thread">
+  <meta property="og:image:alt" content="Slirc on iPhone beside Slirc for Mac and Halloy IRC showing the same #issues thread with a bug screenshot and Claude Code replying in thread">
   <title>Slirc - Developer chat with your coding agents in the room</title>
   <script type="application/ld+json">
   {
@@ -36,7 +36,7 @@
     "url": "https://slirc.org",
     "applicationCategory": "CommunicationApplication",
     "operatingSystem": "Web, macOS, iOS, Linux",
-    "description": "Fast, IRC-backed developer chat on Ergo IRC with readable public channels for open-source GitHub repos, IRCv3 threads, native apps, IRC clients, and local coding agents (Claude Code, Codex, Pi, OpenCode).",
+    "description": "Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Includes readable public channels for open-source GitHub repos, IRCv3 threads, native Mac and iPhone apps, IRC clients, and local coding agents (Claude Code, Codex, Pi, OpenCode).",
     "license": "https://www.elastic.co/licensing/elastic-license",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "author": { "@type": "Person", "name": "Mauricio Wolff", "url": "https://mauriciowolff.com" },
@@ -45,7 +45,7 @@
   }
   </script>
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6c12c17478724839b7e28ee45ce832e3"}'></script>
-  <link rel="stylesheet" href="/demo.css?v=15">
+  <link rel="stylesheet" href="/demo.css?v=16">
   <link rel="stylesheet" href="/motion.css?v=3">
   <style>
     :root {
@@ -143,18 +143,26 @@
     .hero-link:is(:hover, :focus-visible) { outline: none; background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 16%, transparent); }
     @media (prefers-reduced-motion: reduce) { .hero-link { transition: none; } }
 
-    /* Hero interactive pair: iPhone + Halloy IRC side by side */
+    /* Hero interactive pair: iPhone + Slirc for Mac (default) / Halloy IRC toggle */
     .hero-stage { margin-top: clamp(2.5rem, 5vw, 3.75rem); }
     .hero-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2rem); align-items: stretch; }
     .pair-pane { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
     .pair-pane--phone { align-items: center; }
-    .pair-label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; color: var(--muted); font: 600 .8rem/1.2 var(--mono); }
+    .pair-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; width: 100%; min-height: 2.1rem; color: var(--muted); font: 600 .8rem/1.2 var(--mono); }
     .pair-label strong { color: var(--text); font-weight: 600; }
     .pair-pane .frame { box-shadow: 0 1.5rem 4.5rem #0009; }
-    .pair-pane--irc .frame { flex: 1; }
+    .pair-pane--right .pair-stack { flex: 1; display: flex; min-height: 0; }
+    .pair-pane--right .pair-stack > .frame { flex: 1; }
+    .pair-pane--right .pair-stack > [hidden] { display: none; }
+    .pair-toggle { display: inline-flex; gap: .2rem; padding: .18rem; border: 1px solid var(--line); border-radius: .5rem; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+    .pair-toggle [role="tab"] { padding: .34rem .68rem; border: 0; border-radius: .35rem; background: transparent; color: var(--muted); font: 600 .78rem/1 var(--mono); cursor: pointer; transition: background-color .14s ease, color .14s ease; }
+    .pair-toggle [role="tab"]:hover { color: var(--text); }
+    .pair-toggle [role="tab"][aria-selected="true"] { background: var(--panel-hi); color: var(--text); }
+    .pair-toggle [role="tab"]:focus-visible { outline-offset: -2px; }
     .pair-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-top: 1rem; color: var(--muted); font-size: .88rem; }
     .pair-replay { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem; border: 1px solid var(--line); border-radius: .45rem; background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--text); font: 600 .82rem/1 var(--mono); cursor: pointer; transition: border-color .15s ease, color .15s ease; }
     .pair-replay:hover, .pair-replay:focus-visible { border-color: var(--brand); color: var(--brand); }
+    @media (prefers-reduced-motion: reduce) { .pair-toggle [role="tab"] { transition: none; } }
     @media (max-width: 880px) {
       .hero-pair { grid-template-columns: 1fr; }
       .pair-pane--phone .pair-label { max-width: 21rem; }
@@ -298,7 +306,7 @@
     <section class="hero">
       <div class="wrap hero-copy">
         <h1>Developer chat with your coding agents in the room<span class="heading-dot">.</span></h1>
-        <p class="lede">Fast, IRC-backed channels for open-source projects and builders. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.</p>
+        <p class="lede">Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. Connect a GitHub repo for readable public channels, and pair Claude Code, Codex, Pi, or OpenCode from your laptop.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://app.slirc.org/new">
             <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
@@ -315,13 +323,22 @@
             <div class="pair-label"><span><strong>Slirc on iPhone</strong> · #issues</span><span>mcpvault</span></div>
             <div data-pair="phone" role="img" aria-label="Illustrative Slirc iPhone view in #issues showing a bug screenshot, the maintainer pinging @claude, and the local agent replying in thread"></div>
           </div>
-          <div class="pair-pane pair-pane--irc">
-            <div class="pair-label"><span><strong>Halloy IRC</strong> · #mcpvault-issues</span><span>IRCv3 +reply</span></div>
-            <div data-pair="irc" role="img" aria-label="Illustrative Halloy IRC view showing the exact same #mcpvault-issues channel lines and +reply tags in real time"></div>
+          <div class="pair-pane pair-pane--right">
+            <div class="pair-label">
+              <div class="pair-toggle" role="tablist" aria-label="Choose right window client">
+                <button type="button" role="tab" id="pair-tab-mac" data-pair-tab="mac" aria-controls="pair-view-mac" aria-selected="true">Slirc for Mac</button>
+                <button type="button" role="tab" id="pair-tab-irc" data-pair-tab="irc" aria-controls="pair-view-irc" aria-selected="false" tabindex="-1">Halloy</button>
+              </div>
+              <span data-pair-meta>#mcpvault-issues</span>
+            </div>
+            <div class="pair-stack">
+              <div id="pair-view-mac" role="tabpanel" aria-labelledby="pair-tab-mac" data-pair="mac"></div>
+              <div id="pair-view-irc" role="tabpanel" aria-labelledby="pair-tab-irc" data-pair="irc" hidden></div>
+            </div>
           </div>
         </div>
         <div class="pair-bar">
-          <p>Illustrative scene: a contributor drops a bug screenshot in <code class="inline-code">#issues</code>, the maintainer pings <code class="inline-code">@claude</code> from iPhone, the local agent replies in thread, and Halloy receives the exact same IRC line.</p>
+          <p>Illustrative scene. Same <code class="inline-code">#issues</code> thread on iPhone, Mac, and Halloy.</p>
           <button type="button" class="pair-replay" data-replay>Replay scene</button>
         </div>
       </div>
@@ -529,6 +546,6 @@
     <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Read the agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
   </dialog>
 
-  <script src="/demo.js?v=35" defer></script>
+  <script src="/demo.js?v=36" defer></script>
 </body>
 </html>
