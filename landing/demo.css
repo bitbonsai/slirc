@@ -459,10 +459,10 @@
   .frame--irc .irc-lines { padding: .6rem .7rem; }
 }
 
-/* Hero side-by-side pair: iPhone Slirc app next to Slirc for Mac (default) or Halloy IRC. */
-.frame--phone.frame--pair { aspect-ratio: 9 / 17.5; zoom: .73; max-width: 136.9%; }
-.frame--phone.frame--pair .msg .body img { max-height: 122px; }
-.frame--desktop.frame--pair { width: 100%; height: 100%; min-height: 33.5rem; zoom: 1; aspect-ratio: auto; --rail-w: 3.15rem; --rail: 12.25rem; --gutter: .9rem; }
+/* Hero side-by-side pair: true 9:19.5 iPhone next to Slirc for Mac (default) or Halloy IRC. */
+.frame--phone.frame--pair { aspect-ratio: 9 / 19.5; zoom: .65; max-width: 153.8%; }
+.frame--phone.frame--pair .msg .body img { max-height: 128px; }
+.frame--desktop.frame--pair { width: 100%; height: 100%; min-height: 35.5rem; zoom: 1; aspect-ratio: auto; --rail-w: 3.15rem; --rail: 12.25rem; --gutter: .9rem; }
 .frame--desktop.frame--pair .members-panel { display: none; }
 .frame--desktop.frame--pair .chat, .frame--desktop.frame--pair .composer { right: var(--gutter); }
 .frame--desktop.frame--pair .chat { padding: calc(var(--header-h) + .5rem) .75rem .75rem; font-size: .88rem; }
@@ -474,7 +474,7 @@
 .frame--desktop.frame--pair .message-avatar { width: 2rem; height: 2rem; }
 .frame--desktop.frame--pair .msg .body img { max-width: min(100%, 300px); max-height: 120px; }
 .frame--desktop.frame--pair .room-subtitle { max-width: 22rem; }
-.frame--irc.frame--pair { width: 100%; height: 100%; min-height: 33.5rem; zoom: 1; aspect-ratio: auto; grid-template-columns: 11.25rem minmax(0, 1fr); font-size: .85rem; }
+.frame--irc.frame--pair { width: 100%; height: 100%; min-height: 35.5rem; zoom: 1; aspect-ratio: auto; grid-template-columns: 11.25rem minmax(0, 1fr); font-size: .85rem; }
 .frame--irc.frame--pair .irc-side { font-size: .8rem; }
 .frame--irc.frame--pair .irc-line { grid-template-columns: 2.8rem minmax(5.6rem, auto) minmax(0, 1fr); column-gap: .6rem; padding: .14rem 0; }
 .frame--irc.frame--pair .irc-input { font-size: .84rem; }
