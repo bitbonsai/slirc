@@ -148,7 +148,10 @@ projects.post("/api/github/app-webhook", async (c) => {
   const repo = parseRepo(payload?.repository?.full_name);
   const group = repo ? groupByRepo(repoLabel(repo)) : null;
   const name = Object.hasOwn(APP_EVENT_CHANNEL, event) ? APP_EVENT_CHANNEL[event] : "";
-  const channel = group?.status === "active" && name ? group.channels.find((item) => item.name === name)?.channel : undefined;
+  // Groups made before #releases existed have no such channel; their release news lands in #general.
+  const channel = group?.status === "active" && name
+    ? group.channels.find((item) => item.name === name)?.channel ?? (name === "releases" ? group.channels.find((item) => item.name === "general")?.channel : undefined)
+    : undefined;
   if (!repo || !group || !channel) return c.json({ ignored: true }, 202);
   if (!githubWebhookRepoLimit.check(group.repo.toLowerCase())) return c.json({ error: "Too many webhook deliveries." }, 429);
   const deliveryId = (c.req.header("X-GitHub-Delivery") || "").trim();
