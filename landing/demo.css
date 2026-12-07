@@ -283,6 +283,9 @@
 .frame .thread-avatars { display: flex; flex-direction: row-reverse; }
 .frame .thread-avatars span { display: grid; place-items: center; width: 1.1rem; height: 1.1rem; margin-left: -.3rem; border: 1px solid var(--bg); border-radius: 50%; color: var(--bg); font: 750 .55rem/1 system-ui, sans-serif; }
 .frame .thread-avatars img { width: 1.1rem; height: 1.1rem; margin-left: -.3rem; border: 1px solid var(--bg); border-radius: 50%; object-fit: cover; }
+.frame .reply-ref { display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .18rem; color: var(--muted); font: 600 .72rem/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.frame .reply-ref svg { width: .82rem; height: .82rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: scaleX(-1); }
+.frame .agent-request-status { margin-left: .45rem; color: var(--muted); font: 500 .72rem/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 
 /* Embed cards (style.css:1664-1733): YouTube renders as a thumbnail with a play button. */
 .frame .embed-card { position: relative; width: min(100%, 440px); margin-top: .45rem; }
@@ -426,6 +429,7 @@
 .frame--irc .irc-line a { color: var(--mine); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .frame--irc .irc-line.event { color: var(--muted); }
 .frame--irc .irc-line.event b { color: var(--muted); font-weight: 400; }
+.frame--irc .irc-tag { display: inline-block; margin-right: .45rem; padding: .04rem .32rem; border-radius: .25rem; background: #313244; color: var(--mine); font-size: .74em; vertical-align: .05em; }
 .frame--irc .irc-input { display: flex; align-items: center; gap: .6rem; margin: .5rem .9rem .9rem; padding: .45rem .7rem; border: 1px solid #313244; border-radius: .4rem; color: var(--muted); font-size: .9rem; }
 .frame--irc .irc-input::before { content: "bitbonsai"; color: var(--brand); }
 .frame--irc .irc-input.typing { color: var(--text); }
@@ -453,6 +457,38 @@
   .frame--irc .irc-side { display: none; }
   .frame--irc .irc-line { grid-template-columns: 2.6rem minmax(4.5rem, auto) minmax(0, 1fr); column-gap: .5rem; }
   .frame--irc .irc-lines { padding: .6rem .7rem; }
+}
+
+/* Hero side-by-side pair: true 9:19.5 iPhone next to Slirc for Mac (default) or Halloy IRC. */
+.frame--pair .image-preview summary { display: none; }
+.frame--phone.frame--pair { aspect-ratio: 9 / 19.5; zoom: .65; max-width: 153.8%; }
+.frame--phone.frame--pair .chat { inset: 0 0 calc(var(--composer-bottom) + var(--composer-h) + 1.25rem); padding: calc(var(--header-h) + .75rem) .85rem 1.35rem; }
+.frame--phone.frame--pair .msg .body img { max-height: 128px; }
+.frame--desktop.frame--pair { width: 100%; height: 100%; min-height: 35.5rem; zoom: 1; aspect-ratio: auto; --rail-w: 3.15rem; --rail: 12.25rem; --gutter: .9rem; }
+.frame--desktop.frame--pair .members-panel { display: none; }
+.frame--desktop.frame--pair .chat, .frame--desktop.frame--pair .composer { right: var(--gutter); }
+.frame--desktop.frame--pair .chat { padding: calc(var(--header-h) + .5rem) .75rem 1.25rem; font-size: .88rem; }
+.frame--desktop.frame--pair .rooms-sheet { padding: 3.85rem 10px 4.6rem; font-size: .88rem; }
+.frame--desktop.frame--pair .panel-footer { left: 10px; width: calc(var(--rail) - 20px); }
+.frame--desktop.frame--pair .room { gap: .75rem; padding: 6px 8px; }
+.frame--desktop.frame--pair .rooms-sheet .room-mark { translate: .35rem 0; }
+.frame--desktop.frame--pair .msg { grid-template-columns: .25rem 2.05rem auto minmax(0, 1fr); column-gap: .5rem; padding: 1px .25rem .75rem; }
+.frame--desktop.frame--pair .message-avatar { width: 2rem; height: 2rem; }
+.frame--desktop.frame--pair .msg .body img { max-width: min(100%, 300px); max-height: 120px; }
+.frame--desktop.frame--pair .room-subtitle { max-width: 22rem; }
+.frame--irc.frame--pair { width: 100%; height: 100%; min-height: 35.5rem; zoom: 1; aspect-ratio: auto; grid-template-columns: 11.25rem minmax(0, 1fr); font-size: .85rem; }
+.frame--irc.frame--pair .irc-side { font-size: .8rem; }
+.frame--irc.frame--pair .irc-line { grid-template-columns: 2.8rem minmax(5.6rem, auto) minmax(0, 1fr); column-gap: .6rem; padding: .14rem 0; }
+.frame--irc.frame--pair .irc-input { font-size: .84rem; }
+@media (max-width: 759px) {
+  .frame--desktop.frame--pair { width: 100%; aspect-ratio: auto; min-height: 26rem; --rail-w: 0px; --rail: 0px; --gutter: .75rem; }
+  .frame--desktop.frame--pair .instance-rail, .frame--desktop.frame--pair .rooms-sheet, .frame--desktop.frame--pair .header-logo, .frame--desktop.frame--pair .rooms-toggle { display: none; }
+  .frame--desktop.frame--pair header { padding-inline: var(--gutter); }
+  .frame--desktop.frame--pair .chat, .frame--desktop.frame--pair .composer { left: var(--gutter); right: var(--gutter); }
+  .frame--desktop.frame--pair .room-subtitle { max-width: 16rem; }
+  .frame--irc.frame--pair { grid-template-columns: 1fr; aspect-ratio: auto; min-height: 26rem; font-size: .8rem; }
+  .frame--irc.frame--pair .irc-side { display: none; }
+  .frame--irc.frame--pair .irc-line { grid-template-columns: 2.6rem minmax(4.8rem, auto) minmax(0, 1fr); column-gap: .5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
