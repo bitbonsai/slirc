@@ -24,6 +24,7 @@ import { ircResetNotice } from "../http/irc-devices.ts";
 import { ircConnectionMeta } from "../http/irc-connection.ts";
 import { accountDetails, profileJson } from "../http/profiles.ts";
 import { instanceCalls } from "../calls.ts";
+import { instanceCompanions } from "../companions.ts";
 import { Hono } from "hono";
 
 export const auth = new Hono();
@@ -362,6 +363,8 @@ auth.get("/auth/me", (c) => {
     linksChannels: linksChannelsFor(account.nick),
     // Where /call opens a room in DMs; enabled false hides the button and turns /call into a notice.
     calls: instanceCalls(),
+    // External companion apps: links in the sidebar and More menu, plus their slash commands.
+    companions: instanceCompanions(),
     // Set once by the derived-password migration; the client shows a note until it is cleared.
     ircReset: ircResetNotice(Number((row as { irc_reset_notice?: number } | null)?.irc_reset_notice) || 0),
     isFounder: isFounder(account),

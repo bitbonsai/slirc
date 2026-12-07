@@ -1,6 +1,7 @@
 // Slash-command catalog and parsing. The composer forwards only text that is not a command;
 // every recognized command runs locally or through an existing API. No legacy commands are
 // advertised: the list below is exactly what runs.
+import { type CompanionLink } from "../shared/companions.ts";
 
 export interface SlashCommand {
   name: string;
@@ -48,11 +49,20 @@ export function slashCommand(name: string): SlashCommand | undefined {
 }
 
 // Prefix suggestions, only while the first token is still being typed. `/g` lists only `/giphy`;
-// once a space arrives the list closes and Enter runs the command with its argument.
-export function slashSuggestions(text: string, hidden: readonly string[] = []): SlashCommand[] {
+// once a space arrives the list closes and Enter runs the command with its argument. `extra`
+// carries the instance's companion commands, which come from /auth/me, not this catalog.
+export function slashSuggestions(text: string, hidden: readonly string[] = [], extra: readonly SlashCommand[] = []): SlashCommand[] {
   if (!text.startsWith("/") || /\s/.test(text)) return [];
   const query = text.slice(1).toLowerCase();
-  return SLASH_COMMANDS.filter((command) => command.name.startsWith(query) && !hidden.includes(command.name));
+  return [...SLASH_COMMANDS, ...extra].filter((command) => command.name.startsWith(query) && !hidden.includes(command.name));
+}
+
+// Companion apps with a slash command, as suggestions. Selecting one opens the app: Slirc does not
+// know what arguments it takes, so the command runs with none.
+export function companionCommands(companions: readonly CompanionLink[]): SlashCommand[] {
+  return companions
+    .filter((companion) => companion.slashCommand)
+    .map((companion) => ({ name: companion.slashCommand!, description: `Open ${companion.label}`, argument: false }));
 }
 
 // /remind and /poll talk to their helpers, and /link and /links to the links library; an instance

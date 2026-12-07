@@ -44,7 +44,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -267,6 +267,15 @@ export function createSession(deps: SessionDeps) {
     ui.phoneShortcutDismissed = phoneShortcutDismissed(rs.authenticatedAccountId);
     ui.helpers = Array.isArray((me as any).helpers) ? (me as any).helpers.filter((nick: unknown): nick is string => typeof nick === "string") : [];
     ui.calls = cleanCallsConfig((me as any).calls);
+    // Companion links are server-configured; keep only well-formed entries so a bad row cannot
+    // become an href in the sidebar.
+    ui.companions = (Array.isArray((me as any).companions) ? (me as any).companions : [])
+      .filter((item: any) => typeof item?.slug === "string" && typeof item?.label === "string" && typeof item?.url === "string")
+      .map((item: any) => ({
+        slug: item.slug, label: item.label, url: item.url,
+        slashCommand: typeof item.slashCommand === "string" ? item.slashCommand : null,
+        icon: typeof item.icon === "string" ? item.icon : null,
+      }));
     controllers().safety.apply(me as any);
     ui.linksHome = typeof (me as any).linksHome === "string" ? (me as any).linksHome.toLowerCase() : "";
     ui.linksChannels = Array.isArray((me as any).linksChannels) ? (me as any).linksChannels.filter((name: unknown): name is string => typeof name === "string").map((name: string) => name.toLowerCase()) : [];
