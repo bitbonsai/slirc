@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Glob } from "bun";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -28,4 +29,25 @@ test("source files stay under their line limit", () => {
     }
   }
   expect(over).toEqual([]);
+});
+
+// Ceilings on two counts the hosted service cares about: SQLite tables the app declares, and
+// environment variables the docs promise it reads. Both are today's count, so a new table or a new
+// documented variable has to be a deliberate edit here too. Wave 2/3 ratchets these down to <= 40
+// tables and <= 45 variables; lower the number when one goes away, never raise it without a reason.
+const TABLE_CEILING = 68;
+const ENV_VAR_CEILING = 95;
+
+test("the app declares no new database tables", async () => {
+  let count = 0;
+  for await (const file of new Glob("**/*.ts").scan({ cwd: join(APP, "src") })) {
+    count += readFileSync(join(APP, "src", file), "utf8").match(/CREATE (VIRTUAL )?TABLE/g)?.length ?? 0;
+  }
+  expect(count).toBeLessThanOrEqual(TABLE_CEILING);
+});
+
+test("the env reference documents no new variables", () => {
+  const doc = readFileSync(join(APP, "..", "docs", "env-reference.md"), "utf8");
+  const variables = new Set(doc.match(/^\| ?`[A-Z][A-Z0-9_]+`/gm)?.map((row) => row.replaceAll("`", "").replace(/^\| ?/, "")) ?? []);
+  expect(variables.size).toBeLessThanOrEqual(ENV_VAR_CEILING);
 });
