@@ -90,6 +90,8 @@ Paste a link and Slirc shows a preview with the page's title, description, and i
 
 Privacy: preview images load through the Slirc server, and nothing is fetched from the provider by your browser until you press play. YouTube uses the no-cookie host, Vimeo gets do-not-track. Sites that need their own scripts (X, Instagram, Facebook) stay plain link cards.
 
+Links posted by the `updates` bot stay clickable but show no preview cards.
+
 Previews are per device. Dismiss one with the × and Slirc remembers.
 
 A link to a message in this Slirc shows as a short label, such as **View in #general**, **View in DM with sam** or **View in thread**, and opens that message in place.

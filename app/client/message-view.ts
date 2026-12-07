@@ -5,6 +5,7 @@
 
 import { WORKSPACE_PALETTE } from "@client/workspace-mark.ts";
 import type { Message } from "@client/model.ts";
+import { UPDATES_NICK } from "../shared/service-bots.ts";
 
 // The workspace palette without its red, so a person's avatar never looks like an error. Every
 // avatar colour was one of these before the palette was shared, so nobody's colour moved.
@@ -51,7 +52,8 @@ export function createMessageView({ embeds, linkSegments, messageText, isGiphyUr
   stampedReaction: () => string | null | undefined;
 }) {
   const hrefs = (message: Message): string[] =>
-    linkSegments(messageText(message)).map((segment) => segment.href ?? "");
+    (message.authorAccount || message.authorNick || "").toLowerCase() === UPDATES_NICK ? []
+      : linkSegments(messageText(message)).map((segment) => segment.href ?? "");
 
   return {
     avatarStyle,

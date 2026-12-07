@@ -45,6 +45,16 @@ test("link cards skip photos, players and links with nothing stored", () => {
   expect(v.playerCards(message)).toEqual([{ href: "https://youtu.be/abc", title: "YouTube", site: "YouTube", thumb: "/t.jpg", youtube: true }]);
 });
 
+test("update bot links show no cards, even when another message cached the same preview", () => {
+  const v = view();
+  for (const author of [{ authorNick: "updates" }, { authorNick: "Updates" }, { authorNick: "updates", authorAccount: "updates" }]) {
+    expect(v.previewCards({ ...message, ...author })).toEqual([]);
+    expect(v.playerCards({ ...message, ...author })).toEqual([]);
+  }
+  expect(v.previewCards({ ...message, authorNick: "ada" })).toHaveLength(1);
+  expect(v.previewCards({ ...message, authorNick: "hook" })).toHaveLength(1);
+});
+
 test("labels, chip class and retry state follow the message", () => {
   const v = view();
   expect(v.toggleLabel({ kind: "giphy", href: "" })).toBe("Toggle GIF");
