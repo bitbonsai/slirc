@@ -13,7 +13,7 @@ The [Elastic License 2.0](https://www.elastic.co/licensing/elastic-license) lets
 
 - A Linux server (`x86_64` or `arm64`). A 2 vCPU, 4 GB box runs Slirc with room to spare.
 - A domain with an `A` or `AAAA` DNS record pointed at the server, and ports `80` and `443` reachable from the internet.
-- Optional API keys (all skippable during setup and easy to add later via `slirc env`): [Resend](https://resend.com/) for sign-in emails and invites, [GIPHY](https://developers.giphy.com/) for `/giphy` search, and [OpenRouter](https://openrouter.ai/) for AI answers in `@help` and natural-language `@remind`.
+- Optional API keys (all skippable during setup and easy to add later via `slirc env`): [Resend](https://resend.com/) for sign-in emails and invites, and [GIPHY](https://developers.giphy.com/) for `/giphy` search. `@help` and `@remind` need no key and no model.
 
 ### Run the installer
 
@@ -30,7 +30,7 @@ The installer installs Docker Engine and the Compose plugin if they are missing,
 1. **Domain:** checks that DNS resolves to the server (warns if not, and lets you continue anyway).
 2. **Owner email and nickname:** creates the initial admin account.
 3. **Workspace mode and default channel:** private workspace (invite-only `#general`, default) or public peek (visitors can read your default public channel such as `#general` or `#feedback` and sign up).
-4. **Optional integrations, direct IRC, and updates:** press Enter to skip any of Resend (`RESEND_API_KEY` + `RESEND_FROM`), GIPHY (`GIPHY_API_KEY`), and OpenRouter (`OPENROUTER_API_KEY` + `@help` model, default `anthropic/claude-haiku-5.5`). Then pick whether to expose direct IRC TLS on port `6697` (default loopback only) and whether to keep nightly automatic updates on (default yes).
+4. **Optional integrations, direct IRC, and updates:** press Enter to skip any of Resend (`RESEND_API_KEY` + `RESEND_FROM`) and GIPHY (`GIPHY_API_KEY`). Then pick whether to expose direct IRC TLS on port `6697` (default loopback only) and whether to keep nightly automatic updates on (default yes).
 
 ### What gets installed
 
@@ -148,9 +148,7 @@ curl -fsSL https://install.slirc.org | sudo bash -s -- \
   --channel feedback \
   --resend-api-key re_... \
   --resend-from 'Slirc <slirc@chat.example.com>' \
-  --giphy-api-key ... \
-  --openrouter-api-key ... \
-  --help-model anthropic/claude-haiku-5.5
+  --giphy-api-key ...
 ```
 
 Add `--expose-irc` to publish port `6697` on `0.0.0.0`, `--no-auto-update` to disable nightly updates, `--skip-dns-check` to skip the DNS lookup, or `--dry-run` to render configuration into temporary directories without installing Docker or starting containers.
@@ -160,12 +158,6 @@ Add `--expose-irc` to publish port `6697` on `0.0.0.0`, `--no-auto-update` to di
 Add or change any of these in `/opt/slirc/app.env` using `slirc env` (or `~/.config/slirc/env` in manual setups). Because Docker and Podman read env files only when a container is created, recreate the app container after any edit (`slirc env` does this automatically).
 
 - `GIPHY_API_KEY`: enables [GIPHY search](https://developers.giphy.com/docs/api/).
-- `OPENROUTER_API_KEY`: enables the [help bot and natural-language reminders](/docs/bots) through [OpenRouter](https://openrouter.ai). Model names are OpenRouter ids; older bare names such as `mimo-v2.5` still work.
-- `HELP_ANSWER_MODEL`: model that writes help answers (default `anthropic/claude-haiku-5.5`).
-- `HELP_CLASSIFIER_MODEL`: cheaper model that first sorts each message into a Slirc question, small talk, or off topic (default `xiaomi/mimo-v2.6-flash`).
-- `TYPESAFE_API_KEY`: sorts messages with [TypeSafe](https://typesafe.ai)'s Jev instead (classifier defaults to `jev-latest`; `TYPESAFE_BASE_URL` and `TYPESAFE_INPUT_PRICE_PER_BILLION` are optional).
-- `HELP_MODEL`: model for reminders and other helpers (default `xiaomi/mimo-v2.5`).
-- `SLIRC_HELPER_DAILY_LIMIT`: caps model calls that the help bot and natural-language reminders make for one account in 24 hours, combined (default `100`). Past the limit, help asks you to try again tomorrow and reminders still accept short forms such as `in 20m stretch`, `tomorrow 9:00 pick up cake`, `list`, and `cancel 3`.
 - `SLIRC_HELPERS`: comma list of helpers to run, such as `help,remind`. Unset runs `help`, `remind`, and `poll`; `links` runs only when listed; an unknown name stops the app at start. Set `SLIRC_HELPERS_ENABLED=false` to run none.
 - `SLIRC_AGENTS_ENABLED=false`: turns off coding-agent pairing on the instance.
 - `OPEN_CHAT_ROOM`: sets which public channel signed-out visitors can peek at in `public_playground` mode (default `#open-chat`, for example `#feedback`).

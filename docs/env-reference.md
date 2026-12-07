@@ -74,23 +74,13 @@ Never put a real secret in a file under version control. Keep secrets in the env
 | `EMAIL_INVITE_LIMIT` | `9` | Self-host | Email invitations one member can send in total. Accounts with unlimited invitations are exempt. |
 | `BULK_INVITE_GAP_MS` | `500` | Self-host | Pause between mails in a bulk invitation. |
 
-## Helpers and models
+## Helpers
 
 | Variable | Default | Use | What it does |
 |---|---|---|---|
 | `SLIRC_HELPERS` | `help,remind,poll,welcome` | Self-host | Comma list of helpers to run. `links` runs only when listed. An unknown name stops the app at boot. |
 | `SLIRC_HELPERS_ENABLED` | on | Self-host | `false` runs no helpers. |
-| `SLIRC_HELPER_DAILY_LIMIT` | `100` | Self-host | Model calls the help and remind helpers make for one account in 24 hours, combined. |
-| `OPENROUTER_API_KEY` | none | Self-host | Turns on model answers for the help bot and natural-language reminders. |
-| `HELP_ANSWER_MODEL` | `anthropic/claude-haiku-5.5` | Self-host | Model that writes help answers. |
-| `HELP_CLASSIFIER_MODEL` | `xiaomi/mimo-v2.6-flash` | Self-host | Model that sorts each message first. `jev-latest` when `TYPESAFE_API_KEY` is set. |
-| `HELP_MODEL` | `xiaomi/mimo-v2.5` | Self-host | Model for reminders and other helpers. |
 | `HELP_DOCS_DIR` | `app/docs` | Self-host | Folder the help bot reads its answers from. |
-| `HELP_INPUT_PRICE_PER_MILLION` | model list price | Self-host | Overrides the input price, in dollars per million tokens, used for cost accounting. |
-| `HELP_OUTPUT_PRICE_PER_MILLION` | model list price | Self-host | Same for output tokens. |
-| `TYPESAFE_API_KEY` | none | Self-host | Sorts messages with TypeSafe's Jev model instead of the OpenRouter classifier. |
-| `TYPESAFE_BASE_URL` | `https://api.typesafe.ai/v1` | Self-host | TypeSafe API address. |
-| `TYPESAFE_INPUT_PRICE_PER_BILLION` | `42` | Self-host | Jev input price, in dollars per billion tokens, for cost accounting. |
 | `GIPHY_API_KEY` | none | Self-host | Turns on `/giphy` search. |
 | `SLIRC_CONTACT_EMAIL` | none | Self-host | Contact address shown on each member's Profile and copied on every report. Unset hides the contact line. |
 | `SLIRC_BLOCKED_WORDS` | a short list of slurs | Self-host | Comma-separated words the server refuses in posted messages, matched as whole words with plurals. Replaces the default list; set it empty to turn the filter off. |

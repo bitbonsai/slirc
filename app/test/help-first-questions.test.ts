@@ -1,4 +1,4 @@
-// The questions a new member or a tester sends help first, and what each one gets without a model.
+// The questions a new member or a tester sends help first, and what each one gets.
 // Fixed replies cost nothing; real questions cite the guide section they came from.
 import "./fixture.ts";
 
@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { expect, test } from "bun:test";
 
 process.env.APP_ORIGIN = "https://ai-guild.slirc.app";
-const { NUDGE_REPLY, SMALLTALK_REPLY, answerFromDocs, answerModel, corpus, docUrl, docsUrl, fixedReply, modelReply, sectionAnchor, selfReply, sourceLabel } = await import("../src/help-docs.ts");
+const { NUDGE_REPLY, SMALLTALK_REPLY, answerFromDocs, corpus, docUrl, docsUrl, fixedReply, modelReply, sectionAnchor, selfReply, sourceLabel } = await import("../src/help-docs.ts");
 
-const offline = (question: string, conversation = "") => answerFromDocs(question, { allowModel: false, conversation });
+const offline = (question: string, conversation = "") => answerFromDocs(question, { conversation });
 const DOCS = docsUrl();
 
 test("greetings, questions about help, first steps and vague follow-ups get fixed replies", async () => {
@@ -31,7 +31,7 @@ test("greetings, questions about help, first steps and vague follow-ups get fixe
   ];
   for (const [question, kind, text] of fixed) {
     const answer = await offline(question);
-    expect({ question, kind: answer.kind, text: answer.text, source: answer.source, model: answer.model }).toEqual({ question, kind, text, source: "", model: false });
+    expect({ question, kind: answer.kind, text: answer.text, source: answer.source }).toEqual({ question, kind, text, source: "" });
   }
   // A longer real question is not swallowed by a fixed reply.
   expect(fixedReply("who are you and how do I invite someone?")).toBeNull();
@@ -86,31 +86,18 @@ test("links read as the docs host and guide, and the overview has no section", (
   expect(sourceLabel(`${DOCS}/`)).toBe("ai-guild.slirc.app/docs");
 });
 
-test("model questions name this instance's answer model and OpenRouter, or say there is none", async () => {
-  const saved = { key: process.env.OPENROUTER_API_KEY, model: process.env.HELP_ANSWER_MODEL };
-  try {
-    process.env.OPENROUTER_API_KEY = "test-only";
-    process.env.HELP_ANSWER_MODEL = "xiaomi/mimo-v2.6-pro";
-    for (const question of ["Which model are you using?", "what model are you?", "what LLM is this?", "are you GPT?", "are you Claude or GPT?", "what AI is this", "what's the model behind you?", "do you use ChatGPT?", "which llm powers help"]) {
-      const answer = await offline(question);
-      expect({ question, kind: answer.kind, model: answer.model, text: answer.text }).toEqual({ question, kind: "answer", model: false, text: modelReply() });
-    }
-    expect(modelReply()).toBe("I answer with MiMo V2.6 Pro through OpenRouter. I only read the Slirc guides.");
-    delete process.env.HELP_ANSWER_MODEL;
-    expect(answerModel()).toBe("anthropic/claude-haiku-5.5");
-    expect(modelReply()).toBe("I answer with Claude Haiku 5.5 through OpenRouter. I only read the Slirc guides.");
-    delete process.env.OPENROUTER_API_KEY;
-    expect(modelReply()).toBe("I answer by matching words in the Slirc guides, without a model. I only read the Slirc guides.");
-    // A device question is a Slirc question, not a model question.
-    expect(fixedReply("what model of iPhone gets notifications?")).toBeNull();
-    expect(fixedReply("can I use agents?")).toBeNull();
-    expect(fixedReply("can I use an AI agent here?")).toBeNull();
-    expect(fixedReply("does Slirc work with Claude Code?")).toBeNull();
-    expect(fixedReply("can I connect Claude Code as an agent and talk to it from my phone?")).toBeNull();
-  } finally {
-    if (saved.key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = saved.key;
-    if (saved.model === undefined) delete process.env.HELP_ANSWER_MODEL; else process.env.HELP_ANSWER_MODEL = saved.model;
+test("model questions say there is no model", async () => {
+  for (const question of ["Which model are you using?", "what model are you?", "what LLM is this?", "are you GPT?", "are you Claude or GPT?", "what AI is this", "what's the model behind you?", "do you use ChatGPT?", "which llm powers help"]) {
+    const answer = await offline(question);
+    expect({ question, kind: answer.kind, text: answer.text }).toEqual({ question, kind: "answer", text: modelReply() });
   }
+  expect(modelReply()).toBe("I answer by matching words in the Slirc guides, without a model. I only read the Slirc guides.");
+  // A device question is a Slirc question, not a model question.
+  expect(fixedReply("what model of iPhone gets notifications?")).toBeNull();
+  expect(fixedReply("can I use agents?")).toBeNull();
+  expect(fixedReply("can I use an AI agent here?")).toBeNull();
+  expect(fixedReply("does Slirc work with Claude Code?")).toBeNull();
+  expect(fixedReply("can I connect Claude Code as an agent and talk to it from my phone?")).toBeNull();
 });
 
 test("what help can do and what Slirc can do land differently", async () => {

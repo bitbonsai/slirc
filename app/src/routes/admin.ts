@@ -114,18 +114,6 @@ admin.delete("/api/admin/agents/:nick", async (c) => {
   }
 });
 
-admin.get("/api/admin/help-usage", (c) => {
-  const requester = currentUser(c);
-  const admin = requester ? accountByNick(requester) : null;
-  if (!admin) return c.json({ error: "not signed in" }, 401);
-  if (admin.role !== "admin") return c.json({ error: "admin required" }, 403);
-  const rows = db.query(`SELECT model, COUNT(*) AS calls, SUM(CASE WHEN cached = 0 THEN 1 ELSE 0 END) AS model_calls,
-                        SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost_usd,
-                        SUM(CASE WHEN cached = 1 THEN 1 ELSE 0 END) AS cache_hits
-                        FROM help_usage GROUP BY model ORDER BY model`).all();
-  return c.json({ rows });
-});
-
 // Counts and states the host's cron job writes beside the database every five minutes.
 admin.get("/api/admin/status", async (c) => {
   const requester = currentUser(c);

@@ -33,10 +33,10 @@ test("source files stay under their line limit", () => {
 
 // Ceilings on two counts the hosted service cares about: SQLite tables the app declares, and
 // environment variables the docs promise it reads. Both are today's count, so a new table or a new
-// documented variable has to be a deliberate edit here too. Wave 2/3 ratchets these down to <= 40
-// tables and <= 45 variables; lower the number when one goes away, never raise it without a reason.
-const TABLE_CEILING = 68;
-const ENV_VAR_CEILING = 95;
+// documented variable has to be a deliberate edit here too. Lower the number when one goes away,
+// never raise it without a reason.
+const TABLE_CEILING = 66;
+const ENV_VAR_CEILING = 85;
 
 test("the app declares no new database tables", async () => {
   let count = 0;
