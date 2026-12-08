@@ -8,7 +8,7 @@ import { createMessageActions, localDateTimeValue, nextFullHour, REMIND_PRESETS,
 import { createComposerEditor } from "@client/composer-editor.ts";
 import { createConversationMenu } from "@client/conversation-menu.ts";
 import { createLinkActions } from "@client/link-actions.ts";
-import { createPopupOpener } from "@client/popups.ts";
+import { createPopupOpener, popupAnchorName, visualViewportRect } from "@client/popups.ts";
 import { slashHelpPanelComponent, mentionPickerComponent } from "@client/composer-pickers.ts";
 import { type Message } from "@client/model.ts";
 import { createAdminPage, botSubtitle, cleanAdminBot } from "@client/admin-page.ts";
@@ -594,6 +594,87 @@ test("the desktop menu is placed again on screen when Remind me swaps in the tim
     expect(actions.viewportRevision).toBeGreaterThan(revision); // menuStyle reads it, so the binding runs again.
     fits();
   }
+});
+
+// A transcript where every row carries its own hidden menu: only the open row's menu has laid out, the
+// rest report 0 (as a display:none menu does).
+function transcriptWithMenus(menus: Record<string, { offsetWidth: number; offsetHeight: number }>, rows: Record<string, { top: number; bottom: number; left?: number }>) {
+  const all = Object.entries(rows).map(([id, box]) => ({
+    dataset: { messageId: id },
+    querySelector: (selector: string) => selector === ".message-menu" ? menus[id] ?? null : null,
+    getBoundingClientRect: () => ({ top: box.top, left: box.left ?? 900, right: (box.left ?? 900) + 90, bottom: box.bottom, height: box.bottom - box.top }),
+  }));
+  global("document", {
+    querySelector: () => null,
+    querySelectorAll: (selector: string) => selector === ".msg[data-message-id]" ? all : [],
+  });
+}
+
+function menuActions(messages: Message[]) {
+  const core = createClientState(true, false);
+  core.messages = messages;
+  return createMessageActions(reactive, {
+    core, nextTick, openPopup: createPopupOpener(), canEdit: () => false, canDelete: () => false,
+    startEdit() {}, quoteMessage() {}, openThreadForMessage: async () => {}, chooseReaction() {}, focusComposer() {},
+    deleteMessage: async () => {}, focusAfterDelete() {}, messageLink: () => "https://slirc.test/", setReminder: async () => {},
+  });
+}
+
+const placementOf = (style: string) => ({
+  top: Number(/top: (-?[\d.]+)px/.exec(style)?.[1]),
+  left: Number(/left: (-?[\d.]+)px/.exec(style)?.[1]),
+});
+
+test("the menu measures the open row's own menu, not the first hidden one in the transcript", () => {
+  global("window", new EventTarget());
+  global("innerWidth", 1000);
+  global("innerHeight", 800);
+  // Row 1's menu is the first .message-menu in the document and never lays out; row 2's is 220px tall.
+  transcriptWithMenus({ m1: { offsetWidth: 0, offsetHeight: 0 }, m2: { offsetWidth: 200, offsetHeight: 220 } }, { m1: { top: 100, bottom: 124 }, m2: { top: 700, bottom: 724 } });
+  const [first, last] = [{ id: "m1", serverId: "s", state: "confirmed", text: "one" }, { id: "m2", serverId: "s", state: "confirmed", text: "two" }] as Message[];
+  const actions = menuActions([first!, last!]);
+
+  // Last row: 220px does not fit under it, so it opens above, clear of the bottom edge.
+  actions.toggleThreadMenu(last!);
+  const above = placementOf(actions.menuStyle());
+  expect(above.top).toBe(474); // 700 - 6 - 220, measured from the real menu, not the 44px fallback
+  expect(above.top + 220).toBeLessThanOrEqual(800);
+  expect(above.left).toBe(796); // clamped off the right edge
+
+  // First row has room below, so it still opens downward.
+  actions.toggleThreadMenu(first!);
+  expect(placementOf(actions.menuStyle()).top).toBe(130);
+});
+
+test("the menu anchors above the open row through CSS anchor positioning too", () => {
+  global("CSS", { supports: () => true });
+  global("window", new EventTarget());
+  global("innerWidth", 1000);
+  global("innerHeight", 800);
+  transcriptWithMenus({ m1: { offsetWidth: 0, offsetHeight: 0 }, m2: { offsetWidth: 200, offsetHeight: 220 } }, { m1: { top: 100, bottom: 124, left: 40 }, m2: { top: 700, bottom: 724 } });
+  const [first, last] = [{ id: "m1", serverId: "s", state: "confirmed", text: "one" }, { id: "m2", serverId: "s", state: "confirmed", text: "two" }] as Message[];
+  const actions = menuActions([first!, last!]);
+
+  actions.toggleThreadMenu(last!);
+  const above = actions.menuStyle();
+  expect(above).toContain(`position-anchor: ${popupAnchorName("m2-more")}`);
+  expect(above).toContain("bottom: calc(anchor(top) + 6px)");
+  expect(above).toContain("right: anchor(right)");
+
+  actions.toggleThreadMenu(first!);
+  const below = actions.menuStyle();
+  expect(below).toContain("top: calc(anchor(bottom) + 6px)");
+  expect(below).toContain("left: anchor(left)");
+});
+
+test("the usable popup band stops at the fixed header and at the composer", () => {
+  global("window", { visualViewport: { offsetTop: 0, offsetLeft: 0, width: 1000, height: 800 } });
+  global("document", {
+    querySelector: (selector: string) => selector === "#composer"
+      ? { getBoundingClientRect: () => ({ top: 700, bottom: 780, height: 80 }) }
+      : selector === "header" ? { getBoundingClientRect: () => ({ top: 0, bottom: 52, height: 52 }) } : null,
+  });
+  expect(visualViewportRect()).toEqual({ top: 60, left: 0, right: 1000, bottom: 692 });
 });
 
 test("the reaction picker sits against its button on a tall message, not below the whole row", () => {

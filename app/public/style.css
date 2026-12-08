@@ -820,10 +820,13 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 @keyframes focus-flash { from { background: transparent; } 20%, 60% { background: color-mix(in srgb, var(--brand) 20%, transparent); } to { background: transparent; } }
 /* Starts once the rows have faded in (msg-in), so the tint is seen rising, not already there. */
 @media (prefers-reduced-motion: no-preference) { .msg.focus-flash { animation: focus-flash 2.2s ease-in-out .3s both; } }
-/* The finished entrance animation would otherwise cap the menu's backdrop blur at this row. */
+/* The finished entrance animation would otherwise cap the menu's backdrop blur at this row. The row hosts
+   a fixed popup on the floating layer; it cannot paint over #composer or the header because .chat is
+   position: fixed and therefore its own stacking context, which is why the popup geometry
+   (visualViewportRect in popups.ts) keeps the menu clear of both fixed edges instead. */
 /* The panel's own copy of the menu, teleported to <body>; placeMenuUnder (popups.ts) sets top and right from the More button. */
 .message-menu.reply-thread-menu { position: fixed; z-index: var(--z-floating); left: auto; bottom: auto; translate: none; }
-.msg.menu-open { z-index: var(--z-message); animation: none; }
+.msg.menu-open { z-index: var(--z-floating); animation: none; }
 /* The row whose reply thread is open in the side panel: the link tint held steady until the panel closes. */
 /* .thread-open carries the transition too: a thread opened from a shared link sets replyThreadRootId without openReplyThread, and
    @starting-style fades in a row that is first drawn already open. */
@@ -1308,7 +1311,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .message-menu {
   position: absolute;
-  z-index: var(--z-sticky);
+  z-index: var(--z-floating);
   top: 1.8rem;
   left: .2rem;
   min-width: 10rem;

@@ -10,7 +10,7 @@ const { clientAccess, authorizedThreads, contactsWithoutDirects, wireTargetForOp
 const { profileFields, sameProfileFields, reconcileProfileFields, prepareProfilePhoto } = await import("@client/profile.ts");
 const { Composer, queuedTextFor } = await import("@client/drafts.ts");
 const { formatTime, avatarUrl, rememberAvatarVersions, messageDateLabel, dateDividerLabel, groupsWithPrevious, enterSends, nearBottom, nextMessageIndex, composerArrowUpTarget, mountUrl, routeFromMount, signInNext, isGiphyUrl, historyAvailability, giphyResultsFrom, hasMoreRight, giphyPickerIntent, collapsedMediaFromStorage, starredIdsFromStorage, excludeStarred, draftNavigationItems, visibleDraftNavigationItems, fenceHtml } = await import("@client/presentation.ts");
-const { placePopup, usablePopupViewport, popupSide, popupMaxHeight, popupAnchorName, anchorPopupStyle, supportsAnchorPositioning, composerPopupPlacement } = await import("@client/popups.ts");
+const { placePopup, usablePopupViewport, popupSide, popupMaxHeight, popupAnchorName, popupInlineSide, anchorPopupStyle, supportsAnchorPositioning, composerPopupPlacement } = await import("@client/popups.ts");
 const { pairRequestUrl, pairDeliveryUrl, normalizePairCode, pairRequestSummary, formatPairCode, editPairCode, validSignInEmail, isPairCodeComplete, pairDigitInput } = await import("@client/pairing.ts");
 const { giphyPickerComponent, slashHelpPanelComponent } = await import("@client/composer-pickers.ts");
 const { tooltipText, tooltipPlacement } = await import("@client/tooltips.ts");
@@ -693,6 +693,8 @@ test("popups flip above a low trigger and clamp to the visual viewport", () => {
   // Composer covers bottom of viewport; popup must use its top as the usable edge.
   const chatViewport = usablePopupViewport(viewport, 300);
   expect(chatViewport.bottom).toBe(292);
+  // A fixed header bounds the top the same way.
+  expect(usablePopupViewport(viewport, 700, 52)).toEqual({ top: 60, left: 0, right: 400, bottom: 692 });
   expect(placePopup({ top: 245, left: 40, right: 140, bottom: 265 }, { width: 200, height: 100 }, chatViewport).top).toBe(139);
   // Right edge clamps inside the viewport.
   expect(placePopup({ top: 100, left: 380, right: 480, bottom: 124 }, { width: 200, height: 80 }, viewport).left).toBe(196);
@@ -719,6 +721,12 @@ test("native anchor popups derive safe names and a side-aware fallback", () => {
   expect(anchorPopupStyle("--slirc-popup-x", "above")).toContain("bottom: calc(anchor(top) + 6px)");
   expect(anchorPopupStyle("--slirc-popup-x", "below")).toContain("top: calc(anchor(bottom) + 6px)");
   expect(anchorPopupStyle("--slirc-popup-x", "below")).toContain("position-try-fallbacks: flip-inline");
+  // A menu with room on its right opens from the trigger's left edge; one that would overflow opens from
+  // the trigger's right edge instead of running off the screen.
+  expect(popupInlineSide(trigger, { width: 200, height: 80 }, viewport)).toBe("start");
+  expect(popupInlineSide({ ...trigger, left: 300, right: 400 }, { width: 200, height: 80 }, viewport)).toBe("end");
+  expect(anchorPopupStyle("--slirc-popup-x", "below", "end")).toContain("right: anchor(right)");
+  expect(anchorPopupStyle("--slirc-popup-x", "below", "start")).toContain("left: anchor(left)");
   // A runtime without complete CSS anchor support falls back to the pixel path.
   expect(supportsAnchorPositioning({})).toBe(false);
   expect(supportsAnchorPositioning({ supports: (property) => property !== "position-try-fallbacks" })).toBe(false);
