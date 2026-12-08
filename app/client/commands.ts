@@ -56,10 +56,12 @@ export function slashSuggestions(text: string, hidden: readonly string[] = [], e
 }
 
 // Companion apps with a slash command, as suggestions. Selecting one opens the app: Slirc does not
-// know what arguments it takes, so the command runs with none.
+// know what arguments it takes, so the command runs with none. A name a built-in already uses is
+// left to the built-in.
 export function companionCommands(companions: readonly CompanionLink[]): SlashCommand[] {
+  const taken = new Set(SLASH_COMMANDS.map((command) => command.name));
   return companions
-    .filter((companion) => companion.slashCommand)
+    .filter((companion) => companion.slashCommand && !taken.has(companion.slashCommand))
     .map((companion) => ({ name: companion.slashCommand!, description: `Open ${companion.label}`, argument: false }));
 }
 

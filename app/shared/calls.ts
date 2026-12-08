@@ -1,6 +1,8 @@
 // Calls in DMs: /call posts one plain link to a room on an outside provider. Slirc keeps no call
 // state and carries no media; the server stores only which provider the instance uses.
 
+import { companionUrl, type CompanionLink } from "./companions.ts";
+
 export interface CallProviderPreset {
   id: CallProviderId;
   label: string;
@@ -119,10 +121,12 @@ export function callMessage(url: string, topic = ""): string {
 export type CallPlace = "dm" | "group" | "channel" | "agent" | "none";
 
 // What /call and the header button do: a notice to show, or the link to open and the line to post.
-export function startCall(calls: CallsConfig, place: CallPlace, workspace: string, hex: string, topic = ""): { notice: string } | { url: string; text: string } {
-  if (!calls.enabled) return { notice: "Calls are turned off for this instance." };
+// An admin's companion with the `call` command takes over the link; the preset is the fallback.
+export function startCall(calls: CallsConfig, place: CallPlace, workspace: string, hex: string, topic = "", callCompanion?: CompanionLink): { notice: string } | { url: string; text: string } {
+  if (!calls.enabled && !callCompanion) return { notice: "Calls are turned off for this instance." };
   if (place === "agent") return { notice: "Agents can't take calls." };
   if (place !== "dm" && place !== "group") return { notice: "Calls are only available in DMs." };
-  const url = callUrl(calls.template, callRoom(workspace, hex));
+  const room = callRoom(workspace, hex);
+  const url = callCompanion ? companionUrl(callCompanion, { room, args: topic }) : callUrl(calls.template, room);
   return { url, text: callMessage(url, topic) };
 }

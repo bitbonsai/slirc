@@ -3,8 +3,8 @@ import { createLimiter } from "../request-security.ts";
 import { currentUser, verifiedHuman, sameOriginJson } from "../http/session.ts";
 import { fetchPublic } from "../safe-fetch.ts";
 import { memberChannels } from "../rooms.ts";
-import { companionBySlug, companionReplyText, companionUrl, instanceCompanions, mintHandoffToken, saveCompanions, signCompanionCommand } from "../companions.ts";
-import { type CompanionLink } from "../../shared/companions.ts";
+import { companionBySlug, companionReplyText, instanceCompanions, mintHandoffToken, saveCompanions, signCompanionCommand } from "../companions.ts";
+import { companionUrl, type CompanionLink } from "../../shared/companions.ts";
 import { type Account } from "../accounts.ts";
 
 // Companion apps: the admin's list, one forwarded slash command, and the short-lived handoff
