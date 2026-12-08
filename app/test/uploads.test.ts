@@ -159,8 +159,6 @@ function webpHasAlpha(bytes: Uint8Array): boolean {
 
 const SECRET = "#secret";
 const OPEN = "#help";
-const THREAD = "#t-aaa111";
-const WS_THREAD = "#t-bbb222";
 
 function upload(id: string, channel: string, bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])): void {
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES (?, 'bitbonsai', ?, 'image', 'image/webp', ?, ?)")
@@ -170,7 +168,6 @@ function upload(id: string, channel: string, bytes = new Uint8Array([1, 2, 3, 4,
 beforeEach(() => {
   db.query("DELETE FROM uploads").run();
   db.query("DELETE FROM custom_emoji").run();
-  db.query("DELETE FROM threads").run();
   db.query("DELETE FROM channels").run();
   db.query("DELETE FROM channel_members").run();
   db.query("DELETE FROM sessions").run();
@@ -346,22 +343,6 @@ describe("POST /api/uploads", () => {
       });
       expect(response.status).toBe(400);
     }
-  });
-
-  test("a Notes image is readable only by the account that pasted it", async () => {
-    const created = await app.request("/api/uploads", {
-      method: "POST",
-      headers: auth("eve-session"),
-      body: JSON.stringify({ channel: "notes", kind: "image", mime: "image/jpeg", data: b64(await jpeg(8, 8)), accountId: accountId("eve") }),
-    });
-    expect(created.status).toBe(200);
-    const { url } = await created.json() as { url: string };
-    const row = db.query("SELECT channel FROM uploads WHERE id = ?").get(url.slice("/uploads/".length, url.indexOf("?"))) as { channel: string };
-    expect(row.channel).toBe(`notes:${accountId("eve")}`);
-    expect((await app.request(url, { headers: auth("eve-session") })).status).toBe(200);
-    expect((await app.request(url, { headers: auth("mallory-session") })).status).toBe(403);
-    expect((await app.request(url)).status).toBe(401);
-    expect(canReadUploadChannel(null, row.channel)).toBe(false);
   });
 
   test("rejects an account mismatch before work and writes nothing", async () => {
@@ -555,25 +536,4 @@ describe("GET /uploads/:id authorization", () => {
     expect((await app.request("/uploads/emoji-upload")).status).toBe(200);
   });
 
-  test("secret thread children need child and parent access; open parents do not leak them", async () => {
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, 'bitbonsai', 'secret', 1)").run(THREAD);
-    db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES (?, ?, 'm', 'T', '', 'x', '', '', 'bitbonsai', 1, 1)").run(THREAD, SECRET);
-    upload("thread-upload", THREAD, new Uint8Array([7]));
-
-    // Parent member without the child grant is refused.
-    expect((await app.request("/uploads/thread-upload", { headers: auth("eve-session") })).status).toBe(403);
-    db.query("INSERT INTO channel_members (channel, nick) VALUES (?, 'eve')").run(THREAD);
-    expect((await app.request("/uploads/thread-upload", { headers: auth("eve-session") })).status).toBe(200);
-    // Losing the parent revokes the child even while the child grant stays.
-    db.query("DELETE FROM channel_members WHERE channel = ? AND nick = 'eve'").run(SECRET);
-    expect((await app.request("/uploads/thread-upload", { headers: auth("eve-session") })).status).toBe(403);
-
-    // Secret child under an open parent is never anonymous-readable.
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, 'bitbonsai', 'secret', 1)").run(WS_THREAD);
-    db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES (?, '#help', 'm', 'U', '', 'x', '', '', 'bitbonsai', 1, 1)").run(WS_THREAD);
-    db.query("INSERT INTO channel_members (channel, nick) VALUES (?, 'eve')").run(WS_THREAD);
-    upload("open-thread-upload", WS_THREAD, new Uint8Array([8]));
-    expect((await app.request("/uploads/open-thread-upload")).status).toBe(401);
-    expect(canReadUploadChannel(null, WS_THREAD)).toBe(false);
-  });
 });

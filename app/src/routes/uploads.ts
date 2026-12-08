@@ -45,9 +45,8 @@ uploads.post("/api/uploads", async (c) => {
     if (accountId !== undefined && accountId !== account.id) {
       return c.json({ error: "Account changed. Reload before uploading a photo." }, 409);
     }
-    // `channel: "notes"` stores the image under the uploader's own Notes, never a room.
-    const scope = channel === "notes" ? `notes:${account.id}` : typeof channel === "string" ? channel.toLowerCase() : "";
-    if (channel !== "notes" && (typeof channel !== "string" || !/^#[a-z0-9][a-z0-9_-]{0,63}$/i.test(channel) || !canReadUploadChannel(account.nick, channel))) {
+    const scope = typeof channel === "string" ? channel.toLowerCase() : "";
+    if (typeof channel !== "string" || !/^#[a-z0-9][a-z0-9_-]{0,63}$/i.test(channel) || !canReadUploadChannel(account.nick, channel)) {
       return c.json({ error: "not a member of that room" }, 403);
     }
     // Exact primitive enum before any lookup: UPLOAD_LIMITS is a plain object, so

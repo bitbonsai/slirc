@@ -244,9 +244,8 @@ test("open-channel history needs no invite, membership, or DM-reading setting an
   expect(db.query("SELECT 1 FROM agent_session_requests WHERE original_msgid='unattached-1'").get()).toBeNull();
 });
 
-test("open reads fail closed for private rooms, unknown channels, archived channels, threads and live private modes", async () => {
+test("open reads fail closed for private rooms, unknown channels, archived channels and live private modes", async () => {
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#t-public-looking',?,'workspace',1)").run(owner.nick);
-  db.query("INSERT INTO threads (channel,parent,root,title,url,created_by,created_at,last_activity) VALUES ('#t-public-looking',?,'root','test','/thread',?,1,1)").run(openRoom, owner.nick);
   const before = historyQueries().length;
   expect((await openHistory(adaDm)).status).toBe(403);
   expect((await openHistory("#unknown")).status).toBe(403);

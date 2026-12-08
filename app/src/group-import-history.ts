@@ -154,7 +154,7 @@ export async function importHistory(zipPath: string, dbPath: string, options: { 
     const addItem = db.query("INSERT INTO history (data, msgid) VALUES (?, ?)");
     const addSequence = db.query("INSERT INTO sequence (history_id, target, nanotime) VALUES (?, ?, ?)");
     const reports: ChannelReport[] = [];
-    const files = [...plan.channels.map((channel) => ({ target: channel.target, file: channel.file })), ...plan.threads.map((thread) => ({ target: thread.channel, file: thread.file }))];
+    const files = plan.channels.map((channel) => ({ target: channel.target, file: channel.file }));
     for (const { target, file } of files) {
       const report: ChannelReport = { channel: target, written: 0, present: 0, invalid: 0 };
       // One transaction per channel: a failure leaves that channel as it was.

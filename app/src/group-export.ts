@@ -1,5 +1,5 @@
-// Group export ("takeout"): one zip with a channel group's channels, their threads, the history of
-// each, the uploads those channels hold, and the group's metadata. An admin builds it from Admin >
+// Group export ("takeout"): one zip with a channel group's channels, their history, the uploads
+// those channels hold, and the group's metadata. An admin builds it from Admin >
 // Groups; there is no import here yet. FORMAT below is the contract an importer is written against.
 //
 // FORMAT (version 1)
@@ -11,14 +11,11 @@
 //                               before the two were joined can carry text there, and an importer uses it when
 //                               `description` is empty. `website` is absent from those older exports.
 //                               channels: [{ channel, name, heading, link, topic, file, messages }],
-//                               threads:  [{ channel, parent, root, title, rootNick, rootText, rootTime, createdAt, file, messages }],
 //                               uploads: { file, count, bytes }, replyThreads: { roots, messages },
 //                               skippedEvents }
 //                               `channel` is the full IRC name (#halloy-general); `name` is it without
 //                               the "<slug>-" prefix, which is what a self-hosted import keeps.
-//                               A thread's `parent` is one of `channels`; `root` is the msgid it hangs from.
 //   channels/<name>.jsonl       One line per history row of that channel, oldest first.
-//   threads/<name>.jsonl        The same for each thread channel. <name> is the channel without "#".
 //                               Line: { msgid, time, account, nick, command, text, tags }
 //                                 command  PRIVMSG, NOTICE, TAGMSG, or BATCH (a draft/multiline opener).
 //                                 text     the message text; "" for TAGMSG and BATCH. A CTCP ACTION keeps its \x01 framing.
@@ -37,8 +34,11 @@
 //   reply-threads/roots.jsonl   reply_threads rows: { rootMsgid, channel, rootAuthor }
 //   reply-threads/messages.jsonl  reply_thread_msgs rows: { msgid, rootMsgid, nick, at }
 //
-// Never exported: DMs, private channels and private threads, email addresses, account ids, IRC
-// passwords, sessions, webhook or repository secrets.
+// `threads` stays in the manifest as an always-empty list: reply threads travel in reply-threads/,
+// and the old `#t-*` thread channels this instance may still hold are not exported.
+//
+// Never exported: DMs, private channels, email addresses, account ids, IRC passwords, sessions,
+// webhook or repository secrets.
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -59,17 +59,10 @@ const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 // One channel's history as pages, newest page first, rows oldest first inside a page.
 export type HistoryReader = (channel: string) => AsyncIterable<ParsedMessage[]>;
 
-type ThreadRow = { channel: string; parent: string; root: string; title: string; root_nick: string; root_text: string; root_time: string; created_at: number };
-
-// The channels an export may read: the group's own, while each is still a public channel, and the
-// thread channels under them that are public too. A private thread under a public channel stays out.
-export function exportScope(slug: string): { channels: string[]; threads: ThreadRow[] } {
+// The channels an export may read: the group's own, while each is still a public channel.
+export function exportScope(slug: string): { channels: string[] } {
   const isPublic = (channel: string) => !!db.query("SELECT 1 FROM channels WHERE channel = ? AND visibility = 'workspace' AND is_group = 0").get(channel);
-  const channels = (channelGroup(slug)?.channels ?? []).map((item) => item.channel).filter(isPublic);
-  const threads = channels.flatMap((parent) =>
-    (db.query("SELECT channel, parent, root, title, root_nick, root_text, root_time, created_at FROM threads WHERE parent = ? ORDER BY created_at, channel").all(parent) as ThreadRow[])
-      .filter((thread) => isPublic(thread.channel)));
-  return { channels, threads };
+  return { channels: (channelGroup(slug)?.channels ?? []).map((item) => item.channel).filter(isPublic) };
 }
 
 // One history row as an export line, or null for what the export leaves out.
@@ -211,17 +204,8 @@ export async function buildGroupExport(slug: string, options: { host: string; re
       const topic = (db.query("SELECT topic FROM channels WHERE channel = ?").get(channel) as { topic: string } | null)?.topic ?? "";
       channels.push({ channel, name: meta.name, heading: meta.heading, link: meta.link, topic, file, messages: await writeChannel(zip, file, read(channel), dir, counts) });
     }
-    const threads = [];
-    for (const thread of scope.threads) {
-      const file = fileFor("threads", thread.channel);
-      threads.push({
-        channel: thread.channel, parent: thread.parent, root: thread.root, title: thread.title, rootNick: thread.root_nick, rootText: thread.root_text,
-        rootTime: thread.root_time, createdAt: thread.created_at, file, messages: await writeChannel(zip, file, read(thread.channel), dir, counts),
-      });
-    }
-
     // Uploads are read one row at a time: the index first holds only ids, then each file is loaded alone.
-    const all = [...scope.channels, ...scope.threads.map((thread) => thread.channel)];
+    const all = [...scope.channels];
     const marks = all.map(() => "?").join(", ");
     const uploadRows = all.length ? db.query(`SELECT id, nick, channel, kind, mime, created_at, width, height, length(data) AS bytes FROM uploads WHERE channel IN (${marks}) ORDER BY created_at, id`).all(...all) as
       { id: string; nick: string; channel: string; kind: string; mime: string; created_at: number; width: number | null; height: number | null; bytes: number }[] : [];
@@ -257,7 +241,7 @@ export async function buildGroupExport(slug: string, options: { host: string; re
     const manifest = {
       format: EXPORT_FORMAT, version: EXPORT_VERSION, source: { host: options.host }, exportedAt: new Date(now()).toISOString(),
       group: { slug: group.slug, name: group.name, description: group.description, repo: group.repo, iconUrl: group.iconUrl, readmeIntro: "", website: group.website, status: group.status, sortOrder: group.sortOrder, createdAt: row.created_at },
-      channels, threads,
+      channels, threads: [] as unknown[],
       uploads: { file: "uploads/index.jsonl", count: uploads.length, bytes: uploads.reduce((sum, item) => sum + item.bytes, 0) },
       replyThreads: { roots, messages: replies },
       skippedEvents: counts.skipped,

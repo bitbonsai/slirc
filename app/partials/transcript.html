@@ -26,11 +26,6 @@
         <p class="channel-intro-topic muted" x-show="activeThread?.rootText && threadRootTextDiffers(activeThread?.title, activeThread?.rootText)" x-text="activeThread?.rootText"></p>
         <p class="channel-intro-topic muted" x-show="!activeThread?.rootText">This is the start of the thread. Replies stay here, out of the channel.</p>
       </section>
-      <section class="channel-intro notes-intro" x-cloak x-show="notesOpen && notes.loaded && !notes.list.length">
-        <span class="channel-intro-mark" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span>
-        <h2>Notes</h2>
-        <p class="channel-intro-topic muted">Only you can see these. They stay in Slirc, off IRC, and show on all your devices.</p>
-      </section>
       <template x-for="(message, index) in transcript.displayedMessages()" :key="message.id">
         <div class="message-entry" x-show="!pendingThread">
           <div class="date-divider" x-show="transcript.dateDivider(message, index)" x-text="transcript.dateDivider(message, index)"></div>

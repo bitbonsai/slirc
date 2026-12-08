@@ -11,7 +11,6 @@ import { createLinkActions } from "@client/link-actions.ts";
 import { createPopupOpener } from "@client/popups.ts";
 import { slashHelpPanelComponent, mentionPickerComponent } from "@client/composer-pickers.ts";
 import { type Message } from "@client/model.ts";
-import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { createAdminPage, botSubtitle, cleanAdminBot } from "@client/admin-page.ts";
 import { fuzzyScore, isJumpShortcut, jumpRows, rankJump } from "@client/jump.ts";
 import { recallStep, sentTexts } from "@client/composer-history.ts";
@@ -246,24 +245,6 @@ test("GIF selection reset keeps search open; cancellation rejects its late respo
   expect(picker.giphyOpen).toBe(true);
   expect(picker.giphyResults).toHaveLength(1);
   expect(picker.giphyBusy).toBe(false);
-  picker.destroy();
-});
-
-test("a GIF picked in Notes is saved as a note and never queued for IRC", async () => {
-  global("window", new EventTarget());
-  global("document", { querySelector: () => null });
-  const core = createClientState(true, false);
-  const enqueue = mock(async () => {});
-  const saved: string[] = [];
-  const picker = createGiphyPicker(reactive, { core, session: session(), openPopup: createPopupOpener(), roomId: () => NOTES_CONVERSATION_ID, isAuthorized: (id) => id === NOTES_CONVERSATION_ID, queueConversationText: enqueue, saveNote: async (text) => { saved.push(text); } });
-  const answer = heldFetch();
-  const searching = picker.searchGiphy("cats");
-  answer({ gifs: [{ url: "https://media.giphy.com/media/x/giphy.gif", preview: "https://media.giphy.com/media/x/200.gif", title: "Cat" }] });
-  await searching;
-  await picker.chooseGiphy(picker.giphyResults[0]!);
-  expect(saved).toEqual(["[Giphy: cats] https://media.giphy.com/media/x/giphy.gif"]);
-  expect(enqueue).not.toHaveBeenCalled();
-  expect(picker.giphyError).toBe("");
   picker.destroy();
 });
 

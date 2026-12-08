@@ -1,7 +1,6 @@
 import { emojiText } from "@client/emoji.ts";
 import { conversationId, foldIdentifier, type Draft } from "@client/model.ts";
 import { SendRefusedError } from "@client/outbox.ts";
-import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { closeUnclosedCodeFence } from "@client/render.ts";
 import { parseSlash } from "@client/commands.ts";
 import { randomId, validateMultiline, validateText } from "@client/protocol.ts";
@@ -11,7 +10,6 @@ import { pollPrefill, type createPolls } from "@client/polls.ts";
 import { mentionedHelpers, mentionedPeople, type createAddPrompts } from "@client/add-prompts.ts";
 import type { createComposerEditor } from "@client/composer-editor.ts";
 import type { createMediaSender } from "@client/media-send.ts";
-import type { createNotes } from "@client/notes.ts";
 import type { createTranscript } from "@client/transcript.ts";
 import type { createTypingIndicators } from "@client/typing.ts";
 import type { createEmojiPicker } from "@client/emoji-picker.ts";
@@ -23,9 +21,8 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ComposerSendDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "composer" | "composerTextByConversation" | "currentScope" | "db" | "outbox" | "roomId" | "scope" | "signingOut" | "stopped">;
-  ui: Pick<ClientState, "channelDetails" | "composer" | "consent" | "directs" | "draftNote" | "editingMessageId" | "error" | "helpers" | "media" | "mediaBusy" | "mediaCompress" | "notesOpen" | "pendingThread" | "sendEnabled" | "sendError" | "threadCommandBusy">;
+  ui: Pick<ClientState, "channelDetails" | "composer" | "consent" | "directs" | "draftNote" | "editingMessageId" | "error" | "helpers" | "media" | "mediaBusy" | "mediaCompress" | "pendingThread" | "sendEnabled" | "sendError" | "threadCommandBusy">;
   mediaSender: ReturnType<typeof createMediaSender>;
-  notes: ReturnType<typeof createNotes>;
   editor: () => ReturnType<typeof createComposerEditor>;
   transcript: () => ReturnType<typeof createTranscript>;
   typing: () => ReturnType<typeof createTypingIndicators>;
@@ -46,48 +43,11 @@ export interface ComposerSendDeps {
 }
 
 export function createComposerSend(deps: ComposerSendDeps) {
-  const { state: rs, ui, mediaSender, notes, editor, transcript, typing, polls, emoji, addPrompts, runSlash, saveEdit, hint, runRemind, activeConversation, runPollVote, updateDraftNavigation, sendMedia, isLocallyEnqueueable, refreshDrafts, isGroupRoom } = deps;
+  const { state: rs, ui, mediaSender, editor, transcript, typing, polls, emoji, addPrompts, runSlash, saveEdit, hint, runRemind, activeConversation, runPollVote, updateDraftNavigation, sendMedia, isLocallyEnqueueable, refreshDrafts, isGroupRoom } = deps;
 
   function canSend(): boolean {
     const hasContent = !!ui.composer.trim() || !!ui.media;
     return hasContent && ui.sendEnabled && rs.capsOk && !(rs.composer?.committing ?? false) && !ui.mediaBusy && !ui.mediaCompress;
-  }
-
-  // A note never reaches IRC: no outbox, and the only slash command is /giphy, whose pick is saved
-  // as a note. Any other slash text is kept as written. The draft clears only once saved.
-  async function sendNote(): Promise<void> {
-    const targetComposer = rs.composer;
-    const targetDb = rs.db;
-    if (!targetComposer || (!String(ui.composer ?? "").trim() && !ui.media)) return;
-    const slash = ui.media ? null : parseSlash(String(ui.composer ?? ""));
-    if (slash?.name === "giphy") {
-      ui.composer = "";
-      targetComposer.edit("");
-      editor().resizeComposer();
-      await runSlash(slash);
-      return;
-    }
-    ui.sendError = "";
-    // Staged photos upload with the save and join the body as URL lines, as a photo message does.
-    const store = (text: string) => mediaSender.saveNote(async (urls) => { await notes.add([text, ...urls].filter(Boolean).join("\n")); });
-    const saving = targetComposer.snapshot()
-      ? targetComposer.commit(async (snapshot) => {
-        await store(closeUnclosedCodeFence(snapshot.text).trim());
-        // Only the revision this note was built from may be cleared; a newer edit survives.
-        const draft = await targetDb?.drafts.get(NOTES_CONVERSATION_ID).catch(() => undefined);
-        if (draft?.revision === snapshot.revision) await targetDb?.drafts.delete(NOTES_CONVERSATION_ID).catch(() => {});
-      })
-      : store("").then(() => true);
-    const saved = await saving.catch((error) => {
-      if (ui.notesOpen) ui.sendError = error instanceof Error ? error.message : "Could not save the note. It stays in the box.";
-      return false;
-    });
-    if (!saved || rs.composer !== targetComposer) return;
-    ui.composer = targetComposer.text;
-    rs.composerTextByConversation.set(NOTES_CONVERSATION_ID, targetComposer.text);
-    ui.draftNote = "";
-    editor().resizeComposer();
-    transcript().scrollToBottom(true);
   }
 
   async function send(): Promise<void> {
@@ -101,7 +61,6 @@ export function createComposerSend(deps: ComposerSendDeps) {
     if (ui.editingMessageId) { await saveEdit(); return; }
     // Enter while a photo is still staging or uploading is kept and sends once it is ready.
     if (mediaSender.holdSend(() => { if (String(ui.composer ?? "").trim() || ui.media) void send(); })) return;
-    if (ui.notesOpen) { await sendNote(); return; }
     // Slash input never reaches the wire as literal text: a known command runs, an unknown one
     // reports locally.
     const slash = parseSlash(String(ui.composer ?? ""));

@@ -295,7 +295,7 @@ export async function channelOccupants(client: IrcClient, channel: string, timeo
 // which JOINs every channel that has member rows (slirc-bot.ts), sometimes before it is provisioned.
 const appAccounts = () => new Set([ergoOperUser().toLowerCase(), "slirc"]);
 
-// Creation of a channel nobody else has touched. Like createThreadChannel, it refuses a channel
+// Creation of a channel nobody else has touched. It refuses a channel
 // someone already sits in (a squatter who JOINed a predictable `#dm-` name first) or one that is
 // already registered, then kicks anyone who slipped in between the check and the +si lock.
 // `adopt` keeps the old reconfigure-in-place behaviour for the seed scripts' own fixed rooms only;
@@ -420,115 +420,6 @@ export async function readDirectChannelReady(channel: string, members: string[],
     clearTimeout(timer);
     client?.disconnect();
   }
-}
-
-// Thread children. Differs from createChannel in three safety-critical ways:
-//  1. Ownership is proven before the channel is modified. The oper joins with the no-op path
-//     (`join(channel, false)`: SAJOIN only, never withOper's default SAMODE +o), then NAMES must
-//     name our own nick *with op* (@/&/~) in a reply scoped to this exact channel. Isolated Ergo
-//     opps the oper that SAJOINs a fresh channel, so a scoped reply without @self is not our fresh
-//     channel: the helper PARTs and fails without ever sending SAMODE or REGISTER. If anyone else
-//     is present, this is a pre-existing (or raced) room, so it is left untouched and we fail.
-//  2. ChanServ REGISTER is the registration gate. Its "already registered" reply refuses adoption
-//     before any channel mode change, so a pre-existing registered room is left untouched. The
-//     secret lock (+si / +R) is applied immediately after REGISTER succeeds, before the TRANSFER await.
-//  3. Anyone who slipped in during the REGISTER await is now on a channel we own, so a second NAMES
-//     evicts them before transfer; no uninvited occupant survives provisioning.
-// On failure the error carries `registered: true` only after our own REGISTER succeeded (so the
-// caller may unregister what it created) and `uncertain: true` when a service round trip timed out
-// (so the caller keeps its reservation and fails closed rather than retrying blind).
-export async function createThreadChannel(channel: string, owner: string, visibility: "workspace" | "secret", members: string[]): Promise<void> {
-  await withOper(async (client, join) => {
-    // No op. Granting +o before ownership is proven would itself modify a pre-existing room.
-    join(channel, false);
-    let registered = false;
-    let uncertain = false;
-    const self = client.nick.toLowerCase();
-    // NAMES scoped to exactly this channel: 353 must carry this channel and 366 must close it. A
-    // bare 366, an empty list, or an unrelated channel proves nothing, and our own nick must be
-    // present (status prefixes kept so we can tell whether Ergo already opped us).
-    const names = async (timeoutMs = NAMES_TIMEOUT_MS): Promise<{ present: string[]; selfOp: boolean }> => {
-      const target = channel.toLowerCase();
-      const present = new Set<string>();
-      let selfSeen = false;
-      let selfOp = false;
-      const reply = client.waitFor((message) => {
-        if (message.command === "353") {
-          if ((message.params[2] || "").toLowerCase() !== target) return false;
-          for (const token of (message.params[3] || "").split(" ")) {
-            const prefix = token.match(/^[~&@%+]+/)?.[0] || "";
-            const nick = token.slice(prefix.length);
-            if (!nick) continue;
-            present.add(nick.toLowerCase());
-            if (nick.toLowerCase() === self) { selfSeen = true; if (/[@&~]/.test(prefix)) selfOp = true; }
-          }
-          return false;
-        }
-        if (message.command === "366") return (message.params[1] || "").toLowerCase() === target;
-        return false;
-      });
-      client.send(`NAMES ${channel}`);
-      if (!await Promise.race([reply.then(() => true), sleep(timeoutMs).then(() => false)])) {
-        throw Object.assign(new Error(`NAMES for ${channel} got no channel-scoped reply`), { uncertain: true });
-      }
-      if (!selfSeen) throw Object.assign(new Error(`NAMES for ${channel} did not list ${client.nick}; refusal`), { uncertain: false });
-      return { present: [...present], selfOp };
-    };
-    try {
-      let proof: { present: string[]; selfOp: boolean };
-      try {
-        proof = await names();
-      } catch (error) {
-        uncertain = !!(error as { uncertain?: boolean }).uncertain; // a scoped reply that omits us is conclusive
-        throw error;
-      }
-      if (proof.present.some((nick) => nick !== self && nick !== "slirc")) {
-        throw Object.assign(new Error(`channel ${channel} already has members; refusing to take it over`), { registered: false, uncertain: false });
-      }
-      // Ergo opps the oper that SAJOINs a fresh channel (proved on isolated Ergo), so a scoped NAMES
-      // reply without our own @/&/~ means this is not our fresh channel. Fail and PART; never op
-      // ourselves (that write is the modification we must not make on someone else's room), and never
-      // reach REGISTER.
-      if (!proof.selfOp) {
-        throw Object.assign(new Error(`NAMES for ${channel} does not show ${client.nick} opped; refusal`), { registered: false, uncertain: false });
-      }
-
-      let notice = "";
-      try {
-        notice = await serviceCommand(client, "ChanServ", `REGISTER ${channel}`, /successfully registered|already registered/i);
-      } catch (error) {
-        // A timeout after the command was sent may still have applied it; a conclusive error reply did not.
-        if (error instanceof Error && /no reply/.test(error.message)) uncertain = true;
-        throw error;
-      }
-      if (/already registered/i.test(notice)) throw Object.assign(new Error(`channel ${channel} is already registered; refusing to adopt it`), { registered: false, uncertain: false });
-      registered = true;
-
-      // We own it now (NAMES proved @self on a fresh channel), so the lock and the grants cannot
-      // touch anyone else's room.
-      client.send(`SAMODE ${channel} ${visibility === "secret" ? "+si-Rt" : "+R-sit"}`);
-      // Ten grants per line: Ergo fakelag spaces the oper's lines about 0.5s apart, and one line per
-      // member pushed the NAMES below past its window once a parent had 13 members.
-      const invites = [...members, "slirc", client.nick];
-      for (let i = 0; i < invites.length; i += 10) {
-        const batch = invites.slice(i, i + 10);
-        client.send(`SAMODE ${channel} +${"I".repeat(batch.length)} ${batch.join(" ")}`);
-      }
-      // Anyone who joined during the REGISTER await is an uninvited occupant of our channel.
-      const allowed = new Set([self, "slirc", ...members.map((nick) => nick.toLowerCase())]);
-      try {
-        for (const nick of (await names(NAMES_BURST_TIMEOUT_MS)).present) if (!allowed.has(nick)) client.send(`KICK ${channel} ${nick} :Private thread`);
-      } catch (error) {
-        uncertain = true;
-        throw error;
-      }
-      await transferChannel(client, channel, owner);
-    } catch (error) {
-      client.send(`PART ${channel}`);
-      forgetChannel(channel);
-      throw Object.assign(error instanceof Error ? error : new Error("thread channel setup failed"), { registered, uncertain });
-    }
-  });
 }
 
 // Thrown when a caller-supplied guard proves the requester lost moderation access mid-flight.
@@ -663,49 +554,6 @@ export async function makeChannelOpen(channel: string): Promise<void> {
   await withOper(async (client) => { client.send(`SAMODE ${channel} +R-si`); });
 }
 
-// A person leaving a channel leaves its threads too: KICK ends their join, and on a private child
-// -I drops the invite exception that would let them JOIN again and page the history.
-export async function removeFromThreadChannels(nick: string, children: { channel: string; revoke: boolean }[], reason: string): Promise<void> {
-  if (!children.length) return;
-  await withOper(async (client, join) => {
-    for (const child of children) {
-      join(child.channel);
-      client.send(`KICK ${child.channel} ${nick} :${reason}`);
-      if (child.revoke) client.send(`SAMODE ${child.channel} -I ${nick}`);
-    }
-  });
-}
-
-// Locks thread children the way makeChannelSecret locks their parent, then removes whoever is
-// sitting in a child without being one of `members`. Without the kick, an outsider already joined
-// to a once-public thread would keep reading it live.
-export async function makeThreadChannelsSecret(children: string[], members: string[]): Promise<void> {
-  if (!children.length) return;
-  await withOper(async (client, join) => {
-    const allowed = new Set([client.nick.toLowerCase(), "slirc", ...members.map((nick) => nick.toLowerCase())]);
-    for (const channel of children) {
-      join(channel);
-      client.send(`SAMODE ${channel} +si-R`);
-      const invites = [...members, "slirc"];
-      for (let i = 0; i < invites.length; i += 10) {
-        const batch = invites.slice(i, i + 10);
-        client.send(`SAMODE ${channel} +${"I".repeat(batch.length)} ${batch.join(" ")}`);
-      }
-      const present: string[] = [];
-      const target = channel.toLowerCase();
-      const names = client.waitFor((message) => {
-        if (message.command === "353" && (message.params[2] || "").toLowerCase() === target) {
-          for (const token of (message.params[3] || "").split(" ")) if (token) present.push(token.replace(/^[~&@%+]+/, ""));
-        }
-        return message.command === "366" && (message.params[1] || "").toLowerCase() === target;
-      });
-      client.send(`NAMES ${channel}`);
-      if (!await Promise.race([names.then(() => true), sleep(2_500).then(() => false)])) throw new Error(`NAMES failed for ${channel}`);
-      for (const nick of present) if (!allowed.has(nick.toLowerCase())) client.send(`KICK ${channel} ${nick} :Private thread`);
-    }
-  });
-}
-
 export async function clearChannelAccess(channel: string): Promise<void> {
   await withOper(async (client) => {
     await serviceCommand(client, "ChanServ", `CLEAR ${channel} ACCESS`, /Successfully reset channel access/i);
@@ -724,7 +572,6 @@ export async function unregisterChannel(channel: string): Promise<void> {
     client.send(`NAMES ${channel}`);
     if (!await Promise.race([names.then(() => true), sleep(2_500).then(() => false)])) throw new Error(`NAMES failed for ${channel}`);
     client.send(`SAMODE ${channel} +msi`);
-    // Thread channels are created by a plain JOIN and never registered with ChanServ; only the teardown is needed.
     const prompt = await serviceCommand(client, "ChanServ", `UNREGISTER ${channel}`, /CS UNREGISTER|not registered/i);
     if (!/not registered/i.test(prompt)) {
       const code = prompt.match(/UNREGISTER\s+\S+\s+(\S+)$/i)?.[1];

@@ -161,7 +161,7 @@ export function needsAccount(target: EventTarget | null): boolean {
 }
 
 export function createPeekView(deps: {
-  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "notesOpen" | "sendReason">;
+  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "sendReason">;
   polls: { prime(views: Record<number, PollView | "missing">): void };
   scrollToBottom(force?: boolean): void;
   nextTick(callback: () => void): void;
@@ -223,7 +223,6 @@ export function createPeekView(deps: {
     ui.direct = false;
     ui.roomLabel = "";
     ui.activeThread = null;
-    ui.notesOpen = false;
     ui.openRooms = { [body.channel]: true };
     // The header reads a group channel's heading and link from here, as it does signed in.
     if (ui.peekGroup) ui.channelGroups = [{ ...ui.peekGroup, memberCount: 0 }];

@@ -85,7 +85,7 @@
   ></span
   ><span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
     ><button
-      x-show="message.state === 'confirmed' && message.serverId && !notesOpen"
+      x-show="message.state === 'confirmed' && message.serverId"
       type="button"
       class="message-add"
       :style="actions.popupAnchorStyles(message.id, 'add')"

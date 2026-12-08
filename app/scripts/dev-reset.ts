@@ -215,7 +215,6 @@ export function runReset(io: ResetIO, options: { root?: string; facts?: ResetFac
     io.log("dev-reset: recreating the local stack");
     must(["just", "dev"], "recreating the local stack");
     must(["just", "dev-seed"], "seeding dev fixtures");
-    must(["just", "dev-seed", "--threads"], "seeding thread fixtures");
     must(["just", "dev-seed", "--bots"], "seeding bot fixtures");
   } catch (error) {
     io.log(`dev-reset aborted: ${error instanceof Error ? error.message : error}`);

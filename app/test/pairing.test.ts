@@ -166,8 +166,7 @@ describe("agent accounts", () => {
     expect(events).toEqual(["revoke #one", "revoke #two", "delete memberships", "unregister", "delete account"]);
   });
 
-  test("unregisters agent direct channels and their threads from Ergo", async () => {
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-agent1', '#dm-bitbonsai-codex-bitbonsai', 'root', 'Agent thread', 'https://example.test/agent', 'bitbonsai', 1, 1)").run();
+  test("unregisters agent direct channels from Ergo", async () => {
     const events: string[] = [];
     await agentAccounts.removeAgentAccount("codex-bitbonsai", "old-password", ["#room", "#dm-bitbonsai-codex-bitbonsai"], {
       revoke: async (channel) => { events.push(`revoke ${channel}`); },
@@ -179,11 +178,10 @@ describe("agent accounts", () => {
       deleteAccount: () => { events.push("delete account"); },
     });
     expect(events).toEqual([
-      "unregister channel #t-agent1",
       "unregister channel #dm-bitbonsai-codex-bitbonsai",
       "revoke #room",
       "delete memberships",
-      "delete directs #t-agent1,#dm-bitbonsai-codex-bitbonsai",
+      "delete directs #dm-bitbonsai-codex-bitbonsai",
       "unregister account",
       "delete account",
     ]);
@@ -296,21 +294,6 @@ describe("agent accounts", () => {
     });
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "agents cannot manage channels" });
-  });
-});
-
-describe("direct-message threads", () => {
-  test("refuses to register a client-made #t- channel under a DM", async () => {
-    const direct = rooms.createDirectConversation("bitbonsai", "thread-peer", "bitbonsai");
-    const response = await app.request("/api/threads", {
-      method: "POST",
-      headers: { ...auth(), "Content-Type": "application/json" },
-      body: JSON.stringify({ channel: "#t-dm1234", parent: "thread-peer", root: "root-dm", title: "DM thread", url: "https://app.slirc.org/?msg=root-dm", rootNick: "thread-peer", rootText: "**Root** message", rootTime: "2026-09-08T11:00:00.000Z" }),
-    });
-
-    expect(direct.channel).toBeTruthy();
-    expect(response.status).toBe(410);
-    expect(db.query("SELECT 1 FROM threads WHERE channel = '#t-dm1234'").get()).toBeNull();
   });
 });
 

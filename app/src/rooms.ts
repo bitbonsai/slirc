@@ -22,18 +22,8 @@ export function isOpenChannel(channel: string): boolean {
 export function isMember(nick: string, channel: string): boolean {
   if (unreadyDirect(channel)) return false;
   if (isOpenChannel(channel)) return true;
-  // A thread grant means nothing without the parent: someone kicked from or leaving a channel must
-  // not keep reading its threads through a leftover child row.
-  const thread = db.query("SELECT parent FROM threads WHERE channel = ?").get(normalized(channel)) as { parent: string } | null;
-  if (thread && normalized(thread.parent) !== normalized(channel) && !isMember(nick, thread.parent)) return false;
   return !!db.query("SELECT 1 FROM channel_members WHERE channel = ? AND nick = ?")
     .get(normalized(channel), nick);
-}
-
-// Thread children of a channel with their own visibility, for cascading membership and mode changes.
-export function threadChildren(parent: string): { channel: string; visibility: string }[] {
-  return db.query(`SELECT t.channel, COALESCE(c.visibility, 'secret') AS visibility FROM threads t
-    LEFT JOIN channels c ON c.channel = t.channel WHERE t.parent = ?`).all(normalized(parent)) as { channel: string; visibility: string }[];
 }
 
 export type ChannelInfo = { channel: string; owner: string; visibility: "workspace" | "secret" | "direct"; topic: string; archived: boolean; isGroup: boolean };
@@ -54,23 +44,14 @@ export function agentOwnerOnlyGrant(nick: string, channel: string): boolean {
   return !!db.query("SELECT 1 FROM channel_members WHERE channel = ? AND nick = ? AND owner_only = 1").get(normalized(channel), nick);
 }
 
-// Agent discovery is narrower than human discovery. Every thread ancestor must also be
-// private and readable; a leftover child grant must not expose a now-public parent. Open and
-// workspace rooms are readable only through an owner-only attachment, never through mere presence.
+// Agent discovery is narrower than human discovery. Open and workspace rooms are readable only
+// through an owner-only attachment, never through mere presence, and a retired `#t-` room never is.
 export function agentCanReadChannel(nick: string, channel: string): boolean {
-  const seen = new Set<string>();
-  let current = normalized(channel);
-  while (!seen.has(current)) {
-    seen.add(current);
-    const info = channelInfo(current);
-    if (isOpenChannel(current) || info?.visibility === "workspace") {
-      if (!agentOwnerOnlyGrant(nick, current)) return false;
-    } else if (!info || !["secret", "direct"].includes(info.visibility) || !isMember(nick, current)) return false;
-    const thread = db.query("SELECT parent FROM threads WHERE channel = ?").get(current) as { parent: string } | null;
-    if (!thread) return true;
-    current = normalized(thread.parent);
-  }
-  return false;
+  const current = normalized(channel);
+  if (/^#t-/i.test(current)) return false;
+  const info = channelInfo(current);
+  if (isOpenChannel(current) || info?.visibility === "workspace") return agentOwnerOnlyGrant(nick, current);
+  return !!info && ["secret", "direct"].includes(info.visibility) && isMember(nick, current);
 }
 
 export function directConversations(nick: string): DirectConversation[] {
@@ -363,7 +344,6 @@ export function leaveChannel(nick: string, channel: string): boolean {
     db.query("DELETE FROM channel_members WHERE channel = ? AND nick = ?").run(info.channel, nick);
     // Their reply threads in this channel leave their list; the other participants keep theirs.
     db.query("DELETE FROM reply_thread_people WHERE nick = ? AND root_msgid IN (SELECT root_msgid FROM reply_threads WHERE channel = ?)").run(nick.toLowerCase(), info.channel);
-    db.query("DELETE FROM channel_members WHERE nick = ? AND channel IN (SELECT channel FROM threads WHERE parent = ?)").run(nick, info.channel);
   })();
   return true;
 }
@@ -380,8 +360,7 @@ export function joinWorkspaceChannel(nick: string, channel: string): boolean {
 // Channels the slirc service nick should relay notifications for.
 export function watchedChannels(): string[] {
   const rows = db.query("SELECT DISTINCT channel FROM channel_members").all() as { channel: string }[];
-  const threads = db.query("SELECT channel FROM threads").all() as { channel: string }[];
-  const channels = new Set([...openChannels, ...rows.map((row) => row.channel), ...threads.map((row) => row.channel)]);
+  const channels = new Set([...openChannels, ...rows.map((row) => row.channel)]);
   if (channels.size === 0) channels.add(process.env.IRC_CHANNEL || "#untitled");
   return [...channels];
 }
@@ -395,34 +374,6 @@ export function isValidNext(next: string | undefined): boolean {
   return typeof next === "string" && next.length <= 200
     && /^\/[a-zA-Z0-9._/-]*$/.test(next) && !next.startsWith("//");
 }
-export type ThreadRow = { channel: string; parent: string; root: string; title: string; url: string; rootNick: string; rootText: string; rootTime: string; lastActivity: number; createdBy: string };
-const threadRow = (row: { channel: string; parent: string; root: string; title: string; url: string; root_nick: string; root_text: string; root_time: string; last_activity: number; created_by: string | null }): ThreadRow =>
-  ({ channel: row.channel, parent: row.parent, root: row.root, title: row.title, url: row.url, rootNick: row.root_nick, rootText: row.root_text, rootTime: row.root_time, lastActivity: row.last_activity, createdBy: row.created_by ?? "" });
-
-// A thread's child channel must be explicitly readable by the caller: workspace channels stay
-// visible to parent members, secret and direct children require child membership, and a child with
-// no `channels` row (legacy association) is treated as private so we fail closed. An open parent
-// like `#help` does not make a DM or secret child public.
-function canSeeThread(nick: string, child: string): boolean {
-  const info = channelInfo(child);
-  if (info && info.visibility === "workspace") return true;
-  return isMember(nick, child);
-}
-
-// Threads under channels this person can see: rooms they belong to plus the public ones.
-export function threadsFor(nick: string): ThreadRow[] {
-  const parents = new Set([...memberChannels(nick), ...openChannels]);
-  const rows = db.query("SELECT channel, parent, root, title, url, root_nick, root_text, root_time, last_activity, created_by FROM threads ORDER BY last_activity DESC").all() as Parameters<typeof threadRow>[0][];
-  return rows.filter((row) => parents.has(row.parent) && canSeeThread(nick, row.channel)).map(threadRow);
-}
-
-export function threadsOf(parent: string, nick?: string): ThreadRow[] {
-  const rows = db.query("SELECT channel, parent, root, title, url, root_nick, root_text, root_time, last_activity, created_by FROM threads WHERE parent = ? ORDER BY last_activity DESC").all(parent) as Parameters<typeof threadRow>[0][];
-  if (!nick) return rows.map(threadRow);
-  const rows_ = rows.filter((row) => canSeeThread(nick, row.channel));
-  return rows_.map(threadRow);
-}
-
 // The instance's default channel (IRC_CHANNEL): everyone lands there, so it is never deleted.
 export function defaultChannel(): string {
   return process.env.IRC_CHANNEL ? normalized(process.env.IRC_CHANNEL) : "";
@@ -449,19 +400,6 @@ function forgetChannelRecords(channel: string): void {
 }
 
 export async function deleteChannelTree(channel: string, unregister: (channel: string) => Promise<void>, clearHistory?: (channel: string) => Promise<void>): Promise<void> {
-  for (const thread of threadsOf(channel)) {
-    // History first: unregistering leaves the transcript behind, and SAJOIN after unregister would
-    // recreate an empty foreign room. clearHistory is best-effort: a throw is swallowed so the
-    // unregister still runs and a failed purge can never resurrect the channel.
-    if (clearHistory) await clearHistory(thread.channel).catch(() => {});
-    await unregister(thread.channel);
-    db.transaction(() => {
-      db.query("DELETE FROM channel_members WHERE channel = ?").run(thread.channel);
-      db.query("DELETE FROM channels WHERE channel = ?").run(thread.channel);
-      db.query("DELETE FROM threads WHERE channel = ?").run(thread.channel);
-      forgetChannelRecords(thread.channel);
-    })();
-  }
   if (clearHistory) await clearHistory(channel).catch(() => {});
   await unregister(channel);
   db.transaction(() => {

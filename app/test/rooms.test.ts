@@ -107,12 +107,10 @@ describe("direct conversations", () => {
   test("unregisters a direct channel before deleting local records", async () => {
     const { db } = await import("../src/db.ts");
     const direct = rooms.createDirectConversation("delete-alpha", "delete-beta", "delete-alpha");
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#t-direct1', 'delete-alpha', 'secret', 1)").run();
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-direct1', ?, 'root', 'DM thread', 'https://example.test/dm', 'delete-alpha', 1, 1)").run(direct.channel);
     const unregistered: string[] = [];
 
     expect(await rooms.deleteDirectConversation("delete-alpha", "delete-beta", async (channel) => { unregistered.push(channel); })).toBe(true);
-    expect(unregistered).toEqual(["#t-direct1", direct.channel]);
+    expect(unregistered).toEqual([direct.channel]);
     expect(rooms.directConversation("delete-alpha", "delete-beta")).toBeNull();
     expect(db.query("SELECT 1 FROM channels WHERE channel = ?").get(direct.channel)).toBeNull();
     expect(db.query("SELECT 1 FROM channel_members WHERE channel = ?").get(direct.channel)).toBeNull();
@@ -122,18 +120,13 @@ describe("direct conversations", () => {
     const { db } = await import("../src/db.ts");
     const direct = rooms.createDirectConversation("purge-alpha", "purge-beta", "purge-alpha");
     const other = rooms.createDirectConversation("purge-gamma", "purge-delta", "purge-gamma");
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#t-purge1', 'purge-alpha', 'secret', 1)").run();
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-purge1', ?, 'root', 'DM thread', 'https://example.test/dm', 'purge-alpha', 1, 1)").run(direct.channel);
     const order: string[] = [];
 
     await rooms.deleteDirectConversation("purge-alpha", "purge-beta",
       async (channel) => { order.push(`unregister ${channel}`); },
       async (channel) => { order.push(`clear ${channel}`); });
 
-    expect(order).toEqual([
-      "clear #t-purge1", "unregister #t-purge1",
-      `clear ${direct.channel}`, `unregister ${direct.channel}`,
-    ]);
+    expect(order).toEqual([`clear ${direct.channel}`, `unregister ${direct.channel}`]);
     expect(order.some((line) => line.includes(other.channel))).toBe(false);
   });
 
@@ -153,44 +146,17 @@ describe("direct conversations", () => {
 });
 
 describe("channel deletion", () => {
-  test("unregisters child threads before their parent", async () => {
+  test("clears the channel before it unregisters", async () => {
     const { db } = await import("../src/db.ts");
-    db.query(`INSERT INTO channels (channel, owner, visibility, created_at) VALUES
-              ('#delete-parent', 'delete-owner', 'secret', 1),
-              ('#t-delete1', 'delete-owner', 'secret', 1),
-              ('#t-delete2', 'delete-owner', 'secret', 1)`).run();
-    db.query(`INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES
-              ('#t-delete1', '#delete-parent', 'root-1', 'First', 'https://example.test/1', 'delete-owner', 1, 1),
-              ('#t-delete2', '#delete-parent', 'root-2', 'Second', 'https://example.test/2', 'delete-owner', 1, 2)`).run();
-    const unregistered: string[] = [];
-
-    await rooms.deleteChannelTree("#delete-parent", async (channel) => { unregistered.push(channel); });
-
-    expect(unregistered).toEqual(["#t-delete2", "#t-delete1", "#delete-parent"]);
-    expect(rooms.threadsOf("#delete-parent")).toEqual([]);
-    expect(db.query("SELECT 1 FROM channels WHERE channel IN ('#delete-parent', '#t-delete1', '#t-delete2')").get()).toBeNull();
-  });
-
-  test("clears every channel and child thread before it unregisters", async () => {
-    const { db } = await import("../src/db.ts");
-    db.query(`INSERT INTO channels (channel, owner, visibility, created_at) VALUES
-              ('#purge-parent', 'purge-owner', 'secret', 1),
-              ('#t-purge01', 'purge-owner', 'secret', 1),
-              ('#t-purge02', 'purge-owner', 'secret', 1)`).run();
-    db.query(`INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES
-              ('#t-purge01', '#purge-parent', 'root-1', 'First', 'https://example.test/1', 'purge-owner', 1, 1),
-              ('#t-purge02', '#purge-parent', 'root-2', 'Second', 'https://example.test/2', 'purge-owner', 1, 2)`).run();
+    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#purge-parent', 'purge-owner', 'secret', 1)").run();
     const order: string[] = [];
 
     await rooms.deleteChannelTree("#purge-parent",
       async (channel) => { order.push(`unregister ${channel}`); },
       async (channel) => { order.push(`clear ${channel}`); });
 
-    expect(order).toEqual([
-      "clear #t-purge02", "unregister #t-purge02",
-      "clear #t-purge01", "unregister #t-purge01",
-      "clear #purge-parent", "unregister #purge-parent",
-    ]);
+    expect(order).toEqual(["clear #purge-parent", "unregister #purge-parent"]);
+    expect(db.query("SELECT 1 FROM channels WHERE channel = '#purge-parent'").get()).toBeNull();
   });
 });
 
@@ -202,57 +168,5 @@ describe("magic-link next validation", () => {
     expect(rooms.isValidNext("https://evil.example")).toBe(false);
     expect(rooms.isValidNext("")).toBe(false);
     expect(rooms.isValidNext(undefined)).toBe(false);
-  });
-});
-
-describe("thread visibility under an open parent", () => {
-  // A public parent must not promote a private/DM/legacy child to public. ThreadsFor/threadsOf(nick)
-  // must require an explicit child grant.
-  test("workspace child stays visible to parent members", async () => {
-    const { db } = await import("../src/db.ts");
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#open-chat', 'owner', 'workspace', 1), ('#t-open1', 'owner', 'workspace', 1)").run();
-    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#open-chat', 'reader')").run();
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-open1', '#open-chat', 'root', 'Public thread', 'https://example.test/1', 'owner', 1, 1)").run();
-    expect(rooms.threadsOf("#open-chat", "reader").map((t) => t.channel)).toEqual(["#t-open1"]);
-    expect(rooms.threadsFor("reader").map((t) => t.channel)).toEqual(["#t-open1"]);
-  });
-
-  test("secret child under open parent needs explicit child membership", async () => {
-    const { db } = await import("../src/db.ts");
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#help', 'owner', 'workspace', 1), ('#t-help-private', 'owner', 'secret', 1)").run();
-    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#help', 'reader'), ('#t-help-private', 'owner')").run();
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-help-private', '#help', 'root', 'Private', 'https://example.test/2', 'owner', 1, 1)").run();
-    // Open parent alone does not promote the secret child.
-    expect(rooms.threadsFor("reader").map((t) => t.channel)).not.toContain("#t-help-private");
-    expect(rooms.threadsOf("#help", "reader").map((t) => t.channel)).not.toContain("#t-help-private");
-    // Granting the child surfaces it.
-    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#t-help-private', 'reader')").run();
-    expect(rooms.threadsFor("reader").map((t) => t.channel)).toContain("#t-help-private");
-    expect(rooms.threadsOf("#help", "reader").map((t) => t.channel)).toContain("#t-help-private");
-  });
-
-  test("direct child under open parent stays private to its pair", async () => {
-    const { db } = await import("../src/db.ts");
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#support', 'owner', 'workspace', 1), ('#t-dm-child', 'alice', 'direct', 1)").run();
-    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#support', 'alice'), ('#support', 'eve'), ('#t-dm-child', 'alice'), ('#t-dm-child', 'bob')").run();
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-dm-child', '#support', 'root', 'DM in public room', 'https://example.test/3', 'alice', 1, 1)").run();
-    // alice and bob are DM pair members; eve is in the parent only.
-    expect(rooms.threadsFor("alice").map((t) => t.channel)).toContain("#t-dm-child");
-    expect(rooms.threadsFor("bob").map((t) => t.channel)).toContain("#t-dm-child");
-    expect(rooms.threadsFor("eve").map((t) => t.channel)).not.toContain("#t-dm-child");
-    expect(rooms.threadsOf("#support", "eve").map((t) => t.channel)).not.toContain("#t-dm-child");
-  });
-
-  test("legacy child with no channels row fails closed under open parent", async () => {
-    const { db } = await import("../src/db.ts");
-    db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#legacy-room', 'owner', 'workspace', 1)").run();
-    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#legacy-room', 'reader')").run();
-    db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-legacy1', '#legacy-room', 'root', 'Legacy', 'https://example.test/4', 'owner', 1, 1)").run();
-    // No `channels` row for #t-legacy1 (legacy association): parent visibility alone must not promote it.
-    expect(rooms.threadsFor("reader").map((t) => t.channel)).not.toContain("#t-legacy1");
-    expect(rooms.threadsOf("#legacy-room", "reader").map((t) => t.channel)).not.toContain("#t-legacy1");
-    // Granting the child channel (the way the IRC relay eventually does) surfaces it.
-    db.query("INSERT INTO channel_members (channel, nick) VALUES ('#t-legacy1', 'reader')").run();
-    expect(rooms.threadsOf("#legacy-room", "reader").map((t) => t.channel)).toContain("#t-legacy1");
   });
 });

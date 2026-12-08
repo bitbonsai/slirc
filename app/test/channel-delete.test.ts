@@ -38,7 +38,7 @@ const count = (table: string, channel: string) => (db.query(`SELECT COUNT(*) AS 
 
 beforeEach(() => {
   purged.length = 0; unregistered.length = 0; heard.length = 0;
-  db.exec("DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM invites; DELETE FROM uploads; DELETE FROM custom_emoji; DELETE FROM reminders; DELETE FROM polls; DELETE FROM poll_votes; DELETE FROM helper_catchups; DELETE FROM direct_conversations");
+  db.exec("DELETE FROM channels; DELETE FROM channel_members; DELETE FROM invites; DELETE FROM uploads; DELETE FROM custom_emoji; DELETE FROM reminders; DELETE FROM polls; DELETE FROM poll_votes; DELETE FROM helper_catchups; DELETE FROM direct_conversations");
 });
 
 test("only admins can delete a channel, owners included", async () => {
@@ -64,14 +64,11 @@ test("the default channel and DMs are refused", async () => {
   expect(purged).toEqual([]);
 });
 
-test("deleting removes the channel, its threads and everything they own", async () => {
+test("deleting removes the channel and everything it owns", async () => {
   seed("#calango");
-  seed("#t-abc123");
-  db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, last_activity, created_by, created_at) VALUES ('#t-abc123', '#calango', 'm1', 'Plans', '', 'ada', 'hi', 1, 1, 'ada', 1)").run();
   db.query("INSERT INTO invites (token_hash, channel, created_by, created_at) VALUES ('tok', '#calango', 'ada', 1)").run();
   const upload = db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES (?, 'ada', ?, 'image', 'image/png', x'00', 1)");
   upload.run("in-channel", "#calango");
-  upload.run("in-thread", "#t-abc123");
   upload.run("emoji", "#calango");
   upload.run("elsewhere", "#lobby");
   db.query("INSERT INTO custom_emoji (name, upload_id, added_by, created_at) VALUES ('party', 'emoji', 'ada', 1)").run();
@@ -83,12 +80,10 @@ test("deleting removes the channel, its threads and everything they own", async 
   const response = await remove("admin-session", "calango");
   expect(response.status).toBe(204);
 
-  // Child thread first, history before unregister.
-  expect(purged).toEqual(["#t-abc123", "#calango"]);
-  expect(unregistered).toEqual(["#t-abc123", "#calango"]);
-  for (const channel of ["#calango", "#t-abc123"]) {
-    for (const table of ["channels", "channel_members", "threads", "reminders", "polls", "helper_catchups"]) expect(count(table, channel)).toBe(0);
-  }
+  // History before unregister.
+  expect(purged).toEqual(["#calango"]);
+  expect(unregistered).toEqual(["#calango"]);
+  for (const table of ["channels", "channel_members", "reminders", "polls", "helper_catchups"]) expect(count(table, "#calango")).toBe(0);
   expect(count("invites", "#calango")).toBe(0);
   expect((db.query("SELECT COUNT(*) AS n FROM poll_votes").get() as { n: number }).n).toBe(0);
   expect((db.query("SELECT id FROM uploads ORDER BY id").all() as { id: string }[]).map((row) => row.id)).toEqual(["elsewhere", "emoji"]);

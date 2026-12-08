@@ -220,9 +220,8 @@
           <button type="button" class="history-btn" aria-label="Back" x-tooltip :disabled="!canGoBack()" x-on:click="goBack()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
           <button type="button" class="history-btn" aria-label="Forward" x-tooltip :disabled="!canGoForward()" x-on:click="goForward()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         </div>
-        <button id="room-title" class="room-title" type="button" x-show="view.showsRoomTitle" :disabled="isDesktop && ((!direct && !!activeThread) || notesOpen)" :aria-label="isDesktop ? (direct ? 'Open profile for ' + channel : (activeThread ? null : 'Open channel settings for ' + channel)) : (direct && !notesOpen ? 'Open profile for ' + channel + ' · ' + avatarStatusLabel(channel) : 'Open channels from ' + channel)" :data-tooltip="headerTooltip()" x-tooltip x-on:click="isDesktop ? (notesOpen ? null : direct ? people.openWhois(channel) : (activeThread ? null : channelPrefs.openChannelSettings(channel))) : (direct && !notesOpen ? people.openWhois(channel) : openHome())">
-          <span class="room-mark" x-show="notesOpen" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span>
-          <span class="room-mark channel" x-show="!direct && !notesOpen" aria-hidden="true" :class="isOpenRoom(channel) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(channel)"></span><span class="channel-hash" x-show="isOpenRoom(channel)">#</span></span>
+        <button id="room-title" class="room-title" type="button" x-show="view.showsRoomTitle" :disabled="isDesktop && !direct && !!activeThread" :aria-label="isDesktop ? (direct ? 'Open profile for ' + channel : (activeThread ? null : 'Open channel settings for ' + channel)) : (direct ? 'Open profile for ' + channel + ' · ' + avatarStatusLabel(channel) : 'Open channels from ' + channel)" :data-tooltip="headerTooltip()" x-tooltip x-on:click="isDesktop ? (direct ? people.openWhois(channel) : (activeThread ? null : channelPrefs.openChannelSettings(channel))) : (direct ? people.openWhois(channel) : openHome())">
+          <span class="room-mark channel" x-show="!direct" aria-hidden="true" :class="isOpenRoom(channel) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(channel)"></span><span class="channel-hash" x-show="isOpenRoom(channel)">#</span></span>
           <template x-if="direct"><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(channel)"><span>@</span><img :src="avatarUrl(channel)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span></template>
           <span class="room-title-text"><span x-text="headerTitle()"></span><span class="room-subtitle" x-show="headerSubtitle()" x-text="headerSubtitle()"></span></span>
         </button>
@@ -264,7 +263,7 @@
         <div x-show="replyThreads.listOpen"><template x-for="thread in replyThreads.visible().shown" :key="'reply-thread-' + thread.rootId"><div class="channel-row"><button class="room thread-room" :class="replyThreads.isActive(thread) && 'active'" type="button" :aria-label="threadLabel(thread)" x-on:click="replyThreads.open(thread)"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span><span><span class="thread-name" x-text="thread.title"></span><small x-text="thread.label"></small></span><span class="unread-badge" x-show="thread.unread" x-text="replyThreads.badge(thread.unread)"></span></button></div></template><div class="channel-row nested-thread" x-show="replyThreads.visible().more > 0 || replyThreads.collapsible()"><button class="room thread-room thread-more" type="button" x-on:click="replyThreads.toggleExpanded()"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span class="thread-name" x-text="replyThreads.expanded ? 'Show fewer' : replyThreads.visible().more + ' more'"></span></button></div></div>
       </div>
       <div x-show="agentList().length"><div class="section-head"><button class="section-title" type="button" :class="!agentsOpen && 'collapsed'" :aria-expanded="agentsOpen" x-on:click="agentsOpen = !agentsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Agents</span></button><button class="section-add" type="button" aria-label="Connect an agent" data-tooltip="Connect an agent" x-tooltip x-on:click="openAgents()"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div><div x-show="agentsOpen"><template x-for="item in agentList()" :key="'agent-' + item.nick"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" :disabled="directBusy === item.nick" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.label"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="item.channel" :aria-label="'Options for ' + item.label" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.label)">⋮</button></div></div></template></div></div>
-      <div class="section-head"><button class="section-title" type="button" :class="!dmsOpen && 'collapsed'" :aria-expanded="dmsOpen" x-on:click="dmsOpen = !dmsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Direct messages</span></button><button class="section-add" type="button" aria-label="New conversation" data-tooltip="New conversation" x-tooltip x-on:click="newConversation.open($event)"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div><div x-show="dmsOpen"><div class="channel-row notes-row"><button class="room" type="button" :class="notesOpen && 'active'" x-on:click="openNotes()"><span class="room-mark" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span><span class="room-name">Notes</span></button></div><template x-for="item in directList()" :key="item.conversationId || item.channel"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.nick"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="!item.pending" aria-label="Direct message options" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.nick)">⋮</button></div></div></template>
+      <div class="section-head"><button class="section-title" type="button" :class="!dmsOpen && 'collapsed'" :aria-expanded="dmsOpen" x-on:click="dmsOpen = !dmsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Direct messages</span></button><button class="section-add" type="button" aria-label="New conversation" data-tooltip="New conversation" x-tooltip x-on:click="newConversation.open($event)"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div><div x-show="dmsOpen"><template x-for="item in directList()" :key="item.conversationId || item.channel"><div><div class="channel-row"><button class="room" :class="dmClass(item)" type="button" x-on:click="openDirect(item.nick)" :data-tooltip="rowTip(item.nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img loading="lazy" :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="item.nick"></span><span class="sr-only" x-text="avatarStatusLabel(item.nick)"></span><span class="unread-badge" x-show="unreadCount(dmId(item))" x-text="badgeText(dmId(item))"></span></button><button class="channel-kebab" type="button" x-show="!item.pending" aria-label="Direct message options" x-on:click.stop="menus.openNavMenu($event, dmId(item), 'dm', item.nick, item.nick)">⋮</button></div></div></template>
 <template x-for="item in groupList()" :key="'group-' + item.conversationId"><div class="channel-row"><button class="room" :class="groupClass(item)" type="button" x-on:click="openRoom(item.wireTarget)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="roomLabelFor(item.wireTarget)"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" :aria-label="'Group options for ' + roomLabelFor(item.wireTarget)" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, roomLabelFor(item.wireTarget))">⋮</button></div></template>
     </div>
       <div x-show="contactList().length"><div class="section-head"><button class="section-title" type="button" :class="!contactsOpen && 'collapsed'" :aria-expanded="contactsOpen" x-on:click="contactsOpen = !contactsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Contacts</span></button></div><div x-show="contactsOpen"><template x-for="nick in contactList()" :key="'contact-' + nick"><div class="channel-row"><button class="room" type="button" :disabled="directBusy === nick" x-on:click="openDirect(nick)" :data-tooltip="rowTip(nick)" x-tooltip><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(nick)"><span>@</span><img loading="lazy" :src="avatarUrl(nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span class="room-name" x-text="nick"></span><span class="sr-only" x-text="avatarStatusLabel(nick)"></span></button></div></template></div></div>
@@ -368,11 +367,6 @@
         <p class="channel-intro-meta"><button type="button" class="thread-parent-link" x-on:click="openThreadParent()"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><path d="M8 12h8"/></svg><span x-text="'Thread in ' + (activeThread?.parentLabel || '')"></span></button></p>
         <p class="channel-intro-topic muted" x-show="activeThread?.rootText && threadRootTextDiffers(activeThread?.title, activeThread?.rootText)" x-text="activeThread?.rootText"></p>
         <p class="channel-intro-topic muted" x-show="!activeThread?.rootText">This is the start of the thread. Replies stay here, out of the channel.</p>
-      </section>
-      <section class="channel-intro notes-intro" x-cloak x-show="notesOpen && notes.loaded && !notes.list.length">
-        <span class="channel-intro-mark" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span>
-        <h2>Notes</h2>
-        <p class="channel-intro-topic muted">Only you can see these. They stay in Slirc, off IRC, and show on all your devices.</p>
       </section>
       <template x-for="(message, index) in transcript.displayedMessages()" :key="message.id">
         <div class="message-entry" x-show="!pendingThread">
@@ -481,10 +475,10 @@
             <div x-show="actions.actionMessageId === message.id && !actions.panelMenu" class="message-menu" :style="actions.actionMessageId === message.id ? actions.menuStyle() : 'display:none'" x-on:click.stop x-on:click.outside="actions.closeMessageMenu(false)" x-on:keydown="actions.menuKeydown($event)" x-on:focusout="if (!$el.contains($event.relatedTarget) && !(actions.remindOpen && !$event.relatedTarget)) actions.closeMessageMenu(false)">
               <div x-show="!actions.remindOpen">
   <button type="button" x-show="canEdit(message)" x-on:click="startEdit(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
-  <button type="button" x-show="!activeThread && !notesOpen && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
-  <button type="button" x-show="!notesOpen" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
-  <button type="button" x-show="!notesOpen" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
-  <button type="button" x-show="!notesOpen && safety.canReport(message)" x-on:click="actions.closeMessageMenu(false); safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
+  <button type="button" x-show="!activeThread && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
+  <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
+  <button type="button" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
+  <button type="button" x-show="safety.canReport(message)" x-on:click="actions.closeMessageMenu(false); safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
   <button type="button" class="danger" x-show="canDelete(message)" x-on:click="actions.requestDelete(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('trash')"></span>Delete</button>
 </div>
 <div class="remind-presets" x-show="actions.remindOpen && !actions.remindForm" role="group" aria-label="Remind me">
@@ -784,7 +778,7 @@
   ></span
   ><span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
     ><button
-      x-show="message.state === 'confirmed' && message.serverId && !notesOpen"
+      x-show="message.state === 'confirmed' && message.serverId"
       type="button"
       class="message-add"
       :style="actions.popupAnchorStyles(message.id, 'add')"
@@ -933,7 +927,7 @@
       </span>
       <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
-    <p class="composer-editing" x-show="isEditing()"><span role="status"><span x-text="notesOpen ? 'Editing note' : 'Editing message'">Editing message</span><span x-show="isDesktop"> · Esc to cancel</span></span><button type="button" class="composer-edit-cancel" x-show="!isDesktop" x-on:click="cancelEdit()">Cancel</button></p>
+    <p class="composer-editing" x-show="isEditing()"><span role="status"><span>Editing message</span><span x-show="isDesktop"> · Esc to cancel</span></span><button type="button" class="composer-edit-cancel" x-show="!isDesktop" x-on:click="cancelEdit()">Cancel</button></p>
     <div class="media-preview editing-media-preview" x-show="isEditing() && editingMedia().length">
       <template x-for="(attachment, index) in editingMedia()" :key="index"><div class="media-chip"><template x-if="attachment.kind === 'video'"><video :src="attachment.href" muted playsinline preload="metadata" aria-hidden="true"></video></template><template x-if="attachment.kind !== 'video'"><img :src="attachment.href" :alt="attachment.alt" /></template><span class="media-name" x-text="attachment.kind === 'giphy' ? 'GIF' : attachment.kind === 'video' ? 'Video' : 'Photo'"></span><button type="button" class="media-remove" :aria-label="attachment.kind === 'video' ? 'Remove video from edited message' : 'Remove image from edited message'" x-tooltip x-on:click="removeEditingMedia(attachment)">×</button></div></template>
     </div>
@@ -954,7 +948,7 @@
     <p class="media-note sr-only" role="status" x-show="mediaBusy || mediaCompress" x-text="mediaCompress ? 'Compressing… ' + Math.floor(mediaCompress.percent / 10) * 10 + '%' : media?.photos.length > 1 ? 'Uploading files…' : media?.photos[0]?.mime.startsWith('video/') ? 'Uploading video…' : 'Uploading photo…'">Uploading photo…</p>
     <p class="profile-error" role="alert" x-show="mediaError" x-text="mediaError"></p>
     <div class="composer-editor">
-      <div id="input" class="composer-input" contenteditable="true" role="textbox" aria-multiline="true" :data-placeholder="notesOpen ? 'Write a note' : 'Type or / for commands'" :contenteditable="!threadCommandBusy" :aria-label="notesOpen ? 'Write a note' : 'Message ' + (roomLabel || channel)" aria-autocomplete="list" :aria-expanded="emoji.isOpen()" :aria-controls="emoji.isOpen() ? 'emoji-picker' : null" :aria-activedescendant="emoji.isOpen() ? 'emoji-option-' + emoji.index : null" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" x-show="!threadCommandBusy" x-ref="input" x-effect="composer; $nextTick(() => { editor.syncComposerEditor(); editor.resizeComposer(); })" x-on:input.capture="editor.captureComposerCaret($event)" x-on:input="editor.onInput($event)" x-on:blur="editor.composerBlur()" x-on:keydown="editor.composerKeydown($event)" x-on:paste="pasteMedia($event); editor.pasteLink($event)" x-on:keyup="emoji.syncCaret()" x-on:click="$event.target.closest('a') && $event.preventDefault(); emoji.syncCaret()" x-on:compositionstart="editor.composerComposing = true" x-on:compositionend="editor.composerComposing = false; editor.onInput($event)"></div>
+      <div id="input" class="composer-input" contenteditable="true" role="textbox" aria-multiline="true" :data-placeholder="'Type or / for commands'" :contenteditable="!threadCommandBusy" :aria-label="'Message ' + (roomLabel || channel)" aria-autocomplete="list" :aria-expanded="emoji.isOpen()" :aria-controls="emoji.isOpen() ? 'emoji-picker' : null" :aria-activedescendant="emoji.isOpen() ? 'emoji-option-' + emoji.index : null" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" x-show="!threadCommandBusy" x-ref="input" x-effect="composer; $nextTick(() => { editor.syncComposerEditor(); editor.resizeComposer(); })" x-on:input.capture="editor.captureComposerCaret($event)" x-on:input="editor.onInput($event)" x-on:blur="editor.composerBlur()" x-on:keydown="editor.composerKeydown($event)" x-on:paste="pasteMedia($event); editor.pasteLink($event)" x-on:keyup="emoji.syncCaret()" x-on:click="$event.target.closest('a') && $event.preventDefault(); emoji.syncCaret()" x-on:compositionstart="editor.composerComposing = true" x-on:compositionend="editor.composerComposing = false; editor.onInput($event)"></div>
       <div class="composer-waiting" x-cloak x-show="threadCommandBusy" role="status" aria-live="polite">Starting thread <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
     </div>
     <input x-ref="mediaInput" name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden x-on:change="pickMedia($event)" />
@@ -970,7 +964,7 @@
         <button type="button" role="menuitem" x-on:click="polls.openDialog($refs.plus)"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V10"/><path d="M12 21V4"/><path d="M19 21v-7"/></svg></span>Poll</button>
       </div>
     </template>
-    <button type="button" class="composer-send" :disabled="threadCommandBusy || !canSend()" :aria-label="notesOpen ? 'Save note' : 'Send message'" x-tooltip x-on:click="send()">
+    <button type="button" class="composer-send" :disabled="threadCommandBusy || !canSend()" :aria-label="'Send message'" x-tooltip x-on:click="send()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#arrow-up"></use></svg>
     </button>
   </form>
@@ -1498,14 +1492,6 @@
     <div class="pull-indicator" x-data="pullRefresh('list')" :class="['is-' + pullState, pullArmed() && 'armed']" :style="pullStyle()"><img class="pull-logo" src="/logo.webp" alt="" /><span class="pull-label" role="status" x-text="pullLabel()"></span></div>
     <div class="mobile-screen-body">
       <div class="mobile-spacer"></div>
-      <div class="draft-mobile-row">
-        <button type="button" class="mobile-row notes-row" x-on:click="openNotes()">
-          <span class="room-mark" aria-hidden="true"><span class="menu-icon" x-html="lucideIcon('notebook-pen')"></span></span>
-          <span class="mobile-row-main">
-            <strong>Notes</strong>
-          </span>
-        </button>
-      </div>
       <button
         type="button"
         class="mobile-section-label mobile-section-toggle"
@@ -1917,7 +1903,7 @@
             <button type="button" id="profile-delete-open" class="btn-secondary channel-danger-button" x-on:click="profile.askDelete()">Delete…</button>
           </div>
           <div class="prefs-confirm" x-show="profile.deleteOpen" x-on:keydown.escape.stop="profile.cancelDelete()">
-            <p>Delete your account? You're signed out on every device, and your profile, photo, notes, agents and IRC clients are erased. Messages you sent stay in their channels, threads and DMs under <strong x-text="'@' + account"></strong>, without your name or photo. You can't undo this.</p>
+            <p>Delete your account? You're signed out on every device, and your profile, photo, agents and IRC clients are erased. Messages you sent stay in their channels, threads and DMs under <strong x-text="'@' + account"></strong>, without your name or photo. You can't undo this.</p>
             <div class="prefs-confirm-actions">
               <button type="button" id="profile-delete-cancel" class="btn-secondary" :disabled="profile.deleteBusy" x-on:click="profile.cancelDelete()">Cancel</button>
               <button type="button" class="btn-danger" :disabled="profile.deleteBusy" x-on:click="profile.deleteAccount()" x-text="profile.deleteBusy ? 'Deleting…' : 'Delete account'"></button>
@@ -3073,7 +3059,7 @@
       </div>
     </section>
   </dialog>
-  <aside id="reply-thread-panel" class="reply-thread-panel" x-cloak x-show="authenticated && !activeThread && !notesOpen" :class="replyThreadRootId && 'open'" :aria-hidden="replyThreadRootId ? 'false' : 'true'" x-effect="const open = authenticated && !!replyThreadRootId && !activeThread && !notesOpen; document.body.classList.toggle('reply-thread-docked', isDesktop && open); $el.inert = !open" aria-label="Thread" x-on:keydown.escape.stop="closeReplyThread()">
+  <aside id="reply-thread-panel" class="reply-thread-panel" x-cloak x-show="authenticated && !activeThread" :class="replyThreadRootId && 'open'" :aria-hidden="replyThreadRootId ? 'false' : 'true'" x-effect="const open = authenticated && !!replyThreadRootId && !activeThread; document.body.classList.toggle('reply-thread-docked', isDesktop && open); $el.inert = !open" aria-label="Thread" x-on:keydown.escape.stop="closeReplyThread()">
     <div class="reply-thread-head">
       <button type="button" class="mobile-back reply-thread-back" x-show="!isDesktop" :aria-label="'Back to ' + (roomLabel || channel)" x-on:click="backFromReplyThread()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
       <div class="reply-thread-title">
@@ -3089,10 +3075,10 @@
       <div class="message-menu reply-thread-menu" x-data="{ get message() { return activeReplyThreadRoot(); } }" x-show="actions.panelMenu && actions.actionMessageId === message?.id" x-effect="actions.panelMenu && placeMenuUnder($el, $refs.more)" x-on:resize.window="actions.panelMenu && placeMenuUnder($el, $refs.more)" x-on:click.stop x-on:click.outside="actions.closeMessageMenu(false)" x-on:keydown="actions.menuKeydown($event)" x-on:focusout="if (!$el.contains($event.relatedTarget) && !(actions.remindOpen && !$event.relatedTarget)) actions.closeMessageMenu(false)">
         <div x-show="!actions.remindOpen">
   <button type="button" x-show="canEdit(message)" x-on:click="startEdit(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
-  <button type="button" x-show="!activeThread && !notesOpen && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
-  <button type="button" x-show="!notesOpen" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
-  <button type="button" x-show="!notesOpen" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
-  <button type="button" x-show="!notesOpen && safety.canReport(message)" x-on:click="actions.closeMessageMenu(false); safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
+  <button type="button" x-show="!activeThread && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
+  <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
+  <button type="button" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
+  <button type="button" x-show="safety.canReport(message)" x-on:click="actions.closeMessageMenu(false); safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
   <button type="button" class="danger" x-show="canDelete(message)" x-on:click="actions.requestDelete(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('trash')"></span>Delete</button>
 </div>
 <div class="remind-presets" x-show="actions.remindOpen && !actions.remindForm" role="group" aria-label="Remind me">
@@ -3420,8 +3406,8 @@
           <button type="button" x-show="canEdit(actions.actionMessage())" x-on:click="actions.fromSheet(startEdit)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
           <button type="button" x-show="!activeThread" x-on:click="actions.fromSheet(openThreadForMessage)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
           <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
-          <button type="button" x-show="!notesOpen" x-on:click="actions.fromSheet(copyMessageLink)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
-          <button type="button" x-show="!notesOpen && safety.canReport(actions.actionMessage())" x-on:click="actions.fromSheet((message) => safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message))"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
+          <button type="button" x-on:click="actions.fromSheet(copyMessageLink)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
+          <button type="button" x-show="safety.canReport(actions.actionMessage())" x-on:click="actions.fromSheet((message) => safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message))"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>
           <button type="button" class="danger" x-show="canDelete(actions.actionMessage())" x-on:click="actions.fromSheet(actions.requestDelete)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('trash')"></span>Delete</button>
         </div>
         <div class="sheet-actions remind-presets" x-show="actions.remindOpen && !actions.remindForm" role="group" aria-label="Remind me">
@@ -3509,8 +3495,8 @@
 
   <dialog id="delete-dialog" class="custom-modal" x-cloak x-on:cancel.prevent="actions.cancelDelete()" x-on:click="if ($event.target === $el) actions.cancelDelete()">
     <section class="notice-card delete-confirmation" role="alertdialog" aria-labelledby="delete-title">
-      <h2 id="delete-title" x-text="notesOpen ? 'Delete this note?' : 'Delete this message?'">Delete this message?</h2>
-      <p x-text="notesOpen ? 'It goes from all your devices.' : 'This removes it from server history. IRC clients may keep copies they already received.'">This removes it from server history. IRC clients may keep copies they already received.</p>
+      <h2 id="delete-title">Delete this message?</h2>
+      <p>This removes it from server history. IRC clients may keep copies they already received.</p>
       <div class="pair-actions">
         <button type="button" class="btn-secondary" autofocus x-on:click="actions.cancelDelete()">Cancel</button>
         <button type="button" class="btn-danger" x-on:click="actions.confirmDelete()">Delete</button>
@@ -3679,7 +3665,7 @@
         <span class="channel-search-status" role="status" x-show="hasQuery || loadError" x-text="statusText()"></span>
         <span class="channel-search-actions">
           <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !hits.length && !searching && _searchGlobalFn" x-on:click="widenToAll()">Search everywhere</button>
-          <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !isNotes && !exhausted" :aria-disabled="String(loadingOlder)" x-on:click="loadOlder(); $refs.search.focus()" x-text="loadingOlder ? 'Loading…' : 'Load older'"></button>
+          <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !exhausted" :aria-disabled="String(loadingOlder)" x-on:click="loadOlder(); $refs.search.focus()" x-text="loadingOlder ? 'Loading…' : 'Load older'"></button>
           <button type="button" class="channel-search-older search-older-history" x-show="scope === 'all' && searchIndex.capped" x-on:click="searchOlder()">Search older history</button>
         </span>
       </div>

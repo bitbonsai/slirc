@@ -52,16 +52,13 @@ const history: Record<string, string[][]> = {
     `@msgid=m5;time=${T};account=ada;+draft/edit=m1 :ada!u@h PRIVMSG #halloy-general :hello, edited`,
     "@msgid=m6;time=2026-11-02T10:03:00Z :guest!u@h NOTICE #halloy-general :a notice",
   ]],
-  "#t-pub": [["@msgid=t1;time=2026-11-03T09:00:00.500Z;account=bob;+draft/reply=m1 :bob!u@h PRIVMSG #t-pub :in the thread"]],
 };
 const read = (channel: string) => (async function* () { for (const page of history[channel] ?? []) yield page.map((raw) => parseLine(raw)); })();
 
-// The source instance: a group with a thread, an upload and a reply thread, exported for real.
+// The source instance: a group with an upload and a reply thread, exported for real.
 async function exportZip(): Promise<string> {
-  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
+  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
   await makeProject({ description: "An IRC client" });
-  db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#t-pub', 'bitbonsai', 'workspace', 1)").run();
-  db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES ('#t-pub', '#halloy-general', 'm1', 'Public thread', '', 'ada', 'hello', '2026-11-01T09:01:00.000Z', 'ada', 5, 5)").run();
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at, width, height) VALUES ('upGeneral', 'ada', '#halloy-general', 'image', 'image/png', ?, 10, 2, 3)").run(new Uint8Array([1, 2, 3, 4]));
   db.query("INSERT INTO reply_threads (root_msgid, channel, root_author) VALUES ('m1', '#halloy-general', 'ada')").run();
   db.query("INSERT INTO reply_thread_msgs (msgid, root_msgid, nick, at) VALUES ('m7', 'm1', 'bob', 20)").run();
@@ -75,7 +72,7 @@ async function exportZip(): Promise<string> {
 // The fresh instance: nothing but the owner's account.
 function freshApp(): void {
   created.length = 0;
-  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
+  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
 }
 
 // An empty history database as Ergo v2.19.1 creates it.
@@ -115,17 +112,16 @@ let exported = "";
 beforeEach(async () => { exported = await exportZip(); freshApp(); });
 
 describe("reading the zip", () => {
-  test("channels lose the group's prefix unless names are kept; threads keep theirs", async () => {
+  test("channels lose the group's prefix unless names are kept", async () => {
     const plan = await planOf(exported);
     expect(plan.channels.map((channel) => [channel.source, channel.target])).toEqual([
       ["#halloy-general", "#general"], ["#halloy-feedback", "#feedback"], ["#halloy-issues", "#issues"], ["#halloy-prs", "#prs"], ["#halloy-discussions", "#discussions"], ["#halloy-releases", "#releases"],
     ]);
-    expect(plan.threads.map((thread) => [thread.channel, thread.parent, thread.root])).toEqual([["#t-pub", "#general", "m1"]]);
+    expect(plan.threads).toEqual([]);
     expect(plan.target("#halloy-issues")).toBe("#issues");
     expect(plan.target("#elsewhere")).toBeNull();
     const kept = await planOf(exported, true);
     expect(kept.channels[0]!.target).toBe("#halloy-general");
-    expect(kept.threads[0]!.parent).toBe("#halloy-general");
   });
 
   test("an unknown format, a newer version or an untidy zip is refused", async () => {
@@ -146,8 +142,8 @@ describe("reading the zip", () => {
     ]) await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ channels: [channel] }) }))).rejects.toThrow(/not a valid channel|unexpected file/);
     // #halloy-t-x would become #t-x, a name only threads may have.
     await expect(planOf(await zipOf({ "channels/halloy-t-x.jsonl": "", "manifest.json": manifest({ channels: [{ channel: "#halloy-t-x", name: "t-x", file: "channels/halloy-t-x.jsonl" }] }) }))).rejects.toThrow("--keep-names");
-    await expect(planOf(await zipOf({ ...file, "threads/t-a.jsonl": "", "manifest.json": manifest({ threads: [{ channel: "#t-a", parent: "#halloy-nope", root: "m1", file: "threads/t-a.jsonl" }] }) }))).rejects.toThrow("not in the export");
-    await expect(planOf(await zipOf({ ...file, "threads/t-a.jsonl": "", "manifest.json": manifest({ threads: [{ channel: "#dm-a-b", parent: "#halloy-general", root: "m1", file: "threads/t-a.jsonl" }] }) }))).rejects.toThrow("not a valid thread");
+    // Old exports carried channel threads; this Slirc imports reply threads only.
+    await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ threads: [{ channel: "#t-a", parent: "#halloy-general", root: "m1", file: "threads/t-a.jsonl" }] }) }))).rejects.toThrow("no longer imports");
   });
 });
 
@@ -164,7 +160,7 @@ describe("history", () => {
     const path = ergoDb();
     expect(await importHistory(exported, path, { ergoStopped: true })).toEqual([
       { channel: "#general", written: 5, present: 0, invalid: 0 }, { channel: "#feedback", written: 0, present: 0, invalid: 0 }, { channel: "#issues", written: 0, present: 0, invalid: 0 },
-      { channel: "#prs", written: 0, present: 0, invalid: 0 }, { channel: "#discussions", written: 0, present: 0, invalid: 0 }, { channel: "#releases", written: 0, present: 0, invalid: 0 }, { channel: "#t-pub", written: 1, present: 0, invalid: 0 },
+      { channel: "#prs", written: 0, present: 0, invalid: 0 }, { channel: "#discussions", written: 0, present: 0, invalid: 0 }, { channel: "#releases", written: 0, present: 0, invalid: 0 },
     ]);
     const general = rows(path, "#general");
     expect(general.map((row) => row.msgid)).toEqual(["m1", "m3", "m4", "m5", "m6"]);
@@ -180,7 +176,6 @@ describe("history", () => {
     // nanotime is the row's own Time.
     expect(general.map((row) => row.nanotime)).toEqual(["1793523660000000000", "1793613600123000000", "1793613600123000001", "1793613600123000002", "1793613780000000000"]);
     for (const row of general) expect(nanotimeOf(JSON.parse(row.data).Message.Time)!.toString()).toBe(row.nanotime);
-    expect(rows(path, "#t-pub").map((row) => row.msgid)).toEqual(["t1"]);
     expect(rows(path, "#halloy-general")).toEqual([]);
     // No host from the old server is ever written.
     expect(general.map((row) => row.data).join("")).not.toContain("198.51.100.7");
@@ -229,17 +224,16 @@ describe("history", () => {
   });
 });
 
-describe("channels, uploads and threads", () => {
+describe("channels, uploads and reply threads", () => {
   const run = (keepNames = false) => importGroupChannels(exported, { owner: "bitbonsai", keepNames, settleMs: 0 });
 
-  test("channels and the thread are made, and uploads, threads and reply threads follow their channel", async () => {
+  test("channels are made, and uploads and reply threads follow their channel", async () => {
     const accounts = db.query("SELECT COUNT(*) AS n FROM accounts").get();
     const report = await run();
-    expect(created).toEqual(["#general bitbonsai workspace", "#feedback bitbonsai workspace", "#issues bitbonsai workspace", "#prs bitbonsai workspace", "#discussions bitbonsai workspace", "#releases bitbonsai workspace", "#t-pub bitbonsai workspace"]);
+    expect(created).toEqual(["#general bitbonsai workspace", "#feedback bitbonsai workspace", "#issues bitbonsai workspace", "#prs bitbonsai workspace", "#discussions bitbonsai workspace", "#releases bitbonsai workspace"]);
     expect(report.channels[0]).toEqual({ channel: "#general", from: "#halloy-general", created: true });
-    expect(report).toMatchObject({ threads: [{ channel: "#t-pub", parent: "#general", created: true }], uploads: { added: 1, present: 0 }, replyThreads: { roots: 1, messages: 1 }, group: null });
+    expect(report).toMatchObject({ threads: [], uploads: { added: 1, present: 0 }, replyThreads: { roots: 1, messages: 1 }, group: null });
     expect(db.query("SELECT channel, owner, visibility, topic FROM channels WHERE channel = '#general'").get()).toEqual({ channel: "#general", owner: "bitbonsai", visibility: "workspace", topic: "General chat about squidowl/halloy. https://github.com/squidowl/halloy" });
-    expect(db.query("SELECT channel, parent, root, title, root_nick FROM threads").all()).toEqual([{ channel: "#t-pub", parent: "#general", root: "m1", title: "Public thread", root_nick: "ada" }]);
     const upload = db.query("SELECT id, nick, channel, kind, mime, data, created_at, width, height FROM uploads").get() as any;
     expect({ ...upload, data: [...upload.data] }).toEqual({ id: "upGeneral", nick: "ada", channel: "#general", kind: "image", mime: "image/png", data: [1, 2, 3, 4], created_at: 10, width: 2, height: 3 });
     expect(db.query("SELECT * FROM reply_threads").all()).toEqual([{ root_msgid: "m1", channel: "#general", root_author: "ada" }]);

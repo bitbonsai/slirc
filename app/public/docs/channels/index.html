@@ -94,11 +94,8 @@
 <pre><code class="language-text">/msg nick Hello there
 </code></pre>
 <p>Direct messages appear under <strong>Direct messages</strong> in the rooms panel. Use a row's menu to star or unstar, mute or unmute, or close a DM; starred conversations also appear at the top of the rooms panel. <strong>Mute</strong> dims the conversation mark on this device and does not change push-notification settings. <strong>Close DM</strong> hides the one-to-one conversation from your list on all your devices. It does not delete messages or change the shared IRC channel, membership, or the other person's view. A new message in a closed DM reopens it. You can also open it again from <strong>Contacts</strong>, with history intact. Slirc backs each direct message with a hidden private <code>#dm-*</code> IRC channel shared by both people, so messages arrive even if the other person is offline. The PWA shows the person's name and avatar; terminal clients see the private channel and its readable topic.</p>
-<h3 id="notes">Notes</h3>
-<p><strong>Notes</strong> sits at the top of <strong>Direct messages</strong>, on phone and desktop. It is a private scratchpad, like a DM with yourself. Write in the usual box, and links get previews. Use a note's menu to edit or delete it. Opening <code>/dm/&lt;your nick&gt;</code> opens Notes too.</p>
-<p>Notes are not messages. They stay in the Slirc app's database, never go over IRC, and nobody else can see them, admins included. IRC clients do not show them. They have no unread counts or notifications, and they show on all your signed-in devices. To add an image to a note, paste, pick or drop it. It shows above the box and uploads when you save the note. Only you can open it.</p>
 <h2 id="the-channel-menu">The channel menu</h2>
-<p>Every non-thread channel in the rooms panel has a kebab menu (<kbd>⋮</kbd>). Opening another menu or picker closes the previous one. It holds the actions you take on the spot:</p>
+<p>Every channel in the rooms panel has a kebab menu (<kbd>⋮</kbd>). Opening another menu or picker closes the previous one. It holds the actions you take on the spot:</p>
 <ul>
 <li><strong>Star</strong>: pins the channel to the <strong>Starred</strong> section at the top of your rooms on this device. The same action is available for direct messages. DM menus also offer <strong>View profile</strong>, <strong>Mute</strong> and <strong>Close DM</strong>; <strong>View profile</strong> opens that person's card.</li>
 <li><strong>Mute</strong>: keeps the channel visible but dims its mark on this device. It does not change push notifications; see <a href="/docs/notifications">notifications</a>.</li>
@@ -110,7 +107,7 @@
 <h3 id="channel-settings">Channel settings</h3>
 <p>The dialog's title names the channel. Any member can change the <strong>Topic</strong>. Owners and admins also pick the <strong>Visibility</strong>: <strong>Open</strong> lists the channel for every registered member and makes its history readable; <strong>Invite-only</strong> hides the channel and requires an invite from then on. The hint under the choice describes only the one you picked. <strong>Save</strong> stays off until something changes, then saves the topic and visibility together.</p>
 <p>The channel's owner and admins also see <strong>Archive channel</strong>. After you confirm, the channel turns read-only. Members still read its history and it stays in their list, but the composer is replaced by an <strong>Archived channel</strong> bar and nobody can post, from Slirc or from an IRC client. The heading says <strong>Archived · read only</strong>. Choose <strong>Unarchive</strong> in the same place to let people post again. DMs and threads can't be archived, and neither can the default channel or an open playground channel.</p>
-<p>Admins also see <strong>Delete channel</strong> below. You type the channel name to confirm. Deleting removes the channel for everyone, with its messages, threads, memberships, invites and files; anyone who had it open moves to the default channel with a short notice. The default channel and DMs can't be deleted.</p>
+<p>Admins also see <strong>Delete channel</strong> below. You type the channel name to confirm. Deleting removes the channel for everyone, with its messages, memberships, invites and files; anyone who had it open moves to the default channel with a short notice. The default channel and DMs can't be deleted.</p>
 <h2 id="browsing-and-joining-open-channels">Browsing and joining open channels</h2>
 <p>Open channels you haven't joined show up under <strong>Browse channels</strong> in the rooms panel. Pick one and join, no invite needed. Archived channels don't appear there.</p>
 <h2 id="projects">Projects</h2>
@@ -224,6 +221,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=881bacb1"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=0cd5eb94"></script>
 </body>
 </html>

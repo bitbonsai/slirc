@@ -3,17 +3,14 @@ import { giphyPickerComponent } from "@client/composer-pickers.ts";
 import { giphyResultsFrom } from "@client/presentation.ts";
 import { giphyWireText } from "@client/media.ts";
 import { type OpenPopup } from "@client/popups.ts";
-import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 
-export function createGiphyPicker(reactive: <T extends object>(value: T) => T, { core, session, openPopup, roomId, isAuthorized, queueConversationText, saveNote }: {
+export function createGiphyPicker(reactive: <T extends object>(value: T) => T, { core, session, openPopup, roomId, isAuthorized, queueConversationText }: {
   core: Pick<ClientState, "sendError">;
   session: ClientSession;
   openPopup: OpenPopup;
   roomId: () => string | null;
   isAuthorized: (id: string) => boolean;
   queueConversationText: (id: string, text: string) => Promise<void>;
-  // Notes never reach IRC: a GIF picked there is saved as a note with the same wire line.
-  saveNote: (text: string) => Promise<unknown>;
 }) {
   let giphyEpoch = 0;
   const picker = giphyPickerComponent();
@@ -60,10 +57,9 @@ export function createGiphyPicker(reactive: <T extends object>(value: T) => T, {
     closeGiphy();
     try {
       const text = giphyWireText(capturedQuery, item.url, item.width, item.height);
-      if (capturedRoom === NOTES_CONVERSATION_ID) await saveNote(text);
-      else await queueConversationText(capturedRoom, text);
+      await queueConversationText(capturedRoom, text);
     } catch {
-      if (session.key() === capturedScopeKey) core.sendError = capturedRoom === NOTES_CONVERSATION_ID ? "Could not save that GIF as a note." : `Could not send that GIF to @${capturedScope.account}.`;
+      if (session.key() === capturedScopeKey) core.sendError = `Could not send that GIF to @${capturedScope.account}.`;
     }
   }
 

@@ -46,8 +46,6 @@ async function halloy() {
   await makeProject();
   // Things a channel carries, to see that they go with it.
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#halloy-general', 'ada') ON CONFLICT DO NOTHING").run();
-  db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#t-halloy1', 'ada', 'workspace', 1)").run();
-  db.query("INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity) VALUES ('#t-halloy1', '#halloy-general', 'm1', 'A thread', '', 'ada', 1, 1)").run();
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES ('upHalloy', 'ada', '#halloy-general', 'image', 'image/png', ?, 1)").run(new Uint8Array([1]));
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES ('group-icon-halloy', '', 'group-icon:halloy', 'group-icon', 'image/webp', ?, 1)").run(new Uint8Array([2]));
   db.query("INSERT INTO group_readmes (slug, repo, markdown, html, preview_html, more, fetched_at) VALUES ('halloy', 'squidowl/halloy', '# x', '<h3>x</h3>', '<h3>x</h3>', 0, 1)").run();
@@ -59,7 +57,7 @@ beforeEach(() => {
   setGroupIconRefresher(async () => false);
   setGroupReadmeRefresher(async () => false);
   unregistered.length = 0; purged.length = 0; events.length = 0; failOn = "";
-  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM uploads; DELETE FROM group_readmes; DELETE FROM project_repos; DELETE FROM webhooks; DELETE FROM group_blocklist");
+  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM uploads; DELETE FROM group_readmes; DELETE FROM project_repos; DELETE FROM webhooks; DELETE FROM group_blocklist");
 });
 
 test("deleting an active group deletes its channels, the way one channel is deleted, and then the group", async () => {
@@ -74,12 +72,12 @@ test("deleting an active group deletes its channels, the way one channel is dele
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
   // Each channel's thread goes before it, history is purged before the room is unregistered,
   // and only the five listed channels (and that thread) are touched.
-  expect(unregistered).toEqual(["#t-halloy1", ...FIVE]);
-  expect(purged).toEqual(["#t-halloy1", ...FIVE]);
+  expect(unregistered).toEqual([...FIVE]);
+  expect(purged).toEqual([...FIVE]);
   expect(channels()).toEqual(["#halloy", "#halloy-extra", "#halloyx-general", "#lobby"]);
   expect(db.query("SELECT channel FROM channel_members ORDER BY channel").all()).toEqual([{ channel: "#halloy-extra" }]);
   expect(groups.channelGroup("halloy")).toBeNull();
-  for (const table of ["channel_group_members", "threads", "uploads", "group_readmes", "project_repos", "webhooks"]) expect(db.query(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+  for (const table of ["channel_group_members", "uploads", "group_readmes", "project_repos", "webhooks"]) expect(db.query(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
   // Members' open pages are told each channel is gone, as for a single delete.
   expect(events.filter((event) => event.deleted && event.nick === "ada").map((event) => event.channel)).toEqual(["#halloy-general"]);
   expect(events.filter((event) => event.deleted && event.nick === "bitbonsai").map((event) => event.channel)).toEqual(FIVE);
@@ -96,7 +94,7 @@ test("a failure on the second channel stops there: the group stays with what is 
   expect(body.error).toBe("Could not delete #halloy-feedback: ChanServ did not answer. The project still has the channels that are left. Try again.");
   expect(body.group.channels.map((item: any) => item.channel)).toEqual(FIVE.slice(1));
   // The first channel is gone; the failed one and those after it are untouched, and so is the group.
-  expect(unregistered).toEqual(["#t-halloy1", "#halloy-general"]);
+  expect(unregistered).toEqual(["#halloy-general"]);
   expect(channels()).toEqual(FIVE.slice(1).sort());
   expect(groups.channelGroup("halloy")).toMatchObject({ status: "active" });
   expect(db.query("SELECT COUNT(*) AS n FROM group_readmes").get()).toEqual({ n: 1 });
@@ -146,7 +144,7 @@ test("suspending deletes nothing, and a channel switched off keeps the channel",
   expect(off.status).toBe(200);
   expect((await call("PATCH", "/api/admin/groups/halloy", { status: "suspended" })).status).toBe(200);
   expect(unregistered).toEqual([]);
-  expect(channels()).toEqual([...FIVE, "#t-halloy1"].sort());
+  expect(channels()).toEqual([...FIVE].sort());
   // The removed channel is an ordinary channel now, so deleting the suspended group leaves it.
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
   expect(channels()).toEqual(["#halloy-prs"]);

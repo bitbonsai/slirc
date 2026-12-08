@@ -1,6 +1,5 @@
 import { emojiText } from "@client/emoji.ts";
 import { conversationId, scopeKey } from "@client/model.ts";
-import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { createMediaSender, draftPhotos, pastedImages, type StagedMedia } from "@client/media-send.ts";
 import { canCompressVideo, compressVideo, loadVideoEncoder } from "@client/video-compress.ts";
 import { bytesToBase64, randomId, validateMultiline } from "@client/protocol.ts";
@@ -14,7 +13,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface MediaUploadDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "currentScope" | "db" | "directories" | "outbox" | "roomId" | "scope" | "stopped">;
-  ui: Pick<ClientState, "composer" | "draftNote" | "dragActive" | "editingMessageId" | "media" | "mediaBusy" | "mediaCompress" | "mediaError" | "notesOpen" | "pendingDm" | "pendingThread">;
+  ui: Pick<ClientState, "composer" | "draftNote" | "dragActive" | "editingMessageId" | "media" | "mediaBusy" | "mediaCompress" | "mediaError" | "pendingDm" | "pendingThread">;
   emoji: () => ReturnType<typeof createEmojiPicker>;
   editor: () => ReturnType<typeof createComposerEditor>;
   transcript: () => ReturnType<typeof createTranscript>;
@@ -92,7 +91,7 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     roomId: () => rs.roomId,
     database: () => rs.db,
     outbox: () => rs.outbox,
-    isAuthorized: (id) => id === NOTES_CONVERSATION_ID || rs.directories.has(id),
+    isAuthorized: (id) => rs.directories.has(id),
     wireChannel: (id) => rs.authorized.find((entry) => entry.conversationId === id)?.wireTarget,
     media: () => ui.media,
     setMedia: (media) => { ui.media = media; },
@@ -167,7 +166,7 @@ export function createMediaUpload(deps: MediaUploadDeps) {
   // uploads them when it is saved. A pending DM has no membership yet, so it takes text only for
   // now, and editing a note stays text-only.
   function addFiles(files: File[]): void {
-    if (!files.length || ui.pendingDm || ui.pendingThread || (ui.notesOpen && ui.editingMessageId)) return;
+    if (!files.length || ui.pendingDm || ui.pendingThread || ui.editingMessageId) return;
     void mediaSender.stage(files);
     // A pick from the + menu leaves focus on the page, so Enter would go nowhere. Phones keep the
     // keyboard closed.

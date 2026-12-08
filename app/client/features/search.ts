@@ -1,15 +1,13 @@
 import { conversationId, type Message } from "@client/model.ts";
 import type { AuthorizedConversation } from "@client/sync.ts";
-import { NOTES_CONVERSATION_ID } from "@client/navigation.ts";
 import { jumpRows, type JumpRow } from "@client/jump.ts";
 import { agentFor } from "@client/agent-roster.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
-import { mapGlobalSearchHits, parseGlobalSearchQuery, searchConversation, searchNotes, type SearchKind, type SearchScope } from "@client/search.ts";
+import { mapGlobalSearchHits, parseGlobalSearchQuery, searchConversation, type SearchKind, type SearchScope } from "@client/search.ts";
 import { searchIndexed, type SearchTarget } from "@client/search-index.ts";
 import { recallStep, sentTexts, type Recall } from "@client/composer-history.ts";
 import type { createPopupOpener } from "@client/popups.ts";
 import type { createLinksView } from "@client/links-view.ts";
-import type { createNotes } from "@client/notes.ts";
 import type { createPolls } from "@client/polls.ts";
 import type { createView } from "@client/view.ts";
 import type { RuntimeState } from "@client/core/runtime-state.ts";
@@ -17,9 +15,8 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SearchDeps {
   state: Pick<RuntimeState, "authorized" | "db" | "directories" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "pendingDm" | "pendingThread" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
   openPopup: ReturnType<typeof createPopupOpener>;
-  notes: ReturnType<typeof createNotes>;
   library: () => ReturnType<typeof createLinksView>;
   polls: () => ReturnType<typeof createPolls>;
   isGroupRoom: (wireTarget: string) => boolean;
@@ -36,7 +33,7 @@ export interface SearchDeps {
 }
 
 export function createSearch(deps: SearchDeps) {
-  const { state: rs, ui, openPopup, notes, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, blockedNicks, replaceComposerText } = deps;
+  const { state: rs, ui, openPopup, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, blockedNicks, replaceComposerText } = deps;
 
   // Every authorized conversation as the local index sees it: a wire target to open, a label to
   // show, and the peer for a DM (whose blocked state hides it from results).
@@ -81,7 +78,7 @@ export function createSearch(deps: SearchDeps) {
     if (ui.view.routed) return false;
     if (!ui.isDesktop && ui.mobileNav !== null) return false;
     if (!rs.roomId || ui.pendingDm) return false;
-    return rs.roomId === NOTES_CONVERSATION_ID || rs.directories.has(rs.roomId);
+    return rs.directories.has(rs.roomId);
   }
 
   function canSearchGlobal(): boolean {
@@ -97,8 +94,7 @@ export function createSearch(deps: SearchDeps) {
     if (!hasLocal && !canSearchGlobal()) return;
     const scope: SearchScope = hasLocal ? (initialScope ?? "local") : "all";
     const targetId = hasLocal && rs.roomId ? rs.roomId : "";
-    const isNotes = targetId === NOTES_CONVERSATION_ID;
-    const label = isNotes ? "Notes" : (hasLocal ? (ui.roomLabel || String(ui.channel ?? "")) : "");
+    const label = hasLocal ? (ui.roomLabel || String(ui.channel ?? "")) : "";
     const targetDb = rs.db;
     const targetSync = rs.sync;
     const previewTried = new Set<string>();
@@ -107,13 +103,11 @@ export function createSearch(deps: SearchDeps) {
       detail: {
         conversationId: targetId,
         label,
-        isNotes,
         hasLocal,
         scope,
-        exhausted: isNotes ? true : (hasLocal ? (targetSync?.isExhausted(targetId) ?? false) : true),
+        exhausted: hasLocal ? (targetSync?.isExhausted(targetId) ?? false) : true,
         search: async (query: string, kind: SearchKind | null = null) => {
           if (!hasLocal) return { hits: [], total: 0, parsed: { from: null, terms: [] } };
-          if (isNotes) return searchNotes(notes.list, String(ui.account ?? ""), String(ui.nick ?? ""), query, { kind, embeds: ui.embeds });
           if (!targetDb) return { hits: [], total: 0, parsed: { from: null, terms: [] } };
           return searchConversation(targetDb, targetId, query, {
             kind,
@@ -152,7 +146,7 @@ export function createSearch(deps: SearchDeps) {
           return true;
         },
         loadOlder: async () => {
-          if (!hasLocal || isNotes || !targetSync) return { loaded: 0, hasMore: false };
+          if (!hasLocal || !targetSync) return { loaded: 0, hasMore: false };
           return targetSync.loadOlder(targetId);
         },
       },
@@ -164,7 +158,7 @@ export function createSearch(deps: SearchDeps) {
   let recall: (Recall & { conversationId: string; text: string }) | null = null;
 
   function recallSent(direction: -1 | 1): boolean {
-    if (!rs.roomId || ui.editingMessageId || ui.pendingThread || ui.notesOpen || activeChannelArchived()) return false;
+    if (!rs.roomId || ui.editingMessageId || ui.pendingThread || activeChannelArchived()) return false;
     const current = String(ui.composer ?? "");
     const live = recall && recall.conversationId === rs.roomId && recall.text === current ? recall : null;
     const step = recallStep(sentTexts(ui.messages, String(ui.account ?? "")), live, direction, current);

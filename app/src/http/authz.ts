@@ -41,17 +41,5 @@ export function canReadChannelForModeration(nick: string, channel: string): bool
     const folded = asciiFold(nick);
     return pair.first_nick === folded || pair.second_nick === folded;
   }
-  const thread = db.query("SELECT parent FROM threads WHERE channel = ?").get(info.channel) as { parent: string } | null;
-  if (thread) return canSeeThreadChannel(nick, channel) && canReadChannelForModeration(nick, thread.parent);
   return isOpenChannel(channel) || isMember(nick, channel);
-}
-
-// Old #t- threads: the `threads` table stays until a later migration drops it.
-// Child half of the thread read boundary used by rooms.ts: a workspace child is readable by parent
-// members, anything else (secret, direct, or a legacy child with no channels row) needs an explicit
-// child grant. Kept local so POST /api/threads cannot leak an existing private row on re-registration.
-function canSeeThreadChannel(nick: string, channel: string) {
-  const info = channelInfo(channel);
-  if (info && info.visibility === "workspace") return true;
-  return isMember(nick, channel);
 }

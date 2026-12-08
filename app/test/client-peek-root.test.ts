@@ -16,7 +16,7 @@ let copies = 0;
 async function view(playground: boolean, openRoom?: string) {
   const { createPeekView } = await import(`../client/peek.ts?copy=${++copies}`);
   const fetched: string[] = [];
-  const ui: any = { peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, notesOpen: false, sendReason: "" };
+  const ui: any = { peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, sendReason: "" };
   const opened: string[] = [];
   const channel = openRoom || "#open-chat";
   const peek = createPeekView({
@@ -88,7 +88,7 @@ test("signed-out /#<slug>-general reads the group and switches between project c
       { channel: "#myarc-feedback", name: "feedback", heading: "Ideas", link: "" },
     ],
   };
-  const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, notesOpen: false, sendReason: "" };
+  const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, sendReason: "" };
   const peek = createPeekView({
     ui, polls: { prime() {} }, scrollToBottom() {}, nextTick: (callback: () => void) => callback(), signedInBefore: () => false,
     openRoom: (room: string) => opened.push(room),
@@ -140,7 +140,7 @@ test("signed-out direct link to another project channel (/#<slug>-feedback) load
       { channel: "#myarc-feedback", name: "feedback", heading: "Ideas", link: "" },
     ],
   };
-  const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, notesOpen: false, sendReason: "" };
+  const ui: any = { peekGroup: null, channelGroups: [], peekRoom: "", peekSignIn: false, peekPending: false, authenticated: false, booting: false, messages: [], reactions: {}, embeds: {}, avatarVersions: {}, channel: "", direct: false, roomLabel: "", currentConversationId: null, openRooms: {}, activeThread: null, sendReason: "" };
   const peek = createPeekView({
     ui, polls: { prime() {} }, scrollToBottom() {}, nextTick: (callback: () => void) => callback(), signedInBefore: () => false,
     openRoom: (room: string) => opened.push(room),

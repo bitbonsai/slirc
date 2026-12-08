@@ -3318,20 +3318,6 @@ body:has(.topic-editor.sheet) .mobile-nav { translate: 0 150%; opacity: 0; point
 .links-reader-text .reader-li { padding-left: 1.1rem; text-indent: -1.1rem; }
 .links-reader-text .reader-li::before { content: "•"; display: inline-block; width: 1.1rem; text-indent: 0; color: var(--muted); }
 @media (max-width: 640px) { .links-reader-head { padding: var(--space-4) var(--space-4) var(--space-3); } .links-reader-text { padding: var(--space-4) var(--space-4) var(--space-6); } .link-copy, .link-gone { display: inline-block; margin: .15rem var(--space-2) 0 0; } }
-/* Notes: your own scratchpad rows carry no name, avatar or presence, only the text with its time on the right. */
-.msg.note { grid-template-columns: 2rem minmax(0, 1fr) auto; grid-template-rows: auto; }
-.msg.note .nick, .msg.note .message-avatar, .msg.note .mobile-time, .msg.note .message-add { display: none; }
-.msg.note .body { grid-column: 2; grid-row: 1; }
-.msg.note .time { display: block; grid-column: 3; grid-row: 1; align-self: baseline; justify-self: end; transform: none; font-size: var(--text-2xs); }
-@media (max-width: 500px) { .msg.note { grid-template-columns: 1.25rem minmax(0, 1fr) auto; } }
-@media (not (pointer: coarse)) and (min-width: 641px) {
-  .msg.note { grid-template-columns: minmax(0, 1fr) auto; }
-  .msg.note .body { grid-column: 1; }
-  .msg.note .time { grid-column: 2; }
-  .msg.note, .msg.note:not(.cont):not(.action) { margin-bottom: .35rem; padding-top: .25rem; }
-  .message-entry:has(.msg.note) { margin-top: 0; }
-}
-
 /* Poll cards (+slirc/poll=<id>). Like the agent offline card, a poll stands outside the message
    layout in the conversation intro's look. Options read as a ledger: a tick, the label, voters'
    faces, a tabular count, and a thin bar of the share of people who picked it. */

@@ -1,6 +1,7 @@
 // The app half of a group import: with the instance running, make the export's channels and
-// thread channels through the same helpers the app uses (so Ergo registers them), and load its
-// uploads, thread rows and reply-thread rows into the app database. History itself is written
+// channels through the same helpers the app uses (so Ergo registers them), and load its uploads and
+// reply-thread rows into the app database. The old `#t-*` thread channels are refused at plan time.
+// History itself is written
 // separately, with Ergo stopped (group-import-history.ts). Accounts do not travel: nothing here
 // creates one, and imported messages keep their old nicks as text.
 //
@@ -59,17 +60,13 @@ async function readUploads(zip: ZipReader, plan: ImportPlan): Promise<UploadRow[
 }
 
 // A channel the import may write into: one it will create, or an existing public channel.
-async function channelState(channel: string, thread: boolean): Promise<"create" | "exists"> {
+async function channelState(channel: string): Promise<"create" | "exists"> {
   const info = channelInfo(channel);
-  const isThread = !!db.query("SELECT 1 FROM threads WHERE channel = ?").get(channel);
   if (info) {
-    if (info.visibility !== "workspace" || info.isGroup || isThread !== thread) throw new Error(`${channel} already exists here and is not a public channel. Rename it, or import with --keep-names. Nothing was imported.`);
+    if (info.visibility !== "workspace" || info.isGroup) throw new Error(`${channel} already exists here and is not a public channel. Rename it, or import with --keep-names. Nothing was imported.`);
     return "exists";
   }
-  if (isOpenChannel(channel)) {
-    if (thread) throw new Error(`${channel} already exists here. Nothing was imported.`);
-    return "exists";
-  }
+  if (isOpenChannel(channel)) return "exists";
   if (await ircChannelExists(channel)) throw new Error(`${channel} already exists on the IRC server but not in Slirc. Nothing was imported.`);
   return "create";
 }
@@ -84,8 +81,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
 
     // Everything that could refuse the import is decided before the first change.
     const channelStates = new Map<string, "create" | "exists">();
-    for (const channel of plan.channels) channelStates.set(channel.target, await channelState(channel.target, false));
-    for (const thread of plan.threads) channelStates.set(thread.channel, await channelState(thread.channel, true));
+    for (const channel of plan.channels) channelStates.set(channel.target, await channelState(channel.target));
     if (plan.keepNames) {
       const existing = channelGroup(plan.group.slug);
       for (const channel of plan.channels) {
@@ -141,14 +137,6 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
         db.query("UPDATE channels SET topic = ? WHERE channel = ?").run(channel.topic, channel.target);
       }
       report.channels.push({ channel: channel.target, from: channel.source, created });
-    }
-    for (const thread of plan.threads) {
-      const created = await provision(thread.channel);
-      db.query(`INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(channel) DO NOTHING`)
-        .run(thread.channel, thread.parent, thread.root, thread.title, `/?room=${encodeURIComponent(thread.parent)}&msg=${encodeURIComponent(thread.root)}`,
-          thread.rootNick, thread.rootText, thread.rootTime, owner.nick, thread.createdAt, thread.createdAt);
-      report.threads.push({ channel: thread.channel, parent: thread.parent, created });
     }
 
     if (plan.keepNames) {

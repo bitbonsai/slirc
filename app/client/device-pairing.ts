@@ -1,7 +1,7 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 import { editPairCode, isPairCodeComplete, normalizePairCode, pairDeliveryUrl, pairDigitInput, pairRequestUrl } from "@client/pairing.ts";
 
-export function createDevicePairing(reactive: <T extends object>(value: T) => T, { core, nextTick, session, suspended, viewEpoch, email: readEmail, onDirect = () => {}, onChannels = () => {}, onAgentPresence = () => {}, onAgentUpdated = () => {}, onAgentRemoved = () => {}, onAgentPending = () => {}, onAgentConnectRequest = () => {}, onAgentRequests = () => {}, onOfferRedeemed = () => {}, onNotes = () => {}, onReplyThreads = () => {}, onPoll = () => {}, onNotify = () => {}, onStreamReady = () => {}, onAgentDraft = () => {} }: {
+export function createDevicePairing(reactive: <T extends object>(value: T) => T, { core, nextTick, session, suspended, viewEpoch, email: readEmail, onDirect = () => {}, onChannels = () => {}, onAgentPresence = () => {}, onAgentUpdated = () => {}, onAgentRemoved = () => {}, onAgentPending = () => {}, onAgentConnectRequest = () => {}, onAgentRequests = () => {}, onOfferRedeemed = () => {}, onReplyThreads = () => {}, onPoll = () => {}, onNotify = () => {}, onStreamReady = () => {}, onAgentDraft = () => {} }: {
   core: Pick<ClientState, "authenticated">;
   nextTick: (callback?: () => void) => Promise<void>;
   session: ClientSession;
@@ -24,8 +24,6 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
   onAgentRequests?: (data: { accountId: string; requests: { channel: string; messageId: string; state: "Queued" | "Working" }[] } | null) => void;
   // And the notice that a phone redeemed an "Add your phone" offer (phone-offer.ts).
   onOfferRedeemed?: (data: unknown) => void;
-  // And Notes changed on another tab or device: reload the list.
-  onNotes?: () => void;
   onReplyThreads?: () => void;
   // And a poll in one of this account's channels changed: a vote, an unvote or a close.
   onPoll?: (id: number) => void;
@@ -249,10 +247,6 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
       pairEvents.addEventListener("notify", (event) => {
         if (pairEventScope !== key || session.stopped() || !core.authenticated) return;
         try { onNotify(JSON.parse((event as MessageEvent).data)); } catch {}
-      });
-      pairEvents.addEventListener("notes", () => {
-        if (pairEventScope !== key || session.stopped() || !core.authenticated) return;
-        onNotes();
       });
       pairEvents.addEventListener("reply-threads", () => {
         if (pairEventScope !== key || session.stopped() || !core.authenticated) return;

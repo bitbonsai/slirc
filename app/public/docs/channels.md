@@ -43,15 +43,9 @@ You can also open a person's profile by clicking their name, or use `/msg`:
 
 Direct messages appear under **Direct messages** in the rooms panel. Use a row's menu to star or unstar, mute or unmute, or close a DM; starred conversations also appear at the top of the rooms panel. **Mute** dims the conversation mark on this device and does not change push-notification settings. **Close DM** hides the one-to-one conversation from your list on all your devices. It does not delete messages or change the shared IRC channel, membership, or the other person's view. A new message in a closed DM reopens it. You can also open it again from **Contacts**, with history intact. Slirc backs each direct message with a hidden private `#dm-*` IRC channel shared by both people, so messages arrive even if the other person is offline. The PWA shows the person's name and avatar; terminal clients see the private channel and its readable topic.
 
-### Notes
-
-**Notes** sits at the top of **Direct messages**, on phone and desktop. It is a private scratchpad, like a DM with yourself. Write in the usual box, and links get previews. Use a note's menu to edit or delete it. Opening `/dm/<your nick>` opens Notes too.
-
-Notes are not messages. They stay in the Slirc app's database, never go over IRC, and nobody else can see them, admins included. IRC clients do not show them. They have no unread counts or notifications, and they show on all your signed-in devices. To add an image to a note, paste, pick or drop it. It shows above the box and uploads when you save the note. Only you can open it.
-
 ## The channel menu
 
-Every non-thread channel in the rooms panel has a kebab menu (<kbd>⋮</kbd>). Opening another menu or picker closes the previous one. It holds the actions you take on the spot:
+Every channel in the rooms panel has a kebab menu (<kbd>⋮</kbd>). Opening another menu or picker closes the previous one. It holds the actions you take on the spot:
 
 - **Star**: pins the channel to the **Starred** section at the top of your rooms on this device. The same action is available for direct messages. DM menus also offer **View profile**, **Mute** and **Close DM**; **View profile** opens that person's card.
 - **Mute**: keeps the channel visible but dims its mark on this device. It does not change push notifications; see [notifications](/docs/notifications).
@@ -66,7 +60,7 @@ The dialog's title names the channel. Any member can change the **Topic**. Owner
 
 The channel's owner and admins also see **Archive channel**. After you confirm, the channel turns read-only. Members still read its history and it stays in their list, but the composer is replaced by an **Archived channel** bar and nobody can post, from Slirc or from an IRC client. The heading says **Archived · read only**. Choose **Unarchive** in the same place to let people post again. DMs and threads can't be archived, and neither can the default channel or an open playground channel.
 
-Admins also see **Delete channel** below. You type the channel name to confirm. Deleting removes the channel for everyone, with its messages, threads, memberships, invites and files; anyone who had it open moves to the default channel with a short notice. The default channel and DMs can't be deleted.
+Admins also see **Delete channel** below. You type the channel name to confirm. Deleting removes the channel for everyone, with its messages, memberships, invites and files; anyone who had it open moves to the default channel with a short notice. The default channel and DMs can't be deleted.
 
 ## Browsing and joining open channels
 

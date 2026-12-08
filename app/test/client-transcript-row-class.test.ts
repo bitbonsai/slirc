@@ -1,5 +1,5 @@
 // The classes of one message row: grouping with the row above, pending sends, the open menu or thread,
-// action lines and notes.
+// action lines.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { conversationId, type Message } from "../client/model.ts";
@@ -17,7 +17,7 @@ function row(overrides: Partial<Message> = {}): Message {
 }
 
 function setup(messages: Message[], over: Record<string, unknown> = {}, menuOpenId = "") {
-  const core = { messages, threads: [], embeds: {}, currentConversationId: ROOM, notesOpen: false, replyThreadRootId: "", replyThreadFaded: {}, ...over };
+  const core = { messages, threads: [], embeds: {}, currentConversationId: ROOM, replyThreadRootId: "", replyThreadFaded: {}, ...over };
   const transcript = createTranscript({ core: core as never, nextTick: async () => {}, authorized: () => [], stopped: () => false, linkOpen: () => false, closeLink: () => {}, menuOpenId: () => menuOpenId });
   const classes = (index: number) => transcript.messageClass(messages[index]!, index).filter(Boolean);
   return { classes, core };
@@ -41,10 +41,8 @@ test("the row whose menu or thread is open is marked, and a faded thread fades",
   expect(classes(1)).toEqual(["thread-open", "thread-fade"]);
 });
 
-test("an action line is marked and a note row is marked in the notes view", () => {
-  const { classes, core } = setup([row({ text: "\x01ACTION waves\x01" }), row({ authorAccount: "eve", authorNick: "eve" })]);
+test("an action line is marked", () => {
+  const { classes } = setup([row({ text: "\x01ACTION waves\x01" }), row({ authorAccount: "eve", authorNick: "eve" })]);
   expect(classes(0)).toContain("action");
   expect(classes(1)).toEqual([]);
-  core.notesOpen = true;
-  expect(classes(1)).toEqual(["note"]);
 });

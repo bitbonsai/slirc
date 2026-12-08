@@ -104,7 +104,7 @@ body { height: auto; font: 1rem/1.6 var(--ui); }
 <tr><td><code>--mono</code></td><td class="ds-stack"><code>"JetBrains Mono"<br>ui-monospace<br>"Cascadia Code"<br>"SFMono-Regular"<br>Menlo<br>monospace</code></td><td>Timestamps, code, fences.</td></tr>
 <tr><td><code>--msg</code></td><td class="ds-stack"><code>var(--ui)</code>, or <code>var(--mono)</code> with Message font set to Monospace</td><td>Messages, composer, thread replies, search snippets.</td></tr>
 </tbody></table>
-<p>Line height is 1.45 for UI body and about 1.55 for messages. Conversation intros (<code>channel-intro</code>, such as the top of Notes or a new channel) sit in the message column but use <code>--ui</code>.</p>
+<p>Line height is 1.45 for UI body and about 1.55 for messages. Conversation intros (<code>channel-intro</code>, such as the top of a new channel) sit in the message column but use <code>--ui</code>.</p>
 <h3>Type</h3>
 <p>Six steps, with no 13px step on purpose. The metadata floor is <code>--text-xs</code> (12px); only badge counts go down to <code>--text-2xs</code> (11px).</p>
 <table><thead><tr><th>Token</th><th>rem</th><th>px</th><th>Use</th></tr></thead><tbody>

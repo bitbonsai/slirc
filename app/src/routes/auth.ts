@@ -386,7 +386,7 @@ auth.get("/auth/me", (c) => {
     contacts,
     accountDetails: accountDetails([account.nick, ...contacts, ...directs.map((item) => item.nick)]),
     availableChannels: channelDetails.filter((item) => item.visibility === "workspace" && !item.archived && !joined.includes(item.channel)),
-    // Old #t- thread channels are retired; reply threads travel inside their channel.
+    // Old #t- thread channels are retired; IRCv3 reply threads travel inside their channel.
     threads: [],
     channelDetails,
     // Active channel groups: the sidebar's group headers, each channel's heading, and the join list.

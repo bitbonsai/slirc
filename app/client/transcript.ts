@@ -8,7 +8,7 @@ import { isHiddenThreadAnnouncement } from "@client/threads.ts";
 import { buildReplyIndex, isLegacyThreadAnnouncement } from "@client/reply-threads.ts";
 import { UPDATES_NICK } from "../shared/service-bots.ts";
 export function createTranscript({ core, nextTick, authorized, stopped, linkOpen, closeLink, onPinChange, menuOpenId = () => "", hidden = () => false, rememberEmbed }: {
-  core: Pick<ClientState, "messages" | "threads" | "embeds" | "currentConversationId" | "notesOpen" | "replyThreadRootId" | "replyThreadFaded">;
+  core: Pick<ClientState, "messages" | "threads" | "embeds" | "currentConversationId" | "replyThreadRootId" | "replyThreadFaded">;
   nextTick: (callback?: () => void) => Promise<void>;
   authorized: () => AuthorizedConversation[];
   stopped: () => boolean;
@@ -133,7 +133,6 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
       threadOpen && "thread-open",
       !!core.replyThreadFaded[message.serverId as string] && "thread-fade",
       isActionText(message.text) && "action",
-      core.notesOpen && "note",
     ];
   }
 

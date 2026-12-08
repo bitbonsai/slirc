@@ -37,7 +37,6 @@ import { irc } from "./routes/irc.ts";
 import { embeds, PLAYER_HOSTS } from "./routes/embeds.ts";
 import { peekRoutes } from "./routes/peek.ts";
 import { profile } from "./routes/profile.ts";
-import { notes } from "./routes/notes.ts";
 import { auth } from "./routes/auth.ts";
 import { reminders } from "./routes/reminders.ts";
 import { dms } from "./routes/dms.ts";
@@ -163,7 +162,6 @@ app.route("/", reminders);
 app.route("/", polls);
 app.route("/", dms);
 app.route("/", safety);
-app.route("/", notes);
 app.route("/", auth);
 app.route("/", invitations);
 app.route("/", links);
@@ -320,13 +318,12 @@ app.get("/admission", serveShell);
 // /new is where a maintainer starts a project: the Channels page, with Connect a GitHub repo.
 for (const route of ["/profile", "/preferences", "/settings", "/channels", "/new", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
 // A direct-message link is /dm/<nick>, a channel is /#<channel>.
-// Your own nick is not a DM: /dm/<you> opens your Notes.
+// Your own nick is not a DM: /dm/<you> opens your profile.
 app.get("/dm/:nick", async (c) => {
   const nick = currentUser(c);
-  if (nick && nick.toLowerCase() === c.req.param("nick").toLowerCase()) return c.redirect("/notes", 302);
+  if (nick && nick.toLowerCase() === c.req.param("nick").toLowerCase()) return c.redirect("/profile", 302);
   return serveShell(c);
 });
-app.get("/notes", serveShell);
 // Phone pairing by QR lands here with the token in the fragment. This GET only serves the shell and
 // never signs anyone in: page script POSTs the token, so previews and scanners cannot spend an offer.
 app.get("/pair", serveShell);

@@ -241,7 +241,6 @@ async function handle(m: ParsedMessage, channels: Set<string>) {
   if (m.command !== "PRIVMSG") return;
   const from = nickOf(m.prefix);
   const [target, text = ""] = m.params;
-  if (/^#t-/i.test(target)) db.query("UPDATE threads SET last_activity = ? WHERE channel = ?").run(Date.now(), target.toLowerCase());
   if (!from || from === "slirc" || !channels.has(target.toLowerCase())) return;
   const author = typeof m.tags.account === "string" ? accountByNick(m.tags.account) : null;
   if (author && author.kind === "human" && author.verifiedAt && asciiFold(author.nick) === asciiFold(from) && m.tags.msgid) {

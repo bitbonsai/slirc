@@ -23,8 +23,12 @@ for (const row of rows) { members.has(row.channel.toLowerCase()) || members.set(
 for (const row of db.query("SELECT channel, first_nick, second_nick FROM direct_conversations").all() as { channel: string; first_nick: string; second_nick: string }[]) {
   add(row.channel, row.first_nick); add(row.channel, row.second_nick);
 }
-const known = new Set((db.query("SELECT channel FROM channels UNION SELECT channel FROM direct_conversations UNION SELECT channel FROM threads").all() as { channel: string }[])
-  .map((row) => row.channel.toLowerCase()));
+// The retired `threads` table may be gone on a fresh database; a legacy `#t-` row stays known if it does.
+const legacyThreads = (() => { try { return db.query("SELECT channel FROM threads").all() as { channel: string }[]; } catch { return []; } })();
+const known = new Set(([
+  ...(db.query("SELECT channel FROM channels UNION SELECT channel FROM direct_conversations").all() as { channel: string }[]),
+  ...legacyThreads,
+]).map((row) => row.channel.toLowerCase()));
 db.close();
 
 const app = new Set([ergoOperUser().toLowerCase(), "slirc"]);

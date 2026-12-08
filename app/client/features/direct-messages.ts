@@ -12,12 +12,12 @@ export interface DirectMessagesDeps {
   ui: Pick<ClientState, "account" | "accountIds" | "agentProfiles" | "contacts" | "directBusy" | "directs" | "error" | "pendingDm" | "pendingDmError" | "pendingDmState" | "pendingDmVersion">;
   nav: ReturnType<typeof createNavigation>;
   connect: () => Promise<void>;
-  openNotes: () => void;
+  openProfile: () => void;
   refreshDrafts: (expectedDb?: ClientDatabase | null) => Promise<void>;
 }
 
 export function createDirectMessages(deps: DirectMessagesDeps) {
-  const { state: rs, ui, nav, connect, openNotes, refreshDrafts } = deps;
+  const { state: rs, ui, nav, connect, openProfile, refreshDrafts } = deps;
 
   const dmPeerIds = new Map<string, string>();
 
@@ -154,7 +154,7 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
   // `deliberate` is a person pressing Message on someone's card. Open-channel posters are not
   // Contacts, so that press skips the optimistic path and lets the server's discovery gate decide.
   async function openDirect(nick: string, deliberate = false): Promise<void> {
-    if (ui.account && foldIdentifier(nick) === foldIdentifier(ui.account)) { openNotes(); return; }
+    if (ui.account && foldIdentifier(nick) === foldIdentifier(ui.account)) { openProfile(); return; }
     // Opening a conversation reads its history: the search backfill steps aside for a moment.
     noteUserActivity();
     const direct = ui.directs.find((item: { nick: string }) => foldIdentifier(item.nick) === foldIdentifier(nick));

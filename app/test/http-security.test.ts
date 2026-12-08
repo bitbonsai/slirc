@@ -31,7 +31,6 @@ const peer = (address: string) => ({ requestIP: () => ({ address, family: "IPv4"
 beforeEach(() => {
   resetRateLimits();
   db.query("DELETE FROM sessions").run();
-  db.query("DELETE FROM threads").run();
   db.query("DELETE FROM channel_members WHERE channel = '#room'").run();
   db.query("DELETE FROM channels WHERE channel = '#room'").run();
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#room', 'bitbonsai', 'secret', 1)").run();

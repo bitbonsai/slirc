@@ -1,10 +1,9 @@
-// Dev fixture: three fake people, one demo channel, direct messages, and optional threads, with the
+// Dev fixture: three fake people, one demo channel and direct messages, with the
 // things the client has to render — embed cards, inline images, markdown, a mention.
 //
 // Run it inside the app container:  just dev-seed   (or with --force to post again)
 //
 // Images are hotlinked from Pexels, so nothing binary lives in this repo.
-import { randomBytes } from "node:crypto";
 import { accountByEmail, accountByNick, markVerified, provisionAccount } from "../src/accounts.ts";
 import { db } from "../src/db.ts";
 import { createChannel, createDirectChannel } from "../src/grants.ts";
@@ -16,19 +15,13 @@ const HOST = process.env.ERGO_HOST || "127.0.0.1";
 const PORT = Number(process.env.ERGO_PORT || 6667);
 const OWNER = (process.env.OWNER_NICK || process.env.ADMIN_NICK || "admin").toLowerCase();
 const force = process.argv.includes("--force");
-const threadsOnly = process.argv.includes("--threads");
 const botsOnly = process.argv.includes("--bots");
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const KEY = "dev-demo:v1";
-const THREAD_KEY = "dev-threads:v2";
 const BOT_KEY = "dev-bots:v1";
-if (!force && !threadsOnly && !botsOnly && db.query("SELECT 1 FROM meta WHERE key = ?").get(KEY)) {
+if (!force && !botsOnly && db.query("SELECT 1 FROM meta WHERE key = ?").get(KEY)) {
   console.log(`${KEY} already seeded; pass --force to post again`);
-  process.exit(0);
-}
-if (!force && threadsOnly && db.query("SELECT 1 FROM meta WHERE key = ?").get(THREAD_KEY)) {
-  console.log(`${THREAD_KEY} already seeded; pass --force to create again`);
   process.exit(0);
 }
 if (!force && botsOnly && db.query("SELECT 1 FROM meta WHERE key = ?").get(BOT_KEY)) {
@@ -119,7 +112,7 @@ const created = await retry(`create ${CHANNEL}`, async () => {
 });
 if (created === undefined && !db.query("SELECT 1 FROM channels WHERE channel = ?").get(CHANNEL)) process.exit(1);
 
-if (!threadsOnly && !botsOnly) {
+if (!botsOnly) {
 // ── conversation: an unfurl, a video card, photos, markdown, a mention ────────
 await say(ana, CHANNEL, [
   "moved the release notes into the repo — https://github.com/bitbonsai/slirc",
@@ -149,27 +142,6 @@ if (db.query("SELECT 1 FROM direct_conversations WHERE channel = ?").get(dm)) {
     "tell me if the crop is too tight",
   ]);
 }
-}
-
-if (threadsOnly) {
-  const makeThread = async (author: Person, rootText: string, replies: [Person, string[]][]) => {
-    rootText = rootText.replaceAll("@OWNER", `@${OWNER}`);
-    const [root] = await say(author, CHANNEL, [rootText]);
-    if (!root) return;
-    const channel = `#t-${randomBytes(3).toString("hex")}`;
-    const now = Date.now();
-    // These mirror the PWA's saved root context. Replies create the IRC child channel for fixture browsing.
-    db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)")
-      .run(channel, CHANNEL, root, rootText.replace(/\s+/g, " ").slice(0, 60), nickOf(author), rootText, new Date(now).toISOString(), nickOf(author), now, now);
-    for (const [person, lines] of replies) await say(person, channel, lines);
-    console.log(`thread ${channel}: ${rootText}`);
-  };
-  await makeThread(tomas, "Embed context https://www.youtube.com/watch?v=aqz-KE-bpKQ", [[ana, ["The player stays with the root."]]]);
-  await makeThread(ana, `Image context ${pexels(590016)}`, [[juno, ["Crop looks good on a phone."]]]);
-  await makeThread(juno, "Plain text context stays compact.", [[tomas, ["Easy to scan."]]]);
-  await makeThread(ana, "> tomas: **Quoted** context keeps its Markdown.", [[juno, ["Quote treatment reads clearly."]]]);
-  await makeThread(tomas, "@OWNER can you review this mention context?", [[ana, ["Mention still opens the profile."]]]);
-  db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(THREAD_KEY, String(Date.now()));
 }
 
 if (botsOnly) {

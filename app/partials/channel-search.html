@@ -42,7 +42,7 @@
         <span class="channel-search-status" role="status" x-show="hasQuery || loadError" x-text="statusText()"></span>
         <span class="channel-search-actions">
           <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !hits.length && !searching && _searchGlobalFn" x-on:click="widenToAll()">Search everywhere</button>
-          <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !isNotes && !exhausted" :aria-disabled="String(loadingOlder)" x-on:click="loadOlder(); $refs.search.focus()" x-text="loadingOlder ? 'Loading…' : 'Load older'"></button>
+          <button type="button" class="channel-search-older" x-show="scope === 'local' && hasQuery && !exhausted" :aria-disabled="String(loadingOlder)" x-on:click="loadOlder(); $refs.search.focus()" x-text="loadingOlder ? 'Loading…' : 'Load older'"></button>
           <button type="button" class="channel-search-older search-older-history" x-show="scope === 'all' && searchIndex.capped" x-on:click="searchOlder()">Search older history</button>
         </span>
       </div>

@@ -15,18 +15,17 @@ export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 const SLUG = /^[a-z][a-z0-9-]{0,14}[a-z0-9]$/;
 const CHANNEL = /^#[a-z][a-z0-9_-]{1,31}$/;
 const RESERVED = /^#(?:t|dm|g)-/;
-const THREAD = /^#t-[a-z0-9_-]{1,29}$/;
 export const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 export const UPLOAD_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const CONTROL = /[\x00-\x1f\x7f]/g;
 
 export type PlanChannel = { source: string; target: string; name: string; heading: string; link: string; topic: string; file: ZipEntry };
-export type PlanThread = { channel: string; parent: string; root: string; title: string; rootNick: string; rootText: string; rootTime: string; createdAt: number; file: ZipEntry };
 export type ImportPlan = {
   group: { slug: string; name: string; description: string; repo: string; website: string };
   keepNames: boolean;
   channels: PlanChannel[];
-  threads: PlanThread[];
+  /** Always empty: old `#t-*` thread channels are refused. */
+  threads: { channel: string }[];
   // Where a channel of the export lands on this instance, or null when it is not part of it.
   target(channel: string): string | null;
 };
@@ -69,19 +68,8 @@ export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } 
   }
   const targets = new Map(channels.map((channel) => [channel.source, channel.target]));
 
-  const threads: PlanThread[] = [];
-  for (const item of manifest.threads) {
-    const channel = typeof item?.channel === "string" ? item.channel : "";
-    if (!THREAD.test(channel) || threads.some((other) => other.channel === channel) || targets.has(channel)) fail(`Thread ${JSON.stringify(item?.channel)} is not a valid thread channel.`);
-    const parent = targets.get(item.parent) ?? fail(`Thread ${channel} hangs from a channel that is not in the export.`);
-    if (typeof item.root !== "string" || !MSGID.test(item.root)) fail(`Thread ${channel} has no valid root message.`);
-    if (item.file !== `threads/${channel.slice(1)}.jsonl`) fail(`Thread ${channel} points at an unexpected file.`);
-    threads.push({
-      channel, parent, root: item.root, title: text(item.title, 200), rootNick: text(item.rootNick, 64), rootText: text(item.rootText, 2_000),
-      rootTime: text(item.rootTime, 40), createdAt: Number.isSafeInteger(item.createdAt) && item.createdAt > 0 ? item.createdAt : Date.now(), file: take(item.file),
-    });
-  }
-  for (const thread of threads) targets.set(thread.channel, thread.channel);
+  // Reply threads ride along in reply-threads/; the old `#t-*` thread channels have no home here.
+  if (manifest.threads.length) fail("This export holds old thread channels, which this Slirc no longer imports. Export again from a current Slirc.");
 
   // Nothing unexpected may ride along: every other file must be one the format names.
   for (const entry of zip.entries) {
@@ -94,7 +82,7 @@ export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } 
   return {
     group: { slug, name: text(manifest.group.name, 40) || slug, // Older exports kept a second text, readmeIntro; it stands in when there is no description.
       description: text(manifest.group.description, 200) || text(manifest.group.readmeIntro, 200), website: link(manifest.group.website), repo: /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(manifest.group.repo ?? "") ? manifest.group.repo : "" },
-    keepNames, channels, threads,
+    keepNames, channels, threads: [],
     target: (channel) => targets.get(channel) ?? null,
   };
 }

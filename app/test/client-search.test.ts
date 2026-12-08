@@ -17,7 +17,6 @@ const {
   parseSearchQuery,
   searchConversation,
   searchMessages,
-  searchNotes,
   shortenUrls,
 } = await import("../client/search.ts");
 const { threadOperationId } = await import("../client/threads.ts");
@@ -132,7 +131,7 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
   expect(capped.hits[0]!.focusId).toBe(`s-${SEARCH_RESULT_LIMIT + 11}`);
 });
 
-test("searchConversation reads from Dexie and searchNotes searches Notes", async () => {
+test("searchConversation reads from Dexie", async () => {
   const db = openDb("acct-search");
   const room = conversationId("room", "#search");
   const other = conversationId("room", "#other");
@@ -145,15 +144,6 @@ test("searchConversation reads from Dexie and searchNotes searches Notes", async
   const res = await searchConversation(db, room, "beta alpha");
   expect(res.total).toBe(1);
   expect(res.hits[0]!.focusId).toBe("s1");
-
-  const notes = [
-    { id: "n1", body: "buy coffee beans", createdAt: Date.parse("2026-11-24T09:00:00.000Z"), updatedAt: Date.parse("2026-11-24T09:00:00.000Z") },
-    { id: "n2", body: "ship channel search", createdAt: Date.parse("2026-11-24T11:00:00.000Z"), updatedAt: Date.parse("2026-11-24T11:00:00.000Z") },
-  ];
-  const noteRes = searchNotes(notes, "alice", "alice", "coffee");
-  expect(noteRes.total).toBe(1);
-  expect(noteRes.hits[0]!.focusId).toBe("n1");
-  expect(noteRes.hits[0]!.id).toBe("note-n1");
 });
 
 test("sync loadOlder pages CHATHISTORY BEFORE without regressing forward progress, serializes requests, and tracks exhausted", async () => {

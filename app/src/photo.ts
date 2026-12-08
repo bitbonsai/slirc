@@ -359,27 +359,12 @@ export async function workspaceIconRenditions(bytes: Uint8Array): Promise<{ size
 }
 
 /**
- * Current read access to an upload's destination channel. A thread child needs
- * both its own access (parent membership covers workspace children) and access
- * to the authoritative parent row, so deleting the parent or revoking the child
- * fails closed. Unknown associations and non-channel strings fail closed.
+ * Current read access to an upload's destination channel. Unknown associations and
+ * non-channel strings fail closed.
  */
-export function canReadUploadChannel(nick: string | null, channel: string, depth = 0): boolean {
-  if (depth > 4) return false;
-  // Notes images belong to one account: `notes:<account id>`, readable only by that account.
-  if (channel.startsWith("notes:")) {
-    return !!nick && !!db.query("SELECT 1 FROM accounts WHERE nick = ? COLLATE NOCASE AND account_id = ?").get(nick, channel.slice(6));
-  }
+export function canReadUploadChannel(nick: string | null, channel: string): boolean {
   const target = normalized(channel);
   if (!target.startsWith("#")) return false;
   if (isOpenChannel(target)) return !!nick || peekable(target);
-  const thread = db.query("SELECT parent FROM threads WHERE channel = ?").get(target) as { parent: string } | null;
-  if (thread) {
-    const info = channelInfo(target);
-    // Workspace children inherit the parent; secret/direct/legacy need a child grant.
-    const childAllowed = info?.visibility === "workspace" ? true : !!nick && isMember(nick, target);
-    if (!childAllowed) return false;
-    return canReadUploadChannel(nick, thread.parent, depth + 1);
-  }
   return !!nick && isMember(nick, target);
 }
