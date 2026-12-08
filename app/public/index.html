@@ -278,6 +278,11 @@
           <button type="button" class="rail-link" x-on:click="newConversation.open($event)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('user-plus')"></span><span>Invite someone</span></button>
           <button type="button" class="rail-dismiss" aria-label="Hide invite shortcut" x-on:click="invitationsPage.dismissShortcut(); $nextTick(() => $refs.railProfile?.focus())"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('x')"></span></button>
         </div>
+        <div x-show="companions.length">
+          <template x-for="companion in companions" :key="'companion-' + companion.slug">
+            <a class="rail-link" :href="companion.url" target="_blank" rel="noopener noreferrer"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon(companion.icon || 'external-link')"></span><span x-text="companion.label"></span></a>
+          </template>
+        </div>
         <div class="profile-card">
           <button type="button" class="profile-main" x-ref="railProfile" x-on:click="openProfile()" :aria-label="'Your profile · ' + avatarStatusLabel(account)" x-tooltip>
             <span class="profile-avatar avatar-status-host" :data-status="avatarStatus(account)" aria-hidden="true" :style="messageView.avatarStyle(account)">
@@ -1741,6 +1746,16 @@
             <small>TestFlight beta</small>
           </span>
         </a>
+      </div>
+      <div class="more-card" x-show="companions.length">
+        <template x-for="companion in companions" :key="'more-companion-' + companion.slug">
+          <a class="mobile-row" :href="companion.url" target="_blank" rel="noopener noreferrer">
+            <span class="menu-icon" aria-hidden="true" x-html="lucideIcon(companion.icon || 'external-link')"></span>
+            <span class="mobile-row-main">
+              <strong x-text="companion.label"></strong>
+            </span>
+          </a>
+        </template>
       </div>
       <div class="more-card">
         <a class="mobile-row" href="/docs">

@@ -28,7 +28,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -188,8 +188,30 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         await runRemind(input.argument);
         return;
       default:
-        hint(unknownCommandMessage(input.name));
+        if (!(await runCompanionCommand(input.name, input.argument))) hint(unknownCommandMessage(input.name));
     }
+  }
+
+  // /<companion> [args]: no arguments opens the app. With arguments the server forwards them
+  // through its guarded fetch and its one plain line is posted here, so IRC clients read it too.
+  async function runCompanionCommand(name: string, argument: string): Promise<boolean> {
+    const companion = ui.companions.find((item) => item.slashCommand === name);
+    if (!companion) return false;
+    if (!argument) { window.open(companion.url, "_blank", "noopener,noreferrer"); return true; }
+    const room = rs.authorized.find((entry) => entry.conversationId === rs.roomId)?.wireTarget ?? "";
+    try {
+      const response = await fetch(`/api/companions/${encodeURIComponent(companion.slug)}/command`, {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Companion": "1" },
+        body: JSON.stringify({ room, args: argument }),
+      });
+      const body = await response.json().catch(() => ({})) as { text?: unknown; error?: unknown };
+      const text = typeof body.text === "string" ? body.text.trim() : "";
+      if (!response.ok) ui.sendError = typeof body.error === "string" ? body.error : `Could not reach ${companion.label}.`;
+      else if (!text || !rs.roomId) hint(text || `${companion.label} had nothing to say.`);
+      else try { await queueConversationText(rs.roomId, text); }
+      catch { ui.sendError = `Could not post ${companion.label}'s reply. It is still in your box.`; }
+    } catch { ui.sendError = `Could not reach ${companion.label}.`; }
+    return true;
   }
 
   // `/kick @nick [reason]`: the server checks admin rights, kicks on IRC, drops the invite exception

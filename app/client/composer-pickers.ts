@@ -2,7 +2,7 @@ import { foldIdentifier } from "@client/model.ts";
 import { matchRank } from "@client/match.ts";
 import { channelCandidates, channelToken, inviteAtOnly, inviteCandidates, inviteToken, mentionCandidates, mentionToken, type ChannelCandidate } from "@client/mentions.ts";
 import { agentInviteMatches, agentLabel, mentionableNick, ownAgentNicks } from "@client/agent-roster.ts";
-import { hiddenCommands, slashSuggestions, type SlashCommand } from "@client/commands.ts";
+import { companionCommands, hiddenCommands, slashSuggestions, type SlashCommand } from "@client/commands.ts";
 import { hasMoreRight } from "@client/presentation.ts";
 import { type OpenPopup } from "@client/popups.ts";
 
@@ -108,7 +108,8 @@ export function slashHelpPanelComponent(openPopup?: OpenPopup): Record<string, u
     },
     matches(this: any): SlashCommand[] {
       if (this.dismissed) return [];
-      return slashSuggestions(String(this.composer ?? ""), Array.isArray(this.helpers) ? hiddenCommands(this.helpers, this.isAdmin === true) : []);
+      const companions = Array.isArray(this.companions) ? companionCommands(this.companions) : [];
+      return slashSuggestions(String(this.composer ?? ""), Array.isArray(this.helpers) ? hiddenCommands(this.helpers, this.isAdmin === true) : [], companions);
     },
     move(this: any, delta: number): void {
       const list = this.matches();
