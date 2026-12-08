@@ -48,7 +48,7 @@ const halloy = async () => { await makeProject({ description: "An IRC client" })
 beforeEach(() => {
   created.length = 0;
   for (const key of Object.keys(topics)) delete topics[key];
-  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads");
+  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members");
 });
 
 describe("validation helpers", () => {

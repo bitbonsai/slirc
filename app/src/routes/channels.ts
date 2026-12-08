@@ -1,8 +1,8 @@
 import { currentUser, verifiedHuman, sameOriginJson } from "../http/session.ts";
 import { accountByNick, ircChannelExists } from "../accounts.ts";
 import { slircMode, ergoOperUser, inactiveHelper } from "../config.ts";
-import { channelInfo, normalized, joinWorkspaceChannel, isOpenChannel, isMember, threadChildren, leaveChannel, defaultChannel, deleteChannelTree } from "../rooms.ts";
-import { createChannel, renameChannel, setChannelTopic, setChannelMode, makeChannelSecret, makeThreadChannelsSecret, makeChannelOpen, allowChannelAccess, grantChannelAccess, kickChannelMember, revokeChannelAccess, redactMessage, NotAuthorizedError, unregisterChannel, purgeChannelHistory } from "../grants.ts";
+import { channelInfo, normalized, joinWorkspaceChannel, isOpenChannel, isMember, leaveChannel, defaultChannel, deleteChannelTree } from "../rooms.ts";
+import { createChannel, renameChannel, setChannelTopic, setChannelMode, makeChannelSecret, makeChannelOpen, allowChannelAccess, grantChannelAccess, kickChannelMember, revokeChannelAccess, redactMessage, NotAuthorizedError, unregisterChannel, purgeChannelHistory } from "../grants.ts";
 import { db } from "../db.ts";
 import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
@@ -14,7 +14,7 @@ import { agentAttached, joinAgentRoomForNick, evictAgentRoomForNick } from "../a
 import { agentMetadata } from "../agent-session.ts";
 import { memberAddDenial, belongsTo, canReadChannelForModeration } from "../http/authz.ts";
 import { queueHelperCatchUp } from "../helper-bot.ts";
-import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
+import { removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import { createLimiter } from "../request-security.ts";
 import { bodyLimit } from "hono/body-limit";
 import { editableBot, validEditText, editBotMessage, BotEditError } from "../bot-edit.ts";
@@ -41,7 +41,7 @@ channels.post("/api/channels", async (c) => {
   }
   const visibility = requested === "secret" || (privateMode && requested === undefined) ? "secret" : "workspace";
   if (!/^#[a-z][a-z0-9_-]{1,31}$/.test(channel)) return c.json({ error: "Use 2–32 letters, numbers, dashes, or underscores." }, 400);
-  // Thread, DM and group names are minted by the server; a plain channel under one would pass for them.
+  // Legacy thread, DM and group names stay reserved; a plain channel under one would pass for them.
   if (/^#(?:t|dm|g)-/.test(channel)) return c.json({ error: "That name is reserved." }, 400);
   try {
     if (channelInfo(channel) || await ircChannelExists(channel)) return c.json({ error: "That channel already exists." }, 409);
@@ -77,11 +77,10 @@ channels.patch("/api/channels/:channel", async (c) => {
   if (!account || !info) return c.json({ error: "channel not found" }, 404);
   const { action, topic, source, name } = await c.req.json().catch(() => ({}));
   const manages = info.owner === account.nick || account.role === "admin";
-  // A DM stays between its two people, and a thread follows its parent: neither can be opened,
-  // closed or archived on its own, by anyone, admins included.
-  const isThread = !!db.query("SELECT 1 FROM threads WHERE channel = ?").get(channel);
-  if (["open", "secret", "archive", "unarchive"].includes(action) && (info.visibility === "direct" || isThread)) {
-    return c.json({ error: info.visibility === "direct" ? "a DM cannot change visibility" : "a thread follows its channel" }, 403);
+  // A DM stays between its two people: not opened, closed or archived on its own, by anyone,
+  // admins included.
+  if (["open", "secret", "archive", "unarchive"].includes(action) && info.visibility === "direct") {
+    return c.json({ error: "a DM cannot change visibility" }, 403);
   }
   // A group holds public channels named after it, so neither can change while the channel is in one.
   if ((action === "secret" || action === "rename") && manages && groupOfChannel(channel)) {
@@ -106,7 +105,6 @@ channels.patch("/api/channels/:channel", async (c) => {
         db.query("UPDATE invites SET channel = ? WHERE channel = ?").run(next, channel);
         db.query("UPDATE uploads SET channel = ? WHERE channel = ?").run(next, channel);
         db.query("UPDATE meta SET key = ? WHERE key = ?").run(`seeded:${next}`, `seeded:${channel}`);
-        db.query("UPDATE threads SET parent = ? WHERE parent = ?").run(next, channel);
         db.query("UPDATE project_repos SET channel = ? WHERE channel = ?").run(next, channel);
       })();
       channelsChanged(next, members, true);
@@ -130,29 +128,15 @@ channels.patch("/api/channels/:channel", async (c) => {
     } else if (action === "secret" && manages) {
       const members = (db.query("SELECT nick FROM channel_members WHERE channel = ?").all(channel) as { nick: string }[]).map((row) => row.nick);
       await makeChannelSecret(channel, members);
-      // Public threads go private with their parent: same +si and +I list, and only parent members
-      // keep a child row. Anyone else sitting in one is kicked. Already private threads keep their
-      // own, narrower grants.
-      const children = threadChildren(channel).filter((child) => child.visibility === "workspace").map((child) => child.channel);
-      await makeThreadChannelsSecret(children, members);
-      db.transaction(() => {
-        db.query("UPDATE channels SET visibility = 'secret' WHERE channel = ?").run(channel);
-        for (const child of children) {
-          db.query("UPDATE channels SET visibility = 'secret' WHERE channel = ?").run(child);
-          db.query(`DELETE FROM channel_members WHERE channel = ? AND nick NOT IN (SELECT nick FROM channel_members WHERE channel = ?)`).run(child, channel);
-          for (const member of members) db.query("INSERT INTO channel_members (channel, nick) VALUES (?, ?) ON CONFLICT DO NOTHING").run(child, member);
-        }
-      })();
+      db.query("UPDATE channels SET visibility = 'secret' WHERE channel = ?").run(channel);
     } else if (action === "open" && manages) {
       // Existing secret history never becomes workspace-readable in a private workspace. Deny before
       // any SAMODE or SQLite write so a failed conversion leaves the channel exactly as it was.
       if (slircMode() === "private_workspace" && info.visibility === "secret") return c.json({ error: "a secret channel cannot be opened in a private workspace" }, 403);
       if (info.isGroup) return c.json({ error: "private groups cannot be opened" }, 403);
-      const agentGrant = db.query(`WITH RECURSIVE descendants(channel) AS (
-          SELECT ? UNION SELECT threads.channel FROM threads JOIN descendants ON threads.parent = descendants.channel
-        ) SELECT 1 FROM descendants d JOIN channel_members m ON m.channel = d.channel
-          JOIN accounts a ON a.nick = m.nick COLLATE NOCASE WHERE a.kind = 'agent' LIMIT 1`).get(channel);
-      if (agentGrant) return c.json({ error: "Remove agent access from this channel and its threads before opening it." }, 409);
+      const agentGrant = db.query(`SELECT 1 FROM channel_members m JOIN accounts a ON a.nick = m.nick COLLATE NOCASE
+        WHERE m.channel = ? AND a.kind = 'agent' LIMIT 1`).get(channel);
+      if (agentGrant) return c.json({ error: "Remove agent access from this channel before opening it." }, 409);
       await makeChannelOpen(channel);
       db.query("UPDATE channels SET visibility = 'workspace' WHERE channel = ?").run(channel);
     } else {
@@ -263,8 +247,7 @@ channels.post("/api/channels/:channel/kick", async (c) => {
   try {
     if (source !== "irc") await kickChannelMember(channel, target, reason.trim() || "Removed by an admin");
     if (info.visibility === "secret") await revokeChannelAccess(channel, target);
-    // Threads before the parent row, so a failed IRC step leaves a kick that can be retried.
-    await removeFromThreads(target, channel, reason.trim() || "Removed by an admin");
+    // The row goes only after the IRC step, so a failed kick can be retried.
     db.query("DELETE FROM channel_members WHERE channel = ? AND nick = ?").run(channel, target);
     channelsChanged(channel, [target], false);
     // Stop any session transport using this room and clear its revoked cached context.
@@ -279,7 +262,7 @@ channels.post("/api/channels/:channel/kick", async (c) => {
 // Server-enforced moderation delete. Admins are ops and may remove anyone's message, but the
 // authorization is recomputed from current state, never from the request: the session account's
 // verified admin role, its immutable account id, and live read access to the channel. An admin has
-// no private-DM backdoor; a thread needs both parent access and child readability.
+// no private-DM backdoor.
 const REDACT_CHANNEL = /^#[a-z0-9][a-z0-9_-]{0,62}$/i;
 
 const REDACT_BODY_LIMIT = 4_096;
@@ -373,9 +356,6 @@ channels.get("/api/reply-threads", (c) => {
   return c.json({ threads: replyThreadsFor(nick) });
 });
 
-// Creation is retired: reply threads need no channel.
-channels.post("/api/threads", (c) => c.json({ error: "threads are now replies inside the conversation" }, 410));
-
 channels.delete("/api/channels/:channel/membership", async (c) => {
   const nick = currentUser(c);
   const channel = normalized(`#${c.req.param("channel").replace(/^#+/, "")}`);
@@ -385,7 +365,6 @@ channels.delete("/api/channels/:channel/membership", async (c) => {
   try {
     // Owners keep their +I invite so they can come back through an invite link.
     if (info.visibility === "secret" && info.owner !== nick) await revokeChannelAccess(channel, nick);
-    await removeFromThreads(nick, channel, "Left the channel", info.owner === nick);
     if (!leaveChannel(nick, channel)) return c.json({ error: "channel cannot be left" }, 403);
     channelsChanged(channel, [nick], false);
     await removeOwnerAgentsFromChannel(nick, channel);
@@ -395,10 +374,10 @@ channels.delete("/api/channels/:channel/membership", async (c) => {
   }
 });
 
-// Deleting a channel is admin-only and final: threads, members, invites, uploads and app rows go,
-// Ergo history is purged, and the oper unregisters the room and kicks whoever is still in it.
-// DMs, group DMs and threads have their own delete paths; the default and configured open
-// channels are where people land, so they stay.
+// Deleting a channel is admin-only and final: reply threads, members, invites, uploads and app rows
+// go, Ergo history is purged, and the oper unregisters the room and kicks whoever is still in it.
+// DMs and group DMs have their own delete paths; the default and configured open channels are where
+// people land, so they stay.
 channels.delete("/api/channels/:channel", async (c) => {
   const nick = currentUser(c);
   const account = nick && accountByNick(nick);

@@ -9,7 +9,7 @@ import type { ChannelGroupInfo, ClientState } from "@client/client-state.ts";
 
 export interface SidebarListsDeps {
   state: Pick<RuntimeState, "authorized" | "scope">;
-  ui: Pick<ClientState, "account" | "activeThread" | "agentProfiles" | "channel" | "channelDetails" | "channelGroups" | "channelOrder" | "collapsedGroups" | "channels" | "direct" | "directs" | "mutedRooms" | "notesOpen" | "openRooms" | "pendingDmVersion" | "roomLabel" | "starred"> & { avatarStatusLabel: (nick: string) => string };
+  ui: Pick<ClientState, "account" | "activeThread" | "agentProfiles" | "channel" | "channelDetails" | "channelGroups" | "channelOrder" | "collapsedGroups" | "channels" | "direct" | "directs" | "mutedRooms" | "openRooms" | "pendingDmVersion" | "roomLabel" | "starred"> & { avatarStatusLabel: (nick: string) => string };
   pendingDirectRows: () => { nick: string; channel: string; conversationId: string; pending: true }[];
   applyUnreadChrome: () => void;
   menus: () => ReturnType<typeof createConversationMenu>;
@@ -81,7 +81,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   // group's own icon (this instance's copy) for any other link when the group has one, and the
   // plain external-link glyph otherwise.
   function channelHeading(): { heading: string; link: string; label: string; mark: "github" | "group" | "external"; iconUrl: string } {
-    const found = ui.direct || ui.activeThread || ui.notesOpen ? null : groupChannel(String(ui.channel ?? ""));
+    const found = ui.direct || ui.activeThread ? null : groupChannel(String(ui.channel ?? ""));
     const link = found?.link ?? "";
     const iconUrl = found ? groupIconUrl(found.group) : "";
     const mark = /^https:\/\/github\.com(\/|$)/i.test(link) ? "github" : iconUrl ? "group" : "external";
@@ -124,7 +124,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   function headerTitle(): string {
     const label = agentDirectHeader()?.title || ui.roomLabel || String(ui.channel ?? "").replace(/^#/, "");
     // The channel mark beside the title already shows the "#" or the lock.
-    const channelRoom = !ui.direct && !ui.notesOpen && !ui.activeThread && label === ui.channel;
+    const channelRoom = !ui.direct && !ui.activeThread && label === ui.channel;
     return channelRoom ? label.replace(/^#/, "") : label;
   }
 
@@ -132,10 +132,10 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return agentDirectHeader()?.subtitle ?? (activeChannelArchived() ? "Archived · read only" : channelHeading().heading);
   }
 
-  // The open channel is archived: the composer gives way to a read-only bar. DMs, threads and Notes
+  // The open channel is archived: the composer gives way to a read-only bar. DMs and threads
   // are never archived.
   function activeChannelArchived(): boolean {
-    if (ui.direct || ui.activeThread || ui.notesOpen) return false;
+    if (ui.direct || ui.activeThread) return false;
     const channel = foldIdentifier(String(ui.channel ?? ""));
     return ui.channelDetails.some((detail: { channel: string; archived?: boolean }) => detail.archived === true && foldIdentifier(detail.channel) === channel);
   }

@@ -8,7 +8,7 @@ import { db } from "./db.ts";
 export const GROUP_CHANNEL_LIMIT = 8;
 export const DEFAULT_GROUP_CHANNELS = ["general", "feedback", "issues", "prs", "discussions", "releases"];
 
-// t, dm and g prefix the channels the server mints for threads, DMs and group DMs.
+// The retired t prefix and the dm and g prefixes the server mints for DMs and group DMs.
 const SLUG = /^[a-z][a-z0-9-]{0,14}[a-z0-9]$/;
 const RESERVED_SLUGS = new Set(["t", "dm", "g"]);
 const CHANNEL = /^#[a-z][a-z0-9_-]{1,31}$/;

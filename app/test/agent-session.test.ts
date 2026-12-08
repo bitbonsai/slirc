@@ -58,10 +58,9 @@ test("agent nicks are <harness>-<4 hex>, extending to 6 hex only when the short 
   db.query("DELETE FROM accounts WHERE nick='pi-abab'").run();
 });
 
-test("opening parent with an agent child grant is rejected even for IRC-origin updates", async () => {
-  db.query("DELETE FROM threads WHERE channel='#t-agent-child'").run();
-  db.query("DELETE FROM channel_members WHERE channel IN ('#agent-parent','#t-agent-child')").run();
-  db.query("DELETE FROM channels WHERE channel IN ('#agent-parent','#t-agent-child')").run();
+test("opening a channel with an agent attached is rejected even for IRC-origin updates", async () => {
+  db.query("DELETE FROM channel_members WHERE channel='#agent-parent'").run();
+  db.query("DELETE FROM channels WHERE channel='#agent-parent'").run();
   db.query("DELETE FROM accounts WHERE nick='agent-open-test'").run();
   const sessionToken = "session-open-test";
   db.query("INSERT INTO sessions (token_hash,nick,created_at) VALUES (?,'bitbonsai',?)").run(createHash("sha256").update(sessionToken).digest("hex"), Date.now());
@@ -69,10 +68,6 @@ test("opening parent with an agent child grant is rejected even for IRC-origin u
     VALUES ('agent-open-test','agent-open-test@agents.invalid','member','agent','bitbonsai',?)`).run(Date.now());
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#agent-parent','bitbonsai','secret',?)").run(Date.now());
   db.query("INSERT INTO channel_members (channel,nick) VALUES ('#agent-parent','bitbonsai'),('#agent-parent','agent-open-test')").run();
-  db.query(`INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#t-agent-child','bitbonsai','secret',?)`).run(Date.now());
-  db.query("INSERT INTO channel_members (channel,nick) VALUES ('#t-agent-child','agent-open-test')").run();
-  db.query(`INSERT INTO threads (channel,parent,root,title,url,created_by,created_at,last_activity)
-    VALUES ('#t-agent-child','#agent-parent','root','test','/thread','bitbonsai',?,?)`).run(Date.now(), Date.now());
   const response = await app.request("/api/channels/agent-parent", {
     method: "PATCH", headers: { Cookie: `slirc_session=${sessionToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "open", source: "irc" }),

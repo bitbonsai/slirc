@@ -153,7 +153,6 @@ export function jumpDialogComponent(): Record<string, unknown> {
 export interface ChannelSearchOpenDetail {
   conversationId: string;
   label: string;
-  isNotes: boolean;
   hasLocal?: boolean;
   scope?: SearchScope;
   exhausted: boolean;
@@ -165,12 +164,11 @@ export interface ChannelSearchOpenDetail {
   searchOlder?: () => void;
 }
 
-// Cmd+F (Ctrl+F off Apple) channel search palette over cached messages, Notes, and workspace-wide FTS5 search.
+// Cmd+F (Ctrl+F off Apple) channel search palette over cached messages and workspace-wide FTS5 search.
 export function channelSearchDialogComponent(): Record<string, unknown> {
   return {
     conversationId: "",
     label: "",
-    isNotes: false,
     hasLocal: true,
     scope: "local" as SearchScope,
     exhausted: false,
@@ -224,7 +222,6 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
         this._invoker = active && active !== document.body && typeof active.focus === "function" ? active : null;
         this.conversationId = detail.conversationId;
         this.label = detail.label;
-        this.isNotes = detail.isNotes;
         this.hasLocal = detail.hasLocal ?? true;
         this.scope = requestedScope;
         this.exhausted = detail.exhausted;
@@ -286,10 +283,9 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
         const count = this.total > this.hits.length
           ? `Showing ${this.hits.length} of ${this.total} matches`
           : `${this.total} ${this.total === 1 ? "match" : "matches"}`;
-        return this.exhausted && !this.isNotes ? `${count} · Start of ${this.label}` : count;
+        return this.exhausted ? `${count} · Start of ${this.label}` : count;
       }
       if (!this.hasQuery) return "";
-      if (this.isNotes) return "";
       if (this.exhausted) return `Start of ${this.label}`;
       return "Loaded messages only";
     },
@@ -398,7 +394,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       this.index = Math.min(keep, Math.max(0, this.hits.length - 1));
     },
     async loadOlder(this: any): Promise<void> {
-      if (this.isNotes || this.exhausted || this.loadingOlder || !this._loadOlderFn) return;
+      if (this.exhausted || this.loadingOlder || !this._loadOlderFn) return;
       const targetId = this.conversationId;
       this.loadingOlder = true;
       this.loadError = "";
@@ -460,7 +456,6 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       clearTimeout(this._debounceTimer);
       this.conversationId = "";
       this.label = "";
-      this.isNotes = false;
       this.hasLocal = true;
       this.scope = "local";
       this.exhausted = false;

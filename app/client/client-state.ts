@@ -67,7 +67,6 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     navLength: 0,
     profileRoute: false,
     preferencesRoute: false,
-    notesOpen: false,
     settingsRoute: false,
     channelsRoute: false,
     invitationsRoute: false,

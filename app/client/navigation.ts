@@ -4,14 +4,13 @@
 //
 // Route semantics (what `/`, `/dms` and the other URLs below open):
 //   `/`, `/dms`, `/more`                         tabs
-//   `/#room`                                     a room (a `#t-*` thread room is a room too)
+//   `/#room`                                     a room
 //   `/?room=%23room&msg=<id>`                    a room focused on one message (deep link)
 //   `/?room=%23room&msg=<id>&thread=1`           the same, with that message's reply thread open
 //   `/dm/<nick>`                                 a DM (wire `#dm-*` stays server-owned metadata)
 //   `/dm/<nick>?msg=<id>`                        a DM focused on one message; NOT a child thread
 //   `/?room=%23dm-…&msg=<id>`                    a shared DM message link: the DM's channel is the
 //                                                same for both people, so each opener resolves it
-//   `/notes`                                     your private Notes (`/dm/<you>` lands here too)
 // A thread is a distinct `#t-*` room selected as a room; thread metadata supplies its parentId and
 // rootServerId, and this router only maps the route to a stable conversation id.
 import { atom, type ReadableAtom } from "nanostores";
@@ -31,8 +30,7 @@ export type Screen =
   | { kind: "agents" }
   | { kind: "admin" }
   | { kind: "room"; room: string; focusMessageId?: string; thread?: true }
-  | { kind: "dm"; nick: string; focusMessageId?: string; thread?: true }
-  | { kind: "notes" };
+  | { kind: "dm"; nick: string; focusMessageId?: string; thread?: true };
 
 export interface ConversationDirectory {
   /** Local metadata override for a room conversation id, including `#t-*` thread rooms. */
@@ -82,9 +80,6 @@ export interface Navigation {
   exportScrollAnchors(): ScrollAnchors;
   restoreScrollAnchors(anchors: ScrollAnchors): void;
 }
-
-// Notes live only in the app, never on IRC, so their conversation id has no kind prefix to collide with.
-export const NOTES_CONVERSATION_ID = "notes";
 
 const BAD_ESCAPE = /%(?![0-9a-fA-F]{2})/;
 const CONTROL = /[\x00-\x1f\x7f]/;
@@ -173,7 +168,6 @@ export function parseRoute(raw: string, origin: string, publicRooms?: Iterable<s
   // Account pages share the app router on phone and desktop. `/clients` is the IRC-clients page
   // (`/irc` is the WebSocket relay, so the page takes the docs' own client-guide slug).
   if (path === "/prelaunch") return { kind: "invitations" };
-  if (path === "/notes") return hash || focus !== null || roomParam !== null ? null : { kind: "notes" };
   // Where a maintainer starts a project: the Channels page holds Connect a GitHub repo.
   if (path === "/new") return hash || focus !== null || roomParam !== null ? null : { kind: "channels" };
   if (path === "/profile" || path === "/preferences" || path === "/settings" || path === "/channels" || path === "/invitations" || path === "/clients" || path === "/agents" || path === "/admin") {
@@ -206,7 +200,6 @@ export function routeUrl(screen: Screen): string {
   if (screen.kind === "tab") return screen.tab === "home" ? "/" : `/${screen.tab}`;
   if (screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "agents" || screen.kind === "admin") return `/${screen.kind}`;
   if (screen.kind === "irc") return "/clients";
-  if (screen.kind === "notes") return "/notes";
   if (screen.kind === "join") return `/join/${screen.token}`;
   if (screen.kind === "admission") {
     const capability = new URLSearchParams();
@@ -227,7 +220,6 @@ export function routeUrl(screen: Screen): string {
 // room's (including a `#t-*` thread) folds IRC casemapping and may come from local metadata.
 export function resolveConversationId(screen: Screen, directory: ConversationDirectory = {}): string | null {
   if (screen.kind === "tab" || screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin") return null;
-  if (screen.kind === "notes") return NOTES_CONVERSATION_ID;
   if (screen.kind === "room") return directory.roomConversationId?.(screen.room) ?? conversationId("room", screen.room);
   const account = directory.dmPeerAccountId?.(screen.nick);
   return account ? conversationId("dm", account) : null;

@@ -36,7 +36,7 @@ function room(channel: string, visibility: string, members: string[]): void {
 
 beforeEach(() => {
   process.env.SLIRC_MODE = defaultMode;
-  for (const table of ["uploads", "custom_emoji", "threads", "channels", "channel_members", "sessions"]) db.query(`DELETE FROM ${table}`).run();
+  for (const table of ["uploads", "custom_emoji", "channels", "channel_members", "sessions"]) db.query(`DELETE FROM ${table}`).run();
   db.query("UPDATE agent_session_bindings SET status='ready' WHERE id=?").run(binding.id);
   room("#agent-room", "secret", [owner.nick, binding.nick]);
   room("#other-room", "secret", [owner.nick]);
@@ -60,24 +60,9 @@ test("an agent cannot read another conversation's upload, and removal takes effe
   expect((await app.request("/uploads/agent-upload", bearer())).status).toBe(403);
 });
 
-test("agent rules are narrower than human ones: workspace rooms, Notes and secret threads under open rooms stay closed", async () => {
+test("agent rules are narrower than human ones: workspace rooms stay closed", async () => {
   upload("team-upload", "#team");
   expect((await app.request("/uploads/team-upload", bearer())).status).toBe(403);
-  upload("notes-upload", `notes:${owner.id}`);
-  expect((await app.request("/uploads/notes-upload", bearer())).status).toBe(403);
-  room("#t-agent01", "secret", [binding.nick]);
-  db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES ('#t-agent01', '#help', 'm', 'T', '', 'x', '', '', 'bitbonsai', 1, 1)").run();
-  upload("thread-upload", "#t-agent01");
-  expect((await app.request("/uploads/thread-upload", bearer())).status).toBe(403);
-});
-
-test("a secret thread under the agent's room needs the agent in both", async () => {
-  room("#t-agent02", "secret", [owner.nick]);
-  db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES ('#t-agent02', '#agent-room', 'm', 'T', '', 'x', '', '', 'bitbonsai', 1, 1)").run();
-  upload("child-upload", "#t-agent02");
-  expect((await app.request("/uploads/child-upload", bearer())).status).toBe(403);
-  db.query("INSERT INTO channel_members (channel, nick) VALUES ('#t-agent02', ?)").run(binding.nick);
-  expect((await app.request("/uploads/child-upload", bearer())).status).toBe(200);
 });
 
 test("a bad, malformed or revoked token is a guest", async () => {

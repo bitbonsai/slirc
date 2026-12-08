@@ -1,8 +1,7 @@
 // Channel search (v1): pure query parsing, matching, safe snippet segments, and
-// Dexie/Notes search over the currently open conversation.
+// Dexie search over the currently open conversation.
 import type { ClientDatabase } from "./db.ts";
 import type { Message } from "./model.ts";
-import { noteMessage, type Note } from "./notes.ts";
 import { formatTime, messageDateLabel } from "./presentation.ts";
 import type { AuthorizedConversation } from "./sync.ts";
 import type { ThreadGrant } from "./access.ts";
@@ -362,17 +361,6 @@ export async function searchConversation(
   if (!options.kind && !hasSearchCriteria(parsed)) return { hits: [], total: 0, parsed };
   const rows = await db.messages.where("conversationId").equals(conversationId).toArray();
   return searchMessages(rows, rawQuery, options);
-}
-
-export function searchNotes(
-  notes: readonly Note[],
-  account: string,
-  nick: string,
-  rawQuery: string,
-  options: SearchOptions = {},
-): SearchResult {
-  const messages = notes.map((note) => noteMessage(note, account, nick));
-  return searchMessages(messages, rawQuery, options);
 }
 
 export function mapGlobalSearchHits(

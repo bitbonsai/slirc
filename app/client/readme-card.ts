@@ -8,10 +8,10 @@ import { type ChannelGroupInfo, type ClientState } from "@client/client-state.ts
 
 type Loaded = { version: number; repo: string; html: string; preview: string; more: boolean };
 
-// The group whose #general is on screen and has a README, or null. Threads, DMs, Notes and the
+// The group whose #general is on screen and has a README, or null. Threads, DMs and the
 // group's other channels get no card.
-export function readmeTarget(ui: Pick<ClientState, "channel" | "direct" | "activeThread" | "notesOpen" | "channelGroups">): { slug: string; version: number } | null {
-  if (ui.direct || ui.activeThread || ui.notesOpen) return null;
+export function readmeTarget(ui: Pick<ClientState, "channel" | "direct" | "activeThread" | "channelGroups">): { slug: string; version: number } | null {
+  if (ui.direct || ui.activeThread) return null;
   const channel = String(ui.channel ?? "").toLowerCase();
   for (const group of ui.channelGroups as ChannelGroupInfo[]) {
     if (!group.readmeVersion || !group.channels.some((item) => item.name === "general" && item.channel.toLowerCase() === channel)) continue;
@@ -21,7 +21,7 @@ export function readmeTarget(ui: Pick<ClientState, "channel" | "direct" | "activ
 }
 
 export function createReadmeCard(reactive: <T extends object>(value: T) => T, deps: {
-  core: Pick<ClientState, "channel" | "direct" | "activeThread" | "notesOpen" | "channelGroups">;
+  core: Pick<ClientState, "channel" | "direct" | "activeThread" | "channelGroups">;
   nextTick: (callback: () => void) => void;
   fetcher?: typeof fetch;
 }) {

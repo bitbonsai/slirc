@@ -75,7 +75,6 @@ const history: Record<string, string[][]> = {
       "@msgid=m2;time=2026-11-01T09:02:00.000Z :HistServ!h@host PRIVMSG #halloy-general :ada joined",
     ],
   ],
-  "#t-pub": [["@msgid=t1;time=2026-11-03T09:00:00.000Z;account=bob;+draft/reply=m1 :bob!u@host PRIVMSG #t-pub :in the thread"]],
 };
 const asked: string[] = [];
 const read = (channel: string) => (async function* () { asked.push(channel); for (const page of history[channel] ?? []) yield page.map(line); })();
@@ -83,30 +82,27 @@ const build = () => buildGroupExport("halloy", { host: "chat.example.test", read
 
 beforeEach(async () => {
   asked.length = 0;
-  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
+  db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
   await makeProject({ description: "An IRC client" });
   const channel = db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, 'ada', ?, 1)");
   channel.run("#halloy-private", "secret"); channel.run("#dm-ada-bob", "direct"); channel.run("#other", "workspace");
-  channel.run("#t-pub", "workspace"); channel.run("#t-priv", "secret");
-  const thread = db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES (?, ?, ?, ?, '', 'ada', 'hello', '2026-11-01T09:01:00.000Z', 'ada', 5, 5)");
-  thread.run("#t-pub", "#halloy-general", "m1", "Public thread"); thread.run("#t-priv", "#halloy-general", "m1", "Private thread"); thread.run("#t-other", "#other", "x1", "Elsewhere");
   const upload = db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at, width, height) VALUES (?, 'ada', ?, 'image', 'image/png', ?, ?, 2, 3)");
-  upload.run("upGeneral", "#halloy-general", new Uint8Array([1, 2, 3, 4]), 10); upload.run("upThread", "#t-pub", new Uint8Array([5, 6]), 11);
-  upload.run("upPrivate", "#halloy-private", new Uint8Array([9]), 12); upload.run("upDm", "#dm-ada-bob", new Uint8Array([9]), 13); upload.run("upPrivThread", "#t-priv", new Uint8Array([9]), 14);
+  upload.run("upGeneral", "#halloy-general", new Uint8Array([1, 2, 3, 4]), 10);
+  upload.run("upPrivate", "#halloy-private", new Uint8Array([9]), 12); upload.run("upDm", "#dm-ada-bob", new Uint8Array([9]), 13);
   const root = db.query("INSERT INTO reply_threads (root_msgid, channel, root_author) VALUES (?, ?, 'ada')");
   root.run("m1", "#halloy-general"); root.run("d1", "#dm-ada-bob");
   const reply = db.query("INSERT INTO reply_thread_msgs (msgid, root_msgid, nick, at) VALUES (?, ?, 'bob', ?)");
   reply.run("m7", "m1", 20); reply.run("d2", "d1", 21);
 });
 
-test("scope is the group's public channels and their public threads", () => {
+test("scope is the group's public channels", () => {
   // A private channel that carries the group's prefix is still not in the group, and a group
   // channel that went private drops out.
   expect(exportScope("halloy").channels).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]);
-  expect(exportScope("halloy").threads.map((thread) => thread.channel)).toEqual(["#t-pub"]);
+  expect(exportScope("halloy")).toEqual({ channels: ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"] });
   db.query("UPDATE channels SET visibility = 'secret' WHERE channel = '#halloy-issues'").run();
   expect(exportScope("halloy").channels).not.toContain("#halloy-issues");
-  expect(exportScope("nope")).toEqual({ channels: [], threads: [] });
+  expect(exportScope("nope")).toEqual({ channels: [] });
 });
 
 test("a line keeps msgid, time, account, nick, command, text and every tag, and never a host", () => {
@@ -115,7 +111,7 @@ test("a line keeps msgid, time, account, nick, command, text and every tag, and 
   for (const raw of [":ada!u@h JOIN #x", ":ada!u@h MODE #x +b *!*@198.51.100.7", ":HistServ!h@h PRIVMSG #x :ada joined", "@batch=z :ada!u@h BATCH +z chathistory #x"]) expect(exportLine(line(raw))).toBeNull();
 });
 
-test("the zip holds the manifest, one file per channel and thread, uploads and reply threads", async () => {
+test("the zip holds the manifest, one file per channel, uploads and reply threads", async () => {
   const built = await build();
   try {
     expect(built.filename).toBe("halloy-export-2026-11-29.zip");
@@ -123,17 +119,17 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
     const files = unzip(data);
     expect([...files.keys()].sort()).toEqual([
       "channels/halloy-discussions.jsonl", "channels/halloy-feedback.jsonl", "channels/halloy-general.jsonl", "channels/halloy-issues.jsonl", "channels/halloy-prs.jsonl", "channels/halloy-releases.jsonl",
-      "manifest.json", "reply-threads/messages.jsonl", "reply-threads/roots.jsonl", "threads/t-pub.jsonl", "uploads/index.jsonl", "uploads/upGeneral", "uploads/upThread",
+      "manifest.json", "reply-threads/messages.jsonl", "reply-threads/roots.jsonl", "uploads/index.jsonl", "uploads/upGeneral",
     ]);
-    // Only the group's own channels and its public thread were ever read.
-    expect(asked.sort()).toEqual(["#halloy-discussions", "#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs", "#halloy-releases", "#t-pub"]);
+    // Only the group's own public channels were ever read.
+    expect(asked.sort()).toEqual(["#halloy-discussions", "#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs", "#halloy-releases"]);
 
     const manifest = JSON.parse(text(files, "manifest.json"));
     expect(manifest).toEqual(built.manifest as any);
     expect(manifest).toMatchObject({
       format: "slirc-group-export", version: 1, source: { host: "chat.example.test" }, exportedAt: "2026-11-29T12:00:00.000Z",
       group: { slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy", status: "active" },
-      uploads: { file: "uploads/index.jsonl", count: 2, bytes: 6 }, replyThreads: { roots: 1, messages: 1 }, skippedEvents: 2,
+      uploads: { file: "uploads/index.jsonl", count: 1, bytes: 4 }, replyThreads: { roots: 1, messages: 1 }, skippedEvents: 2,
     });
     expect(Object.keys(manifest.group).sort()).toEqual(["createdAt", "description", "iconUrl", "name", "readmeIntro", "repo", "slug", "sortOrder", "status", "website"]);
     expect(manifest.group.readmeIntro).toBe("");
@@ -143,7 +139,7 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
       topic: "General chat about squidowl/halloy. https://github.com/squidowl/halloy", file: "channels/halloy-general.jsonl", messages: 7,
     });
     expect(manifest.channels[2]).toMatchObject({ channel: "#halloy-issues", link: "https://github.com/squidowl/halloy/issues", messages: 0 });
-    expect(manifest.threads).toEqual([{ channel: "#t-pub", parent: "#halloy-general", root: "m1", title: "Public thread", rootNick: "ada", rootText: "hello", rootTime: "2026-11-01T09:01:00.000Z", createdAt: 5, file: "threads/t-pub.jsonl", messages: 1 }]);
+    expect(manifest.threads).toEqual([]);
 
     // Oldest first across pages; the multi-line batch keeps its opener and its lines in order.
     const general = lines(files, "channels/halloy-general.jsonl");
@@ -157,11 +153,9 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
     expect(general[5].tags["+draft/edit"]).toBe("m1");
     expect(general[6].tags["+slirc/poll"]).toBe("7");
     expect(text(files, "channels/halloy-issues.jsonl")).toBe("");
-    expect(lines(files, "threads/t-pub.jsonl")).toMatchObject([{ msgid: "t1", nick: "bob", text: "in the thread" }]);
 
     expect(lines(files, "uploads/index.jsonl")).toEqual([
       { id: "upGeneral", file: "uploads/upGeneral", mime: "image/png", kind: "image", channel: "#halloy-general", nick: "ada", createdAt: 10, width: 2, height: 3, bytes: 4 },
-      { id: "upThread", file: "uploads/upThread", mime: "image/png", kind: "image", channel: "#t-pub", nick: "ada", createdAt: 11, width: 2, height: 3, bytes: 2 },
     ]);
     expect([...files.get("uploads/upGeneral")!]).toEqual([1, 2, 3, 4]);
     expect(lines(files, "reply-threads/roots.jsonl")).toEqual([{ rootMsgid: "m1", channel: "#halloy-general", rootAuthor: "ada" }]);
@@ -169,7 +163,7 @@ test("the zip holds the manifest, one file per channel and thread, uploads and r
 
     // Nothing private anywhere in the archive: no DM, private channel, private thread, address or host.
     const everything = new TextDecoder("latin1").decode(Buffer.concat([...files.values()]));
-    for (const secret of ["dm-ada-bob", "halloy-private", "t-priv", "upDm", "upPrivate", "upPrivThread", "d1", "ada@example.com", "owner@example.com", "198.51.100.7", "created_by", "webhook"]) {
+    for (const secret of ["dm-ada-bob", "halloy-private", "upDm", "upPrivate", "d1", "ada@example.com", "owner@example.com", "198.51.100.7", "created_by", "webhook"]) {
       expect(everything).not.toContain(secret);
     }
   } finally { await built.cleanup(); }

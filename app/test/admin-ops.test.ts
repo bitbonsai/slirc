@@ -71,11 +71,6 @@ beforeAll(() => {
               ('#t-dm0001', 'ben', 'secret', 1, 0),
               ('#t-grp001', 'ben', 'secret', 1, 0),
               ('#t-orphan', 'ben', 'secret', 1, 0)`).run();
-  const thread = "INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES (?, ?, 'root', 't', '', 'ben', 'root', '', 'ben', 1, 1)";
-  db.query(thread).run("#t-chan01", "#secret");
-  db.query(thread).run("#t-open01", "#help");
-  db.query(thread).run("#t-dm0001", "#dm-ben-eve");
-  db.query(thread).run("#t-grp001", "#g-abc");
 });
 
 afterAll(() => { delete process.env.ERGO_PORT; });
@@ -85,30 +80,30 @@ describe("who and where", () => {
     expect(adminNicks()).toEqual(["ada", "bitbonsai"]);
   });
 
-  test("channels and their threads qualify; DMs, groups, their threads and orphan thread channels do not", () => {
+  test("channels qualify; DMs, groups and the retired #t- rooms do not", () => {
     const channels = adminOpChannels();
-    for (const channel of ["#help", "#support", "#general", "#secret", "#t-chan01", "#t-open01"]) expect(channels).toContain(channel);
-    for (const channel of ["#dm-ben-eve", "#g-abc", "#t-dm0001", "#t-grp001", "#t-orphan"]) expect(channels).not.toContain(channel);
+    for (const channel of ["#help", "#support", "#general", "#secret"]) expect(channels).toContain(channel);
+    for (const channel of ["#dm-ben-eve", "#g-abc", "#t-chan01", "#t-open01", "#t-orphan"]) expect(channels).not.toContain(channel);
   });
 });
 
 describe("granting", () => {
-  test("a new thread under a channel ops every admin", async () => {
+  test("a new channel ops every admin", async () => {
     const fake = startFakeIrc();
     process.env.ERGO_PORT = String(fake.port);
     try {
-      await opAdmins("#t-chan01");
-      expect(fake.amodes).toEqual(["#t-chan01 +o ada", "#t-chan01 +o bitbonsai"]);
+      await opAdmins("#secret");
+      expect(fake.amodes).toEqual(["#secret +o ada", "#secret +o bitbonsai"]);
     } finally {
       fake.close();
     }
   });
 
-  test("a DM thread gets no grant and no IRC traffic", async () => {
+  test("a DM gets no grant and no IRC traffic", async () => {
     const fake = startFakeIrc();
     process.env.ERGO_PORT = String(fake.port);
     try {
-      await opAdmins("#t-dm0001");
+      await opAdmins("#dm-ben-eve");
       expect(fake.amodes).toEqual([]);
     } finally {
       fake.close();
@@ -136,7 +131,7 @@ describe("granting", () => {
       expect(first.firstError).toContain("#support");
       // A channel ChanServ does not know fails fast and the backfill moves on to the next one.
       for (const channel of channels.filter((item) => item !== "#support")) expect(fake.amodes).toContain(`${channel} +o bitbonsai`);
-      expect(fake.amodes.some((line) => /^#(dm|g)-|#t-(dm0001|grp001|orphan)/.test(line))).toBe(false);
+      expect(fake.amodes.some((line) => /^#(dm|g|t)-/.test(line))).toBe(false);
       const sent = fake.amodes.length;
       const second = await backfillAdminOps();
       expect(second.failed).toBe(1);

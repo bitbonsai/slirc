@@ -92,19 +92,14 @@ beforeAll(() => {
   db.query(`INSERT INTO channels (channel, owner, visibility, created_at) VALUES
               ('#room-a', 'bitbonsai', 'workspace', 1),
               ('#room-b', 'alice', 'workspace', 1),
-              ('#t-thread1', 'bitbonsai', 'workspace', 1),
-              ('#t-thread2', 'alice', 'workspace', 1),
+              ('#secret-room', 'bitbonsai', 'secret', 1),
               ('#dm-eve-frank', 'eve', 'direct', 1)`).run();
   db.query(`INSERT INTO channel_members (channel, nick) VALUES
               ('#room-a', 'bitbonsai'), ('#room-a', 'alice'),
               ('#room-b', 'alice'),
-              ('#t-thread1', 'bitbonsai'),
-              ('#t-thread2', 'bitbonsai'),
+              ('#secret-room', 'bitbonsai'),
               ('#dm-eve-frank', 'eve'), ('#dm-eve-frank', 'frank')`).run();
   db.query("INSERT INTO direct_conversations (channel, first_nick, second_nick) VALUES ('#dm-eve-frank', 'eve', 'frank')").run();
-  const thread = "INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, created_by, created_at, last_activity) VALUES (?, ?, 'root', 't', '', 'bitbonsai', 'root', '', 'bitbonsai', 1, 1)";
-  db.query(thread).run("#t-thread1", "#room-a");
-  db.query(thread).run("#t-thread2", "#room-b");
   adminId = accountByNick("bitbonsai")!.id;
   aliceId = accountByNick("alice")!.id;
 });
@@ -226,13 +221,13 @@ describe("POST /api/messages/redact", () => {
     }
   });
 
-  test("admins may moderate a thread they can read", async () => {
+  test("admins may moderate a secret channel they belong to", async () => {
     const fake = startFakeIrc();
     process.env.ERGO_PORT = String(fake.port);
     try {
-      const response = await app.request("/api/messages/redact", { method: "POST", headers: auth(), body: JSON.stringify({ channel: "#t-thread1", msgid: "m3", accountId: adminId }) });
+      const response = await app.request("/api/messages/redact", { method: "POST", headers: auth(), body: JSON.stringify({ channel: "#secret-room", msgid: "m3", accountId: adminId }) });
       expect(response.status).toBe(200);
-      expect(fake.lines).toContain("REDACT #t-thread1 m3");
+      expect(fake.lines).toContain("REDACT #secret-room m3");
     } finally {
       fake.close();
     }
@@ -269,11 +264,6 @@ describe("POST /api/messages/redact", () => {
 
   test("a DM the admin is not part of is not readable, even for an admin", async () => {
     const response = await app.request("/api/messages/redact", { method: "POST", headers: auth(), body: JSON.stringify({ channel: "#dm-eve-frank", msgid: "m1", accountId: adminId }) });
-    expect(response.status).toBe(404);
-  });
-
-  test("a thread whose parent the admin cannot read is refused", async () => {
-    const response = await app.request("/api/messages/redact", { method: "POST", headers: auth(), body: JSON.stringify({ channel: "#t-thread2", msgid: "m1", accountId: adminId }) });
     expect(response.status).toBe(404);
   });
 

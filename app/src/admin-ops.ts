@@ -1,9 +1,9 @@
 // Instance admins are channel operators on the IRC side too, so Ergo itself lets them moderate:
 // delete anyone's message, kick, set modes. The grant is a persistent ChanServ AMODE +o per
-// channel, set when a channel or thread is created and backfilled at boot for older ones.
+// channel, set when a channel is created and backfilled at boot for older ones.
 //
-// DMs, private groups and their threads are left alone: an admin has no backdoor into private
-// conversations, and being an operator there would be one.
+// DMs and private groups are left alone: an admin has no backdoor into private conversations, and
+// being an operator there would be one.
 
 import { db } from "./db.ts";
 import { grantChannelOps } from "./grants.ts";
@@ -14,15 +14,10 @@ export function adminNicks(): string[] {
     .map((row) => row.nick);
 }
 
-// Registered channels and threads an admin moderates. A thread qualifies through its parent; a
-// #t- channel with no threads row (an old DM thread) never does.
+// Registered channels an admin moderates. Legacy `#t-` thread rooms stay out even if a row is left.
 export function adminOpChannels(): string[] {
   const rows = db.query(`SELECT c.channel FROM channels c
-      LEFT JOIN threads t ON t.channel = c.channel
-      LEFT JOIN channels p ON p.channel = t.parent
-      WHERE c.visibility <> 'direct' AND c.is_group = 0
-        AND (CASE WHEN t.channel IS NOT NULL THEN p.channel IS NULL OR (p.visibility <> 'direct' AND p.is_group = 0)
-                  ELSE c.channel NOT LIKE '#t-%' END)
+      WHERE c.visibility <> 'direct' AND c.is_group = 0 AND c.channel NOT LIKE '#t-%'
       ORDER BY c.channel`).all() as { channel: string }[];
   return [...new Set([...openChannels, ...rows.map((row) => row.channel)])];
 }

@@ -146,7 +146,7 @@
             <button type="button" id="profile-delete-open" class="btn-secondary channel-danger-button" x-on:click="profile.askDelete()">Delete…</button>
           </div>
           <div class="prefs-confirm" x-show="profile.deleteOpen" x-on:keydown.escape.stop="profile.cancelDelete()">
-            <p>Delete your account? You're signed out on every device, and your profile, photo, notes, agents and IRC clients are erased. Messages you sent stay in their channels, threads and DMs under <strong x-text="'@' + account"></strong>, without your name or photo. You can't undo this.</p>
+            <p>Delete your account? You're signed out on every device, and your profile, photo, agents and IRC clients are erased. Messages you sent stay in their channels, threads and DMs under <strong x-text="'@' + account"></strong>, without your name or photo. You can't undo this.</p>
             <div class="prefs-confirm-actions">
               <button type="button" id="profile-delete-cancel" class="btn-secondary" :disabled="profile.deleteBusy" x-on:click="profile.cancelDelete()">Cancel</button>
               <button type="button" class="btn-danger" :disabled="profile.deleteBusy" x-on:click="profile.deleteAccount()" x-text="profile.deleteBusy ? 'Deleting…' : 'Delete account'"></button>

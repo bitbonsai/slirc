@@ -127,9 +127,9 @@ async function requestContext(binding: Binding, channel: string, msgid: string):
   return context;
 }
 
-// Open channels are readable without attachment. A public parent never grants thread access.
+// Open channels are readable without attachment. The retired `#t-` rooms never are.
 function openHistoryChannel(room: string): boolean {
-  if (db.query("SELECT 1 FROM threads WHERE channel=?").get(room)) return false;
+  if (/^#t-/i.test(room)) return false;
   const info = channelInfo(room);
   return isOpenChannel(room) || (info?.visibility === "workspace" && !info.archived);
 }
@@ -382,19 +382,10 @@ function agentRooms(binding: Binding): string[] {
   return memberChannels(binding.nick).filter((room) => agentCanReadChannel(binding.nick, room));
 }
 
-// The channel plus its thread ancestors; the live private-mode proof must cover all of them.
+// The channel whose live private-mode proof must hold. Legacy thread rooms were the only reason
+// this walked a chain; a channel stands alone now.
 function roomChain(channel: string): string[] {
-  const chain: string[] = [];
-  const seen = new Set<string>();
-  let current = normalized(channel);
-  while (!seen.has(current)) {
-    seen.add(current);
-    chain.push(current);
-    const thread = db.query("SELECT parent FROM threads WHERE channel = ?").get(current) as { parent: string } | null;
-    if (!thread) break;
-    current = normalized(thread.parent);
-  }
-  return chain;
+  return [normalized(channel)];
 }
 
 async function verifyPrivateChain(chain: string[]): Promise<boolean> {

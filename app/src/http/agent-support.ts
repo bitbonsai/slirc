@@ -1,11 +1,11 @@
 import { authenticateBinding, type Binding, validLease, agentAudience } from "../agent-session.ts";
 import { db } from "../db.ts";
-import { disconnectAgentTransport, evictAgentRoomForNick, joinAgentRoomForNick } from "../agent-session-transport.ts";
+import { disconnectAgentTransport, evictAgentRoomForNick } from "../agent-session-transport.ts";
 import { removeAgentAccount } from "../agent-accounts.ts";
 import { accountIrcPassword } from "../irc-key.ts";
 import { publish, channelsChanged } from "../live.ts";
-import { channelInfo, threadChildren } from "../rooms.ts";
-import { revokeChannelAccess, removeFromThreadChannels } from "../grants.ts";
+import { channelInfo } from "../rooms.ts";
+import { revokeChannelAccess } from "../grants.ts";
 
 // Session-bound pairing for the harnesses in the agent package's registry. Pi is proved end to end
 // in test/agent-session-pi-proof.test.ts. The legacy connect protocol shares identities and exposes
@@ -59,39 +59,17 @@ export async function removeAgentsOwnedBy(owner: string, ownerAccountId: string 
   for (const agent of agents) await removeAgent(agent.nick);
 }
 
-// The owner left or was removed from a channel: their agents leave it and its threads too. The
-// agent's access depends on the owner's, so it never stays behind in a room the owner can't read.
+// The owner left or was removed from a channel: their agents leave it too. The agent's access
+// depends on the owner's, so it never stays behind in a room the owner can't read.
 export async function removeOwnerAgentsFromChannel(owner: string, channel: string): Promise<void> {
   // A DM is between the owner and the agent; closing it is not leaving a channel.
   if (channelInfo(channel)?.visibility === "direct") return;
-  const rooms = [channel, ...(db.query("SELECT channel FROM threads WHERE parent = ?").all(channel) as { channel: string }[]).map((row) => row.channel)];
   const agents = db.query("SELECT nick FROM accounts WHERE kind = 'agent' AND owner = ? COLLATE NOCASE").all(owner) as { nick: string }[];
   for (const { nick } of agents) {
-    for (const room of rooms) {
-      if (!db.query("SELECT 1 FROM channel_members WHERE channel = ? AND nick = ?").get(room, nick)) continue;
-      db.query("DELETE FROM channel_members WHERE channel = ? AND nick = ?").run(room, nick);
-      evictAgentRoomForNick(nick, room);
-      channelsChanged(room, [nick], false);
-      if (channelInfo(room)?.visibility === "secret") await revokeChannelAccess(room, nick).catch((error) => console.error(`agent revoke failed for ${nick} in ${room}:`, error));
-    }
-  }
-}
-
-// Someone leaving or removed from a channel leaves every thread under it as well: child membership
-// rows, the private child's +I exception and their IRC join. `keepInvite` mirrors the parent rule
-// that an owner keeps +I to come back through an invite link.
-export async function removeFromThreads(nick: string, parent: string, reason: string, keepInvite = false): Promise<void> {
-  const children = threadChildren(parent);
-  if (!children.length) return;
-  db.query("DELETE FROM channel_members WHERE nick = ? AND channel IN (SELECT channel FROM threads WHERE parent = ?)").run(nick, parent);
-  for (const child of children) { evictAgentRoomForNick(nick, child.channel); channelsChanged(child.channel, [nick], false); }
-  await removeFromThreadChannels(nick, children.map((child) => ({ channel: child.channel, revoke: child.visibility !== "workspace" && !keepInvite })), reason);
-}
-
-// Agents in a new thread join it now; otherwise a mention there waits for the next reconnect.
-function joinThreadAgents(channel: string): void {
-  const agents = db.query("SELECT m.nick FROM channel_members m JOIN accounts a ON a.nick = m.nick COLLATE NOCASE WHERE m.channel = ? AND a.kind = 'agent'").all(channel) as { nick: string }[];
-  for (const { nick } of agents) {
-    void joinAgentRoomForNick(nick, channel).catch(() => {});
+    if (!db.query("SELECT 1 FROM channel_members WHERE channel = ? AND nick = ?").get(channel, nick)) continue;
+    db.query("DELETE FROM channel_members WHERE channel = ? AND nick = ?").run(channel, nick);
+    evictAgentRoomForNick(nick, channel);
+    channelsChanged(channel, [nick], false);
+    if (channelInfo(channel)?.visibility === "secret") await revokeChannelAccess(channel, nick).catch((error) => console.error(`agent revoke failed for ${nick} in ${channel}:`, error));
   }
 }

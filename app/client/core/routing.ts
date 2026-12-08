@@ -1,6 +1,6 @@
 import { conversationId, foldIdentifier, type Message } from "@client/model.ts";
 import type { AuthorizedConversation } from "@client/sync.ts";
-import { NOTES_CONVERSATION_ID, sharedDmScreen, type Screen, type createNavigation } from "@client/navigation.ts";
+import { sharedDmScreen, type Screen, type createNavigation } from "@client/navigation.ts";
 import { animatePhoneScreen, historyAvailability, phoneScreenDirection } from "@client/presentation.ts";
 import { defaultConversationIdFor, type ThreadGrant } from "@client/access.ts";
 import { DEV_CHANNEL } from "@client/protocol.ts";
@@ -8,7 +8,6 @@ import { expandedThreadParent, nestedThreads, toggleCollapsedParent, type Nested
 import { buildReplyIndex } from "@client/reply-threads.ts";
 import { Composer } from "@client/drafts.ts";
 import { noteUserActivity } from "@client/search-index.ts";
-import type { createNotes } from "@client/notes.ts";
 import type { createTranscript } from "@client/transcript.ts";
 import type { createMediaView } from "@client/media-view.ts";
 import type { createTypingIndicators } from "@client/typing.ts";
@@ -40,9 +39,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export interface RoutingDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "connecting" | "db" | "navIntent" | "pendingDms" | "projection" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "notesOpen" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen">;
+  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen">;
   nav: ReturnType<typeof createNavigation>;
-  notes: ReturnType<typeof createNotes>;
   transcript: () => ReturnType<typeof createTranscript>;
   mediaView: () => ReturnType<typeof createMediaView>;
   typing: () => ReturnType<typeof createTypingIndicators>;
@@ -76,7 +74,7 @@ export interface RoutingDeps {
 }
 
 export function createRouting(deps: RoutingDeps) {
-  const { state: rs, ui, nav, notes, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, abandonPendingThread, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
+  const { state: rs, ui, nav, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, abandonPendingThread, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
 
   // The router owns tab/detail screens on both shells; no second navigation stack.
   // A desktop tab with no conversation in the route still needs a real room behind it: reloading
@@ -139,10 +137,9 @@ export function createRouting(deps: RoutingDeps) {
       animation.play();
     }));
     if (!ui.authenticated || screen.kind === "profile" || screen.kind === "preferences" || screen.kind === "settings" || screen.kind === "channels" || screen.kind === "invitations" || screen.kind === "join" || screen.kind === "admission" || screen.kind === "irc" || screen.kind === "agents" || screen.kind === "admin") return;
-    if (ownDm(screen)) { nav.open({ kind: "notes" }, { replace: true }); return; }
+    if (ownDm(screen)) { nav.open({ kind: "profile" }, { replace: true }); return; }
     const shared = sharedDmScreen(screen, dmPeerNick);
     if (shared) { nav.open(shared, { replace: true }); return; }
-    if (screen.kind === "notes") { selectConversation(NOTES_CONVERSATION_ID); return; }
     const direct = screen.kind === "dm" ? ui.directs.find((item: any) => foldIdentifier(item.nick) === foldIdentifier(screen.nick)) : null;
     const pendingId = screen.kind === "dm" ? pendingIdForNick(screen.nick) : null;
     const target = screen.kind === "room"
@@ -154,21 +151,9 @@ export function createRouting(deps: RoutingDeps) {
     selectConversation(target?.conversationId ?? pendingId ?? (ui.isDesktop && screen.kind === "tab" ? defaultConversationId() : null), focusMessageId, linkThread(screen));
   }
 
-  // Your own nick is not a DM: /dm/<you> (a link, or a tap on your own name) opens Notes.
+  // Your own nick is not a DM: /dm/<you> (a link, or a tap on your own name) opens your profile.
   function ownDm(screen: Screen): boolean {
     return screen.kind === "dm" && !!ui.account && foldIdentifier(screen.nick) === foldIdentifier(ui.account);
-  }
-
-  function openNotes(): void { rs.navIntent += 1; nav.open({ kind: "notes" }); }
-
-  // Open Notes shows the notes as its rows, so the menu, edit and delete find them like messages.
-  function notesRows(): Message[] { return notes.messages(ui.account, ui.me || ui.account); }
-
-  function showNotes(): void {
-    if (!ui.notesOpen) return;
-    ui.messages = notesRows();
-    void transcript().loadEmbeds(ui.messages);
-    void mediaView().loadUploadDims(ui.messages);
   }
 
   function linkThread(screen: Screen): boolean {
@@ -224,10 +209,8 @@ export function createRouting(deps: RoutingDeps) {
     ui.threadError = "";
     // openScope may already have this composer's room selected before its visible identity is set.
     const direct = item?.kind === "dm" ? ui.directs.find((entry: any) => entry.channel === item.wireTarget) : null;
-    ui.notesOpen = id === NOTES_CONVERSATION_ID;
-    if (ui.notesOpen) void notes.load();
-    ui.channel = ui.notesOpen ? "" : pending?.nick ?? direct?.nick ?? item?.wireTarget ?? DEV_CHANNEL;
-    ui.roomLabel = ui.notesOpen ? "Notes" : pending?.nick ?? thread?.title ?? ui.channel;
+    ui.channel = pending?.nick ?? direct?.nick ?? item?.wireTarget ?? DEV_CHANNEL;
+    ui.roomLabel = pending?.nick ?? thread?.title ?? ui.channel;
     ui.activeThread = pending ? null : thread ?? null;
     ui.direct = pending ? true : item?.kind === "dm";
     ui.pendingDm = !!pending;
@@ -246,7 +229,6 @@ export function createRouting(deps: RoutingDeps) {
       if (rs.db === selectedDb && rs.composer === selectedComposer && !rs.stopped) ui.draftNote = note;
     };
     ui.composer = ""; ui.messages = []; ui.sendError = "";
-    showNotes();
     if (focusMessageId && id) void focusLinked(id, focusMessageId, focusThread);
     void loadRoomMembers(item, id);
     // A conversation switch closes any open lightbox; it belongs to the previous conversation.
@@ -349,7 +331,6 @@ export function createRouting(deps: RoutingDeps) {
   // Leaves desktop settings straight back to the last open conversation (or default room).
   function exitSettings(): void {
     rs.navIntent += 1;
-    if (ui.notesOpen) { nav.open({ kind: "notes" }); return; }
     const active = activeConversation();
     if (active?.kind === "dm") {
       const direct = ui.directs.find((item: any) => item.channel === active.wireTarget);
@@ -459,5 +440,5 @@ export function createRouting(deps: RoutingDeps) {
     }
   }
 
-  return { cancelPhoneAnimation, applyNav, ownDm, openNotes, notesRows, showNotes, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, toggleThreads, openThreadParent, activeConversation, currentParentWire, threadNest, isExpanded, pickChannel, openHelpDialog, toggleRooms };
+  return { cancelPhoneAnimation, applyNav, ownDm, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, toggleThreads, openThreadParent, activeConversation, currentParentWire, threadNest, isExpanded, pickChannel, openHelpDialog, toggleRooms };
 }

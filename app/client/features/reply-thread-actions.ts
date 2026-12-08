@@ -15,7 +15,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ReplyThreadActionsDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "messages" | "notesOpen" | "pendingThread" | "replyThreadBroadcast" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadRootId" | "roomLabel">;
+  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "messages" | "pendingThread" | "replyThreadBroadcast" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadRootId" | "roomLabel">;
   nextTick: (callback?: () => void) => unknown;
   actions: () => ReturnType<typeof createMessageActions>;
   members: () => ReturnType<typeof createMembersPanel>;
@@ -32,18 +32,18 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   const { state: rs, ui, nextTick, actions, members, replyThreads, transcript, emoji, editor, openDirect, openRoom, queueConversationText } = deps;
 
   function replyThreadSummaryFor(message: Message | null | undefined): ReplyThreadSummary | null {
-    if (!message || ui.activeThread || ui.notesOpen) return null;
+    if (!message || ui.activeThread) return null;
     return replyThreadSummary(buildReplyIndex(ui.messages), message);
   }
 
   function replyThreadBroadcastParent(message: Message | null | undefined): Message | null {
-    if (!message || ui.activeThread || ui.notesOpen) return null;
+    if (!message || ui.activeThread) return null;
     return broadcastParent(buildReplyIndex(ui.messages), message);
   }
 
   function openReplyThread(target: Message | string | null | undefined): void {
     const rootId = typeof target === "string" ? target : target?.serverId;
-    if (!rootId || ui.activeThread || ui.notesOpen) return;
+    if (!rootId || ui.activeThread) return;
     // Opening a thread pulls its history: the search backfill holds off, as it does for a send.
     noteUserActivity();
     actions().closeActions();

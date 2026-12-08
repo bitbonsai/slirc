@@ -220,7 +220,7 @@ describe("a group's icon", () => {
 });
 
 describe("in the client", () => {
-  const ui: any = { account: "eve", activeThread: null, agentProfiles: {}, channel: "#lobby", channelDetails: [], channelOrder: [], direct: false, directs: [], mutedRooms: [], notesOpen: false, openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "", channels: [{ conversationId: "id-1", kind: "room", wireTarget: "#halloy-general" }], channelGroups: [] };
+  const ui: any = { account: "eve", activeThread: null, agentProfiles: {}, channel: "#lobby", channelDetails: [], channelOrder: [], direct: false, directs: [], mutedRooms: [], openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "", channels: [{ conversationId: "id-1", kind: "room", wireTarget: "#halloy-general" }], channelGroups: [] };
   const lists = createSidebarLists({ state: { authorized: ui.channels, scope: null } as any, ui, pendingDirectRows: () => [], applyUnreadChrome: () => {}, menus: () => ({}) as any });
   const group = (iconUrl?: unknown) => ({ slug: "halloy", name: "Halloy", description: "", repo: "", memberCount: 1, iconUrl, channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }] });
 

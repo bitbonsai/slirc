@@ -148,7 +148,6 @@ export async function removeAgentAccount(
     deleteDirects: (directs) => {
       for (const channel of directs) {
         db.query("DELETE FROM direct_conversations WHERE channel = ?").run(channel);
-        db.query("DELETE FROM threads WHERE channel = ? OR parent = ?").run(channel, channel);
         db.query("DELETE FROM channels WHERE channel = ?").run(channel);
         db.query("DELETE FROM channel_members WHERE channel = ?").run(channel);
       }
@@ -159,11 +158,10 @@ export async function removeAgentAccount(
   },
 ): Promise<void> {
   const directs = channels.filter((channel) => channel.toLowerCase().startsWith("#dm-"));
-  const threads = directs.flatMap((channel) => (db.query("SELECT channel FROM threads WHERE parent = ?").all(channel) as { channel: string }[]).map((row) => row.channel));
-  for (const channel of [...threads, ...directs]) await operations.unregisterDirect?.(channel);
+  for (const channel of directs) await operations.unregisterDirect?.(channel);
   for (const channel of channels) if (!directs.includes(channel)) await operations.revoke(channel, nick);
   operations.deleteMemberships(nick);
-  operations.deleteDirects?.([...threads, ...directs]);
+  operations.deleteDirects?.(directs);
   const operUser = process.env.ERGO_OPER_USER;
   const operPass = process.env.ERGO_OPER_PASS;
   if (operUser && operPass) await operations.erase(nick, operUser, operPass);

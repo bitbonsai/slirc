@@ -305,14 +305,6 @@
     <div class="pull-indicator" x-data="pullRefresh('list')" :class="['is-' + pullState, pullArmed() && 'armed']" :style="pullStyle()"><img class="pull-logo" src="/logo.webp" alt="" /><span class="pull-label" role="status" x-text="pullLabel()"></span></div>
     <div class="mobile-screen-body">
       <div class="mobile-spacer"></div>
-      <div class="draft-mobile-row">
-        <button type="button" class="mobile-row notes-row" x-on:click="openNotes()">
-          <!-- include: row-icon-mark icon=notebook-pen -->
-          <span class="mobile-row-main">
-            <strong>Notes</strong>
-          </span>
-        </button>
-      </div>
       <button
         type="button"
         class="mobile-section-label mobile-section-toggle"

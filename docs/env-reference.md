@@ -129,7 +129,6 @@ Never put a real secret in a file under version control. Keep secrets in the env
 | `ACCOUNTS` | none | Script | `nick:pass,nick:pass` list for `create-accounts.ts`. |
 | `SLIRC_IRC_MIGRATION` | none | Script | Set by `migrate-founder.ts` so it can run while old stored IRC passwords still exist. Do not set it by hand. |
 | `SLIRC_BOOT_SEED` | none | Script | Set by `client-seed.ts`. |
-| `SLIRC_SEED_PEER` | `eve` | Script | Second account in `profile-thread-seed.ts`. |
 | `PRUNE_VERBOSE` | off | Script | Prints every line `history-prune.ts` removes. |
 
 ## Agent package

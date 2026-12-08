@@ -113,11 +113,9 @@ test("over-limit and unknown multiline batches cannot execute their trailing lin
 });
 
 const currentLease = () => (db.query("SELECT lease_id FROM agent_session_bindings WHERE id=?").get(binding.id) as { lease_id: string }).lease_id;
-function seedSecretRoom(channel: string, parent?: string) {
+function seedSecretRoom(channel: string) {
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'secret',?)").run(channel, owner.nick, Date.now());
   for (const nick of [owner.nick, binding.nick]) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run(channel, nick);
-  if (parent) db.query(`INSERT INTO threads (channel,parent,root,title,url,created_by,created_at,last_activity) VALUES (?,?,?,'test','/thread',?,?,?)`)
-    .run(channel, parent, `r-${channel}`, owner.nick, Date.now(), Date.now());
 }
 
 test("a channel Ergo does not report as secret+invite-only is never JOINed", async () => {
@@ -148,48 +146,6 @@ test("a MODE that drops +s evicts the room and cancels unaccepted work", async (
   const before = count();
   emit("PRIVMSG", ["#vault-mode", `@${binding.nick} again`], { account: owner.nick, msgid: "vault-2" });
   expect(count()).toBe(before);
-});
-
-test("revoked parent membership blocks offered delivery", async () => {
-  seedSecretRoom("#parent-vault");
-  seedSecretRoom("#t-parent-vault", "#parent-vault");
-  await joinAgentRoomForNick(binding.nick, "#t-parent-vault");
-  emit("JOIN", ["#t-parent-vault"], {}, `${binding.nick}!u@host`);
-  emit("PRIVMSG", ["#t-parent-vault", `@${binding.nick} do it`], { account: owner.nick, msgid: "parent-1" });
-  const row = db.query("SELECT id FROM agent_session_requests WHERE original_msgid='parent-1'").get() as any;
-  expect(row).toBeTruthy();
-  expect((await offeredRequests(binding)).some((request: any) => request.source_channel === "#t-parent-vault")).toBe(true);
-  db.query("DELETE FROM channel_members WHERE channel='#parent-vault' AND nick=?").run(binding.nick);
-  expect((await offeredRequests(binding)).some((request: any) => request.source_channel === "#t-parent-vault")).toBe(false);
-  expect(await acceptRequest(binding, currentLease(), row.id, 1)).toBeNull();
-});
-
-test("delivery re-proves live private modes on ancestors, not just SQLite", async () => {
-  seedSecretRoom("#parent-live");
-  seedSecretRoom("#t-parent-live", "#parent-live");
-  await joinAgentRoomForNick(binding.nick, "#t-parent-live");
-  emit("JOIN", ["#t-parent-live"], {}, `${binding.nick}!u@host`);
-  emit("PRIVMSG", ["#t-parent-live", `@${binding.nick} go`], { account: owner.nick, msgid: "live-1" });
-  const row = db.query("SELECT id FROM agent_session_requests WHERE original_msgid='live-1'").get() as any;
-  modeResults.set("#parent-live", { secret: false, inviteOnly: true });
-  expect(await acceptRequest(binding, currentLease(), row.id, 1)).toBeNull();
-  modeResults.delete("#parent-live");
-  expect((await acceptRequest(binding, currentLease(), row.id, 1))?.source).toBe("#t-parent-live");
-});
-
-test("offered content is cleared when an ancestor stops being provably private", async () => {
-  seedSecretRoom("#parent-offer");
-  seedSecretRoom("#t-parent-offer", "#parent-offer");
-  await joinAgentRoomForNick(binding.nick, "#t-parent-offer");
-  emit("JOIN", ["#t-parent-offer"], {}, `${binding.nick}!u@host`);
-  emit("PRIVMSG", ["#t-parent-offer", `@${binding.nick} secret child text`], { account: owner.nick, msgid: "offer-1" });
-  const row = db.query("SELECT id FROM agent_session_requests WHERE original_msgid='offer-1'").get() as any;
-  expect((await offeredRequests(binding)).some((request: any) => request.id === row.id)).toBe(true);
-  modeResults.set("#parent-offer", { secret: false, inviteOnly: true });
-  expect((await offeredRequests(binding)).some((request: any) => request.id === row.id)).toBe(false);
-  const cleared = db.query("SELECT status,text FROM agent_session_requests WHERE id=?").get(row.id) as any;
-  expect(cleared.status).toBe("cancelled");
-  expect(cleared.text).toBe("");
 });
 
 test("a removed membership blocks offered delivery even while the socket stays joined", async () => {

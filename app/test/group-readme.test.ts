@@ -266,12 +266,12 @@ describe("rendering on the server", () => {
 
 describe("the card", () => {
   const group = (readmeVersion = 7) => ({ slug: "halloy", name: "Halloy", description: "", repo: REPO, memberCount: 1, readmeVersion, channels: [{ channel: "#halloy-general", name: "general", heading: "", link: "" }, { channel: "#halloy-issues", name: "issues", heading: "", link: "" }] });
-  const state = (patch: Record<string, unknown> = {}) => ({ channel: "#halloy-general", direct: false, activeThread: null, notesOpen: false, channelGroups: [group()], ...patch }) as any;
+  const state = (patch: Record<string, unknown> = {}) => ({ channel: "#halloy-general", direct: false, activeThread: null, channelGroups: [group()], ...patch }) as any;
   const answer = { slug: "halloy", repo: REPO, version: 7, html: "<h3>Halloy</h3>\n<p>An IRC client.</p>\n<h4>Later</h4>", preview: "<h3>Halloy</h3>", more: true };
 
   test("only the group's #general gets it, and only with a stored README", () => {
     expect(readmeTarget(state())).toEqual({ slug: "halloy", version: 7 });
-    for (const patch of [{ channel: "#halloy-issues" }, { channel: "#lobby" }, { channel: "halloy" }, { direct: true }, { activeThread: { parent: "#halloy-general" } }, { notesOpen: true }, { channelGroups: [group(0)] }, { channelGroups: [] }]) {
+    for (const patch of [{ channel: "#halloy-issues" }, { channel: "#lobby" }, { channel: "halloy" }, { direct: true }, { activeThread: { parent: "#halloy-general" } }, { channelGroups: [group(0)] }, { channelGroups: [] }]) {
       expect(readmeTarget(state(patch))).toBeNull();
     }
   });
@@ -313,7 +313,7 @@ describe("the card", () => {
 
 describe("the header's link button", () => {
   const heading = (link: string, iconUrl: string) => {
-    const ui: any = { account: "eve", activeThread: null, agentProfiles: {}, channel: "#halloy-general", channelDetails: [], channelOrder: [], direct: false, directs: [], mutedRooms: [], notesOpen: false, openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "", channels: [],
+    const ui: any = { account: "eve", activeThread: null, agentProfiles: {}, channel: "#halloy-general", channelDetails: [], channelOrder: [], direct: false, directs: [], mutedRooms: [], openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "", channels: [],
       channelGroups: [{ slug: "halloy", name: "Halloy", description: "", repo: REPO, memberCount: 1, iconUrl, channels: [{ channel: "#halloy-general", name: "general", heading: "Chat", link }] }] };
     return createSidebarLists({ state: { authorized: [], scope: null } as any, ui, pendingDirectRows: () => [], applyUnreadChrome: () => {}, menus: () => ({}) as any }).channelHeading();
   };

@@ -445,23 +445,6 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS reply_thread_people_nick ON reply_thread_people (nick);
 `);
-// Threads mirror their parent here. IRC history gets an ordinary quoted seed after the child channel JOINs.
-db.exec(`CREATE TABLE IF NOT EXISTS threads (
-  channel TEXT PRIMARY KEY,
-  parent TEXT NOT NULL,
-  root TEXT NOT NULL,
-  title TEXT NOT NULL,
-  url TEXT NOT NULL,
-  root_nick TEXT NOT NULL DEFAULT '',
-  root_text TEXT NOT NULL DEFAULT '',
-  root_time TEXT NOT NULL DEFAULT '',
-  created_by TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  last_activity INTEGER NOT NULL
-)`);
-try { db.exec("ALTER TABLE threads ADD COLUMN root_nick TEXT NOT NULL DEFAULT ''"); } catch {}
-try { db.exec("ALTER TABLE threads ADD COLUMN root_text TEXT NOT NULL DEFAULT ''"); } catch {}
-try { db.exec("ALTER TABLE threads ADD COLUMN root_time TEXT NOT NULL DEFAULT ''"); } catch {}
 // Room helpers (@remind) keep their schedule here; delivery is one message in the channel where it was asked.
 // Delivery withholds an unconfirmed attempt rather than resending it: state persists a stable CID, a
 // frozen target/body and a sending claim before the socket write, and settles only on a validated self
@@ -581,17 +564,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS founder_welcome_jobs (
 )`);
 // One job per recipient, ever: a person verifies once, so a repeat enqueue is a no-op.
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS founder_welcome_jobs_recipient ON founder_welcome_jobs(recipient_account_id)`);
-
-// Notes: a private scratchpad per immutable account id. App-only: never sent over IRC, never shown
-// to another account. See notes.ts.
-db.exec(`CREATE TABLE IF NOT EXISTS notes (
-  id TEXT PRIMARY KEY,
-  account_id TEXT NOT NULL,
-  body TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-)`);
-db.exec(`CREATE INDEX IF NOT EXISTS notes_account ON notes(account_id, created_at)`);
 
 // OSS project channels: one Slirc channel per GitHub repository, fed by that repository's
 // webhooks. The secret is stored once and only returned when the binding is created.

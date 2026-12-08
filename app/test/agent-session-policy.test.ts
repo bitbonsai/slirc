@@ -10,7 +10,7 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const auth = (token = "agent-owner") => ({ Cookie: `slirc_session=${token}`, "Content-Type": "application/json" });
 
 beforeEach(() => {
-  for (const table of ["agent_connect_requests", "sessions", "threads", "direct_conversations", "channel_members", "channels"]) db.exec(`DELETE FROM ${table}`);
+  for (const table of ["agent_connect_requests", "sessions", "direct_conversations", "channel_members", "channels"]) db.exec(`DELETE FROM ${table}`);
   db.exec("DELETE FROM accounts WHERE nick <> 'bitbonsai'");
   db.query("INSERT INTO accounts (nick, email, kind, owner, verified_at, created_at) VALUES ('pi-owner', 'pi@test.invalid', 'agent', 'bitbonsai', 1, 1), ('other', 'other@test.invalid', 'human', NULL, 1, 1)").run();
   db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'bitbonsai', 1), (?, 'other', 1)").run(hash("agent-owner"), hash("other-session"));
@@ -20,9 +20,7 @@ beforeEach(() => {
     INSERT INTO channel_members (channel, nick) VALUES
     ('#vault', 'bitbonsai'), ('#vault', 'other'), ('#garden', 'bitbonsai'),
     ('#vault', 'pi-owner'), ('#garden', 'pi-owner'), ('#dm-owner', 'pi-owner'),
-    ('#t-vault', 'pi-owner'), ('#missing', 'pi-owner');
-    INSERT INTO threads (channel, parent, root, title, url, created_by, created_at, last_activity)
-    VALUES ('#t-vault', '#vault', 'root', 'test', '/test', 'bitbonsai', 1, 1);`);
+    ('#t-vault', 'pi-owner'), ('#missing', 'pi-owner');`);
 });
 
 async function invite(channel: string, token = "agent-owner") {
@@ -96,22 +94,14 @@ test("workspace join helper denies agents without changing human joins", () => {
   expect(joinWorkspaceChannel("other", "#garden")).toBe(true);
 });
 
-test("agent room discovery allows only readable private rooms and threads", async () => {
-  expect((await agentRooms()).sort()).toEqual(["#dm-owner", "#t-vault", "#vault"]);
+test("agent room discovery allows only readable private rooms", async () => {
+  expect((await agentRooms()).sort()).toEqual(["#dm-owner", "#vault"]);
   expect(agentCanReadChannel("pi-owner", "#missing")).toBe(false);
   db.exec("UPDATE channels SET visibility = 'workspace' WHERE channel = '#vault'");
   expect((await agentRooms()).sort()).toEqual(["#dm-owner"]);
 });
 
-test("a private child cannot survive revoked parent or child membership", () => {
-  expect(agentCanReadChannel("pi-owner", "#t-vault")).toBe(true);
-  db.exec("DELETE FROM channel_members WHERE channel = '#vault' AND nick = 'pi-owner'");
-  expect(agentCanReadChannel("pi-owner", "#t-vault")).toBe(false);
-  db.exec("INSERT INTO channel_members (channel, nick) VALUES ('#vault', 'pi-owner'); DELETE FROM channel_members WHERE channel = '#t-vault' AND nick = 'pi-owner'");
-  expect(agentCanReadChannel("pi-owner", "#t-vault")).toBe(false);
-});
-
-test("corrupt thread cycles fail closed rather than hanging discovery", () => {
-  db.exec("UPDATE threads SET parent = '#t-vault' WHERE channel = '#t-vault'");
+test("a retired #t- room stays closed to an agent that is a member of it", () => {
+  expect(db.query("SELECT 1 FROM channel_members WHERE channel = '#t-vault' AND nick = 'pi-owner'").get()).not.toBeNull();
   expect(agentCanReadChannel("pi-owner", "#t-vault")).toBe(false);
 });

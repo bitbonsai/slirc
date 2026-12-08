@@ -1,6 +1,6 @@
 import { emojiText } from "@client/emoji.ts";
 import { conversationId, foldIdentifier, type Message, type Operation } from "@client/model.ts";
-import { NOTES_CONVERSATION_ID, type createNavigation } from "@client/navigation.ts";
+import { type createNavigation } from "@client/navigation.ts";
 import { closeUnclosedCodeFence } from "@client/render.ts";
 import { removeInlineMedia, splitInlineMedia, type InlineMedia } from "@client/media.ts";
 import { canAdminEditBotMessage, canDeleteMessage, canEditMessage } from "@client/presentation.ts";
@@ -11,7 +11,6 @@ import { queuedTextFor } from "@client/drafts.ts";
 import { HELPER_NICKS, UPDATES_NICK } from "../../shared/service-bots.ts";
 import { isBotRow } from "@client/job-cards.ts";
 import type { createMediaView } from "@client/media-view.ts";
-import type { createNotes } from "@client/notes.ts";
 import type { createMessageActions } from "@client/message-actions.ts";
 import type { createTranscript } from "@client/transcript.ts";
 import type { createEmojiPicker } from "@client/emoji-picker.ts";
@@ -23,7 +22,6 @@ export interface MessageEditDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "currentScope" | "db" | "directories" | "navIntent" | "outbox" | "roomId" | "scope" | "sync">;
   ui: Pick<ClientState, "account" | "composer" | "directs" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "isAdmin" | "messages" | "redactions" | "roomMemberRows" | "sendError" | "threads">;
   instance: string;
-  notes: ReturnType<typeof createNotes>;
   nav: ReturnType<typeof createNavigation>;
   hint: (text: string) => void;
   mediaView: () => ReturnType<typeof createMediaView>;
@@ -34,7 +32,7 @@ export interface MessageEditDeps {
 }
 
 export function createMessageEdit(deps: MessageEditDeps) {
-  const { state: rs, ui, instance, notes, nav, hint, mediaView, actions, transcript, emoji, editor } = deps;
+  const { state: rs, ui, instance, nav, hint, mediaView, actions, transcript, emoji, editor } = deps;
 
   function editingMedia(): InlineMedia[] {
     if (!ui.editingMessageId) return [];
@@ -70,10 +68,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
   }
 
   async function confirmDelete(message: Message | undefined): Promise<void> {
-    if (message?.conversationId === NOTES_CONVERSATION_ID) {
-      try { await notes.remove(message.serverId!); } catch (error) { ui.sendError = error instanceof Error ? error.message : "Could not delete the note."; }
-      return;
-    }
     if (!message || !rs.outbox || !rs.scope) return;
     // Frozen ownership/target checks; the row itself stays until the server REDACT lands.
     if (!canDelete(message) || !rs.authorized.some((entry) => entry.conversationId === message.conversationId)) {
@@ -210,7 +204,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
   }
 
   async function saveEdit(): Promise<boolean> {
-    if (ui.editConversationId === NOTES_CONVERSATION_ID) return saveNoteEdit();
     if (!rs.outbox || !rs.scope || !rs.db) return false;
     const targetId = ui.editConversationId;
     const targetServerId = ui.editServerId;
@@ -273,21 +266,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
     }
     endEdit(true);
     editor().resizeComposer();
-    return true;
-  }
-
-  // A note edit replaces the text in place; the pre-edit draft comes back, as with messages.
-  async function saveNoteEdit(): Promise<boolean> {
-    const id = ui.editServerId;
-    const text = closeUnclosedCodeFence(String(ui.composer ?? "")).trim();
-    if (!id || !text) return false;
-    ui.sendError = "";
-    try { await notes.save(id, text); } catch (error) {
-      ui.sendError = error instanceof Error ? error.message : "Could not save the edit. Your text is still here.";
-      return false;
-    }
-    if (ui.editServerId !== id) return true;
-    endEdit(true);
     return true;
   }
 

@@ -38,9 +38,6 @@ dms.post("/api/dms/:nick", async (c) => {
   }
 });
 
-// Old #t- threads are retired; reply threads need no channel.
-dms.post("/api/dms/:nick/threads", (c) => c.json({ error: "threads are now replies inside the conversation" }, 410));
-
 dms.delete("/api/dms/:nick", (c) => {
   const nick = currentUser(c);
   const other = c.req.param("nick").trim();

@@ -1,15 +1,16 @@
 // Deleting a channel for good, in one place. The admin's Delete channel and deleting a channel
-// group both go through here, so a channel always goes the same way: its threads first, Ergo's
-// history purged over IRC, the room unregistered, then members, invites, uploads and app rows,
-// and every open sidebar told. Nothing here touches Ergo's history database directly.
+// group both go through here, so a channel always goes the same way: Ergo's history purged over
+// IRC, the room unregistered, then members, invites, uploads and app rows, and every open sidebar
+// told. Nothing here touches Ergo's history database directly.
 
 import { db } from "./db.ts";
 import { channelInfo, defaultChannel, deleteChannelTree, isOpenChannel } from "./rooms.ts";
 import { purgeChannelHistory, unregisterChannel } from "./grants.ts";
 import { channelsChanged } from "./live.ts";
 
-// Why this channel cannot be deleted, or null when it can. DMs, group DMs and threads have their
-// own delete paths; the default and configured open channels are where people land, so they stay.
+// Why this channel cannot be deleted, or null when it can. DMs and group DMs have their own delete
+// paths, the retired `#t-` rooms stay put, and the default and configured open channels are where
+// people land, so they stay.
 export function channelDeleteRefusal(channel: string): { error: string; status: 400 | 404 | 409 } | null {
   const info = channelInfo(channel);
   if (!info) return { error: "channel not found", status: 404 };
@@ -23,8 +24,8 @@ export function channelDeleteRefusal(channel: string): { error: string; status: 
 // that channel then.
 export async function deleteChannelForGood(channel: string, actor: string): Promise<void> {
   const members = (db.query("SELECT nick FROM channel_members WHERE channel = ?").all(channel) as { nick: string }[]).map((row) => row.nick);
-  // Unregistering alone leaves Ergo's history behind. deleteChannelTree clears each channel (and
-  // every child thread) first, so a later room of the same name starts empty.
+  // Unregistering alone leaves Ergo's history behind. deleteChannelTree clears the channel first,
+  // so a later room of the same name starts empty.
   await deleteChannelTree(channel, unregisterChannel, async (name) => { await purgeChannelHistory(name); });
   channelsChanged(channel, [...members, actor], false, { deleted: true });
 }

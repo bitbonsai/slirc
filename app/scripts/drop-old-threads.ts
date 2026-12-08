@@ -15,7 +15,11 @@ const path = process.env.DB_PATH || "/data/chat.sqlite";
 const db = new Database(path, apply ? undefined : { readonly: true });
 
 const THREAD = /^#t-[a-z0-9]{6}$/i;
-const fromThreads = (db.query("SELECT channel FROM threads").all() as { channel: string }[]).map((row) => row.channel);
+// The legacy `threads` table is no longer declared: a fresh database just has nothing to report.
+const rowsIn = (table: string, column: string): string[] => {
+  try { return (db.query(`SELECT ${column} FROM ${table}`).all() as Record<string, string>[]).map((row) => row[column]!); } catch { return []; }
+};
+const fromThreads = rowsIn("threads", "channel");
 const fromChannels = (db.query("SELECT channel FROM channels WHERE channel LIKE '#t-%'").all() as { channel: string }[]).map((row) => row.channel);
 const channels = [...new Set([...fromThreads, ...fromChannels].map((channel) => channel.toLowerCase()))].filter((channel) => THREAD.test(channel));
 const orphans = channels.filter((channel) => !fromThreads.some((item) => item.toLowerCase() === channel));
@@ -44,7 +48,7 @@ const count = (table: string, column: string, guard?: string): number | string =
   }
 };
 
-const parents = db.query("SELECT parent, count(*) AS n FROM threads GROUP BY parent ORDER BY n DESC").all() as { parent: string; n: number }[];
+const parents = (() => { try { return db.query("SELECT parent, count(*) AS n FROM threads GROUP BY parent ORDER BY n DESC").all() as { parent: string; n: number }[]; } catch { return []; } })();
 console.log(`${apply ? "APPLY" : "DRY RUN"} ${path}`);
 console.log(`thread channels: ${channels.length} (${orphans.length} without a threads row)`);
 for (const { table, column, guard } of TABLES) console.log(`  ${table}.${column}: ${channels.length ? count(table, column, guard) : 0}`);

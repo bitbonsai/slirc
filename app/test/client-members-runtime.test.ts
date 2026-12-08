@@ -217,7 +217,7 @@ test("the header drops the # for every channel, since its mark shows it", async 
   const ui = client.ui as any;
   try {
     await client.connect(); await settle();
-    Object.assign(ui, { direct: false, notesOpen: false, activeThread: null, channel: "#dev-test", roomLabel: "#dev-test" });
+    Object.assign(ui, { direct: false, activeThread: null, channel: "#dev-test", roomLabel: "#dev-test" });
     expect(ui.headerTitle()).toBe("dev-test");
     Object.assign(ui, { channel: "#dev-open", roomLabel: "#dev-open" });
     expect(ui.headerTitle()).toBe("dev-open");

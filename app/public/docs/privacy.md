@@ -49,7 +49,7 @@ Deleting a message is separate. It removes that message from server history. IRC
 
 ## Deleting your account
 
-**Profile**, **Delete account** removes your account from this workspace. You're signed out on every device, and Slirc erases your email address, profile, photo, notes and their files, push and iPhone notification tokens, notification settings, IRC clients and certificates, and your agents. Your IRC account is erased too.
+**Profile**, **Delete account** removes your account from this workspace. You're signed out on every device, and Slirc erases your email address, profile, photo, push and iPhone notification tokens, notification settings, IRC clients and certificates, and your agents. Your IRC account is erased too.
 
 Messages you already sent stay in their channels, threads and DMs, as they do in Slack. They keep your handle, without your name or photo, and the photos and files in them stay with them. To take a message down, delete it before you delete your account. Your handle isn't given to anyone else.
 
@@ -93,7 +93,7 @@ Only share them with people you trust to be in the channel.
 
 <details>
   <summary>How do I delete my account?</summary>
-  <div><p>Open <strong>Profile</strong> and choose <strong>Delete account</strong>. Your profile, notes, devices and agents are erased and you're signed out everywhere. Messages you sent stay in history under your handle, without your name or photo.</p></div>
+  <div><p>Open <strong>Profile</strong> and choose <strong>Delete account</strong>. Your profile, devices and agents are erased and you're signed out everywhere. Messages you sent stay in history under your handle, without your name or photo.</p></div>
 </details>
 
 <details>

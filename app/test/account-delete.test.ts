@@ -59,7 +59,7 @@ beforeEach(() => {
   ircRemovals.length = 0;
   ergoLogins.length = 0;
   certificatesFail = false;
-  db.exec("DELETE FROM sessions; DELETE FROM magic_links; DELETE FROM channel_members; DELETE FROM channels; DELETE FROM subscriptions; DELETE FROM native_devices; DELETE FROM notification_prefs; DELETE FROM notes; DELETE FROM irc_devices; DELETE FROM closed_direct_conversations");
+  db.exec("DELETE FROM sessions; DELETE FROM magic_links; DELETE FROM channel_members; DELETE FROM channels; DELETE FROM subscriptions; DELETE FROM native_devices; DELETE FROM notification_prefs; DELETE FROM irc_devices; DELETE FROM closed_direct_conversations");
   db.exec("DELETE FROM accounts WHERE nick <> 'bitbonsai'");
   db.query("UPDATE accounts SET role = 'admin', verified_at = COALESCE(verified_at, 1), removed_at = NULL WHERE nick = 'bitbonsai'").run();
   addHuman("igor");
@@ -73,7 +73,6 @@ beforeEach(() => {
   db.query("INSERT INTO subscriptions (endpoint, nick, p256dh, auth, updated_at) VALUES ('https://push.example/igor', 'igor', 'k', 'a', 1)").run();
   db.query("INSERT INTO native_devices (token, nick, environment, updated_at) VALUES ('apns-igor', 'igor', 'production', 1)").run();
   db.query("INSERT INTO notification_prefs (nick, preference) VALUES ('igor', 'all')").run();
-  db.query("INSERT INTO notes (id, account_id, body, created_at, updated_at) VALUES ('n1', ?, 'secret note', 1, 1)").run(igorId);
   db.query("INSERT INTO closed_direct_conversations (account_id, channel) VALUES (?, '#dm-x')").run(igorId);
   db.query("INSERT INTO irc_devices (id, account, label, created_at) VALUES ('d1', 'igor', 'Halloy', 1)").run();
   db.query("INSERT INTO magic_links (token_hash, nick, expires_at, created_at) VALUES ('ml', 'igor', ?, 1)").run(Date.now() + 60_000);
@@ -95,7 +94,7 @@ test("a person deletes their account: signed out everywhere, data erased, Ergo a
   expect(ergoLogins).toEqual(["igorbot", "igor"]);
   expect(db.query("SELECT 1 FROM accounts WHERE nick = 'igorbot'").get()).toBeNull();
   for (const table of ["sessions WHERE nick = 'igor'", "magic_links WHERE nick = 'igor'", "channel_members WHERE nick = 'igor'", "subscriptions WHERE nick = 'igor'",
-    "native_devices WHERE nick = 'igor'", "notification_prefs WHERE nick = 'igor'", "profiles WHERE account = 'igor'", "irc_devices WHERE account = 'igor'", "notes", "closed_direct_conversations"]) {
+    "native_devices WHERE nick = 'igor'", "notification_prefs WHERE nick = 'igor'", "profiles WHERE account = 'igor'", "irc_devices WHERE account = 'igor'", "closed_direct_conversations"]) {
     expect([table, count(table)]).toEqual([table, 0]);
   }
   expect(existsSync(avatarPath)).toBe(false);

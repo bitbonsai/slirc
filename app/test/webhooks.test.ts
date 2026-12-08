@@ -50,7 +50,7 @@ async function hook(channel = "#ops", label = "Sentry") {
 beforeEach(() => {
   posted.length = 0; allowed.length = 0;
   resetRateLimits();
-  db.exec("DELETE FROM webhooks; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM threads");
+  db.exec("DELETE FROM webhooks; DELETE FROM channels; DELETE FROM channel_members");
   seed("#ops");
 });
 
@@ -110,12 +110,11 @@ describe("management routes", () => {
     expect(JSON.stringify(body)).not.toContain(secret);
   });
 
-  test("DMs, groups, threads, archived and unknown channels are refused", async () => {
+  test("DMs, groups, retired #t- rooms, archived and unknown channels are refused", async () => {
     seed("#dm-ada-bitbonsai", "direct");
     seed("#crew", "secret", "is_group");
     seed("#old", "workspace", "archived_at");
     seed("#t-abc123");
-    db.query("INSERT INTO threads (channel, parent, root, title, url, root_nick, root_text, root_time, last_activity, created_by, created_at) VALUES ('#t-abc123', '#ops', 'm1', 'x', '', 'ada', 'hi', 1, 1, 'ada', 1)").run();
     for (const channel of ["#dm-ada-bitbonsai", "#crew", "#old", "#t-abc123", "#nowhere", ""]) expect((await create({ channel, label: "x" })).status).toBe(400);
     expect((await create({ channel: "#ops", label: "  " })).status).toBe(400);
     expect((db.query("SELECT COUNT(*) AS n FROM webhooks").get() as { n: number }).n).toBe(0);

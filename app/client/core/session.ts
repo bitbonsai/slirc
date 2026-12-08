@@ -5,7 +5,7 @@ import { ClientDatabase } from "@client/db.ts";
 import { createSearchIndexer, type SearchIndexer } from "@client/search-index.ts";
 import { createSyncEngine, type AuthorizedConversation } from "@client/sync.ts";
 import { createConversationProjection, createUnreadProjection } from "@client/store.ts";
-import { NOTES_CONVERSATION_ID, parseRoute, sharedDmScreen, type createNavigation, type Screen } from "@client/navigation.ts";
+import { parseRoute, sharedDmScreen, type createNavigation, type Screen } from "@client/navigation.ts";
 import { rememberAvatarVersions, starredIdsFromStorage } from "@client/presentation.ts";
 import { SIGN_IN_REASON, clientAccess, contactsWithoutDirects, requiresLogoutConfirmation, type AccessGrant } from "@client/access.ts";
 import { Composer } from "@client/drafts.ts";
@@ -28,7 +28,6 @@ import type { createAgentsPage } from "@client/agents-page.ts";
 import type { createAdminPage } from "@client/admin-page.ts";
 import type { createInvitationsPage } from "@client/invitations-page.ts";
 import type { createAdmissionFounder } from "@client/admission.ts";
-import type { createNotes } from "@client/notes.ts";
 import type { createMediaView } from "@client/media-view.ts";
 import type { createGiphyPicker } from "@client/giphy-picker.ts";
 import type { createSignIn } from "@client/sign-in.ts";
@@ -44,7 +43,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -84,7 +83,6 @@ export interface SessionDeps {
   refreshDrafts: (expectedDb?: ClientDatabase | null) => Promise<void>;
   wireSend: (line: string) => boolean;
   hooks: () => Parameters<typeof createSyncEngine>[0]["hooks"];
-  notesRows: () => Message[];
   paintNow: () => void;
   applyUnreadChrome: () => void;
   scheduleMarkRead: () => void;
@@ -92,11 +90,11 @@ export interface SessionDeps {
   restoreMediaDraft: (id: string) => Promise<void>;
   startSender: () => void;
   resetReconnectBackoff: () => void;
-  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
+  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
 }
 
 export function createSession(deps: SessionDeps) {
-  const { state: rs, ui, instance, nav, dmPeerIds, provisioning, closeSocket, cancelMarkRead, clearDraftFocus, resetAccountUi, setBooting, applyChrome, preopenSocket, dropEarlySocket, releaseBoot, scheduleReconnect, signedInHint, resetForAccountChange, refreshWorkspaceChoices, showIrcResetNotes, clearRoomMembers, ensurePendingDirect, peerAccountIdFor, ownDm, dmPeerNick, pendingIdForNick, hint, selectConversation, linkThread, loadRoomMembers, activeConversation, openSocket, whenPainted, revealShell, provisionDirect, revokeMedia, resetPainted, restorePendingDirects, refreshDrafts, wireSend, hooks, notesRows, paintNow, applyUnreadChrome, scheduleMarkRead, draftWriter, restoreMediaDraft, startSender, resetReconnectBackoff, controllers } = deps;
+  const { state: rs, ui, instance, nav, dmPeerIds, provisioning, closeSocket, cancelMarkRead, clearDraftFocus, resetAccountUi, setBooting, applyChrome, preopenSocket, dropEarlySocket, releaseBoot, scheduleReconnect, signedInHint, resetForAccountChange, refreshWorkspaceChoices, showIrcResetNotes, clearRoomMembers, ensurePendingDirect, peerAccountIdFor, ownDm, dmPeerNick, pendingIdForNick, hint, selectConversation, linkThread, loadRoomMembers, activeConversation, openSocket, whenPainted, revealShell, provisionDirect, revokeMedia, resetPainted, restorePendingDirects, refreshDrafts, wireSend, hooks, paintNow, applyUnreadChrome, scheduleMarkRead, draftWriter, restoreMediaDraft, startSender, resetReconnectBackoff, controllers } = deps;
 
   // After DELETE /api/me the server has already ended every session and the local copy belongs to
   // no account, so { deleted: true } skips the draft check and the sign-out request.
@@ -357,8 +355,7 @@ export function createSession(deps: SessionDeps) {
     if (nav.$state.get().screen.kind === "invitations") controllers().invitationsPage.open();
     if (nav.$state.get().screen.kind === "invitations" && ui.isFounder) controllers().admissionFounder.open();
     rs.sync?.recover(rs.authorized);
-    void controllers().notes.load();
-    if (ownDm(nav.$state.get().screen)) nav.open({ kind: "notes" }, { replace: true });
+    if (ownDm(nav.$state.get().screen)) nav.open({ kind: "profile" }, { replace: true });
     const shared = sharedDmScreen(nav.$state.get().screen, dmPeerNick);
     if (shared) nav.open(shared, { replace: true });
     const screen = nav.$state.get().screen;
@@ -369,7 +366,7 @@ export function createSession(deps: SessionDeps) {
       : direct ? rs.authorized.find((item) => item.kind === "dm" && item.wireTarget === direct.channel) : undefined;
     const focusMessageId = screen.kind === "room" || screen.kind === "dm" ? screen.focusMessageId : undefined;
     if (focusMessageId && !selected && !pendingId) hint(LINK_MISSING);
-    selectConversation(screen.kind === "notes" ? NOTES_CONVERSATION_ID : selected?.conversationId ?? pendingId ?? access.conversation.conversationId, selected || pendingId ? focusMessageId : undefined, linkThread(screen));
+    selectConversation(selected?.conversationId ?? pendingId ?? access.conversation.conversationId, selected || pendingId ? focusMessageId : undefined, linkThread(screen));
     // selectConversation can early-return for the already-selected conversation, so make sure the
     // first authorized members fetch runs after the account scope exists.
     loadRoomMembers(activeConversation(), rs.roomId);
@@ -442,7 +439,7 @@ export function createSession(deps: SessionDeps) {
     rs.projection.view.subscribe((view) => {
       if (rs.db !== accountDb || rs.stopped || view.conversationId !== rs.roomId) return;
       controllers().transcript.beforePaint(view);
-      ui.messages = ui.notesOpen ? notesRows() : view.messages.filter((message) => message.authorNick !== "HistServ");
+      ui.messages = view.messages.filter((message) => message.authorNick !== "HistServ");
       ui.reactions = view.reactions;
       ui.redactions = view.redactions;
       void controllers().transcript.loadEmbeds(controllers().transcript.displayedMessages());

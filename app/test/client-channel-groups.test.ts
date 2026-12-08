@@ -18,7 +18,7 @@ const halloy = {
 function sidebar(overrides: Record<string, unknown> = {}) {
   const ui: any = {
     account: "eve", activeThread: null, agentProfiles: {}, channel: "#lobby", channelDetails: [], channelOrder: [], direct: false, directs: [], mutedRooms: [],
-    notesOpen: false, openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "",
+    openRooms: {}, pendingDmVersion: 0, roomLabel: "", starred: [], collapsedGroups: [], avatarStatusLabel: () => "",
     channels: [room("#lobby"), room("#halloy-issues"), room("#halloy-general")], channelGroups: [halloy], ...overrides,
   };
   const lists = createSidebarLists({ state: { authorized: ui.channels, scope: null } as any, ui, pendingDirectRows: () => [], applyUnreadChrome: () => {}, menus: () => ({}) as any });

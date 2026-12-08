@@ -23,12 +23,11 @@ export function cleanLabel(value: unknown): string {
   return typeof value === "string" ? value.replace(/[\x00-\x1f\x7f*]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL).trim() : "";
 }
 
-// Webhooks post into ordinary channels only: never a DM, a group DM, a thread or an archived room.
+// Webhooks post into ordinary channels only: never a DM, a group DM, a legacy thread room or an archived room.
 export function webhookTarget(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const channel = normalized(value.trim().startsWith("#") ? value.trim() : `#${value.trim()}`);
   if (/^#(?:dm|t|g)-/i.test(channel)) return null;
-  if (db.query("SELECT 1 FROM threads WHERE channel = ?").get(channel)) return null;
   const info = channelInfo(channel);
   if (!info) return isOpenChannel(channel) ? channel : null;
   if (info.visibility === "direct" || info.isGroup || info.archived) return null;

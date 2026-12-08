@@ -40,15 +40,15 @@ db.query("INSERT INTO accounts (nick,email,role,kind,owner,created_at) VALUES (?
 db.query("UPDATE agent_session_bindings SET agent_account_id=(SELECT account_id FROM accounts WHERE nick=?) WHERE id=?").run(binding.nick, binding.id);
 db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'direct',?)").run(binding.dm, owner.nick, Date.now());
 for (const nick of [owner.nick, binding.nick]) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run(binding.dm, nick);
-const thread = "#t-act001";
-db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'secret',?)").run(thread, owner.nick, Date.now());
-for (const nick of [owner.nick, binding.nick]) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run(thread, nick);
+const room = "#act-room";
+db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'secret',?)").run(room, owner.nick, Date.now());
+for (const nick of [owner.nick, binding.nick]) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run(room, nick);
 await connectAgentTransport(binding);
 const self = `${binding.nick}!u@host`;
 const emit = (command: string, params: string[], tags: Record<string, string> = {}, prefix = `${owner.nick}!u@host`) => options.onMessage({ command, params, tags, prefix });
 emit("JOIN", [binding.dm], {}, self);
-await joinAgentRoomForNick(binding.nick, thread);
-emit("JOIN", [thread], {}, self);
+await joinAgentRoomForNick(binding.nick, room);
+emit("JOIN", [room], {}, self);
 const lease = bindLease(binding, "actions-incarnation-000001")!.leaseId;
 beforeEach(() => { db.query("DELETE FROM agent_session_requests").run(); });
 
@@ -90,8 +90,8 @@ async function answerAround(from: number, room: string, items: { msgid: string; 
   emit("BATCH", ["-hist"], {}, "irc.server");
 }
 
-test("several messages for one request land in order in the request's thread", async () => {
-  const id = await accepted(thread, "multi-src");
+test("several messages for one request land in order in the request's room", async () => {
+  const id = await accepted(room, "multi-src");
   const mark = sent.length;
   expect(await send(id, "Part 1 of 3", "p1")).toEqual({ status: "sent", messageId: "p1" });
   expect(await send(id, "Part 2 of 3", "p2")).toEqual({ status: "sent", messageId: "p2" });
@@ -99,7 +99,7 @@ test("several messages for one request land in order in the request's thread", a
   await reply(id, "Part 3 of 3", "p3");
   expect(statusOf(id)).toBe("replied");
   expect(privmsgs(mark).map((line) => line.replace(/^@\S+ /, ""))).toEqual([
-    `PRIVMSG ${thread} :Part 1 of 3`, `PRIVMSG ${thread} :Part 2 of 3`, `PRIVMSG ${thread} :Part 3 of 3`,
+    `PRIVMSG ${room} :Part 1 of 3`, `PRIVMSG ${room} :Part 2 of 3`, `PRIVMSG ${room} :Part 3 of 3`,
   ]);
 });
 
@@ -135,12 +135,12 @@ test("deleting the owner's or another agent's message is refused and nothing is 
 });
 
 test("an agent deletes its own message once Ergo confirms the REDACT", async () => {
-  const id = await accepted(thread, "own-src");
+  const id = await accepted(room, "own-src");
   const mark = sent.length;
   const outcome = deleteOwnMessage(binding, lease, id, "mine-1");
-  await answerAround(mark, thread, [{ msgid: "before", nick: owner.nick, text: "hello" }, { msgid: "mine-1", nick: binding.nick, text: "oops" }]);
-  expect(await nextLine(mark, (line) => line.startsWith("REDACT"))).toBe(`REDACT ${thread} mine-1`);
-  emit("REDACT", [thread, "mine-1"], {}, self);
+  await answerAround(mark, room, [{ msgid: "before", nick: owner.nick, text: "hello" }, { msgid: "mine-1", nick: binding.nick, text: "oops" }]);
+  expect(await nextLine(mark, (line) => line.startsWith("REDACT"))).toBe(`REDACT ${room} mine-1`);
+  emit("REDACT", [room, "mine-1"], {}, self);
   expect(await outcome).toBe("deleted");
 });
 
@@ -149,7 +149,7 @@ const echo = (line: string, msgid: string) => emit("PRIVMSG", [line.split(" PRIV
 const texts = (from: number) => privmsgs(from).map((line) => line.split(" :").slice(1).join(" :"));
 
 test("parallel sends and a reply reach the room one at a time, in call order", async () => {
-  const id = await accepted(thread, "order-src");
+  const id = await accepted(room, "order-src");
   const mark = sent.length;
   const calls = Promise.all([
     sendToRequest(binding, lease, id, "Part 1"), sendToRequest(binding, lease, id, "Part 2"),
@@ -168,7 +168,7 @@ test("parallel sends and a reply reach the room one at a time, in call order", a
 });
 
 test("a failing message in the middle doesn't hold up the ones after it", async () => {
-  const id = await accepted(thread, "fail-mid-src");
+  const id = await accepted(room, "fail-mid-src");
   const mark = sent.length;
   const first = sendToRequest(binding, lease, id, "Before");
   const bad = sendToRequest(binding, lease, id, "bad\rtext");
@@ -184,7 +184,7 @@ test("a failing message in the middle doesn't hold up the ones after it", async 
 });
 
 test("a message waiting for its echo in one room doesn't block another room", async () => {
-  const inThread = await accepted(thread, "rooms-thread-src");
+  const inThread = await accepted(room, "rooms-thread-src");
   await reply(inThread, "Answered.", "rooms-thread-reply"); // One active request at a time; answered ones take follow-ups.
   const inDm = await accepted(binding.dm!, "rooms-dm-src");
   const mark = sent.length;

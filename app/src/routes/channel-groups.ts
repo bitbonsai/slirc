@@ -17,7 +17,7 @@ import { channelInfo, isMember, isOpenChannel, joinWorkspaceChannel, leaveChanne
 import { createChannel, setChannelTopic } from "../grants.ts";
 import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
-import { removeFromThreads, removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
+import { removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import {
   DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink,
   deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, isGroupPreviewChannel, removeGroupChannel,
@@ -87,8 +87,7 @@ async function addChannel(group: ChannelGroup, name: unknown, owner: string): Pr
   if (isOpenChannel(channel)) throw new GroupError("That channel can't be added to a project.", 400);
   const info = channelInfo(channel);
   if (info) {
-    const isThread = !!db.query("SELECT 1 FROM threads WHERE channel = ?").get(channel);
-    if (info.visibility !== "workspace" || info.isGroup || isThread) throw new GroupError("Only public channels can be in a project.", 400);
+    if (info.visibility !== "workspace" || info.isGroup) throw new GroupError("Only public channels can be in a project.", 400);
   } else {
     if (await ircChannelExists(channel)) throw new GroupError("That channel name is taken.", 409);
     await createChannel(channel, owner, "workspace");
@@ -387,7 +386,6 @@ groups.delete("/api/groups/:slug/membership", async (c) => {
     for (const { channel } of group.channels) {
       const info = channelInfo(channel);
       if (!info || !isMember(account.nick, channel)) continue;
-      await removeFromThreads(account.nick, channel, "Left the channel", info.owner === account.nick);
       if (!leaveChannel(account.nick, channel)) continue;
       channelsChanged(channel, [account.nick], false);
       await removeOwnerAgentsFromChannel(account.nick, channel);

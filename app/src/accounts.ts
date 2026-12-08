@@ -387,7 +387,9 @@ export function markRemoved(nick: string): string[] {
     db.query("DELETE FROM subscriptions WHERE nick = ? COLLATE NOCASE").run(nick);
     db.query("DELETE FROM native_devices WHERE nick = ? COLLATE NOCASE").run(nick);
     db.query("DELETE FROM channel_members WHERE nick = ? COLLATE NOCASE").run(nick);
-    db.query("DELETE FROM notes WHERE account_id IN (SELECT account_id FROM accounts WHERE nick = ? COLLATE NOCASE)").run(nick);
+    // The notes table is retired but not dropped, so an upgraded database still holds a person's
+    // scratchpad rows and erasing the account must take them. A fresh database has no such table.
+    try { db.query("DELETE FROM notes WHERE account_id IN (SELECT account_id FROM accounts WHERE nick = ? COLLATE NOCASE)").run(nick); } catch {}
     db.query("DELETE FROM uploads WHERE channel IN (SELECT 'notes:' || account_id FROM accounts WHERE nick = ? COLLATE NOCASE)").run(nick);
   })();
   return channels;
