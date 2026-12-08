@@ -246,8 +246,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     catch { hint(`Removed ${nick} from ${item.wireTarget}.`); }
   }
 
-  // Queue plain text to a captured conversation through the durable outbox. Used by the commands
-  // and Giphy paths, which are not tied to the visible composer draft.
+  // Queue plain text to a captured conversation through the durable outbox, not the composer draft.
   // 1-on-1 DMs and group DMs only; channels and threads never get a call link.
   function callPlace(): CallPlace {
     const item = activeConversation();
@@ -261,17 +260,18 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
   }
 
   function canStartCall(): boolean {
-    // The open conversation lives in plain state; reading the reactive id makes the header button
-    // update when the person switches conversations.
+    // The open conversation lives in plain state; the reactive id keeps the header button current.
     void ui.currentConversationId;
-    return ui.calls.enabled && (callPlace() === "dm" || callPlace() === "group");
+    return (ui.calls.enabled || !!callCompanion()) && (callPlace() === "dm" || callPlace() === "group");
   }
 
-  // /call [topic] and the confirmed header button: post the room's link and open it in a separate
-  // window (call-panel.ts).
+  // An admin's companion with the `call` command owns the link: room and topic go in its URL.
+  const callCompanion = () => ui.companions.find((item) => item.slashCommand === "call");
+
+  // /call [topic] and the confirmed header button: post the link, open a separate window.
   async function startCall(topic = ""): Promise<void> {
     const hex = Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const result = callStart(ui.calls, callPlace(), workspaceName(location.host), hex, topic);
+    const result = callStart(ui.calls, callPlace(), workspaceName(location.host), hex, topic, callCompanion());
     if ("notice" in result) { hint(result.notice); return; }
     deps.callPanel().open(result.url);
     try { await queueConversationText(activeConversation()!.conversationId, result.text); }

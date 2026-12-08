@@ -87,6 +87,18 @@ describe("/call", () => {
   test("calls off says so", () => {
     expect(startCall(callsConfig({ provider: "off", customUrl: "" }), "dm", "slirc", "12345678")).toEqual({ notice: "Calls are turned off for this instance." });
   });
+
+  test("an admin's call companion takes over the link, with room and topic filled in", () => {
+    const companion = { slug: "call", label: "Team calls", url: "https://calls.example.com/{room}?topic={args}", slashCommand: "call", icon: null };
+    expect(startCall(on, "dm", "slirc", "12345678", "stand up", companion)).toEqual({
+      url: "https://calls.example.com/slirc-dm-12345678?topic=stand%20up",
+      text: "Started a call (stand up): https://calls.example.com/slirc-dm-12345678?topic=stand%20up",
+    });
+    expect(startCall(on, "group", "slirc", "12345678", "", companion)).toHaveProperty("url");
+    // The companion is the point of the call, so it outlives the provider being off; rooms stay DMs.
+    expect(startCall(callsConfig({ provider: "off", customUrl: "" }), "dm", "slirc", "12345678", "", companion)).toHaveProperty("url");
+    expect(startCall(on, "channel", "slirc", "12345678", "", companion)).toEqual({ notice: "Calls are only available in DMs." });
+  });
 });
 
 describe("call cards", () => {

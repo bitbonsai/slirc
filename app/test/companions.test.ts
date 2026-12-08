@@ -15,7 +15,8 @@ const { db } = await import("../src/db.ts");
 await import("../src/accounts.ts");
 const { app } = await import("../src/server.ts");
 const { companionCommands, slashSuggestions } = await import("@client/commands.ts");
-const { HANDOFF_TTL_MS, cleanCompanions, companionReplyText, companionUrl, companionUrlError, instanceCompanions, mintHandoffToken, verifyHandoffToken } = await import("../src/companions.ts");
+const { HANDOFF_TTL_MS, cleanCompanions, companionReplyText, companionUrlError, instanceCompanions, mintHandoffToken, verifyHandoffToken } = await import("../src/companions.ts");
+const { companionUrl } = await import("../shared/companions.ts");
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const ROADMAP = { slug: "roadmap", label: "Roadmap", url: "https://roadmap.example.com/{room}?q={args}", slashCommand: "roadmap", icon: "map" };
@@ -75,6 +76,8 @@ describe("companion URL rules", () => {
 test("a companion's command is suggested; one without a command is not", () => {
   expect(slashSuggestions("/road", [], companionCommands([ROADMAP])).map((command) => command.name)).toEqual(["roadmap"]);
   expect(slashSuggestions("/road", [], companionCommands([{ ...ROADMAP, slashCommand: null }]))).toEqual([]);
+  // /call is a built-in that a companion may take over; it stays one suggestion.
+  expect(slashSuggestions("/cal", [], companionCommands([{ ...ROADMAP, slashCommand: "call" }])).map((command) => command.name)).toEqual(["call"]);
 });
 
 describe("PUT /api/admin/companions", () => {

@@ -14,3 +14,10 @@ export interface CompanionLink {
 }
 
 export const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+// {slug}, {room} and {args} are filled in and encoded: a room name starts with `#`, and arguments
+// are whatever someone typed, so neither can be pasted into a URL raw.
+export function companionUrl(companion: CompanionLink, values: { room?: string; args?: string }): string {
+  const replace = (_match: string, key: string) => encodeURIComponent(key === "slug" ? companion.slug : key === "room" ? values.room ?? "" : values.args ?? "");
+  return companion.url.replace(/\{(slug|room|args)\}/g, replace);
+}

@@ -3,7 +3,8 @@ import { createLimiter } from "../request-security.ts";
 import { currentUser, verifiedHuman, sameOriginJson } from "../http/session.ts";
 import { fetchPublic } from "../safe-fetch.ts";
 import { memberChannels } from "../rooms.ts";
-import { companionBySlug, companionReplyText, companionUrl, instanceCompanions, mintHandoffToken, saveCompanions, signCompanionCommand } from "../companions.ts";
+import { companionBySlug, companionReplyText, instanceCompanions, mintHandoffToken, saveCompanions, signCompanionCommand } from "../companions.ts";
+import { companionUrl } from "../../shared/companions.ts";
 
 // Companion apps: the admin's list, one forwarded slash command, and the short-lived handoff
 // token. Every route here is members-only; only the PUT changes anything.

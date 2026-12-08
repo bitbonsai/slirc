@@ -29,6 +29,8 @@ Calls open in a separate browser window so you can share your screen and keep na
 
 An admin picks the call site in **Admin > General**, under Calls. MiroTalk P2P is the default. The other choices are Freifunk Jitsi, LiveKit Meet, Google Meet, a custom `https://` address, or Off. A custom address can include `{room}`, which Slirc replaces with a new room name for each call. When calls are off, the phone button is hidden and `/call` says so. Calls are for DMs only, so `/call` in a channel shows a short note instead.
 
+An admin can also hand `/call` to a companion app by giving one the command `call`. It then takes over the link: `{room}` becomes the new room name and `{args}` the topic, as in `/call standup`. The provider above is the fallback when no companion claims `call`, and a call companion still works when the provider is set to Off.
+
 ## Typing
 
 While someone else types, their avatar appears above the composer with three dots. Only people in the current conversation show. Typing is live only. It is never saved with message history, and replaying older messages never shows it. Your own typing travels on the same IRC connection and clears when you send, pause, or leave the conversation.
