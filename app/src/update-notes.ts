@@ -14,7 +14,6 @@ const HELPER_USES: Record<string, string> = {
   help: "answers questions about Slirc",
   remind: "sets reminders",
   poll: "runs polls",
-  links: "keeps a library of shared links",
 };
 
 // What people on this instance can use, read from the app container's own settings: the helpers

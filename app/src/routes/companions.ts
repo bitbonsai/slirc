@@ -4,6 +4,8 @@ import { currentUser, verifiedHuman, sameOriginJson } from "../http/session.ts";
 import { fetchPublic } from "../safe-fetch.ts";
 import { memberChannels } from "../rooms.ts";
 import { companionBySlug, companionReplyText, companionUrl, instanceCompanions, mintHandoffToken, saveCompanions, signCompanionCommand } from "../companions.ts";
+import { type CompanionLink } from "../../shared/companions.ts";
+import { type Account } from "../accounts.ts";
 
 // Companion apps: the admin's list, one forwarded slash command, and the short-lived handoff
 // token. Every route here is members-only; only the PUT changes anything.
@@ -86,7 +88,26 @@ companionRoutes.post("/api/companions/:slug/handoff", (c) => {
   if (!handoffLimit.check(who.account.id)) return c.json({ error: "Too many handoffs. Try again in a minute." }, 429);
   const companion = companionBySlug(c.req.param("slug"));
   if (!companion) return c.json({ error: "not found" }, 404);
-  const account = who.account;
+  const { token, exp, url } = mintHandoff(who.account, companion);
+  return c.json({ token, aud: companion.slug, exp, url });
+});
+
+// The same handoff as a page: a link in the sidebar points here, so one click both signs the member
+// in and opens the companion. The token is spent by the companion at once and never lingers in a
+// bookmark, because the address the browser ends on is the companion's own.
+companionRoutes.get("/companions/:slug/handoff", (c) => {
+  const who = viewer(c);
+  if ("response" in who) return who.response;
+  if (!handoffLimit.check(who.account.id)) return c.json({ error: "Too many handoffs. Try again in a minute." }, 429);
+  const companion = companionBySlug(c.req.param("slug"));
+  if (!companion) return c.json({ error: "not found" }, 404);
+  const { url } = mintHandoff(who.account, companion);
+  return c.redirect(url);
+});
+
+// Who the member is, for 60 seconds, for one companion. Claims never carry anything the companion
+// could not already see in Slirc: the account id, the nick, the role and the channels they read.
+function mintHandoff(account: Account, companion: CompanionLink) {
   const { token, exp } = mintHandoffToken({
     sub: account.id,
     nick: account.nick,
@@ -101,5 +122,5 @@ companionRoutes.post("/api/companions/:slug/handoff", (c) => {
     target.searchParams.set("slirc_handoff", token);
     url = target.href;
   } catch { /* a helper page with no address still gets the token itself */ }
-  return c.json({ token, aud: companion.slug, exp, url });
-});
+  return { token, exp, url };
+}

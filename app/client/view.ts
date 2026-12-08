@@ -17,7 +17,6 @@ export type ViewState = {
   ircRoute: boolean;
   agentsRoute: boolean;
   adminRoute: boolean;
-  library: { on: boolean };
   activeChannelArchived(): boolean;
 };
 
@@ -69,13 +68,13 @@ export function createView(ui: ViewState) {
     },
     get showsRoomTitle(): boolean { return !this.onPage; },
     get showsTranscript(): boolean {
-      return (ui.authenticated || !!ui.peekRoom) && this.inConversation && !ui.library.on;
+      return (ui.authenticated || !!ui.peekRoom) && this.inConversation;
     },
     get showsArchivedNotice(): boolean {
-      return ui.authenticated && ui.activeChannelArchived() && this.inConversation && !ui.library.on;
+      return ui.authenticated && ui.activeChannelArchived() && this.inConversation;
     },
     get showsComposer(): boolean {
-      return ui.authenticated && this.inConversation && !ui.library.on && !ui.activeChannelArchived();
+      return ui.authenticated && this.inConversation && !ui.activeChannelArchived();
     },
     // Toasts sit above the composer on a conversation and at the bottom edge everywhere else.
     get composerSpace(): boolean {

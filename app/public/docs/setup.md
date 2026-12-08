@@ -158,7 +158,7 @@ Add `--expose-irc` to publish port `6697` on `0.0.0.0`, `--no-auto-update` to di
 Add or change any of these in `/opt/slirc/app.env` using `slirc env` (or `~/.config/slirc/env` in manual setups). Because Docker and Podman read env files only when a container is created, recreate the app container after any edit (`slirc env` does this automatically).
 
 - `GIPHY_API_KEY`: enables [GIPHY search](https://developers.giphy.com/docs/api/).
-- `SLIRC_HELPERS`: comma list of helpers to run, such as `help,remind`. Unset runs `help`, `remind`, and `poll`; `links` runs only when listed; an unknown name stops the app at start. Set `SLIRC_HELPERS_ENABLED=false` to run none.
+- `SLIRC_HELPERS`: comma list of helpers to run, such as `help,remind`. Unset runs `help`, `remind`, and `poll`; an unknown name stops the app at start. Set `SLIRC_HELPERS_ENABLED=false` to run none.
 - `SLIRC_AGENTS_ENABLED=false`: turns off coding-agent pairing on the instance.
 - `OPEN_CHAT_ROOM`: sets which public channel signed-out visitors can peek at in `public_playground` mode (default `#open-chat`, for example `#feedback`).
 - `SLIRC_BRAND`: optional brand override (`slirc.app` for the blue hosted lockup); unset uses the neutral Slirc mark.

@@ -7,7 +7,6 @@ import { db } from "../db.ts";
 import { channelsChanged } from "../live.ts";
 import { opAdmins } from "../admin-ops.ts";
 import { appError } from "../http/common.ts";
-import { renameLinksChannel, deleteScopedLinks } from "../links.ts";
 import { listEmailInvites } from "../email-invites.ts";
 import { normalizeProfileBadge } from "../../shared/profile-badges.ts";
 import { avatarVersion } from "../http/profiles.ts";
@@ -106,7 +105,6 @@ channels.patch("/api/channels/:channel", async (c) => {
         db.query("UPDATE channel_members SET channel = ? WHERE channel = ?").run(next, channel);
         db.query("UPDATE invites SET channel = ? WHERE channel = ?").run(next, channel);
         db.query("UPDATE uploads SET channel = ? WHERE channel = ?").run(next, channel);
-        renameLinksChannel(channel, next);
         db.query("UPDATE meta SET key = ? WHERE key = ?").run(`seeded:${next}`, `seeded:${channel}`);
         db.query("UPDATE threads SET parent = ? WHERE parent = ?").run(next, channel);
         db.query("UPDATE project_repos SET channel = ? WHERE channel = ?").run(next, channel);

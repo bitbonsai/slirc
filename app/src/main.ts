@@ -3,9 +3,6 @@ import { startSlircBot } from "./slirc-bot.ts";
 import { ensureHelperAccounts, retireAmbientAccounts, startHelpers } from "./helper-bot.ts";
 import { brandKind, configuredOwnerNick, enabledHelpers, ergoOperUser } from "./config.ts";
 import { configuredAppOrigin } from "./request-security.ts";
-import { ensureLinksHome } from "./links-collect.ts";
-import { ensureDigestChannel } from "./links-digest.ts";
-import { startImageBackfill } from "./links-images.ts";
 import { backfillAdminOps } from "./admin-ops.ts";
 
 configuredOwnerNick();
@@ -23,12 +20,7 @@ if (!disabled) startSlircBot();
 if (helpers.length) {
   // A helper without an account stays offline; never let that stop the app from starting.
   await ensureHelperAccounts().catch((error) => console.error("helper accounts:", error));
-  // The links helper needs its home channel before it connects, so it joins on the first sync.
-  await ensureLinksHome().catch((error) => console.error("links home channel:", error instanceof Error ? error.message : error));
-  if (helpers.includes("links")) await ensureDigestChannel().catch((error) => console.error("links digest channel:", error instanceof Error ? error.message : error));
   startHelpers();
-  // Preview images for links that have none yet, a few at a time.
-  startImageBackfill();
 }
 
 // The scripted ambient accounts are gone; an instance that still has them drops them here.

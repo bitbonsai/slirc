@@ -1,4 +1,4 @@
-import { HELPER_NICKS, OPT_IN_HELPERS, RETIRED_HELPER_NICKS } from "../shared/service-bots.ts";
+import { HELPER_NICKS, RETIRED_HELPER_NICKS } from "../shared/service-bots.ts";
 
 // Deployment mode. Hosted and self-hosted instances run the same code with the same keys;
 // the mode comes from configuration, never from the request host or a feature entitlement.
@@ -70,12 +70,12 @@ export function ergoOperUser(): string {
 }
 
 // Helpers this instance runs. SLIRC_HELPERS is a comma list of helper nicks; unset or blank means
-// all of them except the opt-in ones (links), so an existing instance keeps the helpers it had. SLIRC_HELPERS_ENABLED=false still means
-// none. Retired helper names are ignored so older env files keep booting; any unknown name throws.
+// all of them. SLIRC_HELPERS_ENABLED=false still means none. Retired helper names are ignored so
+// older env files keep booting; any unknown name throws.
 export function enabledHelpers(): string[] {
   if (process.env.SLIRC_HELPERS_ENABLED === "false") return [];
   const raw = (process.env.SLIRC_HELPERS || "").trim();
-  if (!raw) return HELPER_NICKS.filter((nick) => !OPT_IN_HELPERS.includes(nick));
+  if (!raw) return [...HELPER_NICKS];
   const names = raw.split(",").map((name) => name.trim().toLowerCase()).filter(Boolean);
   const unknown = names.filter((name) => !(HELPER_NICKS as readonly string[]).includes(name) && !RETIRED_HELPER_NICKS.includes(name));
   if (unknown.length) throw new Error(`SLIRC_HELPERS names unknown helpers: ${unknown.join(",")}. Known: ${HELPER_NICKS.join(",")}`);

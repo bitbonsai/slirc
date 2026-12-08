@@ -102,9 +102,6 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     calls: { ...CALLS_OFF } as CallsConfig,
     // External companion apps from /auth/me: sidebar and More menu links, plus their /commands.
     companions: [] as CompanionLink[],
-    // The links library: its home channel and this member's channels that offer a Links view.
-    linksHome: "",
-    linksChannels: [] as string[],
     // Notes from the derived IRC password migration: password clients or managed bots need the new one.
     ircReset: { clients: false, bots: false },
     joinRoute: false,

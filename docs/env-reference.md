@@ -78,7 +78,7 @@ Never put a real secret in a file under version control. Keep secrets in the env
 
 | Variable | Default | Use | What it does |
 |---|---|---|---|
-| `SLIRC_HELPERS` | `help,remind,poll,welcome` | Self-host | Comma list of helpers to run. `links` runs only when listed. An unknown name stops the app at boot. |
+| `SLIRC_HELPERS` | `help,remind,poll,welcome` | Self-host | Comma list of helpers to run. An unknown name stops the app at boot. `links` is retired: the library is a companion app now. |
 | `SLIRC_HELPERS_ENABLED` | on | Self-host | `false` runs no helpers. |
 | `HELP_DOCS_DIR` | `app/docs` | Self-host | Folder the help bot reads its answers from. |
 | `GIPHY_API_KEY` | none | Self-host | Turns on `/giphy` search. |
@@ -89,11 +89,6 @@ Never put a real secret in a file under version control. Keep secrets in the env
 
 | Variable | Default | Use | What it does |
 |---|---|---|---|
-| `LINKS_CHANNEL` | `#links` | Self-host | Home channel of the links helper. |
-| `LINKS_DIGEST_CHANNEL` | none | Self-host | Channel that gets the links digest. No digest without it. |
-| `LINKS_TOPICS` | topics already on shared links | Self-host | Comma list of topics a link can be filed under. |
-| `LINKS_DAILY_MODEL_CALLS` | `200` | Self-host | Model calls the links helper makes per day. |
-| `LINKS_IMAGE_BACKFILL_PER_RUN` | `6` | Self-host | Preview images fetched per run for older links. Capped at 20. |
 | `EMBED_ALLOW_PRIVATE` | off | Dev | `true` lets link previews and embeds fetch private network addresses. Never set it on a real instance. |
 
 ## Limits and timeouts

@@ -18,8 +18,6 @@ import { isValidNext, directConversations, memberChannels, visibleChannels, shar
 import { isPublicRoomNext } from "../http/public-rooms.ts";
 import { enqueueWelcomeJob, isFounder } from "../founder-welcome.ts";
 import { openRoom } from "../welcome.ts";
-import { joinLinksHomeOnce, linksHome, linksChannelsFor } from "../links-collect.ts";
-import { linksEnabled } from "../links.ts";
 import { ircResetNotice } from "../http/irc-devices.ts";
 import { ircConnectionMeta } from "../http/irc-connection.ts";
 import { accountDetails, profileJson } from "../http/profiles.ts";
@@ -345,8 +343,6 @@ auth.get("/auth/me", (c) => {
   const allDirects = directConversations(account.nick);
   const directs = allDirects.filter((item) => !blockedSet.has(item.nick.toLowerCase()));
   const directChannels = new Set(allDirects.map((item) => item.channel));
-  // The links home channel joins each member's sidebar once.
-  joinLinksHomeOnce(account);
   const joined = memberChannels(account.nick).filter((channel) => !directChannels.has(channel));
   const channelDetails = visibleChannels(account.nick);
   const contacts = sharedContacts(account.nick);
@@ -358,9 +354,6 @@ auth.get("/auth/me", (c) => {
     theme: row?.theme ?? "system",
     // Helpers this instance runs (SLIRC_HELPERS), so the client offers only those.
     helpers: enabledHelpers(),
-    // The links library: its home channel, and the channels of this member's that offer a Links view.
-    linksHome: linksEnabled() ? linksHome() : null,
-    linksChannels: linksChannelsFor(account.nick),
     // Where /call opens a room in DMs; enabled false hides the button and turns /call into a notice.
     calls: instanceCalls(),
     // External companion apps: links in the sidebar and More menu, plus their slash commands.

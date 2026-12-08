@@ -23,7 +23,8 @@ describe("instanceFacts", () => {
       const facts = notes.instanceFacts();
       expect(facts).toContain("- poll helper (runs polls): on");
       expect(facts).toContain("- remind helper (sets reminders): off");
-      expect(facts).toContain("- links helper (keeps a library of shared links): off");
+      // links is retired with its library: it is not offered as a helper line any more.
+      expect(facts).not.toContain("links helper");
       expect(facts).toContain("- coding agents in channels: off");
       expect(facts).toContain("- other bots: none besides the helpers above");
       expect(facts).toMatch(/public channels: .*#general/);

@@ -166,6 +166,27 @@ describe("POST /api/companions/:slug/handoff", () => {
   });
 });
 
+describe("GET /companions/:slug/handoff", () => {
+  // One click in the sidebar, no script: the redirect itself carries the token.
+  test("a member's click is redirected to the companion with a token it can verify", async () => {
+    await put("admin", { companions: [{ slug: "links", label: "Links", url: "/apps/links", slashCommand: null, icon: "link" }] });
+    const response = await app.request("/companions/links/handoff", { headers: { Cookie: "slirc_session=member" }, redirect: "manual" });
+    expect(response.status).toBe(302);
+    const location = new URL(response.headers.get("Location")!);
+    expect(location.pathname).toBe("/apps/links");
+    const token = location.searchParams.get("slirc_handoff")!;
+    expect(verifyHandoffToken(token, { aud: "links" })).toMatchObject({ nick: "member", aud: "links" });
+  });
+
+  test("no session, no unverified member, no unknown companion", async () => {
+    await put("admin", { companions: [{ slug: "links", label: "Links", url: "/apps/links", slashCommand: null, icon: "link" }] });
+    const get = (path: string, token: string | null) => app.request(path, { headers: token ? { Cookie: `slirc_session=${token}` } : {}, redirect: "manual" });
+    expect((await get("/companions/links/handoff", null)).status).toBe(401);
+    expect((await get("/companions/links/handoff", "unverified")).status).toBe(403);
+    expect((await get("/companions/roadmap/handoff", "member")).status).toBe(404);
+  });
+});
+
 describe("POST /api/companions/:slug/command", () => {
   test("a forwarded command needs a signed-in verified member and this origin", async () => {
     await put("admin", { companions: [ROADMAP] });

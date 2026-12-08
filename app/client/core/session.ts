@@ -20,7 +20,6 @@ import type { createDevicePairing } from "@client/device-pairing.ts";
 import type { createProfilePage } from "@client/profile-page.ts";
 import type { createConnectionNotice } from "@client/connection-notice.ts";
 import type { createPeekView } from "@client/peek.ts";
-import type { createLinksView } from "@client/links-view.ts";
 import type { createTypingIndicators } from "@client/typing.ts";
 import type { createPresence } from "@client/presence.ts";
 import type { createReplyThreadList } from "@client/reply-thread-list.ts";
@@ -45,7 +44,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "linksChannels" | "linksHome" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "notesOpen" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -93,7 +92,7 @@ export interface SessionDeps {
   restoreMediaDraft: (id: string) => Promise<void>;
   startSender: () => void;
   resetReconnectBackoff: () => void;
-  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; library: ReturnType<typeof createLinksView>; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
+  controllers: () => { transcript: ReturnType<typeof createTranscript>; safety: ReturnType<typeof createSafety>; pairing: ReturnType<typeof createDevicePairing>; profile: ReturnType<typeof createProfilePage>; connectionNotice: ReturnType<typeof createConnectionNotice>; peek: ReturnType<typeof createPeekView>; channelCreate: { openGroup(slug: string, join: boolean): void }; typing: ReturnType<typeof createTypingIndicators>; irc: ReturnType<typeof createIrcPage>; presence: ReturnType<typeof createPresence>; replyThreads: ReturnType<typeof createReplyThreadList>; settings: ReturnType<typeof createSettingsPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; notes: ReturnType<typeof createNotes>; mediaView: ReturnType<typeof createMediaView>; giphy: ReturnType<typeof createGiphyPicker>; signIn: ReturnType<typeof createSignIn>; mediaSender: ReturnType<typeof createMediaSender> };
 }
 
 export function createSession(deps: SessionDeps) {
@@ -283,9 +282,6 @@ export function createSession(deps: SessionDeps) {
         icon: typeof item.icon === "string" ? item.icon : null,
       }));
     controllers().safety.apply(me as any);
-    ui.linksHome = typeof (me as any).linksHome === "string" ? (me as any).linksHome.toLowerCase() : "";
-    ui.linksChannels = Array.isArray((me as any).linksChannels) ? (me as any).linksChannels.filter((name: unknown): name is string => typeof name === "string").map((name: string) => name.toLowerCase()) : [];
-    controllers().library.sync();
     ui.ircReset = { clients: (me as any).ircReset?.clients === true, bots: (me as any).ircReset?.bots === true };
     showIrcResetNotes();
     ui.me = controllers().profile.profileSaved.fullName || access.scope.account;

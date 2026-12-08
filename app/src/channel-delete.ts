@@ -6,7 +6,6 @@
 import { db } from "./db.ts";
 import { channelInfo, defaultChannel, deleteChannelTree, isOpenChannel } from "./rooms.ts";
 import { purgeChannelHistory, unregisterChannel } from "./grants.ts";
-import { deleteScopedLinks } from "./links.ts";
 import { channelsChanged } from "./live.ts";
 
 // Why this channel cannot be deleted, or null when it can. DMs, group DMs and threads have their
@@ -27,7 +26,5 @@ export async function deleteChannelForGood(channel: string, actor: string): Prom
   // Unregistering alone leaves Ergo's history behind. deleteChannelTree clears each channel (and
   // every child thread) first, so a later room of the same name starts empty.
   await deleteChannelTree(channel, unregisterChannel, async (name) => { await purgeChannelHistory(name); });
-  // Links kept for this channel's members alone go with it.
-  deleteScopedLinks(channel);
   channelsChanged(channel, [...members, actor], false, { deleted: true });
 }

@@ -14,8 +14,6 @@ import { pageHistory, pageHistoryResult } from "./history.ts";
 import { directConversation, isMember } from "./rooms.ts";
 import { addReminder, cancelReminder, claimAutoResend, claimReminder, describeListWhen, describeSetWhen, dueReminders, userTimeZone, markSendingUncertain, markStaleSendingUncertain, parseReminder, pendingReminders, releaseReminder, reminderAckMatches, reminderByCid, retryReminder, settleReminder, unresolvedReminders, type Row } from "./reminders.ts";
 import { HELPER_NICKS as HELPERS } from "../shared/service-bots.ts";
-import { collectFromMessage } from "./links-collect.ts";
-import { takeDigests } from "./links-digest.ts";
 
 const nickOf = (prefix?: string) => (prefix || "").split("!", 1)[0];
 const host = () => process.env.ERGO_HOST || "127.0.0.1";
@@ -685,12 +683,6 @@ function connect(nick: string, password: string): void {
     const account = message.tags.account || from;
     const direct = addressedDirectly(target);
     const mentioned = !direct && mentionedIn(self, text);
-    // links keeps every link a member posts in a channel it is in, and says nothing about it.
-    if (self === "links" && !direct && sender) {
-      collectFromMessage({ channel: target, nick: sender.nick, text, msgid: message.tags.msgid, time: message.tags.time });
-    }
-    // The links helper's replies are not built yet; until they are it stays quiet.
-    if (self === "links") return;
     // Everything posted in the help room is a question for the helper; elsewhere it needs a mention.
     const asked = self === "help" && target.toLowerCase() === helpRoom();
     if (!direct && !mentioned && !asked) return;
@@ -809,8 +801,6 @@ function connect(nick: string, password: string): void {
     }
     // Timed polls ("for 1h") and the default end close here, with the final tally.
     if (self === "poll") deliverTimer = setInterval(deliver, 5_000);
-    // links posts the daily digest an import queued, once it is in the channel.
-    if (self === "links") deliverTimer = setInterval(() => { for (const post of takeDigests(channels)) say(post.channel, post.body); }, 5_000);
   }).catch(() => {
     clearTimeout(guard);
     client.quit();

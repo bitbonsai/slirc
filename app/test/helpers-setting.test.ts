@@ -37,11 +37,11 @@ beforeEach(() => {
 
 test("unset runs every helper, a list picks some, the off switch wins, and a typo throws", () => {
   expect(enabledHelpers()).toEqual(HELPERS);
-  // links is opt-in: an instance that never named it does not gain a helper on upgrade.
+  // links is retired with the library that it fed: an older env file still boots, and it never runs.
   expect(enabledHelpers()).not.toContain("links");
   expect(inactiveHelper("links")).toBe(true);
   process.env.SLIRC_HELPERS = "help,links";
-  expect(enabledHelpers()).toEqual(["help", "links"]);
+  expect(enabledHelpers()).toEqual(["help"]);
   process.env.SLIRC_HELPERS = " Remind , help ";
   expect(enabledHelpers()).toEqual(["help", "remind"]);
   expect(inactiveHelper("poll")).toBe(true);

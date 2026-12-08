@@ -184,7 +184,7 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 <p>Add or change any of these in <code>/opt/slirc/app.env</code> using <code>slirc env</code> (or <code>~/.config/slirc/env</code> in manual setups). Because Docker and Podman read env files only when a container is created, recreate the app container after any edit (<code>slirc env</code> does this automatically).</p>
 <ul>
 <li><code>GIPHY_API_KEY</code>: enables <a href="https://developers.giphy.com/docs/api/">GIPHY search</a>.</li>
-<li><code>SLIRC_HELPERS</code>: comma list of helpers to run, such as <code>help,remind</code>. Unset runs <code>help</code>, <code>remind</code>, and <code>poll</code>; <code>links</code> runs only when listed; an unknown name stops the app at start. Set <code>SLIRC_HELPERS_ENABLED=false</code> to run none.</li>
+<li><code>SLIRC_HELPERS</code>: comma list of helpers to run, such as <code>help,remind</code>. Unset runs <code>help</code>, <code>remind</code>, and <code>poll</code>; an unknown name stops the app at start. Set <code>SLIRC_HELPERS_ENABLED=false</code> to run none.</li>
 <li><code>SLIRC_AGENTS_ENABLED=false</code>: turns off coding-agent pairing on the instance.</li>
 <li><code>OPEN_CHAT_ROOM</code>: sets which public channel signed-out visitors can peek at in <code>public_playground</code> mode (default <code>#open-chat</code>, for example <code>#feedback</code>).</li>
 <li><code>SLIRC_BRAND</code>: optional brand override (<code>slirc.app</code> for the blue hosted lockup); unset uses the neutral Slirc mark.</li>
@@ -305,6 +305,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=881bacb1"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=e114038e"></script>
 </body>
 </html>

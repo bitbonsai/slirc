@@ -15,8 +15,6 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   { name: "giphy", description: "Find and send a GIF", argument: true },
   { name: "help", description: "Browse help commands", argument: false },
   { name: "leave", description: "Sign out on this device", argument: false },
-  { name: "link", description: "Save a link to the library", argument: true },
-  { name: "links", description: "Search saved links", argument: true },
   { name: "me", description: "Send an action", argument: true },
   { name: "mono", description: "Switch messages between system font and monospace", argument: false },
   { name: "msg", description: "Open a direct message", argument: true },
@@ -65,10 +63,10 @@ export function companionCommands(companions: readonly CompanionLink[]): SlashCo
     .map((companion) => ({ name: companion.slashCommand!, description: `Open ${companion.label}`, argument: false }));
 }
 
-// /remind and /poll talk to their helpers, and /link and /links to the links library; an instance
-// that does not run the helper does not offer its commands. Only admins see /kick.
+// /remind and /poll talk to their helpers; an instance that does not run the helper does not offer
+// its command. Only admins see /kick.
 export function hiddenCommands(helpers: readonly string[], isAdmin = false): string[] {
-  return [...(helpers.includes("remind") ? [] : ["remind"]), ...(helpers.includes("poll") ? [] : ["poll"]), ...(helpers.includes("links") ? [] : ["link", "links"]), ...(isAdmin ? [] : ["kick"])];
+  return [...(helpers.includes("remind") ? [] : ["remind"]), ...(helpers.includes("poll") ? [] : ["poll"]), ...(isAdmin ? [] : ["kick"])];
 }
 
 // `/kick @nick [reason]`: the nick, without its @, and the rest as the reason.

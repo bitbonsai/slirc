@@ -8,7 +8,6 @@ import { mapGlobalSearchHits, parseGlobalSearchQuery, searchConversation, search
 import { searchIndexed, type SearchTarget } from "@client/search-index.ts";
 import { recallStep, sentTexts, type Recall } from "@client/composer-history.ts";
 import type { createPopupOpener } from "@client/popups.ts";
-import type { createLinksView } from "@client/links-view.ts";
 import type { createNotes } from "@client/notes.ts";
 import type { createPolls } from "@client/polls.ts";
 import type { createView } from "@client/view.ts";
@@ -20,7 +19,6 @@ export interface SearchDeps {
   ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "notesOpen" | "pendingDm" | "pendingThread" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
   openPopup: ReturnType<typeof createPopupOpener>;
   notes: ReturnType<typeof createNotes>;
-  library: () => ReturnType<typeof createLinksView>;
   polls: () => ReturnType<typeof createPolls>;
   isGroupRoom: (wireTarget: string) => boolean;
   isOpenRoom: (room: string) => boolean;
@@ -36,7 +34,7 @@ export interface SearchDeps {
 }
 
 export function createSearch(deps: SearchDeps) {
-  const { state: rs, ui, openPopup, notes, library, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, blockedNicks, replaceComposerText } = deps;
+  const { state: rs, ui, openPopup, notes, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, blockedNicks, replaceComposerText } = deps;
 
   // Every authorized conversation as the local index sees it: a wire target to open, a label to
   // show, and the peer for a DM (whose blocked state hides it from results).
@@ -77,7 +75,7 @@ export function createSearch(deps: SearchDeps) {
   }
 
   function canSearchChannel(): boolean {
-    if (!ui.authenticated || rs.stopped || library().on) return false;
+    if (!ui.authenticated || rs.stopped) return false;
     if (ui.view.routed) return false;
     if (!ui.isDesktop && ui.mobileNav !== null) return false;
     if (!rs.roomId || ui.pendingDm) return false;

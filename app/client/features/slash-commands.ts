@@ -6,14 +6,12 @@ import { randomId } from "@client/protocol.ts";
 import { validSignInEmail } from "@client/pairing.ts";
 import { threadForRoot, threadSourceUrl } from "@client/threads.ts";
 import { queuedTextFor } from "@client/drafts.ts";
-import { addressIn } from "@client/links-query.ts";
 import { remindResult } from "@client/reminder-notice.ts";
 import { workspaceName } from "@client/workspace-mark.ts";
 import { startCall as callStart, type CallPlace } from "../../shared/calls.ts";
 import type { createComposerEditor } from "@client/composer-editor.ts";
 import type { createGiphyPicker } from "@client/giphy-picker.ts";
 import type { createAddPrompts } from "@client/add-prompts.ts";
-import type { createLinksView } from "@client/links-view.ts";
 import type { createPolls } from "@client/polls.ts";
 import type { createEmojiPicker } from "@client/emoji-picker.ts";
 import type { createMessageActions } from "@client/message-actions.ts";
@@ -28,13 +26,12 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "linksHome" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
   giphy: () => ReturnType<typeof createGiphyPicker>;
   addPrompts: () => ReturnType<typeof createAddPrompts>;
-  library: () => ReturnType<typeof createLinksView>;
   polls: () => ReturnType<typeof createPolls>;
   emoji: () => ReturnType<typeof createEmojiPicker>;
   actions: () => ReturnType<typeof createMessageActions>;
@@ -57,7 +54,7 @@ export interface SlashCommandsDeps {
 }
 
 export function createSlashCommands(deps: SlashCommandsDeps) {
-  const { state: rs, ui, nav, transcript, editor, giphy, addPrompts, library, polls, emoji, actions, people, openHelpDialog, reconnect, logout, activeConversation, isGroupRoom, openRoom, send, loadRoomMembers, connect, openDirect, replyThreadSummaryFor, currentParentWire, openThreadForMessage } = deps;
+  const { state: rs, ui, nav, transcript, editor, giphy, addPrompts, polls, emoji, actions, people, openHelpDialog, reconnect, logout, activeConversation, isGroupRoom, openRoom, send, loadRoomMembers, connect, openDirect, replyThreadSummaryFor, currentParentWire, openThreadForMessage } = deps;
 
   // Completions (slash command, mention, help topic) replace the text and must leave the caret at
   // the end. Render now: left to the composer's x-effect, the re-render restores the old caret offset
@@ -141,23 +138,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
       case "kick":
         await runKick(input.argument);
         return;
-      case "link": {
-        const url = addressIn(input.argument);
-        const target = rs.authorized.find((entry) => entry.kind === "room" && entry.wireTarget.toLowerCase() === ui.linksHome);
-        if (!ui.linksHome || !ui.helpers.includes("links")) { hint(unknownCommandMessage(input.name)); return; }
-        if (!url) { hint("Which link? Try /link https://example.com/article."); return; }
-        if (!target) { hint(`Join ${ui.linksHome} to save links there.`); return; }
-        try { await queueConversationText(target.conversationId, input.argument); ui.note = `Saved to ${ui.linksHome}.`; }
-        catch (error) { ui.sendError = error instanceof Error ? error.message : "Could not save that link."; }
-        return;
-      }
-      case "links": {
-        if (!ui.linksHome || !ui.helpers.includes("links")) { hint(unknownCommandMessage(input.name)); return; }
-        if (!rs.authorized.some((entry) => entry.kind === "room" && entry.wireTarget.toLowerCase() === ui.linksHome)) { hint(`Join ${ui.linksHome} to search links.`); return; }
-        library().openWith(input.argument);
-        openRoom(ui.linksHome);
-        return;
-      }
       case "threads":
         ui.threadCommandBusy = true;
         try { await runThreads(input.argument); }

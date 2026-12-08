@@ -100,12 +100,6 @@ A link to a message in this Slirc shows as a short label, such as **View in #gen
 
 In public rooms, you see the preview a member already loaded for that link, plus video thumbnails. The server does not fetch remote pages on request. Photos and videos pasted in those rooms stay visible to members too; private media requires current conversation membership.
 
-## Links library
-
-Some workspaces keep every shared link in a searchable library. It is off unless the workspace runs the `links` helper. When it's on, `links` saves each link posted in a channel it's in, once per link, with its title, preview image and a copy of the page text. The library lives in `#links`, which opens on a search field with the saved links grouped by day. Other channels with the helper in them get a **Links** and **Messages** switch in the header, showing that channel's links. A link from an invite-only channel is visible only to that channel's members.
-
-`/link https://example.com/article` saves a link to `#links`. `/links` opens the library, and `/links` followed by words searches it. Both commands show only where the helper runs.
-
 ## Searching a conversation
 
 Press <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>F</kbd>, or use the magnifying glass in the header, to search the open channel, DM or Notes. Type words to find messages that contain all of them, or add `from:@name` to limit results to one person. Use the **Images** and **Links** buttons to list only messages with pictures or links, alone or together with words. Pick a result to jump to that message; replies open their thread. Search covers the messages this device has loaded. Choose **Load older messages** to fetch more history.

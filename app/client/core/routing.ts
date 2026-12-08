@@ -27,7 +27,6 @@ import type { createAdminPage } from "@client/admin-page.ts";
 import type { createInvitationsPage } from "@client/invitations-page.ts";
 import type { createAdmissionFounder, createAdmissionScreen } from "@client/admission.ts";
 import type { createInvitationAccept } from "@client/invitation-accept.ts";
-import type { createLinksView } from "@client/links-view.ts";
 import type { createView } from "@client/view.ts";
 import type { ClientDatabase } from "@client/db.ts";
 import type { StagedMedia } from "@client/media-send.ts";
@@ -73,7 +72,7 @@ export interface RoutingDeps {
   scheduleMarkRead: () => void;
   connect: () => Promise<void>;
   applyChrome: () => void;
-  pages: () => { settings: ReturnType<typeof createSettingsPage>; irc: ReturnType<typeof createIrcPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; invitationAccept: ReturnType<typeof createInvitationAccept>; admission: ReturnType<typeof createAdmissionScreen>; library: ReturnType<typeof createLinksView> };
+  pages: () => { settings: ReturnType<typeof createSettingsPage>; irc: ReturnType<typeof createIrcPage>; agents: ReturnType<typeof createAgentsPage>; adminStatus: ReturnType<typeof createAdminPage>; invitationsPage: ReturnType<typeof createInvitationsPage>; admissionFounder: ReturnType<typeof createAdmissionFounder>; invitationAccept: ReturnType<typeof createInvitationAccept>; admission: ReturnType<typeof createAdmissionScreen> };
 }
 
 export function createRouting(deps: RoutingDeps) {
@@ -122,7 +121,6 @@ export function createRouting(deps: RoutingDeps) {
     ui.admissionRoute = screen.kind === "admission";
     ui.admissionToken = screen.kind === "admission" ? screen.token : "";
     ui.mobileNav = !ui.isDesktop && screen.kind === "tab" ? screen.tab : null;
-    pages().library.sync();
     if ((enteringSettings || enteringProfile || enteringPreferences) && ui.authenticated) pages().settings.open();
     if (enteringPreferences && ui.authenticated) void welcome().load();
     if (enteringIrc && ui.authenticated) pages().irc.open();
@@ -235,8 +233,6 @@ export function createRouting(deps: RoutingDeps) {
     ui.pendingDm = !!pending;
     ui.pendingDmState = pending?.state ?? "";
     ui.pendingDmError = pending?.error ?? "";
-    // A channel with the links helper may open on its Links view.
-    pages().library.sync();
     if (rs.roomId === id && rs.composer) { if (focusMessageId) void focusLinked(id!, focusMessageId, focusThread); focusLoadedDraft(id!); return; }
     transcript().prepare(rs.roomId, id, !ui.booting && ui.authenticated);
     if (rs.roomId && rs.composer) rs.composerTextByConversation.set(rs.roomId, rs.composer.text);

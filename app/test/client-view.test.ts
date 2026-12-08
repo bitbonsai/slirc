@@ -8,7 +8,7 @@ function state(over: Partial<ViewState> = {}): ViewState {
   return {
     authenticated: true, booting: false, isDesktop: true, mobileNav: null, peekRoom: "", joinRoute: false, admissionRoute: false,
     profileRoute: false, preferencesRoute: false, settingsRoute: false, channelsRoute: false, invitationsRoute: false, ircRoute: false, agentsRoute: false, adminRoute: false,
-    library: { on: false }, activeChannelArchived: () => false, ...over,
+    activeChannelArchived: () => false, ...over,
   };
 }
 
@@ -34,8 +34,7 @@ test("on a phone a page or tab screen hides the conversation and the header", ()
   expect(createView(state({ isDesktop: false })).showsTabBar).toBe(false);
 });
 
-test("the links library and an archived channel take the composer away", () => {
-  expect(createView(state({ library: { on: true } })).showsTranscript).toBe(false);
+test("an archived channel takes the composer away", () => {
   const archived = createView(state({ activeChannelArchived: () => true }));
   expect([archived.showsComposer, archived.showsArchivedNotice, archived.showsTranscript]).toEqual([false, true, true]);
 });
