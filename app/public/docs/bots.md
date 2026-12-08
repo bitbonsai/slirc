@@ -114,12 +114,13 @@ Just mention the helper. For `@help` and `@poll`, if the helper isn't in the cha
 
 A message that starts with `@remind` is private: Slirc sets the reminder for you, shows the confirmation as a notice, and does not post the message in the channel. `@remind` never needs to join a channel.
 
-`@remind` keeps a schedule of reminders. Exact times work without a model, and configured instances also understand natural phrasing:
+`@remind` keeps a schedule of reminders. It reads times on its own, on your clock, in these shapes:
 
 ```text
 @remind in 20m stretch
 @remind tomorrow 9:00 pick up cake
-@remind next Friday morning call Mum
+@remind Monday 9am call Mum
+@remind 2026-11-05 14:30 renew domain
 @remind list
 @remind cancel 1
 ```
@@ -139,7 +140,7 @@ Slirc confirms delivery from the server's own echo of the message, not from the 
 @help can guests read #help?
 ```
 
-In `#help` it answers without a mention. If a question is not covered by the guides, it says so rather than guessing, and a question about something other than Slirc gets a short line saying it only knows Slirc. A greeting or a thanks gets a short reply when you mention `@help`, and only a reaction in `#help` when you don't. While it writes an answer, its avatar shows above the composer with three dots, like a person typing, and the dots go away when the answer lands. Helpers run on the Slirc server, so they work while your computer is off.
+In `#help` it answers without a mention. It matches words in these guides on the server itself: no model, no API key, and nothing leaves the instance. If the guides do not cover a question, it says so rather than guessing. A greeting or a thanks gets a short reply when you mention `@help`, and only a reaction in `#help` when you don't; talk with no question in it gets the reaction too. Helpers run on the Slirc server, so they work while your computer is off.
 
 <aside class="tip">
 <h4><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>Tip</h4>

@@ -56,19 +56,6 @@ export function emojiBudgetBytes(): number {
   return bytes;
 }
 
-// Paid model calls the help and remind bots make for one account in a rolling 24 hours, both bots
-// together. Unset or blank means 100; anything else must be a positive whole number.
-export const DEFAULT_HELPER_DAILY_LIMIT = 100;
-export function helperDailyLimit(): number {
-  const raw = (process.env.SLIRC_HELPER_DAILY_LIMIT || "").trim();
-  if (!raw) return DEFAULT_HELPER_DAILY_LIMIT;
-  const limit = Number(raw);
-  if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(limit) || limit < 1) {
-    throw new Error(`SLIRC_HELPER_DAILY_LIMIT must be a positive whole number, got "${process.env.SLIRC_HELPER_DAILY_LIMIT}"`);
-  }
-  return limit;
-}
-
 // HTTPS dev links require the explicitly isolated profile, never a request Host header.
 export function localDevLinks(): boolean {
   const origin = process.env.APP_ORIGIN || "";

@@ -78,7 +78,7 @@
 <ul>
 <li>A Linux server (<code>x86_64</code> or <code>arm64</code>). A 2 vCPU, 4 GB box runs Slirc with room to spare.</li>
 <li>A domain with an <code>A</code> or <code>AAAA</code> DNS record pointed at the server, and ports <code>80</code> and <code>443</code> reachable from the internet.</li>
-<li>Optional API keys (all skippable during setup and easy to add later via <code>slirc env</code>): <a href="https://resend.com/">Resend</a> for sign-in emails and invites, <a href="https://developers.giphy.com/">GIPHY</a> for <code>/giphy</code> search, and <a href="https://openrouter.ai/">OpenRouter</a> for AI answers in <code>@help</code> and natural-language <code>@remind</code>.</li>
+<li>Optional API keys (all skippable during setup and easy to add later via <code>slirc env</code>): <a href="https://resend.com/">Resend</a> for sign-in emails and invites, and <a href="https://developers.giphy.com/">GIPHY</a> for <code>/giphy</code> search. <code>@help</code> and <code>@remind</code> need no key and no model.</li>
 </ul>
 <h3 id="run-the-installer">Run the installer</h3>
 <p>SSH into your server and run:</p>
@@ -90,7 +90,7 @@
 <li><strong>Domain:</strong> checks that DNS resolves to the server (warns if not, and lets you continue anyway).</li>
 <li><strong>Owner email and nickname:</strong> creates the initial admin account.</li>
 <li><strong>Workspace mode and default channel:</strong> private workspace (invite-only <code>#general</code>, default) or public peek (visitors can read your default public channel such as <code>#general</code> or <code>#feedback</code> and sign up).</li>
-<li><strong>Optional integrations, direct IRC, and updates:</strong> press Enter to skip any of Resend (<code>RESEND_API_KEY</code> + <code>RESEND_FROM</code>), GIPHY (<code>GIPHY_API_KEY</code>), and OpenRouter (<code>OPENROUTER_API_KEY</code> + <code>@help</code> model, default <code>anthropic/claude-haiku-5.5</code>). Then pick whether to expose direct IRC TLS on port <code>6697</code> (default loopback only) and whether to keep nightly automatic updates on (default yes).</li>
+<li><strong>Optional integrations, direct IRC, and updates:</strong> press Enter to skip any of Resend (<code>RESEND_API_KEY</code> + <code>RESEND_FROM</code>) and GIPHY (<code>GIPHY_API_KEY</code>). Then pick whether to expose direct IRC TLS on port <code>6697</code> (default loopback only) and whether to keep nightly automatic updates on (default yes).</li>
 </ol>
 <h3 id="what-gets-installed">What gets installed</h3>
 <ul>
@@ -177,21 +177,13 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
   --channel feedback \
   --resend-api-key re_... \
   --resend-from 'Slirc &lt;slirc@chat.example.com&gt;' \
-  --giphy-api-key ... \
-  --openrouter-api-key ... \
-  --help-model anthropic/claude-haiku-5.5
+  --giphy-api-key ...
 </code></pre>
 <p>Add <code>--expose-irc</code> to publish port <code>6697</code> on <code>0.0.0.0</code>, <code>--no-auto-update</code> to disable nightly updates, <code>--skip-dns-check</code> to skip the DNS lookup, or <code>--dry-run</code> to render configuration into temporary directories without installing Docker or starting containers.</p>
 <h2 id="optional-environment-variables">Optional environment variables</h2>
 <p>Add or change any of these in <code>/opt/slirc/app.env</code> using <code>slirc env</code> (or <code>~/.config/slirc/env</code> in manual setups). Because Docker and Podman read env files only when a container is created, recreate the app container after any edit (<code>slirc env</code> does this automatically).</p>
 <ul>
 <li><code>GIPHY_API_KEY</code>: enables <a href="https://developers.giphy.com/docs/api/">GIPHY search</a>.</li>
-<li><code>OPENROUTER_API_KEY</code>: enables the <a href="/docs/bots">help bot and natural-language reminders</a> through <a href="https://openrouter.ai">OpenRouter</a>. Model names are OpenRouter ids; older bare names such as <code>mimo-v2.5</code> still work.</li>
-<li><code>HELP_ANSWER_MODEL</code>: model that writes help answers (default <code>anthropic/claude-haiku-5.5</code>).</li>
-<li><code>HELP_CLASSIFIER_MODEL</code>: cheaper model that first sorts each message into a Slirc question, small talk, or off topic (default <code>xiaomi/mimo-v2.6-flash</code>).</li>
-<li><code>TYPESAFE_API_KEY</code>: sorts messages with <a href="https://typesafe.ai">TypeSafe</a>'s Jev instead (classifier defaults to <code>jev-latest</code>; <code>TYPESAFE_BASE_URL</code> and <code>TYPESAFE_INPUT_PRICE_PER_BILLION</code> are optional).</li>
-<li><code>HELP_MODEL</code>: model for reminders and other helpers (default <code>xiaomi/mimo-v2.5</code>).</li>
-<li><code>SLIRC_HELPER_DAILY_LIMIT</code>: caps model calls that the help bot and natural-language reminders make for one account in 24 hours, combined (default <code>100</code>). Past the limit, help asks you to try again tomorrow and reminders still accept short forms such as <code>in 20m stretch</code>, <code>tomorrow 9:00 pick up cake</code>, <code>list</code>, and <code>cancel 3</code>.</li>
 <li><code>SLIRC_HELPERS</code>: comma list of helpers to run, such as <code>help,remind</code>. Unset runs <code>help</code>, <code>remind</code>, and <code>poll</code>; <code>links</code> runs only when listed; an unknown name stops the app at start. Set <code>SLIRC_HELPERS_ENABLED=false</code> to run none.</li>
 <li><code>SLIRC_AGENTS_ENABLED=false</code>: turns off coding-agent pairing on the instance.</li>
 <li><code>OPEN_CHAT_ROOM</code>: sets which public channel signed-out visitors can peek at in <code>public_playground</code> mode (default <code>#open-chat</code>, for example <code>#feedback</code>).</li>
@@ -313,6 +305,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=ce15e798"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=881bacb1"></script>
 </body>
 </html>

@@ -121,7 +121,7 @@ describe("reminder replies", () => {
 
   test("a reminder asked in a room stores the link back but confirms without it", async () => {
     const link = "https://slirc.test/?room=%23dev&msg=m1";
-    const reply = await reminderAnswer("remind", "bitbonsai", "#dev", "in 20m to stretch", undefined, Date.now(), link);
+    const reply = await reminderAnswer("remind", "bitbonsai", "#dev", "in 20m to stretch", Date.now(), link);
     expect(reply).toMatch(/\(in 20 minutes\): stretch$/);
     expect(reminders.pendingReminders("bitbonsai")[0].text).toBe(`stretch ${link}`);
   });
@@ -163,16 +163,30 @@ describe("reminder replies", () => {
     expect(listed).not.toContain("item 7");
   });
 
-  test("uses the configured model shape for natural language", async () => {
-    const reply = await reminderAnswer("remind", "bitbonsai", "#untitled", "call Mum tomorrow morning", async () => "```json\n{\"action\":\"create\",\"fireAt\":\"2026-09-17T09:00:00Z\",\"text\":\"call Mum\"}\n```", NOW);
-    expect(reply).toContain("call Mum");
-    expect(reminders.pendingReminders("bitbonsai")[0]).toMatchObject({ channel: "#untitled", text: "call Mum" });
+  test("reads the plain phrasings people type, with no model", async () => {
+    const cases: [string, number, string][] = [
+      ["in 20m stretch", NOW + 20 * 60_000, "stretch"],
+      ["in 2 hours tea", NOW + 2 * 3_600_000, "tea"],
+      ["tomorrow at 9am call Mum", Date.UTC(2026, 8, 17, 9, 0), "call Mum"],
+      ["tomorrow 14:30 standup", Date.UTC(2026, 8, 17, 14, 30), "standup"],
+      ["at 17:00 review", Date.UTC(2026, 8, 16, 17, 0), "review"],
+      // 16 September 2026 is a Wednesday, so the next Monday is the 21st.
+      ["Monday 9am call Sam", Date.UTC(2026, 8, 21, 9, 0), "call Sam"],
+      ["2026-09-20 08:15 flight", Date.UTC(2026, 8, 20, 8, 15), "flight"],
+    ];
+    for (const [request, fireAt, text] of cases) {
+      expect(reminders.parseReminder(request, NOW, "UTC"), request).toEqual({ fireAt, text });
+      const reply = await reminderAnswer("remind", "bitbonsai", "#untitled", request, NOW);
+      expect(reply, request).toContain(`: ${text}`);
+      expect(reminders.pendingReminders("bitbonsai").some((row) => row.text === text), request).toBe(true);
+    }
   });
 
-  test("lets natural language list and cancel through validated intents", async () => {
-    reminders.addReminder("bitbonsai", "#untitled", NOW + 60_000, "tea");
-    expect(await reminderAnswer("remind", "bitbonsai", "#untitled", "what do I have scheduled?", async () => '{"action":"list"}', NOW)).toContain("tea");
-    expect(await reminderAnswer("remind", "bitbonsai", "#untitled", "forget number one", async () => '{"action":"cancel","number":1}', NOW)).toBe("Cancelled.");
+  test("an unreadable request gets the short usage hint and stores nothing", async () => {
+    const reply = await reminderAnswer("remind", "bitbonsai", "#untitled", "call Mum tomorrow morning", NOW);
+    expect(reply).toContain("@remind in 20m stretch");
+    expect(reply).toContain("@remind tomorrow 9:00 call Sam");
+    expect(reminders.pendingReminders("bitbonsai")).toEqual([]);
   });
 });
 
@@ -212,7 +226,7 @@ describe("reminder list format", () => {
     reminders.addReminder("lena", "#dm-lena-remind", AT + 20 * 60_000, '"can you review this mention context?" https://slirc.test/?room=%23demo&msg=m1');
     reminders.addReminder("lena", "#dm-lena-remind", Date.UTC(2026, 9, 9, 7, 0), "stretch");
     reminders.addReminder("lena", "#dm-lena-remind", Date.UTC(2026, 9, 9, 8, 0), "https://slirc.test/dm/igor?msg=m2");
-    expect(await reminderAnswer("remind", "lena", "#dm-lena-remind", "list", undefined, AT)).toBe([
+    expect(await reminderAnswer("remind", "lena", "#dm-lena-remind", "list", AT)).toBe([
       "Your reminders (3):",
       '1. In 20 minutes, 14:20 · "can you review this mention context?" · https://slirc.test/?room=%23demo&msg=m1',
       "2. Tomorrow at 9:00 · stretch",
@@ -226,7 +240,7 @@ describe("reminder list format", () => {
 
   test("clips long text so a line stays short", async () => {
     reminders.addReminder("lena", "#dm-lena-remind", AT + 60_000, "x".repeat(400));
-    const line = (await reminderAnswer("remind", "lena", "#dm-lena-remind", "list", undefined, AT)).split("\n")[1]!;
+    const line = (await reminderAnswer("remind", "lena", "#dm-lena-remind", "list", AT)).split("\n")[1]!;
     expect(line).toEndWith("…");
     expect(line.length).toBeLessThan(240);
   });

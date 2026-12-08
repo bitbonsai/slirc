@@ -420,11 +420,10 @@ try { db.exec("ALTER TABLE admissions ADD COLUMN generation INTEGER NOT NULL DEF
 try { db.exec("ALTER TABLE pair_requests ADD COLUMN browser TEXT"); } catch {}
 try { db.exec("ALTER TABLE pair_requests ADD COLUMN os TEXT"); } catch {}
 try { db.exec("ALTER TABLE channels ADD COLUMN topic TEXT NOT NULL DEFAULT ''"); } catch {}
-try { db.exec("ALTER TABLE help_answer_cache ADD COLUMN model INTEGER NOT NULL DEFAULT 0"); } catch {}
-try { db.exec("ALTER TABLE help_answer_cache ADD COLUMN model_name TEXT NOT NULL DEFAULT ''"); } catch {}
-try { db.exec("ALTER TABLE help_answer_cache ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0"); } catch {}
-try { db.exec("ALTER TABLE help_answer_cache ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0"); } catch {}
-try { db.exec("ALTER TABLE help_answer_cache ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0"); } catch {}
+// Help and remind answer from the guides and their own parser: no model, so no answer cache and no
+// usage ledger to keep. An instance upgraded from an older build drops both tables here.
+try { db.exec("DROP TABLE IF EXISTS help_answer_cache"); } catch {}
+try { db.exec("DROP TABLE IF EXISTS help_usage"); } catch {}
 db.exec(`
   CREATE TABLE IF NOT EXISTS reply_threads (
     root_msgid TEXT PRIMARY KEY,
@@ -561,30 +560,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS helper_catchups (
   requested_at INTEGER NOT NULL,
   handled_at INTEGER,
   UNIQUE (helper, msgid)
-)`);
-db.exec(`CREATE TABLE IF NOT EXISTS help_answer_cache (
-  question TEXT NOT NULL,
-  docs_version TEXT NOT NULL,
-  kind TEXT NOT NULL,
-  text TEXT NOT NULL,
-  source TEXT NOT NULL,
-  model INTEGER NOT NULL DEFAULT 0,
-  model_name TEXT NOT NULL DEFAULT '',
-  input_tokens INTEGER NOT NULL DEFAULT 0,
-  output_tokens INTEGER NOT NULL DEFAULT 0,
-  cost_usd REAL NOT NULL DEFAULT 0,
-  expires_at INTEGER NOT NULL,
-  PRIMARY KEY (question, docs_version)
-)`);
-db.exec(`CREATE TABLE IF NOT EXISTS help_usage (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  question TEXT NOT NULL,
-  model TEXT NOT NULL,
-  input_tokens INTEGER NOT NULL,
-  output_tokens INTEGER NOT NULL,
-  cost_usd REAL NOT NULL,
-  cached INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL
 )`);
 // Founder welcome: opt-in is per immutable founder account id, jobs are one per recipient and
 // survive restarts until the founder's own browser delivers them. See founder-welcome.ts.

@@ -95,10 +95,45 @@ function absolute(input: string, now: number, zone: string): NewReminder | null 
   return { fireAt, text: match[5].trim() };
 }
 
+// "Monday 9am", "next friday at 14:30": the next time that weekday comes round at that clock
+// time. Today counts only while the time is still ahead.
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+function weekday(input: string, now: number, zone: string): NewReminder | null {
+  const match = input.match(/^(?:next\s+)?(sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(.*)$/i);
+  if (!match) return null;
+  const target = WEEKDAYS.findIndex((day) => day.startsWith(match[1].slice(0, 3).toLowerCase()));
+  let hours = Number(match[2]);
+  const minutes = match[3] ? Number(match[3]) : 0;
+  const meridiem = (match[4] || "").toLowerCase();
+  if (target < 0 || hours > 23 || minutes > 59) return null;
+  if (meridiem === "pm" && hours < 12) hours += 12;
+  if (meridiem === "am" && hours === 12) hours = 0;
+  const today = zonedParts(now, zone);
+  const ahead = (target - new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay() + 7) % 7;
+  let fireAt = zonedTime(today.year, today.month, today.day + ahead, hours, minutes, zone);
+  if (fireAt <= now) fireAt = zonedTime(today.year, today.month, today.day + ahead + 7, hours, minutes, zone);
+  return { fireAt, text: match[5].trim() };
+}
+
+// "2026-11-05 14:30 dentist", also with `T` or `at`. A day in the past is not a reminder.
+function iso(input: string, now: number, zone: string): NewReminder | null {
+  const match = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ t]|\s+at\s+)(\d{1,2}):(\d{2})\s*(am|pm)?\s*(.*)$/i);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  let hours = Number(match[4]);
+  const minutes = Number(match[5]);
+  const meridiem = (match[6] || "").toLowerCase();
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hours > 23 || minutes > 59) return null;
+  if (meridiem === "pm" && hours < 12) hours += 12;
+  if (meridiem === "am" && hours === 12) hours = 0;
+  const fireAt = zonedTime(year, month, day, hours, minutes, zone);
+  return fireAt > now ? { fireAt, text: match[7].trim() } : null;
+}
+
 export function parseReminder(input: string, now = Date.now(), zone = defaultTimeZone()): NewReminder | null {
   const text = input.trim();
   if (!text) return null;
-  return relative(text, now, zone) || trailing(text, now) || absolute(text, now, zone);
+  return relative(text, now, zone) || trailing(text, now) || iso(text, now, zone) || weekday(text, now, zone) || absolute(text, now, zone);
 }
 
 export function describeWhen(fireAt: number, now = Date.now()): string {
