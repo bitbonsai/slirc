@@ -106,7 +106,7 @@
 .message-more:active { opacity: 1; background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
 .message-menu {
   position: absolute;
-  z-index: var(--z-sticky);
+  z-index: var(--z-floating);
   top: 1.8rem;
   left: .2rem;
   min-width: 10rem;

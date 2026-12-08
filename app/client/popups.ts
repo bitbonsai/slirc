@@ -50,15 +50,28 @@ export function supportsAnchorPositioning(
     && css.supports("position-try-fallbacks", "flip-inline");
 }
 
-export function anchorPopupStyle(anchorName: string, side: PopupSide): string {
+export function anchorPopupStyle(anchorName: string, side: PopupSide, inline: "start" | "end" = "start"): string {
   const block = side === "above"
     ? "top: auto; bottom: calc(anchor(top) + 6px);"
     : "top: calc(anchor(bottom) + 6px); bottom: auto;";
-  return `position: fixed; position-anchor: ${anchorName}; position-try-fallbacks: flip-inline; ${block} left: anchor(left); right: auto;`;
+  const inlineRule = inline === "end" ? "left: auto; right: anchor(right);" : "left: anchor(left); right: auto;";
+  // flip-inline/flip-block stay as a runtime net: the side and the inline edge are measured here, but a
+  // browser that lays the trigger out differently still gets a usable flip instead of an overflow.
+  return `position: fixed; position-anchor: ${anchorName}; position-try-fallbacks: flip-inline, flip-block; ${block} ${inlineRule}`;
 }
 
-export function usablePopupViewport(viewport: PopupViewport, composerTop?: number): PopupViewport {
-  return composerTop === undefined ? viewport : { ...viewport, bottom: Math.min(viewport.bottom, composerTop - 8) };
+// A menu wider than the room right of its trigger opens leftwards from the trigger's right edge.
+export function popupInlineSide(trigger: PopupTrigger, size: PopupSize, viewport: PopupViewport, margin = 8): "start" | "end" {
+  const overflowsRight = trigger.left + size.width > viewport.right - margin;
+  const fitsLeft = trigger.right - size.width >= viewport.left + margin;
+  return overflowsRight && fitsLeft ? "end" : "start";
+}
+
+export function usablePopupViewport(viewport: PopupViewport, composerTop?: number, headerBottom?: number): PopupViewport {
+  let usable = viewport;
+  if (headerBottom !== undefined) usable = { ...usable, top: Math.max(usable.top, headerBottom + 8) };
+  if (composerTop !== undefined) usable = { ...usable, bottom: Math.min(usable.bottom, composerTop - 8) };
+  return usable;
 }
 
 export function popupSide(trigger: PopupTrigger, size: PopupSize, viewport: PopupViewport, gap = 6): PopupSide {
@@ -89,11 +102,14 @@ export function visualViewportRect(): { top: number; left: number; right: number
   const viewport = vv
     ? { top: vv.offsetTop, left: vv.offsetLeft, right: vv.offsetLeft + vv.width, bottom: vv.offsetTop + vv.height }
     : { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight };
-  // The fixed composer overlays the bottom of the chat; viewport bounds alone let popups hide
-  // behind it. Treat its top edge as the usable bottom boundary.
-  const composer = document.querySelector<HTMLElement>("#composer");
-  const top = composer && composer.getBoundingClientRect().height > 0 ? composer.getBoundingClientRect().top : undefined;
-  return usablePopupViewport(viewport, top);
+  // The fixed composer covers the bottom of the chat and the fixed header covers the top: viewport
+  // bounds alone let a popup hide behind either. Both edges are usable boundaries.
+  return usablePopupViewport(viewport, fixedEdge("#composer", "top"), fixedEdge("header", "bottom"));
+}
+
+function fixedEdge(selector: string, edge: "top" | "bottom"): number | undefined {
+  const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+  return rect && rect.height > 0 ? rect[edge] : undefined;
 }
 
 export function popupStyleFrom(placement: { left: number | null; right: number | null; width: number | null; bottom: number }): string {

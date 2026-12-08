@@ -1,7 +1,7 @@
 import { type Message } from "@client/model.ts";
 import { DEFAULT_REACTIONS, nextMessageIndex } from "@client/presentation.ts";
 import { reactionSearchRows, type CustomEmoji, type EmojiSuggestion } from "@client/emoji.ts";
-import { anchorPopupStyle, placePopup, popupAnchorName, popupMaxHeight, popupSide, supportsAnchorPositioning, visualViewportRect, type OpenPopup, type PopupTrigger } from "@client/popups.ts";
+import { anchorPopupStyle, placePopup, popupAnchorName, popupInlineSide, popupMaxHeight, popupSide, supportsAnchorPositioning, visualViewportRect, type OpenPopup, type PopupTrigger } from "@client/popups.ts";
 import { hideActiveTooltip } from "@client/tooltips.ts";
 import { type ClientState } from "@client/client-state.ts";
 
@@ -37,6 +37,9 @@ export function nextFullHour(now: number): number {
   date.setHours(date.getHours() + 1, 0, 0, 0);
   return date.getTime();
 }
+
+// Fallback for a menu that has not laid out yet (hidden, or measured before the browser paints it).
+const MENU_HEIGHT = 220;
 
 const REMIND_MAX_MS = 365 * 86_400_000;
 
@@ -225,6 +228,13 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
   }
 
+  // The transcript renders one hidden menu per row, so the first .message-menu in the document is not the
+  // open one: it never lays out and reports height 0. Measure the open row's own menu instead.
+  function activeMenu(id: string): HTMLElement | null {
+    const row = [...document.querySelectorAll<HTMLElement>(".msg[data-message-id]")].find((el) => el.dataset.messageId === id);
+    return row?.querySelector<HTMLElement>(".message-menu") ?? null;
+  }
+
   function pickerStyle(): string {
     local.viewportRevision;
     if (!local.openReactionId) return "display: none";
@@ -238,7 +248,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
       const side = popupSide(box, size, viewport);
       const maxHeight = popupMaxHeight(box, size, viewport, side);
       const cap = maxHeight ? `max-height: ${maxHeight}px; overflow-y: auto;` : "";
-      return `${anchorPopupStyle(popupAnchorName(`${local.openReactionId}-add`), side)} ${cap}`;
+      return `${anchorPopupStyle(popupAnchorName(`${local.openReactionId}-add`), side, popupInlineSide(box, size, viewport))} ${cap}`;
     }
     const place = placePopup(box, size, viewport);
     const cap = place.maxHeight ? `max-height: ${place.maxHeight}px; overflow-y: auto;` : "";
@@ -248,9 +258,11 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   function menuStyle(): string {
     local.viewportRevision;
     if (!local.actionMessageId) return "display: none";
-    const menu = document.querySelector<HTMLElement>(".message-menu");
+    const menu = activeMenu(local.actionMessageId) ?? document.querySelector<HTMLElement>(".message-menu");
     if (!menu) return "display: none";
-    const size = { width: Math.max(menu.offsetWidth, 160), height: Math.max(menu.offsetHeight, 44) };
+    // A menu that has not laid out yet reports height 0; assuming it is short is what opened the real one
+    // downward into the composer. Assume the full menu height until it can be measured.
+    const size = { width: Math.max(menu.offsetWidth, 160), height: menu.offsetHeight || MENU_HEIGHT };
     const viewport = visualViewportRect();
     if (local.menuPoint) {
       const box: PopupTrigger = { top: local.menuPoint.y, bottom: local.menuPoint.y, left: local.menuPoint.x, right: local.menuPoint.x };
@@ -264,7 +276,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
       const side = popupSide(box, size, viewport);
       const maxHeight = popupMaxHeight(box, size, viewport, side);
       const cap = maxHeight ? `max-height: ${maxHeight}px; overflow-y: auto;` : "";
-      return `${anchorPopupStyle(popupAnchorName(`${local.actionMessageId}-more`), side)} ${cap}`;
+      return `${anchorPopupStyle(popupAnchorName(`${local.actionMessageId}-more`), side, popupInlineSide(box, size, viewport))} ${cap}`;
     }
     const place = placePopup(box, size, viewport);
     const cap = place.maxHeight ? `max-height: ${place.maxHeight}px; overflow-y: auto;` : "";
