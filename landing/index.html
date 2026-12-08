@@ -229,31 +229,15 @@
     .oss-list strong { color: var(--text); }
     .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: .5rem; }
 
-    /* GitHub events flowing into Slirc: one wire pair, bubbles on the way, and the messages they become below. */
-    .flow { display: grid; gap: 1.5rem; place-items: center; }
-    .flow > svg { width: 100%; max-width: 26rem; height: auto; overflow: visible; }
-    /* A comet, not a wire: the trail is a short dash sliding along the same (unpainted) curve as the head. */
-    .flow-comet { fill: none; stroke: var(--brand); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: .18 1; }
-    .flow-head { fill: var(--brand); }
-    .flow-ring { fill: none; stroke: var(--brand); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: flow-ring-grow 3.6s linear infinite, flow-ring-fade 3.6s linear infinite; }
-    .flow-ring-b { animation-delay: 1.8s; }
-    .flow-mark { transform-box: fill-box; transform-origin: center; animation: flow-breathe 3.6s ease-in-out infinite; }
-    .flow-gh { animation: flow-bob 5s ease-in-out infinite; }
-    @keyframes flow-ring-grow { from { transform: scale(.9); } to { transform: scale(1.6); } }
-    @keyframes flow-ring-fade { 0%, 32% { opacity: .04; } 52% { opacity: .4; } 100% { opacity: 0; } }
-    @keyframes flow-breathe { 50% { transform: scale(1.05); } }
-    @keyframes flow-bob { 50% { translate: 0 -5px; } }
-    @media (prefers-reduced-motion: reduce) { .flow-comets, .flow-heads { display: none; } .flow-ring, .flow-mark, .flow-gh { animation: none; } }
-    /* The destination, shown: the channel these events land in, each row lighting up as one arrives. */
-    .flow-chat { width: 100%; display: grid; gap: .1rem; padding: .5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 72%, transparent); }
-    .flow-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; align-items: baseline; padding: .45rem .55rem; border-radius: .5rem; color: color-mix(in srgb, var(--text) 90%, var(--muted)); font-size: .87rem; line-height: 1.45; animation: flow-land 9.6s linear infinite; animation-delay: var(--d, 2.5s); }
-    .flow-row:nth-child(2) { --d: 5.7s; }
-    .flow-row:nth-child(3) { --d: 8.9s; }
-    .flow-ch { color: var(--brand); font: 650 .76rem/1.45 var(--mono); }
-    .flow-row b { color: var(--text); font-weight: 700; }
-    .flow-row time { color: color-mix(in srgb, var(--muted) 55%, transparent); font: 400 .74rem/1.45 var(--mono); }
-    @keyframes flow-land { 0%, 100% { background: transparent; } 10.42%, 22.92% { background: color-mix(in srgb, var(--brand) 15%, transparent); } 33.33% { background: transparent; } }
-    @media (prefers-reduced-motion: reduce) { .flow-row { animation: none; } }
+    /* GitHub to Slirc: the two marks and a soft current of events running from one into the other. No script. */
+    .flow { align-self: center; }
+    .flow svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .flow-lane { fill: none; stroke: url(#flow-ink); stroke-width: 1; opacity: .22; }
+    .flow-data { fill: none; stroke: url(#flow-ink); stroke-width: 3; stroke-linecap: round; stroke-dasharray: var(--dash) 1; animation: flow-run var(--t) linear infinite; animation-delay: var(--d, 0s); }
+    .flow-glow { animation: flow-breathe 3.4s ease-in-out infinite; }
+    @keyframes flow-run { from { stroke-dashoffset: var(--dash); } to { stroke-dashoffset: -1; } }
+    @keyframes flow-breathe { 50% { opacity: .78; } }
+    @media (prefers-reduced-motion: reduce) { .flow-data, .flow-glow { animation: none; } .flow-data { stroke-dashoffset: -.45; } }
 
     /* Section 4: IRC mapping + clients */
     #irc .split-grid { align-items: stretch; }
@@ -443,11 +427,11 @@
     <section class="chapter" id="open-source" aria-labelledby="h-oss">
       <div class="wrap split-grid">
         <div class="chapter-head reveal" style="margin-bottom: 0;">
-          <h2 id="h-oss">Open-source projects without a login wall<span class="heading-dot">.</span></h2>
+          <h2 id="h-oss">Open chat for open source<span class="heading-dot">.</span></h2>
           <p class="lede">Connect a GitHub repo on <code class="inline-code">app.slirc.org</code> for readable public channels. Free forever.</p>
           <ul class="oss-list">
             <li><span><strong>GitHub webhooks:</strong> issues, PRs, releases, and discussions in dedicated channels.</span></li>
-            <li><span><strong>Public peek:</strong> anyone reads history before signing up.</span></li>
+            <li><span><strong>Public peek:</strong> anyone reads the history. Posting only takes a confirmed email, which keeps bots out.</span></li>
             <li><span><strong>README badge:</strong> link straight from your repo to the room.</span></li>
           </ul>
           <div class="actions-row">
@@ -459,29 +443,27 @@
           </div>
         </div>
 
-        <div class="flow reveal">
-          <svg viewBox="0 0 360 160" aria-hidden="true">
+        <div class="flow reveal" role="img" aria-label="Events flowing from GitHub into Slirc">
+          <svg viewBox="0 0 480 180" aria-hidden="true">
             <defs>
-              <radialGradient id="flow-glow"><stop offset="0" stop-color="#a6e3a1" stop-opacity=".16"/><stop offset="1" stop-color="#a6e3a1" stop-opacity="0"/></radialGradient>
+              <linearGradient id="flow-ink" gradientUnits="userSpaceOnUse" x1="112" x2="368"><stop offset="0" stop-color="#cdd6f4"/><stop offset="1" stop-color="#a6e3a1"/></linearGradient>
+              <linearGradient id="flow-fade" gradientUnits="userSpaceOnUse" x1="112" x2="368"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".16" stop-color="#fff"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+              <mask id="flow-mask" maskUnits="userSpaceOnUse" x="104" y="0" width="272" height="180"><rect x="104" width="272" height="180" fill="url(#flow-fade)"/></mask>
             </defs>
-            <g class="flow-comets">
-              <path id="flow-w1" class="flow-comet" pathLength="1" opacity="0" d="M100 80C150 80 174 50 246 62"><animate attributeName="stroke-dashoffset" dur="3.2s" begin="0s" repeatCount="indefinite" values="0.18;-0.82" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"/><animate attributeName="opacity" dur="3.2s" begin="0s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></path>
-              <path id="flow-w2" class="flow-comet" pathLength="1" opacity="0" d="M100 80C150 80 174 110 246 98"><animate attributeName="stroke-dashoffset" dur="3.2s" begin="3.2s" repeatCount="indefinite" values="0.18;-0.82" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"/><animate attributeName="opacity" dur="3.2s" begin="3.2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></path>
-              <path id="flow-w3" class="flow-comet" pathLength="1" opacity="0" d="M100 80C152 80 180 80 246 80"><animate attributeName="stroke-dashoffset" dur="3.2s" begin="6.4s" repeatCount="indefinite" values="0.18;-0.82" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"/><animate attributeName="opacity" dur="3.2s" begin="6.4s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></path>
+            <g mask="url(#flow-mask)">
+              <path class="flow-lane" d="M112 76C196 38 284 114 368 76"/>
+              <path class="flow-lane" d="M112 90C196 52 284 128 368 90"/>
+              <path class="flow-lane" d="M112 104C196 66 284 142 368 104"/>
+              <path class="flow-data" pathLength="1" style="--dash: 0.05; --t: 2.6s; --d: 0s" d="M112 76C196 38 284 114 368 76"/>
+              <path class="flow-data" pathLength="1" style="--dash: 0.03; --t: 2.6s; --d: -1.5s" d="M112 76C196 38 284 114 368 76"/>
+              <path class="flow-data" pathLength="1" style="--dash: 0.09; --t: 3.4s; --d: -0.6s" d="M112 90C196 52 284 128 368 90"/>
+              <path class="flow-data" pathLength="1" style="--dash: 0.04; --t: 3.4s; --d: -2.4s" d="M112 90C196 52 284 128 368 90"/>
+              <path class="flow-data" pathLength="1" style="--dash: 0.06; --t: 2.9s; --d: -1.1s" d="M112 104C196 66 284 142 368 104"/>
+              <path class="flow-data" pathLength="1" style="--dash: 0.025; --t: 2.9s; --d: -2.3s" d="M112 104C196 66 284 142 368 104"/>
             </g>
-            <g class="flow-heads">
-              <circle r="3.6" class="flow-head" opacity="0"><animateMotion dur="3.2s" begin="0s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#flow-w1"/></animateMotion><animate attributeName="opacity" dur="3.2s" begin="0s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></circle>
-              <circle r="3.2" class="flow-head" opacity="0"><animateMotion dur="3.2s" begin="3.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#flow-w2"/></animateMotion><animate attributeName="opacity" dur="3.2s" begin="3.2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></circle>
-              <circle r="3.4" class="flow-head" opacity="0"><animateMotion dur="3.2s" begin="6.4s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#flow-w3"/></animateMotion><animate attributeName="opacity" dur="3.2s" begin="6.4s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></circle>
-            </g>
-            <g class="flow-gh"><image href="/img/ui/github.svg" x="24" y="44" width="72" height="72"/></g>
-            <g class="flow-dst"><circle cx="296" cy="80" r="72" fill="url(#flow-glow)"/><circle class="flow-ring" cx="296" cy="80" r="38"/><circle class="flow-ring flow-ring-b" cx="296" cy="80" r="38"/><image class="flow-mark" href="/img/ui/logo.svg" x="260" y="44" width="72" height="72"/></g>
+            <image href="/img/ui/github.svg" x="40" y="58" width="64" height="64"/>
+            <image class="flow-glow" href="/img/ui/logo.svg" x="372" y="54" width="72" height="72"/>
           </svg>
-          <div class="flow-chat">
-            <div class="flow-row"><span class="flow-ch">#issues</span><span><b>lewis</b> opened #285 · frontmatter tags come back empty on Windows notes</span><time>09:12</time></div>
-            <div class="flow-row"><span class="flow-ch">#prs</span><span><b>bitbonsai</b> merged #312 · split frontmatter on CRLF too</span><time>09:14</time></div>
-            <div class="flow-row"><span class="flow-ch">#releases</span><span><b>v1.2</b> published · CLI flags for tags</span><time>09:16</time></div>
-          </div>
         </div>
       </div>
     </section>

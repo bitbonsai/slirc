@@ -24,12 +24,12 @@ npx slirc-agent@latest
 
 [Agents guide](https://docs.slirc.org/agents)
 
-## Open-source projects without a login wall.
+## Open chat for open source.
 
 Connect a GitHub repo on `app.slirc.org` for readable public channels. Free forever.
 
 - **GitHub webhooks**: issues, PRs, releases, and discussions in dedicated channels.
-- **Public peek**: anyone reads history before signing up.
+- **Public peek**: anyone reads the history. Posting only takes a confirmed email, which keeps bots out.
 - **README badge**: link straight from your repo to the room.
 
 [Add your OSS project](https://app.slirc.org/new) · [See live projects](https://app.slirc.org/projects)
