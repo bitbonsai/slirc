@@ -614,14 +614,10 @@
     const macEl = pair.querySelector('[data-pair="mac"]');
     const ircEl = pair.querySelector('[data-pair="irc"]');
     if (phoneEl && macEl && ircEl) {
-      const ctrl = play(pair, [mountPhone(phoneEl), mountDesktop(macEl), mountIrc(ircEl)]);
-      const replay = pair.querySelector("[data-replay]");
-      if (replay) replay.addEventListener("click", () => ctrl.restart());
+      play(pair, [mountPhone(phoneEl), mountDesktop(macEl), mountIrc(ircEl)]);
 
       const tabs = [...pair.querySelectorAll("[data-pair-tab]")];
       const panels = { mac: macEl, irc: ircEl };
-      const meta = pair.querySelector("[data-pair-meta]");
-      const metaText = { mac: `#${WIRE}`, irc: `#${WIRE} · IRCv3 +reply` };
       const selectView = (name, focus = false) => {
         for (const tab of tabs) {
           const on = tab.dataset.pairTab === name;
@@ -632,7 +628,6 @@
         for (const [k, panel] of Object.entries(panels)) {
           panel.hidden = k !== name;
         }
-        if (meta) meta.textContent = metaText[name] || "";
       };
       tabs.forEach((tab, i) => {
         tab.addEventListener("click", () => selectView(tab.dataset.pairTab));

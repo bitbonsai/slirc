@@ -4,7 +4,7 @@
 
 Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.
 
-- [Add your GitHub repo](https://app.slirc.org/new)
+- [Add your OSS project](https://app.slirc.org/new)
 - [Peek #open-chat](https://app.slirc.org/open-chat)
 - [Self-host](https://docs.slirc.org/setup)
 
@@ -32,7 +32,7 @@ Connect a GitHub repo on `app.slirc.org` for readable public channels. Free fore
 - **Public peek**: anyone reads history before signing up.
 - **README badge**: link straight from your repo to the room.
 
-[Add your GitHub repo](https://app.slirc.org/new) · [See live projects](https://app.slirc.org/projects)
+[Add your OSS project](https://app.slirc.org/new) · [See live projects](https://app.slirc.org/projects)
 
 ## Real IRC underneath.
 

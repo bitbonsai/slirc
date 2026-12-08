@@ -307,12 +307,12 @@
 .frame--live .room[data-room]:hover { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
 .frame--live .channel-row:has(.room.active):hover { background: color-mix(in srgb, var(--bg) 90%, #000); }
 
-/* Phone message row (style.css:1218-1226) */
-.frame--phone .msg { grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto; column-gap: .4rem; }
+/* Phone message row: app/styles/17-channel-settings.css:49-56 (max-width: 500px) */
+.frame--phone .msg { grid-template-columns: 1.5rem minmax(0, 1fr) auto; column-gap: .55rem; }
 .frame--phone .msg .time, .frame--phone .msg .nick { display: none; }
-.frame--phone .message-avatar { display: grid; grid-column: 2; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
-.frame--phone .mobile-time { display: inline; grid-column: 4; grid-row: 1; align-self: baseline; }
-.frame--phone .msg .body { grid-column: 3; grid-row: 1; }
+.frame--phone .message-avatar { display: grid; grid-column: 1; grid-row: 1; align-self: start; width: 1.5rem; height: 1.5rem; }
+.frame--phone .mobile-time { display: inline; grid-column: 3; grid-row: 1; align-self: baseline; }
+.frame--phone .msg .body { grid-column: 2; grid-row: 1; }
 /* Touch rows (style.css:1992-2009): 44px rows, chips and thread links; smaller phone timestamps. */
 .frame--phone .msg { min-height: 2.75rem; padding: .35rem .25rem; }
 .frame--phone .mobile-time { font-size: .6875rem; }
