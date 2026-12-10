@@ -314,7 +314,7 @@ STUB
   [[ -n "$stage_at" && -n "$stop_at" && -n "$drain_at" && -n "$start_at" ]] || fail "import-discord must stage, stop Ergo, drain, then start Ergo"
   [[ "$stage_at" -lt "$stop_at" && "$stop_at" -lt "$drain_at" && "$drain_at" -lt "$start_at" ]] \
     || fail "import-discord ran its steps in the wrong order"
-  grep -q 'stage /data/import/discord.json --channel #general' "$SLIRC_TEST_LOG" || fail "--channel was not passed to the check"
+  grep -Eq 'stage /data/import/discord-[0-9]+\.json --channel #general' "$SLIRC_TEST_LOG" || fail "--channel was not passed to the check"
   grep -q -- '--staged /data/discord-import/staged' "$SLIRC_TEST_LOG" || fail "the drain was not pointed at the queue"
   grep -q "'%u:%g'" "$SLIRC_TEST_LOG" && fail "the drain user was not resolved"
   [[ -z "$(ls -A "$SLIRC_TEST_STAGED")" ]] || fail "staged files must be gone after a drain"
@@ -331,8 +331,8 @@ STUB
   sleep 0.2
   run_cli import-discord "$IMP/export.json" --channel '#general' >/dev/null 2>&1 &
   second=$!
-  wait "$first" 2>/dev/null || true
-  wait "$second" 2>/dev/null || true
+  wait "$first" || fail "first concurrent import-discord failed"
+  wait "$second" || fail "second concurrent import-discord failed"
   unset SLIRC_TEST_DRAIN_DELAY
   stops="$(grep -c 'stop ergo' "$SLIRC_TEST_LOG" || true)"
   starts="$(grep -c 'start ergo' "$SLIRC_TEST_LOG" || true)"

@@ -660,14 +660,15 @@ cmd_import_discord() {
     [[ -f "$json" ]] || die "No such file: $json"
     mkdir -p "$import_dir"
     chmod 755 "$import_dir"
-    # The app container reads the copy; the copy is removed at the end.
-    install -m 644 "$json" "$import_dir/discord.json"
+    # Unique per-PID copy so concurrent runs do not clobber each other before taking the lock.
+    local staged_copy="discord-$$.json"
+    install -m 644 "$json" "$import_dir/$staged_copy"
     # shellcheck disable=SC2064
-    trap "rm -f $(printf '%q' "$import_dir/discord.json"); rmdir $(printf '%q' "$import_dir") 2>/dev/null || true" EXIT
+    trap "rm -f $(printf '%q' "$import_dir/$staged_copy"); rmdir $(printf '%q' "$import_dir") 2>/dev/null || true" EXIT
     local -a channel_arg=()
     [[ -z "$channel" ]] || channel_arg=(--channel "$channel")
     printf 'Checking %s...\n' "$json"
-    docker exec slirc bun scripts/import-discord.ts stage /data/import/discord.json "${channel_arg[@]}" \
+    docker exec slirc bun scripts/import-discord.ts stage "/data/import/$staged_copy" "${channel_arg[@]}" \
       || die "Nothing was staged. Fix the problem above and run this again."
   fi
 
@@ -679,6 +680,10 @@ cmd_import_discord() {
   sleep "${SLIRC_IMPORT_COALESCE_SECONDS:-5}"
 
   if [[ -z "$(ls -A "$queue/staged")" ]]; then
+    if [[ -n "$json" ]]; then
+      printf 'Import already completed by another run.\n'
+      return 0
+    fi
     die "Nothing is staged. Pass an export, or upload one from Admin."
   fi
 
