@@ -134,6 +134,23 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 
 Never run the second step while Ergo is running, because two programs writing that file would damage history. It refuses when the file is open elsewhere, but only on the same machine as Ergo.
 
+### Importing Discord history
+
+A channel moving from Discord needs no bot and no Discord login: export the channel with [DiscordChatExporter](https://github.com/Tyrrrz/DiscordChatExporter) as JSON, then check the file before anything is written.
+
+```bash
+# In the app container, with the instance running. Changes nothing.
+bun scripts/import-discord.ts doctor /data/import/general.json --channel '#general'
+
+# Stop Ergo, then write the messages with their original times, ids and replies.
+bun scripts/import-discord.ts apply /data/import/general.json --channel '#general' \
+  --history-db /ergo/ergo_history.db --ergo-stopped
+```
+
+The channel has to exist first; create it in the app. Pass `--channel` when the Discord channel name is not a usable channel name here. Messages keep the nick they were written under (Discord names that IRC cannot carry are changed), newlines stay newlines, replies become replies where the message they answer is in the same export, and attachments are kept as links, not downloaded. Reactions, embeds, pins and edits are not in Discord's JSON, so they are not imported. Running it again adds nothing twice.
+
+An admin can also check a file from the browser, which stages it for the same apply step: `POST /api/admin/discord-import/doctor` reports, and `POST /api/admin/discord-import` stages, both with the export as the body, `X-Slirc-Admin: 1` and a same-origin JSON request. The reply names the staged file; then run `bun scripts/import-discord.ts apply --staged --history-db /ergo/ergo_history.db --ergo-stopped` with Ergo stopped.
+
 ### Non-interactive and automated installs
 
 Pass flags (or matching `SLIRC_*` environment variables) for scripted or CI installs:
