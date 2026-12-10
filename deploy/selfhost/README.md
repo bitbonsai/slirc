@@ -61,6 +61,9 @@ slirc export-group <slug> [--out path]
                                      # write a group export zip without a browser session
 slirc import-group <zip> [--keep-names] [--owner nick]
                                      # load a group export from another Slirc (stops Ergo briefly)
+slirc import-discord [export.json] [--channel '#general']
+                                     # load Discord history, or drain what Admin staged
+                                     # (stops Ergo briefly)
 slirc sync-certs [--quiet]      # copy Caddy's Let's Encrypt cert into Ergo and SIGHUP
 slirc uninstall [--purge]       # stop and remove Slirc (keeps data unless confirmed)
 ```
@@ -103,6 +106,16 @@ Disable anytime with `slirc auto-update off` (or `--no-auto-update` at install t
 
 Channel names lose the group's prefix unless `--keep-names` is given. Accounts are not imported. The command can be run again with the same zip; nothing is added twice.
 
+## Importing Discord history
+
+`slirc import-discord [export.json] [--channel '#general']` loads a channel exported with [DiscordChatExporter](https://github.com/Tyrrrz/DiscordChatExporter) as JSON. Create the channel first in the app; the export's channel name becomes `#name`, or pass `--channel`. Without a file it imports whatever is waiting in the queue, including an export an admin staged from the API.
+
+1. With everything running, it checks the export (`bun scripts/import-discord.ts stage`) and puts it in `/var/lib/slirc/app/discord-import/staged/`. A file that cannot be imported stops the command here, before Ergo is touched.
+2. It takes a lock, waits a few seconds so uploads landing at the same time join the same outage, stops Ergo, copies `ergo_history.db` to `ergo_history.db.before-import`, and drains the queue from a one-off container of the Slirc image with no network (`bun scripts/import-discord.ts drain --ergo-stopped`): one file at a time, each moved to `done/` (or to `failed/` when it cannot be read), and a file staged during the run is picked up before the drain ends.
+3. It starts Ergo, restarts the app and waits for `/healthz`.
+
+A second `slirc import-discord` run waits for the first rather than stopping Ergo underneath it. Messages keep their nicks, times, ids and replies; attachments are kept as links (Discord's expire) and nothing is downloaded. `SLIRC_IMPORT_COALESCE_SECONDS` changes the wait before Ergo stops.
+
 ## Enabling direct IRC TLS (`:6697`) later
 
 1. Open TCP port `6697` in your server firewall.
@@ -121,4 +134,4 @@ When traffic passes through a CDN, `{client_ip}` in Caddy defaults to the CDN ed
 ./scripts/test-selfhost-install.sh
 ```
 
-This runs dry-run installs for both `private_workspace` and `public_playground` (`#feedback`) modes in temporary directories, validates `compose.yaml`, `Caddyfile`, and rendered `ergo.yaml` against the real Ergo and Caddy images, verifies idempotent re-runs, and tests `slirc backup`.
+This runs dry-run installs for both `private_workspace` and `public_playground` (`#feedback`) modes in temporary directories, validates `compose.yaml`, `Caddyfile`, and rendered `ergo.yaml` against the real Ergo and Caddy images, verifies idempotent re-runs, and tests `slirc backup` and `slirc import-discord` (with `docker` stubbed).

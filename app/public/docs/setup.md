@@ -134,6 +134,25 @@ bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_hi
 
 Never run the second step while Ergo is running, because two programs writing that file would damage history. It refuses when the file is open elsewhere, but only on the same machine as Ergo.
 
+### Importing Discord history
+
+A channel moving from Discord needs no bot and no Discord login: export the channel with [DiscordChatExporter](https://github.com/Tyrrrz/DiscordChatExporter) as JSON, then check the file before anything is written.
+
+```bash
+# In the app container, with the instance running. Changes nothing.
+bun scripts/import-discord.ts doctor /data/import/general.json --channel '#general'
+
+# Stop Ergo, then write the messages with their original times, ids and replies.
+bun scripts/import-discord.ts apply /data/import/general.json --channel '#general' \
+  --history-db /ergo/ergo_history.db --ergo-stopped
+```
+
+The channel has to exist first; create it in the app. Pass `--channel` when the Discord channel name is not a usable channel name here. Messages keep the nick they were written under (Discord names that IRC cannot carry are changed), newlines stay newlines, replies become replies where the message they answer is in the same export, and attachments are kept as links, not downloaded. Reactions, embeds, pins and edits are not in Discord's JSON, so they are not imported. Running it again adds nothing twice.
+
+An admin can also check and stage a file without a shell: `POST /api/admin/discord-import/doctor` reports and changes nothing, and `POST /api/admin/discord-import` stages an export that checks out, both with the export as the body, `X-Slirc-Admin: 1` and a same-origin JSON request. Staged imports wait in `discord-import/staged`, and one `bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped` with Ergo stopped writes them all, moving each file to `done/` (or to `failed/` when it cannot be read). A file staged while a drain runs is picked up in the same run.
+
+On a self-hosted server, `slirc import-discord [export.json] [--channel '#general']` does both steps for you, with a lock so two runs never stop Ergo at once and a few seconds of waiting so uploads that arrive together share one Ergo stop.
+
 ### Non-interactive and automated installs
 
 Pass flags (or matching `SLIRC_*` environment variables) for scripted or CI installs:
