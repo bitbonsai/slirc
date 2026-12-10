@@ -9,7 +9,7 @@ import { untrustedMediaHeaders } from "../http/media.ts";
 import { channelDeleteRefusal, deleteChannelForGood } from "../channel-delete.ts";
 import { refreshGroupReadme, storedGroupReadme } from "../group-readme.ts";
 import { buildGroupExport } from "../group-export.ts";
-import { MAX_EXPORT_BYTES, parseDiscordExport, stageDiscord, stagedDir } from "../discord-import.ts";
+import { MAX_EXPORT_BYTES, parseDiscordExport, stageDiscord } from "../discord-import.ts";
 import { instanceHost } from "../agent-connect.ts";
 import { db } from "../db.ts";
 import { BADGE_SVG } from "../badge-logo.ts";
@@ -265,7 +265,7 @@ export function setGroupExportBuilder(builder: typeof buildGroupExport | null): 
 
 // Discord history import (discord-import.ts). A DiscordChatExporter JSON file is checked and
 // staged here; its messages reach Ergo's history only while Ergo is stopped, from the app image:
-//   bun scripts/import-discord.ts apply --staged --history-db /ergo/ergo_history.db --ergo-stopped
+//   bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped
 // The export is untrusted, so it is size-limited, checked in full, and refused unless its channel
 // already exists here (create it first; nothing is invented).
 const discordExport = async (c: any) => parseDiscordExport(await c.req.text(), c.req.query("channel") ? { channel: c.req.query("channel") } : {});
@@ -284,7 +284,7 @@ groups.post("/api/admin/discord-import", bodyLimit({ maxSize: MAX_EXPORT_BYTES }
   const channel = channelInfo(parsed.channel)?.channel ?? (isOpenChannel(parsed.channel) ? parsed.channel : "");
   if (!channel) return c.json({ doctor: parsed.doctor, error: `${parsed.channel} does not exist here. Create it, then import.` }, 409);
   const staged = await stageDiscord(channel, parsed.messages);
-  return c.json({ doctor: parsed.doctor, channel, staged, next: `bun scripts/import-discord.ts apply --staged ${stagedDir()} --history-db /ergo/ergo_history.db --ergo-stopped` });
+  return c.json({ doctor: parsed.doctor, channel, staged, next: "bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped" });
 });
 
 // What the group's public page (/g/<slug>) shows a signed-out visitor: the group, its channels

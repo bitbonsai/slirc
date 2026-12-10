@@ -2,7 +2,7 @@ import "./fixture.ts";
 
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "bun:test";
@@ -10,13 +10,16 @@ import { beforeEach, describe, expect, test } from "bun:test";
 // Discord import: a DiscordChatExporter file is checked, staged and written into a history
 // database with Ergo's own schema. Ergo is not running and never is here, so this proves the
 // checks, the rows, the reply tags and that a second run adds nothing — not Ergo reading them back.
-const staged = mkdtempSync(join(tmpdir(), "slirc-discord-import-test-"));
+const work = mkdtempSync(join(tmpdir(), "slirc-discord-import-test-"));
+const staged = join(work, "queue");
+const dbs = join(work, "dbs");
+mkdirSync(dbs, { recursive: true });
 process.env.SLIRC_IMPORT_DIR = staged;
 
 process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
-const { parseDiscordExport, discordRows, discordTime, targetChannel, stageDiscord, readStaged, applyDiscord } = await import("../src/discord-import.ts");
+const { parseDiscordExport, discordRows, discordTime, targetChannel, stageDiscord, readStaged, applyDiscord, drainStaged, stagedDir, doneDir, failedDir } = await import("../src/discord-import.ts");
 
 const ORIGIN = "https://app.example.test";
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -35,7 +38,7 @@ const exportFile = discord("General 🎉", [
 ]);
 
 function ergoDb(): string {
-  const path = join(staged, `ergo-${Math.random().toString(16).slice(2)}.db`);
+  const path = join(dbs, `ergo-${Math.random().toString(16).slice(2)}.db`);
   const ergo = new Database(path);
   ergo.exec(`PRAGMA journal_mode = WAL;
     CREATE TABLE metadata (key_name TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -56,7 +59,7 @@ const rows = (path: string, target: string) => {
   } finally { ergo.close(); }
 };
 
-beforeEach(() => { for (const file of readdirSync(staged)) if (file.endsWith(".json")) Bun.spawnSync(["rm", join(staged, file)]); });
+beforeEach(() => { rmSync(staged, { recursive: true, force: true }); });
 
 describe("reading an export", () => {
   test("what the doctor reports", () => {
@@ -175,7 +178,7 @@ describe("the admin route", () => {
     expect(stagedResponse.status).toBe(200);
     const body = await stagedResponse.json() as any;
     expect(body.channel).toBe("#general");
-    expect(body.next).toContain("import-discord.ts apply --staged");
+    expect(body.next).toContain("import-discord.ts drain");
     const stagedImports = readStaged();
     expect(stagedImports.length).toBe(1);
     expect(stagedImports[0]!.channel).toBe("#general");
@@ -203,10 +206,73 @@ describe("the history step", () => {
   });
 
   test("a staged import is checked again on the way in", async () => {
-    const file = await stageDiscord("#general", parseDiscordExport(exportFile).messages);
-    expect(readStaged()[0]!.file).toBe(file);
-    await Bun.write(file, JSON.stringify({ format: "something-else", version: 1 }));
+    await stageDiscord("#general", parseDiscordExport(exportFile).messages);
+    expect(readStaged().length).toBe(1);
+    expect(readStaged()[0]!.file.startsWith(stagedDir())).toBe(true);
+    writeFileSync(join(stagedDir(), "zz.json"), JSON.stringify({ format: "something-else", version: 1 }));
     expect(() => readStaged()).toThrow("not a staged Slirc Discord import");
-    expect(() => applyDiscord({ historyDb: ergoDb(), ergoStopped: true, sources: [] })).toThrow("Nothing is staged");
+  });
+});
+
+describe("the queue", () => {
+  // The queue's file order is random, so these carry distinct times: history order is time order.
+  const small = (id: string, text: string, minute: number) => parseDiscordExport(discord("general", [
+    { id, timestamp: `2021-08-22T20:1${minute}:16Z`, author: { name: "ada" }, content: text },
+  ])).messages;
+
+  test("a drain writes one file at a time and moves each to done/", async () => {
+    const historyDb = ergoDb();
+    await stageDiscord("#general", small("1", "first", 1));
+    await stageDiscord("#general", small("2", "second", 2));
+    expect(() => drainStaged({ historyDb, ergoStopped: false })).toThrow("only while Ergo is stopped");
+    const report = drainStaged({ historyDb, ergoStopped: true });
+    expect(report.applied.map((applied) => applied.written)).toEqual([1, 1]);
+    expect(report.failed).toEqual([]);
+    expect(report.remaining).toBe(0);
+    expect(readdirSync(stagedDir())).toEqual([]);
+    expect(readdirSync(doneDir()).length).toBe(2);
+    expect(rows(historyDb, "#general").map((row) => row.msgid)).toEqual(["1", "2"]);
+    // Nothing left to do, and staging the same messages again adds nothing.
+    expect(drainStaged({ historyDb, ergoStopped: true }).applied).toEqual([]);
+    await stageDiscord("#general", small("1", "first", 1));
+    expect(drainStaged({ historyDb, ergoStopped: true }).applied).toEqual([{ channel: "#general", written: 0, present: 1 }]);
+  });
+
+  test("a file that cannot be read is kept in failed/ and does not hold up the queue", async () => {
+    const historyDb = ergoDb();
+    await stageDiscord("#general", small("1", "good", 1));
+    writeFileSync(join(stagedDir(), "zz-broken.json"), "{ not json");
+    const report = drainStaged({ historyDb, ergoStopped: true });
+    expect(report.applied.length).toBe(1);
+    expect(report.failed).toEqual([{ file: "zz-broken.json", error: "zz-broken.json is not readable JSON." }]);
+    expect(readdirSync(failedDir())).toEqual(["zz-broken.json"]);
+    expect(readdirSync(stagedDir())).toEqual([]);
+    expect(rows(historyDb, "#general").length).toBe(1);
+  });
+
+  test("an import staged during a drain joins the same run", async () => {
+    const historyDb = ergoDb();
+    await stageDiscord("#general", small("1", "before", 1));
+    let added = false;
+    const report = drainStaged({
+      historyDb, ergoStopped: true,
+      afterPass: () => {
+        if (added) return;
+        added = true;
+        writeFileSync(join(stagedDir(), "late.json"), JSON.stringify({
+          format: "slirc-discord-import", version: 1, channel: "#general", savedAt: "2026-01-01T00:00:00Z",
+          messages: [{ id: "2", time: "2021-08-22T20:11:20Z", nick: "ben", text: "during" }],
+        }));
+      },
+    });
+    expect(report.applied.map((applied) => applied.written)).toEqual([1, 1]);
+    expect(readdirSync(doneDir()).length).toBe(2);
+    expect(rows(historyDb, "#general").map((row) => row.msgid)).toEqual(["1", "2"]);
+  });
+
+  test("the staged directory defaults to the queue beside the app database", () => {
+    expect(stagedDir()).toBe(join(staged, "staged"));
+    expect(doneDir()).toBe(join(staged, "done"));
+    expect(failedDir()).toBe(join(staged, "failed"));
   });
 });

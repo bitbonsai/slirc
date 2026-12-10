@@ -264,4 +264,93 @@ if TMPDIR="$WORK" bash "$ROOT/install.sh" \
 fi
 pass "invalid RESEND_FROM rejected"
 
+
+# 11. slirc import-discord: check and stage while running, then one locked Ergo stop/start with
+# the drain inside it, and uploads that land together sharing that one outage.
+if command -v flock >/dev/null 2>&1; then
+  IMP="$WORK/import-discord"
+  mkdir -p "$IMP/opt" "$IMP/data/app" "$IMP/data/ergo" "$IMP/stubs"
+  printf 'services: {}\n' > "$IMP/opt/compose.yaml"
+  printf 'SLIRC_DATA_DIR=%s/data\nSLIRC_IMAGE=slirc:test\n' "$IMP" > "$IMP/opt/.env"
+  : > "$IMP/data/ergo/ergo_history.db"
+  printf '{"channel":{"name":"general"},"messages":[]}\n' > "$IMP/export.json"
+
+  # A stand-in for docker: records the call, stages a file when the CLI would have, and moves the
+  # staged files on when the drain runs. Ergo reports itself stopped, and health passes at once.
+  cat > "$IMP/stubs/docker" <<'STUB'
+#!/usr/bin/env bash
+printf 'docker %s\n' "$*" >> "$SLIRC_TEST_LOG"
+case "$*" in
+  *"import-discord.ts stage"*)
+    printf '{"format":"slirc-discord-import","version":1,"channel":"#general","messages":[]}\n' > "$SLIRC_TEST_STAGED/import-$$.json"
+    ;;
+  *"import-discord.ts drain"*)
+    sleep "${SLIRC_TEST_DRAIN_DELAY:-0}"
+    for file in "$SLIRC_TEST_STAGED"/*.json; do
+      [[ -e "$file" ]] || continue
+      mv "$file" "$SLIRC_TEST_DONE/" 2>/dev/null || true
+    done
+    ;;
+  inspect*) printf 'false\n' ;;
+esac
+exit 0
+STUB
+  chmod +x "$IMP/stubs/docker"
+
+  export SLIRC_TEST_LOG="$IMP/calls.log"
+  export SLIRC_TEST_STAGED="$IMP/data/app/discord-import/staged"
+  export SLIRC_TEST_DONE="$IMP/data/app/discord-import/done"
+  export SLIRC_IMPORT_COALESCE_SECONDS=0
+  run_cli() {
+    PATH="$IMP/stubs:$PATH" SLIRC_INSTALL_DIR="$IMP/opt" bash "$ROOT/deploy/selfhost/slirc" "$@"
+  }
+
+  run_cli import-discord "$IMP/export.json" --channel '#general' >/dev/null 2>&1 \
+    || fail "slirc import-discord should succeed with a valid export"
+  stage_at="$(grep -n 'import-discord.ts stage' "$SLIRC_TEST_LOG" | cut -d: -f1)"
+  stop_at="$(grep -n 'stop ergo' "$SLIRC_TEST_LOG" | cut -d: -f1)"
+  drain_at="$(grep -n 'import-discord.ts drain' "$SLIRC_TEST_LOG" | cut -d: -f1)"
+  start_at="$(grep -n 'start ergo' "$SLIRC_TEST_LOG" | cut -d: -f1)"
+  [[ -n "$stage_at" && -n "$stop_at" && -n "$drain_at" && -n "$start_at" ]] || fail "import-discord must stage, stop Ergo, drain, then start Ergo"
+  [[ "$stage_at" -lt "$stop_at" && "$stop_at" -lt "$drain_at" && "$drain_at" -lt "$start_at" ]] \
+    || fail "import-discord ran its steps in the wrong order"
+  grep -q 'stage /data/import/discord.json --channel #general' "$SLIRC_TEST_LOG" || fail "--channel was not passed to the check"
+  grep -q -- '--staged /data/discord-import/staged' "$SLIRC_TEST_LOG" || fail "the drain was not pointed at the queue"
+  grep -q "'%u:%g'" "$SLIRC_TEST_LOG" && fail "the drain user was not resolved"
+  [[ -z "$(ls -A "$SLIRC_TEST_STAGED")" ]] || fail "staged files must be gone after a drain"
+  [[ "$(ls -A "$SLIRC_TEST_DONE" | wc -l | tr -d '[:space:]')" -eq 1 ]] || fail "applied files must move to done/"
+  pass "slirc import-discord stages, drains with Ergo stopped, and moves the file to done/"
+  rm -rf "${SLIRC_TEST_STAGED:?}" "${SLIRC_TEST_DONE:?}"
+  : > "$SLIRC_TEST_LOG"
+
+  # Two imports at once: each checks and stages first, then waits for the lock, so the two Ergo
+  # outages can never overlap and both files go in during one of them.
+  export SLIRC_TEST_DRAIN_DELAY=1
+  run_cli import-discord "$IMP/export.json" --channel '#general' >/dev/null 2>&1 &
+  first=$!
+  sleep 0.2
+  run_cli import-discord "$IMP/export.json" --channel '#general' >/dev/null 2>&1 &
+  second=$!
+  wait "$first" 2>/dev/null || true
+  wait "$second" 2>/dev/null || true
+  unset SLIRC_TEST_DRAIN_DELAY
+  stops="$(grep -c 'stop ergo' "$SLIRC_TEST_LOG" || true)"
+  starts="$(grep -c 'start ergo' "$SLIRC_TEST_LOG" || true)"
+  [[ "$stops" -ge 1 && "$stops" -eq "$starts" ]] || fail "every Ergo stop must have its start (stop=$stops start=$starts)"
+  interleaved="$(awk '/stop ergo/ { if (stopped) bad = 1; stopped = 1 } /start ergo/ { stopped = 0 } END { print bad + 0 }' "$SLIRC_TEST_LOG")"
+  [[ "$interleaved" -eq 0 ]] || fail "two drains stopped Ergo at once: the lock did not hold"
+  [[ "$(ls -A "$SLIRC_TEST_DONE" | wc -l | tr -d '[:space:]')" -eq 2 ]] || fail "both concurrent imports should end up in done/"
+  pass "concurrent import-discord runs serialize on the lock and share one Ergo stop/start"
+
+  # A run with nothing staged must not stop Ergo.
+  : > "$SLIRC_TEST_LOG"
+  if run_cli import-discord >/dev/null 2>&1; then
+    fail "import-discord with nothing staged should fail"
+  fi
+  ! grep -q 'stop ergo' "$SLIRC_TEST_LOG" || fail "an empty import must not stop Ergo"
+  pass "import-discord refuses an empty queue without stopping Ergo"
+else
+  printf '  SKIP: flock not available, import-discord lock test skipped\n' >&2
+fi
+
 printf 'All self-host installer tests passed.\n'

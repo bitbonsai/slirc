@@ -14,8 +14,9 @@
 // carry them, so history here is the messages as they last read.
 
 import { mkdir } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import type { Database } from "bun:sqlite";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { historyItem, nanotimeOf, openHistoryDb, type HistoryItem } from "./group-import-history.ts";
@@ -240,13 +241,19 @@ export function discordRows(messages: DiscordMessage[], taken: (nanotime: bigint
   return rows;
 }
 
-// Where an import waits for the history step: beside the app database, so it is on the same
-// volume the app container already has. SLIRC_IMPORT_DIR overrides it (tests do).
-export function stagedDir(): string {
+// The queue, beside the app database so it is on the volume the app container already has:
+//   staged/  checked imports waiting for the history step, including ones the admin page staged
+//   done/    applied, kept as the record of what went in (they hold Discord text; an admin clears them)
+//   failed/  refused on the way in, left exactly as they were so the reason can be read
+// SLIRC_IMPORT_DIR overrides the root (tests do).
+export function importRoot(): string {
   if (process.env.SLIRC_IMPORT_DIR) return process.env.SLIRC_IMPORT_DIR;
   const dbPath = process.env.DB_PATH || "/data/chat.sqlite";
   return dbPath === ":memory:" ? join(tmpdir(), "slirc-discord-import") : join(dirname(dbPath), "discord-import");
 }
+export const stagedDir = () => join(importRoot(), "staged");
+export const doneDir = () => join(importRoot(), "done");
+export const failedDir = () => join(importRoot(), "failed");
 
 // Write one checked import for the offline step. Nothing in it is trusted again on the way in.
 export async function stageDiscord(channel: string, messages: DiscordMessage[]): Promise<string> {
@@ -257,54 +264,93 @@ export async function stageDiscord(channel: string, messages: DiscordMessage[]):
   return file;
 }
 
+function readStagedFile(file: string, name: string): StagedImport {
+  let record: any;
+  try { record = JSON.parse(readFileSync(file, "utf8")); } catch { throw new Error(`${name} is not readable JSON.`); }
+  if (record?.format !== STAGED_FORMAT || record.version !== STAGED_VERSION) throw new Error(`${name} is not a staged Slirc Discord import.`);
+  const channel = targetChannel(record.channel);
+  const messages = Array.isArray(record.messages) ? (record.messages as unknown[]).map(stagedMessage).filter((item): item is DiscordMessage => !!item) : [];
+  if (!channel || !messages.length) throw new Error(`${name} holds no importable messages.`);
+  return { file, channel, messages };
+}
+
+function stagedFiles(dir: string): string[] {
+  return existsSync(dir) ? [...new Bun.Glob("*.json").scanSync({ cwd: dir })].sort() : [];
+}
+
 export function readStaged(dir = stagedDir()): StagedImport[] {
-  if (!existsSync(dir)) return [];
-  const files = [...new Bun.Glob("*.json").scanSync({ cwd: dir })].sort();
-  const staged: StagedImport[] = [];
-  for (const name of files) {
-    const file = join(dir, name);
-    let stagedFile: any;
-    try { stagedFile = JSON.parse(readFileSync(file, "utf8")); } catch { throw new Error(`${name} is not readable JSON.`); }
-    if (stagedFile?.format !== STAGED_FORMAT || stagedFile.version !== STAGED_VERSION) throw new Error(`${name} is not a staged Slirc Discord import.`);
-    const channel = targetChannel(stagedFile.channel);
-    const messages = Array.isArray(stagedFile.messages) ? (stagedFile.messages as unknown[]).map(stagedMessage).filter((item): item is DiscordMessage => !!item) : [];
-    if (!channel || !messages.length) throw new Error(`${name} holds no importable messages.`);
-    staged.push({ file, channel, messages });
-  }
-  return staged;
+  return stagedFiles(dir).map((name) => readStagedFile(join(dir, name), name));
 }
 
 // The offline half: Ergo's history database, written only while Ergo is stopped. Running it twice
 // writes nothing new, because a message id already in the database is skipped.
+// One import's messages into history, in one transaction: a failure leaves that channel as it was.
+function writeSource(database: Database, source: StagedImport): ApplyReport {
+  const known = database.query("SELECT 1 FROM history WHERE msgid = ? LIMIT 1");
+  const usedAt = database.query("SELECT 1 FROM sequence WHERE target = ? AND nanotime = ? LIMIT 1");
+  const addItem = database.query("INSERT INTO history (data, msgid) VALUES (?, ?)");
+  const addSequence = database.query("INSERT INTO sequence (history_id, target, nanotime) VALUES (?, ?, ?)");
+  const report: ApplyReport = { channel: source.channel, written: 0, present: 0 };
+  database.exec("BEGIN IMMEDIATE");
+  try {
+    for (const row of discordRows(source.messages, (nanotime) => !!usedAt.get(source.channel, nanotime))) {
+      if (known.get(row.msgid)) { report.present += 1; continue; }
+      const { lastInsertRowid } = addItem.run(Buffer.from(row.data, "utf8"), row.msgid);
+      addSequence.run(lastInsertRowid, source.channel, row.nanotime);
+      report.written += 1;
+    }
+    database.exec("COMMIT");
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
+  return report;
+}
+
 export function applyDiscord(options: { historyDb: string; ergoStopped: boolean; sources: StagedImport[] }): ApplyReport[] {
   if (!options.ergoStopped) throw new Error("History is written only while Ergo is stopped. Stop Ergo, then run this with --ergo-stopped.");
   if (!options.sources.length) throw new Error(`Nothing is staged in ${stagedDir()}. Check an export first.`);
   const database = openHistoryDb(options.historyDb);
+  try { return options.sources.map((source) => writeSource(database, source)); } finally { database.close(); }
+}
+
+export const DRAIN_PASSES = 10;
+export type DrainReport = { applied: ApplyReport[]; failed: { file: string; error: string }[]; remaining: number };
+
+// Apply everything staged, one file at a time, moving each file to done/ as it goes in and to
+// failed/ when it cannot be read. A file that arrives while this runs is picked up in the next
+// pass, so uploads that land during an Ergo outage join it instead of waiting for another one.
+// The caller keeps Ergo stopped for the whole call. `afterPass` exists so a test can stage a file
+// between passes; nothing else uses it.
+export function drainStaged(options: { historyDb: string; ergoStopped: boolean; dir?: string; done?: string; failed?: string; afterPass?: () => void }): DrainReport {
+  if (!options.ergoStopped) throw new Error("History is written only while Ergo is stopped. Stop Ergo, then run this with --ergo-stopped.");
+  const dir = options.dir ?? stagedDir();
+  const done = options.done ?? doneDir();
+  const failed = options.failed ?? failedDir();
+  mkdirSync(done, { recursive: true });
+  mkdirSync(failed, { recursive: true });
+  const database = openHistoryDb(options.historyDb);
+  const report: DrainReport = { applied: [], failed: [], remaining: 0 };
   try {
-    const known = database.query("SELECT 1 FROM history WHERE msgid = ? LIMIT 1");
-    const usedAt = database.query("SELECT 1 FROM sequence WHERE target = ? AND nanotime = ? LIMIT 1");
-    const addItem = database.query("INSERT INTO history (data, msgid) VALUES (?, ?)");
-    const addSequence = database.query("INSERT INTO sequence (history_id, target, nanotime) VALUES (?, ?, ?)");
-    const reports: ApplyReport[] = [];
-    for (const source of options.sources) {
-      const report: ApplyReport = { channel: source.channel, written: 0, present: 0 };
-      database.exec("BEGIN IMMEDIATE");
-      try {
-        for (const row of discordRows(source.messages, (nanotime) => !!usedAt.get(source.channel, nanotime))) {
-          if (known.get(row.msgid)) { report.present += 1; continue; }
-          const { lastInsertRowid } = addItem.run(Buffer.from(row.data, "utf8"), row.msgid);
-          addSequence.run(lastInsertRowid, source.channel, row.nanotime);
-          report.written += 1;
+    for (let pass = 0; pass < DRAIN_PASSES; pass++) {
+      const files = stagedFiles(dir);
+      if (!files.length) break;
+      for (const name of files) {
+        const file = join(dir, name);
+        let source: StagedImport;
+        try { source = readStagedFile(file, name); } catch (error) {
+          renameSync(file, join(failed, name));
+          report.failed.push({ file: name, error: error instanceof Error ? error.message : String(error) });
+          continue;
         }
-        database.exec("COMMIT");
-      } catch (error) {
-        database.exec("ROLLBACK");
-        throw error;
+        report.applied.push(writeSource(database, source));
+        renameSync(file, join(done, name));
       }
-      reports.push(report);
+      options.afterPass?.();
     }
-    return reports;
+    report.remaining = stagedFiles(dir).length;
   } finally {
     database.close();
   }
+  return report;
 }

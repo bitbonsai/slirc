@@ -149,7 +149,9 @@ bun scripts/import-discord.ts apply /data/import/general.json --channel '#genera
 
 The channel has to exist first; create it in the app. Pass `--channel` when the Discord channel name is not a usable channel name here. Messages keep the nick they were written under (Discord names that IRC cannot carry are changed), newlines stay newlines, replies become replies where the message they answer is in the same export, and attachments are kept as links, not downloaded. Reactions, embeds, pins and edits are not in Discord's JSON, so they are not imported. Running it again adds nothing twice.
 
-An admin can also check a file from the browser, which stages it for the same apply step: `POST /api/admin/discord-import/doctor` reports, and `POST /api/admin/discord-import` stages, both with the export as the body, `X-Slirc-Admin: 1` and a same-origin JSON request. The reply names the staged file; then run `bun scripts/import-discord.ts apply --staged --history-db /ergo/ergo_history.db --ergo-stopped` with Ergo stopped.
+An admin can also check and stage a file without a shell: `POST /api/admin/discord-import/doctor` reports and changes nothing, and `POST /api/admin/discord-import` stages an export that checks out, both with the export as the body, `X-Slirc-Admin: 1` and a same-origin JSON request. Staged imports wait in `discord-import/staged`, and one `bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped` with Ergo stopped writes them all, moving each file to `done/` (or to `failed/` when it cannot be read). A file staged while a drain runs is picked up in the same run.
+
+On a self-hosted server, `slirc import-discord [export.json] [--channel '#general']` does both steps for you, with a lock so two runs never stop Ergo at once and a few seconds of waiting so uploads that arrive together share one Ergo stop.
 
 ### Non-interactive and automated installs
 
