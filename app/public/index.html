@@ -463,10 +463,42 @@
               </div>
             </section>
           </template>
+          <template x-if="githubCard(message)">
+            <section class="gh-card" :class="[githubCard(message).compact && 'compact', 'gh-' + githubCard(message).tone]" :aria-label="githubCard(message).ref + ' ' + githubCard(message).title" :data-message-id="message.id" x-data="{ get card() { return githubCard(message) } }">
+              <div class="gh-surface">
+                <span class="gh-mark" aria-hidden="true" x-html="card.icon"></span>
+                <div class="gh-main">
+                  <p class="gh-head">
+                    <a class="gh-title" :href="card.url" target="_blank" rel="noopener noreferrer" x-on:click.stop><span class="gh-num" x-show="card.title !== card.ref" x-text="card.ref"></span><span x-text="card.title"></span></a>
+                    <span class="gh-pill" x-text="card.pill"></span>
+                    <time class="gh-time" :datetime="message.time" x-text="formatTime(message.time)"></time>
+                  </p>
+                  <template x-if="card.compact">
+                    <div class="gh-subline">
+                      <span x-text="card.author + ' · ' + card.repo"></span>
+                      <template x-for="label in card.labels" :key="label"><span class="gh-label" x-text="label"></span></template>
+                      <button type="button" class="gh-reply" x-show="!activeThread" x-on:click.stop="openThreadForMessage(message)">Reply</button>
+                      <a class="gh-ext" :href="card.url" target="_blank" rel="noopener noreferrer" x-on:click.stop x-text="card.linkLabel + ' ↗'"></a>
+                    </div>
+                  </template>
+                  <template x-if="!card.compact">
+                    <div>
+                      <p class="gh-meta"><span x-text="card.verb + ' by '"></span><strong x-text="card.author"></strong><span> in </span><strong x-text="card.repo"></strong></p>
+                      <p class="gh-notes" x-show="card.notes" x-text="card.notes"></p>
+                      <div class="gh-actions">
+                        <a class="btn-secondary" :href="card.url" target="_blank" rel="noopener noreferrer" x-on:click.stop x-text="card.linkLabel + ' ↗'"></a>
+                        <button type="button" class="gh-reply" x-show="!activeThread" x-on:click.stop="openThreadForMessage(message)">Reply</button>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </section>
+          </template>
           <template x-if="safety.hides(message)">
             <div class="msg blocked-message" :data-message-id="message.id"><span class="blocked-message-note">Message from a blocked person</span><button type="button" class="link-button" x-on:click.stop="safety.reveal(message)">Show</button></div>
           </template>
-          <template x-if="!agentOffline(message) && !polls.card(message) && !jobCards.card(message) && !safety.hides(message)">
+          <template x-if="!agentOffline(message) && !githubCard(message) && !polls.card(message) && !jobCards.card(message) && !safety.hides(message)">
           <div class="msg" :class="transcript.messageClass(message, index)" tabindex="-1" :data-message-id="message.id" x-on:keydown="actions.messageKeydown($event, message)" x-on:click="if (!getSelection()?.toString() && !$event.target.closest('button, a')) $event.currentTarget.focus()" x-on:touchstart.passive="actions.pressStart($event, message)" x-on:touchmove.passive="actions.pressMove($event)" x-on:touchend="actions.pressEnd($event)" x-on:touchcancel="actions.pressCancel()" x-on:contextmenu="actions.pressContextMenu($event, message)">
             <div x-show="actions.actionMessageId === message.id && !actions.panelMenu" class="message-menu" :style="actions.actionMessageId === message.id ? actions.menuStyle() : 'display:none'" x-on:click.stop x-on:click.outside="actions.closeMessageMenu(false)" x-on:keydown="actions.menuKeydown($event)" x-on:focusout="if (!$el.contains($event.relatedTarget) && !(actions.remindOpen && !$event.relatedTarget)) actions.closeMessageMenu(false)">
               <div x-show="!actions.remindOpen">

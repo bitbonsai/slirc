@@ -27,6 +27,48 @@
      copy button still copies the one line. */
   .agent-offline-line:last-child { white-space: normal; overflow-wrap: normal; word-break: normal; }
 }
+/* GitHub webhook cards (issues, PRs, discussions, releases; see client/github-card.ts).
+   Same surface as agent-offline-card, with the instance-rail vertical pill aligned to the icon. */
+.gh-card { --gh-open: #a6e3a1; --gh-closed: #cba6f7; --gh-pr-closed: #f38ba8; --gh-release: #89b4fa; --gh-merged: #cba6f7; margin: .45rem 0 .6rem; font-family: var(--ui); }
+:root[data-theme="light"] .gh-card { --gh-open: #1a7f37; --gh-closed: #8250df; --gh-pr-closed: #cf222e; --gh-release: #0969da; --gh-merged: #8250df; }
+.gh-open { --gh-tone: var(--gh-open); }
+.gh-closed { --gh-tone: var(--gh-closed); }
+.gh-pr-closed { --gh-tone: var(--gh-pr-closed); }
+.gh-release { --gh-tone: var(--gh-release); }
+.gh-merged { --gh-tone: var(--gh-merged); }
+.gh-surface { position: relative; display: flex; align-items: flex-start; gap: .8rem; padding: .85rem .95rem .9rem 1.05rem; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel-hi) 50%, transparent); }
+.gh-surface::before { content: ""; position: absolute; left: 0; top: var(--gh-pill-top, 2.1rem); width: 3px; height: var(--gh-pill-h, 1.75rem); translate: 0 -50%; border-radius: 0 var(--radius-pill) var(--radius-pill) 0; background: var(--gh-tone, var(--brand)); }
+.gh-mark { display: grid; place-items: center; flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-round); background: var(--panel-hi); color: var(--gh-tone, var(--brand)); }
+.gh-mark svg { width: 1.15rem; height: 1.15rem; }
+.gh-main { flex: 1; min-width: 0; }
+.gh-head { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .55rem; margin: .1rem 0 .2rem; }
+.gh-title { min-width: 0; color: var(--text); font: 750 var(--text-base)/1.28 var(--ui); letter-spacing: -.01em; text-decoration: none; }
+.gh-title:hover { text-decoration: underline; }
+.gh-num { margin-right: .3rem; color: var(--muted); font: 600 .88em/1 var(--mono); }
+.gh-pill { flex: 0 0 auto; padding: .12rem .5rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--gh-tone, var(--brand)) 16%, transparent); color: var(--gh-tone, var(--brand)); font: 700 var(--text-xs)/1.3 var(--ui); letter-spacing: .02em; }
+.gh-time { flex: 0 0 auto; margin-left: auto; color: var(--muted); font: var(--text-xs)/1.3 var(--ui); font-variant-numeric: tabular-nums; }
+.gh-meta { margin: 0 0 .5rem; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
+.gh-meta strong { color: var(--text); font-weight: 600; }
+.gh-notes { margin: 0 0 .65rem; padding: .5rem .7rem; border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--panel) 65%, transparent); color: var(--text); font-size: var(--text-sm); line-height: 1.48; }
+.gh-label { padding: .08rem .46rem; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--panel) 72%, transparent); color: var(--muted); font: 600 var(--text-xs)/1.35 var(--mono); }
+.gh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.gh-actions .btn-secondary { display: inline-flex; align-items: center; min-height: 2.1rem; padding: 0 .78rem; text-decoration: none; font-size: var(--text-sm); }
+.gh-reply { border: 0; background: transparent; color: var(--muted); font: 600 var(--text-xs)/1 var(--ui); padding: .35rem .5rem; border-radius: var(--radius-sm); cursor: pointer; }
+.gh-reply:hover { color: var(--text); background: color-mix(in srgb, var(--panel-hi) 60%, transparent); }
+.gh-card.compact { margin: .32rem 0 .42rem; }
+.gh-card.compact .gh-surface { --gh-pill-top: 1.57rem; --gh-pill-h: 1.35rem; gap: .65rem; padding: .62rem .85rem .66rem .95rem; }
+.gh-card.compact .gh-mark { width: 1.9rem; height: 1.9rem; }
+.gh-card.compact .gh-mark svg { width: .95rem; height: .95rem; }
+.gh-card.compact .gh-head { margin: 0 0 .25rem; }
+.gh-subline { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; color: var(--muted); font-size: var(--text-xs); line-height: 1.35; }
+.gh-ext { margin-left: auto; color: var(--text); font-weight: 600; text-decoration: none; }
+.gh-ext:hover { text-decoration: underline; }
+@media (max-width: 500px) {
+  .gh-surface { --gh-pill-top: 1.77rem; --gh-pill-h: 1.5rem; gap: .65rem; padding: .72rem .78rem .78rem .92rem; }
+  .gh-mark { width: 2.1rem; height: 2.1rem; }
+  .gh-card.compact .gh-surface { --gh-pill-top: 1.57rem; --gh-pill-h: 1.35rem; padding: .62rem .78rem .66rem .9rem; }
+  .gh-card.compact .gh-mark { width: 1.9rem; height: 1.9rem; }
+}
 .channel-intro { margin: 1.5rem 0 2.5rem; padding: 0; font-family: var(--ui); }
 .channel-intro-mark { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: .8rem; border-radius: var(--radius-round); background: var(--panel-hi); color: var(--muted); font: 750 var(--text-lg)/1 var(--ui); }
 .channel-intro-mark .lock-icon { width: 1rem; height: 1.4rem; }

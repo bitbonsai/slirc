@@ -60,6 +60,7 @@ import { createAdmissionFounder, createAdmissionScreen } from "@client/admission
 import { createIrcPage, normalizeIrcConnection } from "@client/irc-page.ts";
 import { createAgentsPage, stashConnectToken } from "@client/agents-page.ts";
 import { agentOfflineCard, agentOfflineFolded, createAgentBackToast, type AgentOfflineCard } from "@client/agent-offline.ts";
+import { githubEventCard } from "@client/github-card.ts";
 import { createAdminPage } from "@client/admin-page.ts";
 import { isApplePlatform, isJumpShortcut, isWorkspacesShortcut, jumpRows, type JumpRow } from "@client/jump.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
@@ -278,6 +279,8 @@ export function createClient(Alpine: any) {
     textSegments: shownSegments,
     // An agent's offline notice as a card, or null for every other line (see agent-offline.ts).
     agentOffline: offlineView,
+    // GitHub webhook updates (issues, PRs, discussions, releases) as cards (see github-card.ts).
+    githubCard: githubEventCard,
     copyAgentCommand,
     // Link previews also cover links inside list items.
     linkSegments: (text: string) => shownSegments(text).flatMap((segment) => segment.parts ?? [segment]),

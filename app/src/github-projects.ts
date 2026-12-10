@@ -112,7 +112,7 @@ export function bindProject(channel: string, repo: ProjectRepo, creatorNick: str
 }
 
 type GithubItem = { number?: unknown; title?: unknown; html_url?: unknown; user?: { login?: unknown }; labels?: { name?: unknown }[]; merged?: unknown; merged_at?: unknown };
-type GithubRelease = { tag_name?: unknown; name?: unknown; html_url?: unknown; author?: { login?: unknown }; draft?: unknown };
+type GithubRelease = { tag_name?: unknown; name?: unknown; body?: unknown; html_url?: unknown; author?: { login?: unknown }; draft?: unknown };
 type GithubPayload = { action?: unknown; issue?: GithubItem; pull_request?: GithubItem; discussion?: GithubItem; release?: GithubRelease };
 const DISCUSSION_ACTIONS: Record<string, string> = { created: "opened", closed: "closed", reopened: "reopened", answered: "answered" };
 
@@ -131,11 +131,23 @@ function githubUrl(value: unknown, repo: string, kind: "issues" | "pull" | "disc
   return `https://github.com/${repo}/${kind}/${number}`;
 }
 
-function updateText(summary: string, labels: string[], url: string): string {
-  return [summary, labels.length ? `Labels: ${labels.join(", ")}` : "", url].filter(Boolean).join("\n");
+// Strip light markdown syntax so release notes read cleanly on both IRC and the PWA card.
+function releaseNotes(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const plain = value
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^[#>*\-\s]+/gm, "")
+    .replace(/[*_~]+/g, "");
+  const summary = oneLine(plain, 220);
+  return summary ? `Notes: ${summary}` : "";
 }
 
-// The message for one webhook delivery, or null when nothing should be posted: an unsupported
+function updateText(summary: string, labels: string[], url: string, notes = ""): string {
+  return [summary, labels.length ? `Labels: ${labels.join(", ")}` : "", notes, url].filter(Boolean).join("\n");
+}
 // event, an unsupported action, or a payload without the issue/PR it claims to carry.
 export function formatGithubEvent(event: string, payload: unknown, repo: string): string | null {
   if (!payload || typeof payload !== "object") return null;
@@ -160,7 +172,7 @@ export function formatGithubEvent(event: string, payload: unknown, repo: string)
     const author = oneLine(release?.author?.login, 40) || "someone";
     const name = oneLine(release?.name, 200);
     const url = oneLine(release?.html_url, 300);
-    return updateText(`Release ${tag} published by ${author} in ${repo}${name && name !== tag ? `: ${name}` : ""}`, [], /^https:\/\/github\.com\//.test(url) ? url : `https://github.com/${repo}/releases`);
+    return updateText(`Release ${tag} published by ${author} in ${repo}${name && name !== tag ? `: ${name}` : ""}`, [], /^https:\/\/github\.com\//.test(url) ? url : `https://github.com/${repo}/releases`, releaseNotes(release?.body));
   }
 
   if (!ISSUE_ACTIONS.includes(action)) return null;
