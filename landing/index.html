@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#11111b">
-  <meta name="description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Project chat without the Discord wall. Read channels before signing up. Native Mac and iPhone apps, standard IRC on port 6697, and local coding agents in #issues.">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -15,19 +15,19 @@
   <link rel="alternate" type="text/markdown" href="/index.md" title="This page as markdown">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Slirc - Developer chat with your coding agents in the room">
-  <meta name="twitter:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.">
+  <meta name="twitter:title" content="Slirc - Project chat without the Discord wall">
+  <meta name="twitter:description" content="Read channels before signing up. Native Mac and iPhone apps, standard IRC on port 6697, and local coding agents in #issues.">
   <meta name="twitter:image" content="https://slirc.org/img/og.png">
   <meta property="og:site_name" content="Slirc">
-  <meta property="og:title" content="Slirc - Developer chat with your coding agents in the room">
-  <meta property="og:description" content="Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.">
+  <meta property="og:title" content="Slirc - Project chat without the Discord wall">
+  <meta property="og:description" content="Read channels before signing up. Native Mac and iPhone apps, standard IRC on port 6697, and local coding agents in #issues.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://slirc.org/">
   <meta property="og:image" content="https://slirc.org/img/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Slirc on iPhone beside Slirc for Mac and Halloy IRC showing the same #issues thread with a bug screenshot and Claude Code replying in thread">
-  <title>Slirc - Developer chat with your coding agents in the room</title>
+  <meta property="og:image:alt" content="Slirc project chat on Ergo IRC with local coding agents in #issues">
+  <title>Slirc - Project chat without the Discord wall</title>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -36,7 +36,7 @@
     "url": "https://slirc.org",
     "applicationCategory": "CommunicationApplication",
     "operatingSystem": "Web, macOS, iOS, Linux",
-    "description": "Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.",
+    "description": "Calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.",
     "license": "https://www.elastic.co/licensing/elastic-license",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
     "author": { "@type": "Person", "name": "Mauricio Wolff", "url": "https://mauriciowolff.com" },
@@ -46,7 +46,6 @@
   </script>
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6c12c17478724839b7e28ee45ce832e3"}'></script>
   <link rel="stylesheet" href="/demo.css?v=18">
-  <link rel="stylesheet" href="/motion.css?v=3">
   <style>
     :root {
       color-scheme: dark;
@@ -54,144 +53,556 @@
       --panel: #181825;
       --panel-hi: #313244;
       --text: #cdd6f4;
-      --muted: #7f849c;
-      --brand: #a6e3a1;
       --mine: #94e2d5;
       --line: color-mix(in srgb, var(--panel-hi) 76%, transparent);
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, monospace;
+      --ink: #ffffff;
+      --muted: #a1a1a6;
+      --brand: #a6e3a1;
+      --brand-hover: color-mix(in srgb, #a6e3a1 86%, white);
+      --brand-ink: #11111b;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+      --nav-h: 4.5rem;
+      --container: 77.5rem;
+      --radius-sm: .4rem;
+      --radius-md: .55rem;
+      --radius-lg: 1rem;
+      --radius-xl: 1.125rem;
+      --chapter-blur: 1.5rem;
+      --aurora-blur: 1.375rem;
     }
+
     * { box-sizing: border-box; }
-    html { background: var(--bg); }
+    html { background: #000; scroll-behavior: smooth; }
     body {
       margin: 0;
-      color: var(--text);
-      background: radial-gradient(60rem 34rem at 70% -12rem, #1e1e2e 0, transparent 72%), var(--bg);
-      font: 1rem/1.6 var(--sans);
+      background: #000;
+      color: var(--ink);
+      font: 400 1.0625rem/1.5 var(--sans);
       -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
-    a { color: inherit; text-decoration: none; }
-    img { display: block; max-width: 100%; }
-    button, a { -webkit-tap-highlight-color: transparent; }
-    code, .mono { font-family: var(--mono); }
-    .wrap { width: min(1120px, calc(100% - 2.5rem)); margin-inline: auto; }
-    h1, h2, h3 { margin: 0; line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; }
-    .heading-dot { color: var(--brand); opacity: .55; transition: opacity .16s ease; }
-    :is(h1, h2):hover .heading-dot { opacity: 1; }
-    .lede a, .card a.inline { color: var(--brand); border-bottom: 1px solid transparent; transition: border-color .16s ease; }
-    .lede a:is(:hover, :focus-visible), .card a.inline:is(:hover, :focus-visible) { border-color: currentColor; }
-    h1 { max-width: 18ch; font-size: clamp(2.4rem, 4.8vw, 3.85rem); font-weight: 700; }
-    h2 { font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 700; }
-    h3 { font-size: 1.15rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; }
-    p { margin: 0; }
-    .lede { max-width: 62ch; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: clamp(1.05rem, 1.8vw, 1.24rem); line-height: 1.55; }
-    .quiet { color: var(--muted); }
-    .inline-code { padding: .08rem .35rem; border-radius: .3rem; background: var(--panel-hi); color: var(--mine); font-size: .88em; }
-    :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: .3rem; }
+    a { color: inherit; text-decoration: none; transition: color .18s ease; }
+    button { font: inherit; color: inherit; }
+    code { font-family: var(--mono); }
 
-    /* Buttons */
-    .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.25rem; border: 0; border-radius: .55rem; background: var(--panel-hi); color: var(--text); font: 700 .98rem/1 var(--sans); white-space: nowrap; cursor: pointer; transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease; }
-    .button.primary { background: var(--brand); color: var(--bg); }
-    .button.ghost { border: 1px solid var(--panel-hi); background: transparent; }
-    .button:hover, .button:focus-visible { outline: none; background: #45475a; transform: translateY(-1px); box-shadow: 0 .4rem 1rem #0006, 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent); }
-    .button.primary:hover, .button.primary:focus-visible { background: color-mix(in srgb, var(--brand) 86%, white); }
-    .button.ghost:hover, .button.ghost:focus-visible { border-color: #45475a; background: color-mix(in srgb, var(--text) 5%, transparent); }
-    .button:active { transform: translateY(1px); box-shadow: none; transition-duration: .06s; }
-    @media (pointer: coarse) { .button:hover:not(:focus-visible) { transform: none; box-shadow: none; } }
-    @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
-
-    /* Nav */
-    .nav { position: sticky; top: 0; z-index: 50; padding: .9rem 0; background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-    .nav .wrap { display: flex; align-items: center; gap: 1.25rem; }
-    .brand { display: inline-flex; align-items: center; gap: .45rem; }
-    .brand img { height: 1.6rem; width: auto; }
-    .nav-links { margin-left: auto; display: flex; align-items: center; gap: 1.25rem; color: var(--muted); font-size: .95rem; }
-    .nav-links a:not(.button):hover { color: var(--text); }
-    .nav .button { min-height: 2.5rem; padding-inline: .9rem; font-size: .9rem; }
-    .nav-links .gh { display: inline-flex; align-items: center; color: var(--muted); }
-    .nav-links .gh:hover { color: var(--text); }
-    @media (max-width: 640px) {
-      .nav { position: fixed; inset: 0 0 auto; }
-      body { padding-top: 4.3rem; }
+    /* Floating Apple nav: airy, borderless, pure blur */
+    .nav {
+      position: fixed; inset: 0 0 auto; z-index: 60;
+      height: var(--nav-h);
+      display: flex; align-items: center;
+      background: transparent;
+      backdrop-filter: saturate(140%) blur(1rem);
+      -webkit-backdrop-filter: saturate(140%) blur(1rem);
+      border-bottom: 0;
     }
-    .menu-btn { display: none; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: .55rem; background: transparent; color: var(--text); cursor: pointer; }
-    .menu-btn svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-    @media (max-width: 640px) {
-      .nav-links a:not(.gh) { display: none; }
-      .menu-btn { display: grid; place-items: center; }
+    .nav-inner {
+      width: min(var(--container), calc(100% - 3rem)); margin-inline: auto;
+      display: flex; align-items: center; justify-content: space-between;
     }
-    .menu-btn svg path { transform-box: view-box; transform-origin: 12px 12px; transition: transform .25s cubic-bezier(.2, .7, .2, 1), opacity .2s ease; }
-    .menu-btn[aria-expanded="true"] .l1 { transform: rotate(45deg) translateY(6px); }
-    .menu-btn[aria-expanded="true"] .l2 { opacity: 0; }
-    .menu-btn[aria-expanded="true"] .l3 { transform: rotate(-45deg) translateY(-6px); }
-    .menu { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; padding: 5rem 1.5rem calc(2.5rem + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1); }
-    .menu[hidden] { display: none; }
-    .menu-links { display: grid; gap: .25rem; justify-items: end; text-align: right; }
-    .menu-links a:not(.button) { display: block; padding: .9rem .25rem; font-size: 2rem; font-weight: 700; letter-spacing: -.03em; }
-    .menu-links .button { margin-top: 1.25rem; justify-self: end; }
-
-    /* Hero */
-    .hero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 0; }
-    .hero-copy { display: grid; gap: 1.75rem; justify-items: start; }
-    .hero-copy :is(h1, .lede) { max-width: none; }
-    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .25rem; }
-    @media (max-width: 640px) {
-      .hero-actions { display: grid; grid-template-columns: auto auto; width: 100%; justify-content: start; }
-      .hero-actions .button { grid-column: 1 / -1; justify-self: start; }
+    .nav img { height: 1.375rem; width: auto; display: block; }
+    .nav-r { display: flex; align-items: center; gap: 1.75rem; font-size: 0.875rem; color: #c7c7cc; }
+    .nav-r a:not(.nav-pill):hover { color: #fff; }
+    .nav-pill {
+      display: inline-flex; align-items: center; gap: 0.375rem; height: 2.375rem;
+      padding: 0 1rem; border-radius: .55rem; margin-left: 0.25rem;
+      background: var(--brand); color: var(--brand-ink);
+      font-weight: 600; font-size: 0.875rem;
+      transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
     }
-    .hero-link { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 1.05rem; border: 1px solid transparent; border-radius: .55rem; color: var(--text); font: 650 .98rem/1 var(--sans); white-space: nowrap; transition: background-color .18s ease, border-color .18s ease; }
-    .hero-link:is(:hover, :focus-visible) { outline: none; background: color-mix(in srgb, var(--text) 7%, transparent); border-color: color-mix(in srgb, var(--text) 16%, transparent); }
-    @media (prefers-reduced-motion: reduce) { .hero-link { transition: none; } }
-
-    /* Hero interactive pair: iPhone + Slirc for Mac (default) / Halloy IRC toggle */
-    .hero-stage { margin-top: clamp(2.5rem, 5vw, 3.75rem); }
-    .hero-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(1.25rem, 3vw, 2rem); align-items: end; }
-    .pair-pane { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
-    .pair-pane--phone { align-items: center; }
-    .pair-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; width: 100%; min-height: 2.1rem; color: var(--muted); font: 600 .8rem/1.2 var(--sans); }
-    .pair-label strong { color: var(--text); font-weight: 600; }
-    .pair-pane--phone .pair-label { justify-content: center; }
-    .pair-pane--right .pair-label { justify-content: flex-end; }
-    .pair-pane .frame { box-shadow: 0 1.5rem 4.5rem #0009; }
-    .pair-pane--right .pair-stack { flex: 1; display: flex; min-height: 0; }
-    .pair-pane--right .pair-stack > .frame { flex: 1; max-width: min(100%, 46rem); margin-left: auto; }
-    .pair-pane--right .pair-stack > [hidden] { display: none; }
-    .pair-toggle { display: inline-flex; gap: .2rem; padding: .18rem; border: 1px solid var(--line); border-radius: .5rem; background: color-mix(in srgb, var(--panel) 85%, transparent); }
-    .pair-toggle [role="tab"] { padding: .34rem .68rem; border: 0; border-radius: .35rem; background: transparent; color: var(--muted); font: 600 .78rem/1 var(--sans); cursor: pointer; transition: background-color .14s ease, color .14s ease; }
-    .pair-toggle [role="tab"]:hover { color: var(--text); }
-    .pair-toggle [role="tab"][aria-selected="true"] { background: var(--panel-hi); color: var(--text); }
-    .pair-toggle [role="tab"]:focus-visible { outline-offset: -2px; }
-    .pair-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-top: 1rem; color: var(--muted); font-size: .88rem; }
-    @media (prefers-reduced-motion: reduce) { .pair-toggle [role="tab"] { transition: none; } }
-    @media (max-width: 880px) {
-      .hero-pair { grid-template-columns: 1fr; }
-      .pair-pane--phone .pair-label { max-width: 21rem; }
+    .nav-pill:hover {
+      background: var(--brand-hover); color: var(--brand-ink);
+      transform: translateY(-1px);
+      box-shadow: 0 0.375rem 1rem rgba(0, 0, 0, .4), 0 0 0 3px rgba(166, 227, 161, .28);
+    }
+    .nav-pill:active { transform: translateY(1px); box-shadow: none; }
+    .menu-btn {
+      display: none; width: 2.375rem; height: 2.375rem; padding: 0; border: 0; border-radius: .5rem;
+      background: transparent; color: #f5f5f7; cursor: pointer; align-items: center; justify-content: center;
+    }
+    .mobile-menu {
+      position: fixed; inset: 0; z-index: 55;
+      background: rgba(0, 0, 0, .86); backdrop-filter: blur(1.25rem); -webkit-backdrop-filter: blur(1.25rem);
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
+      padding: 5.5rem 1.75rem 2.5rem; gap: 0.875rem;
+    }
+    .mobile-menu[hidden] { display: none; }
+    .mobile-menu a { font-size: 1.625rem; font-weight: 650; letter-spacing: -.03em; color: #f5f5f7; }
+    .mobile-menu a:hover { color: var(--brand); }
+    @media (max-width: 720px) {
+      .nav-r a:not(.nav-pill) { display: none; }
+      .menu-btn { display: inline-flex; }
     }
 
-    /* Chapters */
-    .chapter { padding: clamp(4.5rem, 10vw, 8.5rem) 0 0; }
-    .chapter-head { display: grid; gap: 1rem; justify-items: start; margin-bottom: clamp(1.75rem, 4vw, 2.75rem); }
-    .facts { color: var(--muted); font-size: .98rem; }
-    .eu { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -.15em; }
-    .ext { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.12em; }
-    .more { display: inline-flex; align-items: center; gap: .4rem; color: var(--brand); font-weight: 600; transform-origin: left center; }
-    .more:hover, .more:focus-visible { color: var(--brand); scale: 1.04; text-decoration: none; }
+    /* UNIFIED HERO + RACK-FOCUS PINNED STAGE (360svh) */
+    .rack-track {
+      position: relative;
+      height: 360svh;
+      background: #000;
+    }
+    @media (max-width: 820px) { .rack-track { height: 320svh; } }
 
-    /* Copyable command bar */
-    .cmd { display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 44rem; padding: .75rem .85rem .75rem 1.1rem; border: 1px solid var(--line); border-radius: .75rem; background: color-mix(in srgb, var(--panel) 92%, #000); font: .92rem/1.45 var(--mono); }
-    .cmd-code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; color: var(--text); scrollbar-width: thin; }
-    .cmd-prompt { color: var(--brand); user-select: none; margin-right: .5rem; }
-    .cmd-copy { flex: 0 0 auto; padding: .42rem .75rem; border: 1px solid var(--panel-hi); border-radius: .45rem; background: var(--panel); color: var(--text); font: 600 .8rem/1 var(--sans); cursor: pointer; transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
-    .cmd-copy:hover, .cmd-copy:focus-visible { border-color: var(--brand); color: var(--brand); }
-    .cmd-copy.copied { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+    .rack-sticky {
+      position: sticky; top: 0;
+      height: 100svh; width: 100%;
+      overflow: hidden;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 4rem clamp(0.875rem, 4vw, 3rem) 1.5rem;
+    }
+    #hero-wave {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 4; pointer-events: none;
+      filter: blur(var(--aurora-blur));
+      mask-image: linear-gradient(125deg, transparent 4%, black 20%, black 32%, transparent 50%);
+      -webkit-mask-image: linear-gradient(125deg, transparent 4%, black 20%, black 32%, transparent 50%);
+      will-change: opacity;
+    }
+    #hero-grain {
+      position: absolute; inset: 0; z-index: 5; pointer-events: none;
+      background: url("/img/grain.png") repeat;
+      background-size: 96px 96px;
+      opacity: .045;
+      mix-blend-mode: overlay;
+      will-change: opacity;
+    }
+    @media (prefers-reduced-motion: reduce) { #hero-wave { display: none; } }
 
-    /* Interactive agent pairing demo */
-    .agent-stage { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(16rem, .8fr); gap: 1.5rem; align-items: start; margin-top: 1.5rem; }
-    @media (max-width: 760px) { .agent-stage { grid-template-columns: 1fr; } }
-    .terminal { overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: color-mix(in srgb, var(--panel) 85%, #000); box-shadow: 0 1.5rem 4rem #0008; }
-    .tty { display: flex; flex-direction: column; min-height: 24.5rem; padding: .9rem 1.1rem .8rem; color: var(--text); font: .86rem/1.65 var(--mono); }
-    .tty-banner { display: flex; align-items: flex-start; gap: .9rem; margin: 0 0 1rem; color: var(--muted); }
+    /* Translucent living app backdrop that racks into 100% sharp focus as you scroll */
+    .stage-box {
+      position: relative;
+      width: min(71.25rem, 100%);
+      height: min(70svh, 38.75rem);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .mac-wrap {
+      position: relative; z-index: 2;
+      width: min(60rem, 100%);
+      height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      will-change: transform, opacity, filter;
+      opacity: .78;
+      filter: blur(1.2px);
+      transform: translate3d(34%, 0, 0) scale(1.02);
+    }
+    .mac-wrap .pair-stack { width: 100%; }
+    .mac-wrap .pair-stack [hidden] { display: none !important; }
+    .mac-wrap .frame--desktop, .mac-wrap .frame--irc {
+      width: 100%; max-height: 68svh;
+      box-shadow:
+        0 2px 0.5rem rgba(0, 0, 0, .55),
+        0 1.5rem 3.5rem -0.625rem rgba(0, 0, 0, .75),
+        0 3.5rem 8rem -1.125rem rgba(0, 0, 0, .9),
+        0 0 0 1px rgba(255, 255, 255, .1),
+        inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+    @media (max-width: 900px) {
+      .mac-wrap { opacity: .34; filter: blur(2.5px); transform: scale(1.04); }
+    }
+
+    .mac {
+      width: 100%; height: 100%;
+      border-radius: 1.125rem;
+      background: #11111b;
+      color: #cdd6f4;
+      border: 1px solid rgba(255, 255, 255, .16);
+      box-shadow: 0 2.5rem 7.5rem rgba(0, 0, 0, .88), inset 0 1px 0 rgba(255, 255, 255, .14);
+      overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .mac-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.625rem 1rem; background: #181825; border-bottom: 1px solid #2a2b3d;
+      font-size: 0.875rem; color: #7f849c;
+    }
+    .dots { display: inline-flex; gap: 0.375rem; }
+    .dots i { width: 0.625rem; height: 0.625rem; border-radius: 50%; display: block; }
+    .dots i:nth-child(1) { background: #ff5f57; }
+    .dots i:nth-child(2) { background: #febc2e; }
+    .dots i:nth-child(3) { background: #28c840; }
+
+    .mac-layers { position: relative; flex: 1; overflow: hidden; }
+    .layer {
+      position: absolute; inset: 0;
+      transition: opacity .45s var(--ease);
+    }
+
+    /* Layer A: Living Slirc UI */
+    .slirc-ui { display: grid; grid-template-columns: 12.1875rem 1fr; height: 100%; }
+    @media (max-width: 680px) { .slirc-ui { grid-template-columns: 1fr; } .slirc-side { display: none; } }
+    .slirc-side {
+      background: #181825; border-right: 1px solid #2a2b3d;
+      padding: 0.875rem 0.625rem; font-size: 0.875rem; color: #7f849c;
+      display: flex; flex-direction: column; gap: 0.875rem;
+    }
+    .slirc-side strong { color: #cdd6f4; display: flex; align-items: center; gap: 0.4375rem; padding: 0 0.375rem; }
+    .slirc-side strong img { width: 1rem; }
+    .s-row { padding: 0.3125rem 0.5rem; border-radius: 0.4375rem; display: flex; justify-content: space-between; }
+    .s-row.on { background: rgba(166, 227, 161, .14); color: #cdd6f4; font-weight: 600; }
+
+    .slirc-chat {
+      padding: 1.125rem 1.375rem; display: flex; flex-direction: column; gap: 0.9375rem;
+      font-size: 0.875rem; height: 100%;
+    }
+    .m { display: grid; grid-template-columns: 2rem 1fr; gap: 0.6875rem; align-items: start; }
+    .m > img { width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; }
+    .m-head { display: flex; align-items: center; gap: 0.4375rem; margin-bottom: 2px; }
+    .m-head time { font-size: 0.875rem; color: #7f849c; }
+    .m-tag { font-size: 0.875rem; font-weight: 700; padding: 1px 0.375rem; border-radius: 0.3125rem; background: rgba(166, 227, 161, .16); color: #a6e3a1; }
+    .m-shot { margin-top: 0.5rem; max-width: 19.375rem; border-radius: 0.5625rem; overflow: hidden; border: 1px solid #2a2b3d; }
+    .m-shot img { width: 100%; display: block; }
+
+    /* Ambient live typing bar inside the background app so it feels genuinely alive */
+    .live-bar {
+      margin-top: auto; padding: 0.5625rem 0.8125rem; border-radius: 0.625rem;
+      background: #1e1f2e; border: 1px solid #2a2b3d;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.875rem; color: #7f849c;
+    }
+    .typing-live { display: inline-flex; align-items: center; gap: 0.4375rem; color: #a6e3a1; font-family: var(--mono); font-size: 0.875rem; }
+    .typing-live i {
+      width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--brand);
+      animation: blink 1.4s ease-in-out infinite;
+    }
+    @keyframes blink { 50% { opacity: .2; } }
+
+    .m-agent {
+      transition: opacity .45s var(--ease), transform .45s var(--ease);
+    }
+    .m-agent.dimmed { opacity: .35; transform: translateY(0.375rem); }
+
+    /* Layer B: Halloy IRC */
+    .irc-layer {
+      opacity: 0; pointer-events: none;
+      background: #0b0b10; padding: 1.375rem 1.625rem;
+      font-family: var(--mono); font-size: 0.875rem; line-height: 1.75;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .irc-layer.show { opacity: 1; pointer-events: auto; }
+    .irc-meta {
+      display: flex; justify-content: space-between; padding-bottom: 0.625rem;
+      border-bottom: 1px solid #232433; color: #7f849c; font-size: 0.875rem;
+    }
+    .irc-r { display: grid; grid-template-columns: 2.875rem 6rem 1fr; gap: 0.75rem; }
+    .irc-r .t { color: #6c7086; }
+    .irc-r .n { text-align: right; color: #a6e3a1; font-weight: 600; }
+    .irc-r .n.b { color: #89b4fa; }
+    .irc-r .n.p { color: #f5c2e7; }
+
+    /* Soft left-side fade so left copy sits on pure obsidian while right half shows the living app cleanly */
+    .hero-vignette {
+      position: absolute; inset: 0; z-index: 3; pointer-events: none;
+      background: linear-gradient(90deg, #000000 0%, #000000 42%, rgba(0, 0, 0, .4) 62%, rgba(0, 0, 0, 0) 84%);
+      will-change: opacity;
+    }
+    @media (max-width: 900px) {
+      .hero-vignette { background: radial-gradient(60% 55% at 50% 50%, rgba(0, 0, 0, .46) 0%, rgba(0, 0, 0, .86) 86%); }
+    }
+
+    /* Foreground Hero Overlay (left-aligned on desktop so it never collides with the app) */
+    .hero-overlay {
+      position: absolute; inset: 0; z-index: 6;
+      width: min(77.5rem, calc(100% - 3rem));
+      margin-inline: auto;
+      display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+      text-align: left; padding: 4rem 0 2rem;
+      gap: 0;
+      will-change: transform, opacity;
+    }
+    @media (max-width: 900px) {
+      .hero-overlay { align-items: center; text-align: center; }
+    }
+    .hero-icon {
+      width: 3.25rem; height: 3.25rem; display: block;
+      margin-bottom: 1.25rem;
+      filter: drop-shadow(0 0.75rem 1.75rem rgba(166, 227, 161, .28));
+    }
+    .kicker {
+      font-size: 0.875rem; font-weight: 500; letter-spacing: .05em; text-transform: uppercase;
+      color: var(--brand);
+      margin-bottom: 0.75rem;
+    }
+    .giant {
+      margin: 0 0 1.75rem;
+      font-size: clamp(2.5rem, 5.4vw, 4.625rem);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -.04em;
+      text-wrap: balance;
+      color: #ffffff;
+    }
+    .hero-sub {
+      margin: 0 0 2.25rem; max-width: 48ch;
+      font-size: clamp(1.0625rem, 1.65vw, 1.2188rem);
+      line-height: 1.54; font-weight: 450; color: #d2d2d7;
+    }
+    .hero-actions {
+      display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center;
+      gap: 0.875rem 1.125rem;
+    }
+    @media (max-width: 900px) { .hero-actions { justify-content: center; } }
+    @media (max-width: 520px) { .hero-actions { width: 100%; } .hero-actions .btn { width: 100%; max-width: 17rem; } }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      height: 3.125rem; padding: 0 1.5rem; border-radius: .55rem; border: 0;
+      font-size: 0.9688rem; font-weight: 600; cursor: pointer;
+      transition: transform .15s var(--ease), background .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .btn:active { transform: translateY(1px); box-shadow: none; }
+    .btn.green { background: var(--brand); color: var(--brand-ink); }
+    .btn.green:hover {
+      transform: translateY(-2px); background: var(--brand-hover);
+      box-shadow: 0 0.625rem 1.5rem rgba(0, 0, 0, .45), 0 0 0 3px rgba(166, 227, 161, .3);
+    }
+    .btn.glass {
+      background: #16161c; color: #fff;
+      border: 1px solid rgba(255, 255, 255, .24);
+    }
+    .btn.glass:hover {
+      transform: translateY(-2px);
+      background: #24242e;
+      border-color: rgba(255, 255, 255, .45);
+      box-shadow: 0 0.625rem 1.5rem rgba(0, 0, 0, .45);
+    }
+
+    .scroll-cue {
+      position: absolute; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+      font-size: 0.875rem; letter-spacing: .08em; text-transform: uppercase;
+      color: #a1a1a6; display: flex; flex-direction: column; align-items: center; gap: 0.375rem;
+    }
+    .scroll-cue i {
+      width: 1px; height: 1.5rem;
+      background: linear-gradient(180deg, var(--brand), transparent);
+      animation: drop 1.8s ease-in-out infinite;
+    }
+    @keyframes drop { 0% { opacity: 0; transform: scaleY(.3); transform-origin: top; } 50% { opacity: 1; transform: scaleY(1); } 100% { opacity: 0; transform: translateY(0.4375rem); } }
+
+    /* Story HUD (aligned flush to the 60rem Mac window with balanced vertical breathing room) */
+    .story-hud {
+      position: relative; z-index: 5;
+      width: min(60rem, 100%);
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 1.75rem; margin-bottom: 2.25rem;
+      opacity: 0; transform: translateY(0.875rem);
+      transition: opacity .35s var(--ease), transform .35s var(--ease);
+    }
+    .story-hud.show { opacity: 1; transform: none; }
+    .chapter-title {
+      font-size: clamp(1.375rem, 3vw, 2.375rem);
+      font-weight: 650; letter-spacing: -.03em; line-height: 1.08;
+      margin: 0;
+      transition: opacity .34s var(--ease), filter .34s var(--ease);
+    }
+    .chapter-title.swap { opacity: 0; filter: blur(var(--chapter-blur)); }
+    .chapter-title em { display: block; font-style: normal; color: var(--brand); }
+    .chapter-dots {
+      display: flex; align-items: center; gap: 1.375rem;
+      font-size: 0.875rem; color: #6e6e73; flex-shrink: 0;
+    }
+    .chapter-dots span {
+      position: relative; padding: 0 0 0.5rem;
+      border: 0; background: transparent;
+      transition: color .25s ease;
+    }
+    .chapter-dots span::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+      background: rgba(255, 255, 255, .14); border-radius: 2px;
+      transition: background .25s ease;
+    }
+    .chapter-dots span.on { color: #ffffff; }
+    .chapter-dots span.on::after { background: var(--brand); }
+    @media (max-width: 820px) { .chapter-dots { display: none; } }
+
+    /* Real demo.js iPhone frame gliding in during Chapter 2 */
+    .float-phone {
+      position: absolute; right: 0; bottom: -1rem; z-index: 4;
+      width: auto;
+      opacity: 0;
+      transform: translate3d(4.375rem, 5.625rem, 0) rotate(4deg);
+      transition: opacity .5s var(--ease), transform .7s var(--ease);
+      pointer-events: none;
+    }
+    .float-phone .frame--phone {
+      width: calc(24.375rem + 1.125rem);
+      max-width: none;
+      aspect-ratio: 9 / 19.5;
+      zoom: .64;
+      box-shadow:
+        0 0.25rem 0.75rem rgba(0, 0, 0, .6),
+        0 1.75rem 4rem -0.5rem rgba(0, 0, 0, .82),
+        0 3.75rem 7.5rem -1rem rgba(0, 0, 0, .92),
+        0 0 0 1px rgba(255, 255, 255, .12);
+    }
+    .float-phone.show { opacity: 1; transform: translate3d(0, 0, 0) rotate(-1.5deg); }
+    @media (max-width: 820px) { .float-phone { display: none; } }
+    .fp-screen {
+      border-radius: 1.75rem; background: #11111b; border: 1px solid #2a2b3d;
+      padding: 0.75rem; font-size: 0.875rem; color: #cdd6f4;
+      display: flex; flex-direction: column; gap: 0.5rem;
+    }
+    .fp-pill { width: 3.5rem; height: 0.875rem; border-radius: 999px; background: #000; margin: 0 auto 0.25rem; }
+    .fp-b { padding: 0.5rem 0.625rem; border-radius: 0.6875rem; background: #181825; border: 1px solid #2a2b3d; line-height: 1.4; }
+    .fp-b.me { background: rgba(166, 227, 161, .16); border-color: rgba(166, 227, 161, .35); }
+    .fp-b strong { display: block; font-size: 0.875rem; color: #a6e3a1; margin-bottom: 2px; }
+
+    /* Full-bleed elevated dark tonal band — Live OSS Projects (subtle step from #000) */
+    .light-band {
+      position: relative; overflow: hidden;
+      width: 100%;
+      background: linear-gradient(180deg, #0d0e13 0%, #111218 100%);
+      color: #f5f5f7;
+      border-top: 1px solid rgba(255, 255, 255, .08);
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      padding: clamp(5rem, 11vw, 8.25rem) 0;
+    }
+    .band-inner { position: relative; z-index: 2; width: min(77.5rem, calc(100% - 3rem)); margin-inline: auto; }
+    .sec-wm {
+      position: absolute; top: -5.625rem; right: -6.875rem; z-index: 1;
+      width: clamp(22.5rem, 36vw, 32.5rem); height: auto;
+      opacity: .045; pointer-events: none; user-select: none;
+      transform: rotate(-12deg);
+    }
+    .sec-wm.claude-wm { opacity: .045; filter: grayscale(1); }
+    .sec-wm.gh-wm { opacity: .016; top: -2.5rem; right: -5rem; }
+    .band-head {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 1.25rem 2rem; margin-bottom: 2.5rem;
+    }
+    .band-head-l { display: grid; gap: 0.875rem; }
+    .band-head h2 {
+      margin: 0; font-size: clamp(2.25rem, 5vw, 3.75rem);
+      font-weight: 700; letter-spacing: -.04em; line-height: 1.02; max-width: 15ch;
+      text-wrap: balance;
+    }
+    .band-head p { margin: 0; font-size: 1.0625rem; color: #9898a0; max-width: 48ch; line-height: 1.5; }
+    .all-link {
+      font-size: 0.9062rem; font-weight: 500; color: var(--brand);
+      padding-bottom: 2px; border-bottom: 1px solid transparent;
+      transition: color .2s ease, border-color .2s ease;
+    }
+    .all-link:hover { border-bottom-color: currentColor; }
+
+    /* Scalable horizontal rail with vertical padding so hover lift & shadow never clip */
+    .proj-rail {
+      display: flex; gap: 1.125rem;
+      overflow-x: auto; scroll-snap-type: x mandatory;
+      padding: 0.875rem 3.5rem 3.25rem 0.25rem;
+      margin: -0.875rem 0 -2.375rem -0.25rem;
+      scrollbar-width: none;
+      mask-image: linear-gradient(90deg, black 0%, black 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, black 0%, black 88%, transparent 100%);
+    }
+    .proj-rail::-webkit-scrollbar { display: none; }
+    .proj-card {
+      flex: 0 0 min(22.5rem, 86vw);
+      scroll-snap-align: start;
+      background: #16171f;
+      border: 0;
+      border-radius: 1rem;
+      padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 1rem;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+      transition: background .2s ease, box-shadow .25s ease;
+    }
+    .proj-card:hover {
+      background: #1b221e;
+      box-shadow: 0 1.125rem 2.625rem rgba(0, 0, 0, .5), inset 0 1px 0 rgba(166, 227, 161, .32);
+    }
+    .ps-foot {
+      margin-top: auto; padding-top: 0.25rem;
+      display: inline-flex; align-items: center; gap: 0.3125rem;
+      font-size: 0.875rem; font-weight: 500; color: var(--brand);
+    }
+    .ps-foot i { font-style: normal; display: inline-block; transition: transform .2s var(--ease); }
+    .proj-card:hover .ps-foot i { transform: translateX(0.25rem); }
+    .ps-head { display: flex; align-items: center; gap: 0.75rem; }
+    .ps-ico {
+      width: 1.875rem; height: 1.875rem; flex: 0 0 auto;
+      display: grid; place-items: center;
+    }
+    .ps-ico img { width: 1.875rem; height: 1.875rem; border-radius: 0.4375rem; display: block; object-fit: contain; }
+    .ps-title { flex: 1; min-width: 0; }
+    .ps-title strong { display: block; font-size: 1.0625rem; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+    .ps-title small { font-family: var(--mono); font-size: 0.875rem; color: #7f849c; }
+    .ps-desc { margin: 0; font-size: 0.9062rem; color: #a1a1aa; line-height: 1.48; }
+    .ps-peek {
+      padding: 0.625rem 0.75rem; border-radius: 0.625rem;
+      background: rgba(0, 0, 0, .28);
+      display: grid; gap: 0.375rem;
+      font-size: 0.875rem; line-height: 1.45; color: #cdd6f4;
+    }
+    .ps-peek-label {
+      font-size: 0.875rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+      color: #6e738d;
+    }
+    .ps-peek-row { display: grid; grid-template-columns: 1.25rem 1fr; gap: 0.5rem; align-items: baseline; }
+    .ps-peek img { width: 1.25rem; height: 1.25rem; border-radius: 50%; object-fit: cover; align-self: start; margin-top: 2px; }
+    .ps-peek b { font-weight: 600; color: #f5f5f7; margin-right: 0.25rem; }
+    .ps-peek span { color: #a6adc8; }
+    .proj-card.more-card {
+      justify-content: space-between;
+      background: rgba(255, 255, 255, .02);
+    }
+
+    /* Dedicated Local Coding Agents Band (clean, zero bento boxes) */
+    .agents-band {
+      position: relative; overflow: hidden;
+      width: 100%; background: #07080b; color: #f5f5f7;
+      padding: clamp(5.5rem, 11vw, 8.75rem) 0;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+    }
+    .agents-grid {
+      display: grid; grid-template-columns: 1.05fr .95fr;
+      gap: clamp(2.25rem, 5vw, 4.5rem); align-items: center;
+    }
+    @media (max-width: 880px) { .agents-grid { grid-template-columns: 1fr; } }
+    .agents-copy h2 {
+      margin: 0 0 1rem; font-size: clamp(2.125rem, 4.6vw, 3.5rem);
+      font-weight: 700; letter-spacing: -.04em; line-height: 1.03; text-wrap: balance;
+    }
+    .agents-copy > p {
+      margin: 0 0 1.75rem; max-width: 46ch;
+      font-size: 1.0938rem; color: #9898a0; line-height: 1.52;
+    }
+    .agent-cmd {
+      display: inline-flex; align-items: center; gap: 0.75rem;
+      padding: 0.6875rem 0.75rem 0.6875rem 1rem; border-radius: .6rem;
+      background: #111218; border: 1px solid rgba(255, 255, 255, .12);
+      font-family: var(--mono); font-size: 0.875rem; color: var(--brand);
+      margin-bottom: 1.75rem; max-width: 100%; overflow-x: auto;
+    }
+    .agent-cmd button {
+      border: 0; background: rgba(255, 255, 255, .08); color: #f5f5f7;
+      padding: 0.3125rem 0.625rem; border-radius: .4rem; font-family: var(--sans);
+      font-size: 0.875rem; font-weight: 600; cursor: pointer;
+      transition: background .15s ease, color .15s ease;
+    }
+    .agent-cmd button:hover { background: var(--brand); color: var(--brand-ink); }
+    .agent-points {
+      margin: 0; padding: 0; list-style: none;
+      display: grid; gap: 0.875rem;
+      font-size: 0.9375rem; color: #a1a1aa; line-height: 1.5;
+    }
+    .agent-points li {
+      display: grid; grid-template-columns: 1.125rem 1fr; gap: 0.625rem; align-items: start;
+    }
+    .agent-points li svg { width: 1rem; height: 1rem; margin-top: 0.25rem; color: var(--brand); }
+    .agent-points strong { color: #f5f5f7; font-weight: 600; }
+    .agent-points code { color: var(--brand); }
+    /* Real demo.js animated Claude Code terminal + members panel */
+    .agent-stage { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(13rem, .75fr); gap: 1rem; align-items: start; }
+    @media (max-width: 680px) { .agent-stage { grid-template-columns: 1fr; } }
+    .terminal {
+      overflow: hidden; border: 1px solid var(--line); border-radius: 1rem;
+      background: color-mix(in srgb, var(--panel) 88%, #000);
+      box-shadow:
+        0 2px 0.5rem rgba(0, 0, 0, .5),
+        0 1.25rem 3rem -0.625rem rgba(0, 0, 0, .7),
+        0 2.75rem 6rem -1rem rgba(0, 0, 0, .82);
+    }
+    .tty { display: flex; flex-direction: column; min-height: 23.5rem; padding: .9rem 1.1rem .8rem; color: var(--text); font: .84rem/1.6 var(--mono); }
+    .tty-banner { display: flex; align-items: flex-start; gap: .85rem; margin: 0 0 .9rem; color: var(--muted); }
     .tty-banner pre { margin: 0; font: inherit; line-height: 1.35; white-space: pre; }
     .tty-logo { flex: 0 0 auto; width: calc(3 * 1.35em); height: calc(3 * 1.35em); fill: #cdd6f4; }
     .tty-log { flex: 1; }
@@ -199,408 +610,819 @@
     .tty-log p[hidden] { display: none; }
     .tty-log.fading { opacity: 0; transition: opacity .5s ease; }
     .tty-glyph { color: var(--text); }
-    .tty-dot { display: inline-block; width: .55rem; height: .55rem; margin-left: .05rem; border-radius: 50%; background: var(--text); translate: 0 -.05rem; }
+    .tty-dot { display: inline-block; width: .5rem; height: .5rem; margin-left: .05rem; border-radius: 50%; background: var(--text); translate: 0 -.05rem; }
     .tty-tool .tty-dot { background: var(--brand); }
     .tty-tool b { font-weight: 700; }
     .tty-out { color: var(--muted); }
     .tty-out .tty-elbow { padding-left: .25rem; }
-    .tty-input { display: grid; grid-template-columns: 1.3rem 1fr; column-gap: .15rem; margin-top: .5rem; padding: .45rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 2.5rem; }
+    .tty-input { display: grid; grid-template-columns: 1.3rem 1fr; column-gap: .15rem; margin-top: .5rem; padding: .45rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 2.4rem; }
     .tty-input [data-term]::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: .1em; background: var(--text); vertical-align: -.15em; animation: caret 1s steps(1) infinite; }
-    .tty-status { margin-top: .5rem; padding-left: .3rem; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+    .tty-status { margin-top: .5rem; padding-left: .3rem; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
     .tty-status > span { margin-right: .75rem; }
     .tty-dir { color: var(--text); }
     .frame--members { width: 100%; aspect-ratio: auto; }
-    .frame--members .members-panel { position: static; width: auto; min-height: 15rem; }
+    .frame--members .members-panel { position: static; width: auto; min-height: 14rem; }
     @media (prefers-reduced-motion: reduce) { .tty-input [data-term]::after { animation: none; } }
 
-    /* Cards & grids */
-    .card { display: grid; align-content: start; gap: .85rem; padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 84%, transparent); }
-    .card p { color: color-mix(in srgb, var(--text) 84%, var(--muted)); font-size: .96rem; line-height: 1.55; }
-    .spec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem; margin-top: 1.5rem; }
-    @media (max-width: 860px) { .spec-grid { grid-template-columns: 1fr; } }
-
-    .split-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(1.75rem, 4vw, 3rem); align-items: start; }
-    @media (max-width: 880px) { .split-grid { grid-template-columns: 1fr; } }
-
-    /* Section 3: GitHub repo channel preview */
-    .oss-list { display: grid; gap: .75rem; margin: .25rem 0 0; padding: 0; list-style: none; }
-    .oss-list li { display: flex; gap: .6rem; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: .98rem; }
-    .oss-list li::before { content: "#"; color: var(--brand); font: 700 .95rem/1.6 var(--mono); }
-    .oss-list strong { color: var(--text); }
-    .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: .5rem; }
-
-    /* GitHub events flowing into Slirc: one wire pair, bubbles on the way, and the messages they become below. */
-    .flow { display: grid; gap: 1.5rem; place-items: center; }
-    .flow > svg { width: 100%; max-width: 26rem; height: auto; overflow: visible; }
-    /* A comet, not a wire: the trail is a short dash sliding along the same (unpainted) curve as the head. */
-    .flow-comet { fill: none; stroke: var(--brand); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: .18 1; }
-    .flow-head { fill: var(--brand); }
-    .flow-ring { fill: none; stroke: var(--brand); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: flow-ring-grow 3.6s linear infinite, flow-ring-fade 3.6s linear infinite; }
-    .flow-ring-b { animation-delay: 1.8s; }
-    .flow-mark { transform-box: fill-box; transform-origin: center; animation: flow-breathe 3.6s ease-in-out infinite; }
-    .flow-gh { animation: flow-bob 5s ease-in-out infinite; }
-    @keyframes flow-ring-grow { from { transform: scale(.9); } to { transform: scale(1.6); } }
-    @keyframes flow-ring-fade { 0%, 32% { opacity: .04; } 52% { opacity: .4; } 100% { opacity: 0; } }
-    @keyframes flow-breathe { 50% { transform: scale(1.05); } }
-    @keyframes flow-bob { 50% { translate: 0 -5px; } }
-    @media (prefers-reduced-motion: reduce) { .flow-comets, .flow-heads { display: none; } .flow-ring, .flow-mark, .flow-gh { animation: none; } }
-    /* The destination, shown: the channel these events land in, each row lighting up as one arrives. */
-    .flow-chat { width: 100%; display: grid; gap: .1rem; padding: .5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 72%, transparent); }
-    .flow-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; align-items: baseline; padding: .45rem .55rem; border-radius: .5rem; color: color-mix(in srgb, var(--text) 90%, var(--muted)); font-size: .87rem; line-height: 1.45; animation: flow-land 9.6s linear infinite; animation-delay: var(--d, 2.5s); }
-    .flow-row:nth-child(2) { --d: 5.7s; }
-    .flow-row:nth-child(3) { --d: 8.9s; }
-    .flow-ch { color: var(--brand); font: 650 .76rem/1.45 var(--mono); }
-    .flow-row b { color: var(--text); font-weight: 700; }
-    .flow-row time { color: color-mix(in srgb, var(--muted) 55%, transparent); font: 400 .74rem/1.45 var(--mono); }
-    @keyframes flow-land { 0%, 100% { background: transparent; } 10.42%, 22.92% { background: color-mix(in srgb, var(--brand) 15%, transparent); } 33.33% { background: transparent; } }
-    @media (prefers-reduced-motion: reduce) { .flow-row { animation: none; } }
-
-    /* Section 4: IRC mapping + clients */
-    #irc .split-grid { align-items: stretch; }
-    #irc .card { display: flex; flex-direction: column; }
-    #irc .card .actions-row { margin-top: auto; padding-top: .5rem; }
-    .irc-map { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-content: space-between; gap: .75rem 1.35rem; margin: 0; padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: color-mix(in srgb, var(--panel) 84%, transparent); }
-    .irc-map dt { color: var(--brand); font: 650 .9rem/1.5 var(--mono); }
-    .irc-map dd { margin: 0; color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: .95rem; line-height: 1.5; }
-    @media (max-width: 560px) {
-      .irc-map { grid-template-columns: 1fr; gap: .2rem; }
-      .irc-map dd { margin-bottom: .75rem; }
-      .irc-map dd:last-child { margin-bottom: 0; }
+    /* Full-bleed Dark Band: Pure open Apple closing CTA (zero cards, zero boxes) */
+    .dark-band {
+      position: relative; overflow: hidden;
+      width: 100%; color: #f5f5f7; padding: clamp(7rem, 14vw, 11.25rem) 0;
+      text-align: center;
+      background:
+        radial-gradient(50% 60% at 50% 45%, rgba(166, 227, 161, .09) 0%, rgba(80, 188, 207, .035) 48%, transparent 78%),
+        #000000;
     }
-    .client-row { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
-    .client-row li { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr); gap: .6rem; align-items: start; color: var(--muted); font-size: .9rem; line-height: 1.5; }
-    .client-row svg { width: 1.2rem; height: 1.2rem; margin-top: .12rem; color: var(--brand); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .client-row svg.apple { height: 1.2rem; width: auto; aspect-ratio: 814 / 1000; fill: currentColor; stroke: none; }
-    .client-row strong { color: var(--text); font-weight: 650; }
-
-    /* Section 5: Run it your way */
-    .run-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-    @media (max-width: 820px) { .run-grid { grid-template-columns: 1fr; } }
-    .run-card { display: flex; flex-direction: column; gap: 1.1rem; padding: 1.65rem; border: 1px solid var(--line); border-radius: 1rem; background: color-mix(in srgb, var(--panel) 88%, transparent); }
-    .run-card--managed { border-color: color-mix(in srgb, var(--brand) 32%, var(--line)); }
-    .run-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
-    .run-price { color: var(--brand); font: 700 1.25rem/1 var(--mono); }
-    .run-meta { color: var(--muted); font-size: .88rem; }
-    .run-card p { color: color-mix(in srgb, var(--text) 86%, var(--muted)); font-size: .98rem; line-height: 1.55; }
-    .run-card .cmd { max-width: none; padding: .65rem .75rem .65rem .95rem; font-size: .84rem; }
-    .run-foot { margin-top: auto; padding-top: .35rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
-
-    /* Dialogs */
-    .sheet { width: min(40rem, calc(100% - 2rem)); max-height: min(85dvh, 44rem); margin: auto; padding: 2rem clamp(1.25rem, 4vw, 2.25rem) 1.75rem; border: 1px solid var(--line); border-radius: 1.1rem; background: var(--panel); color: var(--text); box-shadow: 0 2.5rem 6rem #000b; }
-    .sheet::backdrop { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1); }
-    .sheet h3 { margin: 0 0 1rem; font-size: 1.55rem; letter-spacing: -.03em; line-height: 1.15; }
-    .sheet p { margin: 0 0 1rem; color: color-mix(in srgb, var(--text) 88%, var(--muted)); }
-    .sheet p strong { color: var(--brand); }
-    .sheet p a { color: var(--brand); }
-    .sheet p a:hover { text-decoration: underline; text-underline-offset: .2em; }
-    .sheet code { white-space: nowrap; padding: .08rem .35rem; border-radius: .3rem; background: var(--panel-hi); color: var(--mine); font-size: .9em; }
-    .sheet .map { display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.25rem; margin: 0 0 1.25rem; }
-    .sheet .map dt { color: var(--brand); font-weight: 650; }
-    .sheet .map dd { margin: 0; color: color-mix(in srgb, var(--text) 88%, var(--muted)); }
-    @media (max-width: 560px) { .sheet .map { grid-template-columns: 1fr; gap: .15rem; } .sheet .map dd { margin-bottom: .6rem; } }
-    .sheet .button { margin-top: .25rem; }
-    .sheet-close { position: absolute; top: .8rem; right: .8rem; width: 2.25rem; height: 2.25rem; border: 0; border-radius: .6rem; background: transparent; color: var(--muted); font: 400 1.4rem/1 var(--sans); cursor: pointer; }
-    .sheet-close:hover { background: var(--panel-hi); color: var(--text); }
-
-    /* Footer */
-    footer { padding: clamp(5rem, 11vw, 8rem) 0 calc(3rem + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: .9rem; }
-    footer .wrap { display: grid; gap: 1.5rem; justify-items: start; }
-    .footer-links { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; white-space: nowrap; font-weight: 600; }
-    @media (max-width: 640px) {
-      footer { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
-      footer .wrap { justify-items: end; }
-      .footer-line { justify-self: center; text-align: center; }
-      .footer-links { flex-direction: column; gap: .35rem; align-items: flex-end; text-align: right; }
-      .footer-links a { display: block; padding: .35rem 0; font-size: 1rem; }
+    .close-wrap {
+      position: relative; z-index: 2;
+      width: min(61.25rem, calc(100% - 3rem)); margin-inline: auto;
+      display: flex; flex-direction: column; align-items: center;
     }
-    .heart { display: inline-block; width: 1em; height: 1em; vertical-align: -.15em; fill: none; stroke: #f38ba8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 55%; }
-    .footer-line { color: color-mix(in srgb, var(--muted) 75%, transparent); }
-    .footer-line a { color: var(--muted); }
-    footer a:hover { color: var(--text); }
+    .close-wrap h2 {
+      margin: 0 0 1.25rem;
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 700; letter-spacing: -.045em; line-height: 1.0;
+      text-wrap: balance;
+    }
+    .close-wrap > p {
+      margin: 0 0 2.5rem; max-width: 44ch;
+      font-size: clamp(1.0625rem, 1.8vw, 1.25rem); color: #a1a1aa; line-height: 1.5;
+    }
+
+    /* Tight auto-sizing github.com/owner/repo bar floating on pure black */
+    .spotlight-bar {
+      display: flex; align-items: center; gap: 0;
+      width: 100%; max-width: 33.75rem;
+      padding: 0.4375rem 0.4375rem 0.4375rem 1.25rem; border-radius: .7rem;
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid rgba(255, 255, 255, .14);
+      box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .65);
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .spotlight-bar:focus-within {
+      border-color: var(--brand);
+      box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .7), 0 0 0 3px rgba(166, 227, 161, .2);
+    }
+    .url-inline {
+      flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden;
+      font-family: var(--mono); font-size: 1rem; text-align: left;
+    }
+    .url-inline .prefix { color: #6e738d; user-select: none; flex: 0 0 auto; }
+    .url-inline .slash { color: #585b70; user-select: none; padding: 0 1px; flex: 0 0 auto; }
+    .url-inline input {
+      border: 0; background: transparent; color: #ffffff;
+      font: 500 1rem/1 var(--mono); outline: none; padding: 0; min-width: 0;
+    }
+    .url-inline input::placeholder { color: #585b70; }
+    #gh-user { width: 5ch; flex: 0 0 auto; transition: width .22s var(--ease); }
+    #gh-repo { flex: 1 1 6ch; }
+    .spotlight-bar a {
+      display: inline-flex; align-items: center; gap: 0.4375rem;
+      height: 2.75rem; padding: 0 1.25rem; margin-left: 0.625rem; border-radius: .55rem;
+      background: var(--brand); color: var(--brand-ink);
+      font-size: 0.9062rem; font-weight: 600; white-space: nowrap; flex: 0 0 auto;
+      transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+    .spotlight-bar a:hover {
+      background: var(--brand-hover); transform: translateY(-1px);
+      box-shadow: 0 0 0 3px rgba(166, 227, 161, .3);
+    }
+    /* Kinetic floating showcase below the URL bar (zero heavy boxes, spring-animated on type) */
+    .kinetic-stage {
+      margin-top: 1.75rem; width: 100%; max-width: 61.25rem;
+      display: flex; flex-direction: column; align-items: center; gap: 1.125rem;
+    }
+    .chan-pills {
+      display: flex; flex-wrap: nowrap; justify-content: center; gap: 0.625rem;
+    }
+    @media (max-width: 760px) { .chan-pills { flex-wrap: wrap; } }
+    .chan-pill {
+      position: relative;
+      display: inline-flex; align-items: center; gap: 0.4375rem;
+      padding: 0.4375rem 0.8125rem; border-radius: .55rem;
+      background: rgba(255, 255, 255, .045);
+      font-family: var(--mono); font-size: 0.875rem; color: #cdd6f4;
+      cursor: default;
+      transition: transform .3s var(--ease), background .25s ease, color .25s ease;
+    }
+    .chan-pill:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+    .chan-pill.add-pill {
+      padding: 0.4375rem 0.6875rem; color: #7f849c; font-weight: 600;
+      border: 1px dashed rgba(255, 255, 255, .16); background: transparent;
+    }
+    .chan-pill.add-pill:hover { color: var(--brand); border-color: rgba(166, 227, 161, .45); background: rgba(166, 227, 161, .06); }
+
+    /* Custom Apple-style tooltip on hover (replaces clunky browser title) */
+    [data-tip] { position: relative; }
+    [data-tip]::after {
+      content: attr(data-tip);
+      position: absolute; left: 50%; bottom: calc(100% + 0.5625rem); z-index: 20;
+      transform: translate(-50%, 0.25rem);
+      padding: 0.375rem 0.625rem; border-radius: .45rem;
+      background: #1b1c28; color: #f5f5f7;
+      border: 1px solid rgba(255, 255, 255, .12);
+      box-shadow: 0 0.625rem 1.625rem rgba(0, 0, 0, .55);
+      font-family: var(--sans); font-size: 0.875rem; font-weight: 500;
+      white-space: nowrap; pointer-events: none;
+      opacity: 0;
+      transition: opacity .18s var(--ease), transform .18s var(--ease);
+    }
+    [data-tip]:hover::after, [data-tip]:focus-visible::after {
+      opacity: 1; transform: translate(-50%, 0);
+    }
+    .chan-pill i {
+      width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--brand);
+      box-shadow: 0 0 0.5rem rgba(166, 227, 161, .7);
+    }
+    .chan-pill.pop {
+      animation: pillPop .42s var(--ease);
+    }
+    @keyframes pillPop {
+      0% { transform: scale(.92) translateY(0.25rem); background: rgba(166, 227, 161, .24); color: #fff; }
+      60% { transform: scale(1.04) translateY(-1px); background: rgba(166, 227, 161, .14); }
+      100% { transform: scale(1) translateY(0); background: rgba(255, 255, 255, .045); }
+    }
+
+    /* Interactive action chips: real README badge (click to copy) + Discord .json import (click or drop) */
+    .perk-row {
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: 0.75rem 1rem;
+    }
+    .badge-btn {
+      display: inline-flex; align-items: center; gap: 0.4375rem;
+      height: 2rem; padding: 0 0.75rem 0 0.5625rem; border-radius: .5rem;
+      border: 1px solid rgba(255, 255, 255, .14);
+      background: #161b22; color: #f0f6fc; cursor: pointer;
+      font-family: var(--sans); font-size: 0.875rem; font-weight: 500;
+      transition: border-color .15s ease, transform .2s var(--ease), box-shadow .15s ease;
+    }
+    .badge-btn:hover {
+      border-color: rgba(98, 246, 167, .6);
+      transform: translateY(-2px);
+      box-shadow: 0 0.625rem 1.5rem rgba(0, 0, 0, .5);
+    }
+    .discord-pill {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      height: 2rem; padding: 0 0.8125rem; border-radius: .5rem;
+      background: rgba(137, 180, 250, .1);
+      border: 1px solid rgba(137, 180, 250, .28);
+      color: #b4d0ff; font-size: 0.875rem; font-weight: 500; cursor: pointer;
+      transition: background .15s ease, border-color .15s ease, transform .2s var(--ease), color .15s ease;
+    }
+    .discord-pill:hover, .discord-pill.over {
+      background: rgba(137, 180, 250, .18);
+      border-color: rgba(137, 180, 250, .6);
+      color: #ffffff; transform: translateY(-2px);
+    }
+    .discord-pill.ready {
+      background: rgba(166, 227, 161, .16);
+      border-color: rgba(166, 227, 161, .5);
+      color: var(--brand);
+    }
+    .discord-pill input { display: none; }
+    .close-meta {
+      margin-top: 1.75rem;
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+      gap: 0.625rem 1.375rem; font-size: 0.875rem; color: #7f849c;
+    }
+
+    /* Frosted-blur /doctor pre-flight dialog for Discord .json import */
+    .doctor-sheet {
+      width: min(34rem, calc(100% - 2rem)); margin: auto;
+      padding: 1.75rem 1.75rem 1.5rem;
+      border: 1px solid rgba(255, 255, 255, .14); border-radius: 1.125rem;
+      background: rgba(17, 17, 27, .92); color: #f5f5f7;
+      box-shadow: 0 2rem 5rem rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .1);
+      text-align: left;
+    }
+    .doctor-sheet::backdrop {
+      background: rgba(0, 0, 0, .62);
+      backdrop-filter: blur(18px) saturate(1.1);
+      -webkit-backdrop-filter: blur(18px) saturate(1.1);
+    }
+    .doc-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+    .doc-head h3 { margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -.025em; }
+    .doc-close {
+      width: 2rem; height: 2rem; border: 0; border-radius: .5rem;
+      background: transparent; color: #86868b; font-size: 1.35rem; line-height: 1; cursor: pointer;
+    }
+    .doc-close:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+    .doc-sub { margin: 0 0 1.25rem; font-size: 0.875rem; color: #9898a0; }
+    .doc-list {
+      margin: 0 0 1.35rem; padding: 0; list-style: none;
+      display: grid; gap: 0.65rem;
+      font-size: 0.9rem; line-height: 1.45;
+    }
+    .doc-list li {
+      display: grid; grid-template-columns: 1.25rem 1fr; gap: 0.6rem; align-items: start;
+      padding: 0.6rem 0.75rem; border-radius: 0.6rem;
+      background: rgba(255, 255, 255, .04);
+    }
+    .doc-list .ok { color: var(--brand); font-weight: 700; }
+    .doc-list .warn { color: #f9e2af; font-weight: 700; }
+    .doc-list .err { color: #f38ba8; font-weight: 700; }
+    .doc-list small { display: block; font-size: 0.875rem; color: #8c92ab; margin-top: 0.15rem; }
+    .doc-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: flex-end; align-items: center; }
+    .doc-cmd {
+      margin: 0 0 1rem; padding: 0.75rem 0.9rem; border-radius: 0.55rem;
+      background: #0b0b10; border: 1px solid rgba(255, 255, 255, .1);
+      font-family: var(--mono); font-size: 0.875rem; color: var(--brand); overflow-x: auto;
+    }
+    .close-meta a {
+      color: #a1a1aa; padding-bottom: 2px; border-bottom: 1px solid transparent;
+      transition: color .2s ease, border-color .2s ease;
+    }
+    .close-meta a:hover { color: var(--brand); border-bottom-color: currentColor; }
+
+    footer {
+      border-top: 1px solid rgba(255, 255, 255, .09);
+      padding: 2.25rem clamp(1.125rem, 4vw, 3rem);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+      font-size: 0.875rem; color: #6e6e73;
+    }
+    footer .links { display: flex; flex-wrap: wrap; gap: 1.375rem; }
+    footer a:hover { color: #fff; }
   </style>
 </head>
 <body>
-  <nav class="nav" aria-label="Site">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="Slirc home"><img src="/brand-org-dark.svg" width="233" height="73" alt="Slirc"></a>
-      <div class="nav-links">
-        <a href="/blog/">Blog</a>
-        <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
-        <a href="/download/">Download</a>
-        <a href="/about/">About</a>
-        <a class="gh" href="https://github.com/bitbonsai/slirc" aria-label="Slirc on GitHub" title="GitHub" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
-        <a href="https://app.slirc.org/open-chat">Peek #open-chat</a>
-        <button type="button" class="menu-btn" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="l1" d="M4 6h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 18h16"/></svg></button>
-      </div>
+  <header class="nav">
+    <div class="nav-inner">
+      <a href="/" aria-label="Slirc"><img src="/brand-org-dark.svg" alt="Slirc"></a>
+      <nav class="nav-r">
+        <a href="#live">Live projects</a>
+        <a href="#agents">Agents</a>
+        <a href="#jump-in">Add a repo</a>
+        <a href="https://docs.slirc.org">Docs</a>
+        <a href="https://slirc.app">For companies</a>
+        <a class="nav-pill" href="https://app.slirc.org/new" aria-label="Add your GitHub repo">Add your <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> repo</a>
+        <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </nav>
     </div>
-  </nav>
-  <div id="menu" class="menu" hidden>
-    <nav class="menu-links" aria-label="Menu">
-      <a href="/blog/">Blog</a>
-      <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
-      <a href="/download/">Download</a>
-      <a href="/about/">About</a>
-      <a href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://slirc.app" target="_blank" rel="noopener noreferrer">slirc.app</a>
-      <a class="button primary" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
-    </nav>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <a href="#live">Live projects</a>
+    <a href="#agents">Agents</a>
+    <a href="#jump-in">Add a repo</a>
+    <a href="/blog/">Blog</a>
+    <a href="https://docs.slirc.org">Docs</a>
+    <a href="/download/">Downloads</a>
+    <a href="https://slirc.app">For companies</a>
   </div>
 
-  <main>
-    <section class="hero">
-      <div class="wrap hero-copy">
-        <h1>Developer chat with your coding agents in the room<span class="heading-dot">.</span></h1>
-        <p class="lede">Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.</p>
+  <!-- UNIFIED HERO + RACK-FOCUS LIVING APP -->
+  <section class="rack-track" id="rack">
+    <div class="rack-sticky">
+      <div class="story-hud" id="story-hud">
+        <h2 class="chapter-title" id="ch-title">Open to read. <em>No account required.</em></h2>
+        <div class="chapter-dots" aria-hidden="true">
+          <span class="on" data-dot="0">Open peek</span>
+          <span data-dot="1">Local agent</span>
+          <span data-dot="2">Standard IRC</span>
+        </div>
+      </div>
+
+      <div class="stage-box" data-demo="hero-pair">
+        <div style="display:none" aria-hidden="true">
+          <button type="button" data-pair-tab="mac" aria-selected="true"></button>
+          <button type="button" data-pair-tab="irc" aria-selected="false"></button>
+        </div>
+        <div class="mac-wrap" id="mac-wrap">
+          <div class="pair-stack">
+            <div id="pair-view-mac" data-pair="mac" role="img" aria-label="Slirc for Mac showing #mcpvault-issues with a bug screenshot and Claude Code replying"></div>
+            <div id="pair-view-irc" data-pair="irc" role="img" aria-label="Halloy IRC showing the exact same #mcpvault-issues thread over TLS port 6697" hidden></div>
+          </div>
+        </div>
+
+        <div class="float-phone" id="float-phone" aria-hidden="true">
+          <div data-pair="phone"></div>
+        </div>
+      </div>
+
+      <div class="hero-vignette" id="hero-vignette"></div>
+      <canvas id="hero-wave" aria-hidden="true"></canvas>
+      <div id="hero-grain" aria-hidden="true"></div>
+
+      <!-- Crisp solid white foreground headline over the translucent living app -->
+      <div class="hero-overlay" id="hero-overlay">
+        <img class="hero-icon" src="/logo.svg" alt="Slirc">
+        <div class="kicker">Open-source chat on Ergo IRC</div>
+        <h1 class="giant">Project chat without<br>the Discord wall.</h1>
+        <p class="hero-sub">
+          Read channels anonymously, verify an email only to post. Native Mac and iPhone apps, PWA on any device, IRC on port 6697, and local coding agents in your channels.
+        </p>
         <div class="hero-actions">
-          <a class="button primary" href="https://app.slirc.org/new">
-            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-            Add your OSS project
-          </a>
-          <a class="hero-link" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
-          <a class="hero-link" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-host</a>
+          <a class="btn green" href="https://app.slirc.org/new" aria-label="Add your GitHub repo">Add your <svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> repo</a>
+          <a class="btn glass" href="https://app.slirc.org/open-chat">Peek #open-chat</a>
         </div>
+        <div class="scroll-cue" aria-hidden="true"><span>Scroll to inspect</span><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Full-bleed Light Band — Live OSS Projects -->
+  <section class="light-band" id="live">
+    <svg class="sec-wm gh-wm" viewBox="0 0 16 16" aria-hidden="true"><path fill="#ffffff" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    <div class="band-inner">
+      <div class="band-head">
+        <div class="band-head-l">
+          <h2>Read live projects before you join.</h2>
+          <p>Open any channel below to read the conversation straight in your browser.</p>
+        </div>
+        <a class="all-link" href="https://app.slirc.org/projects">Browse all projects</a>
+      </div>
+      <div class="proj-rail">
+        <a class="proj-card" href="https://app.slirc.org/open-chat">
+          <div class="ps-head">
+            <span class="ps-ico"><img src="/logo.svg" alt=""></span>
+            <div class="ps-title"><strong>slirc</strong><small>bitbonsai/slirc</small></div>
+          </div>
+          <p class="ps-desc">Open-source chat for developers and local coding agents, built on Ergo IRC.</p>
+          <div class="ps-peek">
+            <div class="ps-peek-label">Latest message</div>
+            <div class="ps-peek-row">
+              <img src="/img/mauricio.png" alt="">
+              <div><b>bitbonsai</b><span>Message popover now clamps against header and composer.</span></div>
+            </div>
+          </div>
+          <div class="ps-foot">Peek #open-chat <i>›</i></div>
+        </a>
+
+        <a class="proj-card" href="https://app.slirc.org/projects">
+          <div class="ps-head">
+            <span class="ps-ico"><img src="/img/ui/myarc.png" alt=""></span>
+            <div class="ps-title"><strong>myarc</strong><small>bitbonsai/myarc</small></div>
+          </div>
+          <p class="ps-desc">Keyboard-driven browser for macOS and Linux with Spaces and RSS feeds.</p>
+          <div class="ps-peek">
+            <div class="ps-peek-label">Latest message</div>
+            <div class="ps-peek-row">
+              <img src="/img/lewis.jpg" alt="">
+              <div><b>lewis</b><span>v2026.12.07.10 fixed the Command Bar focus bug after switching Spaces.</span></div>
+            </div>
+          </div>
+          <div class="ps-foot">Peek #myarc-general <i>›</i></div>
+        </a>
+
+        <a class="proj-card" href="https://app.slirc.org/projects">
+          <div class="ps-head">
+            <span class="ps-ico"><img src="/img/ui/mcpvault.svg" alt=""></span>
+            <div class="ps-title"><strong>mcpvault</strong><small>bitbonsai/mcpvault</small></div>
+          </div>
+          <p class="ps-desc">Obsidian MCP server for connecting local vaults to coding agents.</p>
+          <div class="ps-peek">
+            <div class="ps-peek-label">Latest message</div>
+            <div class="ps-peek-row">
+              <img src="/img/ui/claude.svg" alt="" style="border-radius:6px;padding:2px;background:rgba(255,255,255,.08)">
+              <div><b>claude</b><span>frontmatter.ts:18 splits on \n only. Opened PR #286 with CRLF tests.</span></div>
+            </div>
+          </div>
+          <div class="ps-foot">Peek #mcpvault-issues <i>›</i></div>
+        </a>
+
+        <a class="proj-card more-card" href="https://app.slirc.org/projects">
+          <div class="ps-head">
+            <span class="ps-ico">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#a6e3a1" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <div class="ps-title"><strong>All projects</strong><small>app.slirc.org/projects</small></div>
+          </div>
+          <p class="ps-desc">Every public repository on slirc.org.</p>
+          <div class="ps-foot">Open directory <i>›</i></div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated Local Coding Agents Band -->
+  <section class="agents-band" id="agents">
+    <img class="sec-wm claude-wm" src="/img/ui/claude.svg" alt="" aria-hidden="true">
+    <div class="band-inner agents-grid">
+      <div class="agents-copy">
+        <h2>Your coding agent, right in the room.</h2>
+        <p>Connect Claude Code, Codex, Pi, or OpenCode from your machine. Code and keys stay local.</p>
+        <div class="agent-cmd">
+          <span>bunx slirc-agent@latest app.slirc.org</span>
+          <button type="button" id="copy-agent-cmd">Copy</button>
+        </div>
+        <ul class="agent-points">
+          <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6.5"/></svg><span><strong>Works from your phone:</strong> DM your agent away from your desk; commands run on your machine.</span></li>
+          <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6.5"/></svg><span><strong><code>/invite</code> to any channel:</strong> Reads screenshots from chat and answers only to you.</span></li>
+          <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 6.5"/></svg><span><strong>Offline when you close your lid:</strong> Nothing runs on Slirc servers or a third-party AI cloud.</span></li>
+        </ul>
+        <p style="margin:22px 0 0"><a class="all-link" href="https://docs.slirc.org/agents">Read the agents guide</a></p>
       </div>
 
-      <div class="wrap hero-stage" data-demo="hero-pair">
-        <div class="hero-pair">
-          <div class="pair-pane pair-pane--phone">
-            <div class="pair-label"><span><strong>Slirc on iPhone</strong> · #issues</span></div>
-            <div data-pair="phone" role="img" aria-label="Illustrative Slirc iPhone view in #issues showing a bug screenshot, the maintainer pinging @claude, and the local agent replying in thread"></div>
-          </div>
-          <div class="pair-pane pair-pane--right">
-            <div class="pair-label">
-              <div class="pair-toggle" role="tablist" aria-label="Choose right window client">
-                <button type="button" role="tab" id="pair-tab-mac" data-pair-tab="mac" aria-controls="pair-view-mac" aria-selected="true">Slirc for Mac</button>
-                <button type="button" role="tab" id="pair-tab-irc" data-pair-tab="irc" aria-controls="pair-view-irc" aria-selected="false" tabindex="-1">Halloy</button>
-              </div>
-            </div>
-            <div class="pair-stack">
-              <div id="pair-view-mac" role="tabpanel" aria-labelledby="pair-tab-mac" data-pair="mac"></div>
-              <div id="pair-view-irc" role="tabpanel" aria-labelledby="pair-tab-irc" data-pair="irc" hidden></div>
-            </div>
-          </div>
-        </div>
-        <div class="pair-bar">
-          <p>Illustrative scene. Same <code class="inline-code">#issues</code> thread on iPhone, Mac, and Halloy.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" id="agents" aria-labelledby="h-agents">
-      <div class="wrap">
-        <div class="chapter-head reveal">
-          <h2 id="h-agents">Local coding agents<span class="heading-dot">.</span></h2>
-          <p class="lede">Pair Claude Code, Codex, Pi, or OpenCode straight from your laptop.</p>
-          <div class="cmd">
-            <div class="cmd-code"><span class="cmd-prompt">$</span>npx slirc-agent@latest</div>
-            <button type="button" class="cmd-copy" data-copy="npx slirc-agent@latest" aria-label="Copy npx slirc-agent@latest">Copy</button>
-          </div>
-        </div>
-
-        <div class="agent-stage reveal" data-demo="agent">
-          <div class="terminal tty" role="img" aria-label="Claude Code session: npx slirc-agent@latest connects it as claude once its owner allows it in Slirc, then the owner asks in #mcpvault-issues to check #285 and the screenshot and Claude replies there">
-            <div class="tty-banner"><img class="tty-logo" src="/img/ui/claude.svg" alt="" width="48" height="48"><pre>Claude Code
+      <div class="agent-stage" data-demo="agent">
+        <div class="terminal tty" role="img" aria-label="Claude Code session connecting via slirc-agent and replying to #285">
+          <div class="tty-banner"><img class="tty-logo" src="/img/ui/claude.svg" alt="" width="48" height="48"><pre>Claude Code
 ~/mcpvault</pre></div>
-            <div class="tty-log" data-term="log">
-              <p class="tty-user" data-term="sent" hidden><span class="tty-glyph">❯</span><span>npx slirc-agent@latest app.slirc.org Xk3fP9qLm2aB</span></p>
-              <p class="tty-out" data-term="tool" hidden><span class="tty-elbow">⎿</span><span>Allowed in Slirc. Connected as claude.</span></p>
-              <p class="tty-user" data-term="out" hidden><span class="tty-glyph">❯</span><span>Slirc request from bitbonsai in #mcpvault-issues: check #285 and the screenshot</span></p>
-              <p class="tty-tool" data-term="say" hidden><span class="tty-dot"></span><span><b>Read</b> screenshot.png · src/frontmatter.ts:18 splits on \n only</span></p>
-              <p class="tty-tool" data-term="done" hidden><span class="tty-dot"></span><span><b>slirc_reply</b> frontmatter.ts:18 splits on \n only, fails on CRLF notes. Open a PR?</span></p>
-            </div>
-            <div class="tty-input"><span class="tty-glyph">❯</span><span data-term="cmd"></span></div>
-            <div class="tty-status" aria-hidden="true"><span class="tty-dir">~/mcpvault</span><span class="tty-bar">░░░░░░░░░░ 6%</span></div>
+          <div class="tty-log" data-term="log">
+            <p class="tty-user" data-term="sent" hidden><span class="tty-glyph">❯</span><span>bunx slirc-agent@latest app.slirc.org Xk3fP9qLm2aB</span></p>
+            <p class="tty-out" data-term="tool" hidden><span class="tty-elbow">⎿</span><span>Allowed in Slirc. Connected as claude.</span></p>
+            <p class="tty-user" data-term="out" hidden><span class="tty-glyph">❯</span><span>Slirc request from bitbonsai in #mcpvault-issues: check #285 and the screenshot</span></p>
+            <p class="tty-tool" data-term="say" hidden><span class="tty-dot"></span><span><b>Read</b> screenshot.png · src/frontmatter.ts:18 splits on \n only</span></p>
+            <p class="tty-tool" data-term="done" hidden><span class="tty-dot"></span><span><b>slirc_reply</b> frontmatter.ts:18 splits on \n only, fails on CRLF notes. Open a PR?</span></p>
           </div>
-          <div class="frame frame--members" aria-label="Members of #mcpvault-issues, with claude arriving">
-            <aside class="members-panel">
-              <div class="members-head"><strong>Members</strong><small data-count>3 members</small></div>
-              <div class="members-group"><p class="members-label"><span>Online</span><span data-online>3</span></p><div class="member-list"></div></div>
-            </aside>
-          </div>
+          <div class="tty-input"><span class="tty-glyph">❯</span><span data-term="cmd"></span></div>
+          <div class="tty-status" aria-hidden="true"><span class="tty-dir">~/mcpvault</span><span class="tty-bar">░░░░░░░░░░ 6%</span></div>
         </div>
-
-        <div class="spec-grid reveal">
-          <article class="card">
-            <h3>Runs on your machine</h3>
-            <p>Uses your local repo and tools. Nothing uploads your keys.</p>
-          </article>
-          <article class="card">
-            <h3>Obeys only you</h3>
-            <p>Verified by Ergo's IRC <code class="inline-code">account</code> tag. Other people's pings are ignored.</p>
-          </article>
-          <article class="card">
-            <h3>Sees chat images</h3>
-            <p>Reads uploaded screenshots and replies right in the thread.</p>
-          </article>
-        </div>
-
-        <div class="actions-row" style="margin-top: 1.5rem;">
-          <a class="more" href="https://docs.slirc.org/agents" data-dialog="dlg-agent" target="_blank" rel="noopener noreferrer">Agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+        <div class="frame frame--members" aria-label="Members of #mcpvault-issues, with claude arriving">
+          <aside class="members-panel">
+            <div class="members-head"><strong>Members</strong><small data-count>3 members</small></div>
+            <div class="members-group"><p class="members-label"><span>Online</span><span data-online>3</span></p><div class="member-list"></div></div>
+          </aside>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="chapter" id="open-source" aria-labelledby="h-oss">
-      <div class="wrap split-grid">
-        <div class="chapter-head reveal" style="margin-bottom: 0;">
-          <h2 id="h-oss">Open-source projects without a login wall<span class="heading-dot">.</span></h2>
-          <p class="lede">Connect a GitHub repo on <code class="inline-code">app.slirc.org</code> for readable public channels. Free forever.</p>
-          <ul class="oss-list">
-            <li><span><strong>GitHub webhooks:</strong> issues, PRs, releases, and discussions in dedicated channels.</span></li>
-            <li><span><strong>Public peek:</strong> anyone reads history before signing up.</span></li>
-            <li><span><strong>README badge:</strong> link straight from your repo to the room.</span></li>
-          </ul>
-          <div class="actions-row">
-            <a class="button primary" href="https://app.slirc.org/new">
-              <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-              Add your OSS project
-            </a>
-            <a class="more" href="https://app.slirc.org/projects">See live projects</a>
-          </div>
+  <!-- Full-bleed Dark Band: Pure open Apple closing CTA -->
+  <section class="dark-band" id="jump-in">
+    <svg class="sec-wm" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffffff" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .031-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.956 2.419-2.157 2.419Zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.946 2.419-2.157 2.419Z"/></svg>
+    <div class="close-wrap">
+      <h2>Move your repo out of Discord.</h2>
+      <p>Public channels, GitHub webhooks, and a README badge. <strong style="color:var(--brand);font-weight:600">Free forever.</strong></p>
+
+      <div class="spotlight-bar">
+        <div class="url-inline">
+          <span class="prefix">github.com/</span>
+          <input id="gh-user" type="text" placeholder="owner" spellcheck="false" autocomplete="username" aria-label="GitHub owner">
+          <span class="slash">/</span>
+          <input id="gh-repo" type="text" placeholder="repo" spellcheck="false" autocomplete="off" aria-label="GitHub repo">
+        </div>
+        <a id="repo-go" href="https://app.slirc.org/new"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> Connect</a>
+      </div>
+
+      <div class="kinetic-stage">
+        <div class="chan-pills" id="chan-pills" aria-live="polite">
+          <span class="chan-pill" data-tip="Public human chat, readable before signup"><i></i><span id="p-gen">#repo-general</span></span>
+          <span class="chan-pill" data-tip="GitHub issues and local coding agents"><i></i><span id="p-iss">#repo-issues</span></span>
+          <span class="chan-pill" data-tip="Pull requests and review updates"><i></i><span id="p-prs">#repo-prs</span></span>
+          <span class="chan-pill" data-tip="Tagged releases, kept out of #general"><i></i><span id="p-rel">#repo-releases</span></span>
+          <span class="chan-pill add-pill" data-tip="Add any extra channels you need">+</span>
         </div>
 
-        <div class="flow reveal">
-          <svg viewBox="0 0 360 160" aria-hidden="true">
-            <defs>
-              <radialGradient id="flow-glow"><stop offset="0" stop-color="#a6e3a1" stop-opacity=".16"/><stop offset="1" stop-color="#a6e3a1" stop-opacity="0"/></radialGradient>
-            </defs>
-            <g class="flow-comets">
-              <path id="flow-w1" class="flow-comet" pathLength="1" opacity="0" d="M100 80C150 80 174 50 246 62"><animate attributeName="stroke-dashoffset" dur="3.2s" begin="0s" repeatCount="indefinite" values="0.18;-0.82" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"/><animate attributeName="opacity" dur="3.2s" begin="0s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></path>
-              <path id="flow-w2" class="flow-comet" pathLength="1" opacity="0" d="M100 80C150 80 174 110 246 98"><animate attributeName="stroke-dashoffset" dur="3.2s" begin="3.2s" repeatCount="indefinite" values="0.18;-0.82" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"/><animate attributeName="opacity" dur="3.2s" begin="3.2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></path>
-              <path id="flow-w3" class="flow-comet" pathLength="1" opacity="0" d="M100 80C152 80 180 80 246 80"><animate attributeName="stroke-dashoffset" dur="3.2s" begin="6.4s" repeatCount="indefinite" values="0.18;-0.82" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"/><animate attributeName="opacity" dur="3.2s" begin="6.4s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></path>
-            </g>
-            <g class="flow-heads">
-              <circle r="3.6" class="flow-head" opacity="0"><animateMotion dur="3.2s" begin="0s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#flow-w1"/></animateMotion><animate attributeName="opacity" dur="3.2s" begin="0s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></circle>
-              <circle r="3.2" class="flow-head" opacity="0"><animateMotion dur="3.2s" begin="3.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#flow-w2"/></animateMotion><animate attributeName="opacity" dur="3.2s" begin="3.2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></circle>
-              <circle r="3.4" class="flow-head" opacity="0"><animateMotion dur="3.2s" begin="6.4s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .25 1"><mpath href="#flow-w3"/></animateMotion><animate attributeName="opacity" dur="3.2s" begin="6.4s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.15;.78;1"/></circle>
-            </g>
-            <g class="flow-gh"><image href="/img/ui/github.svg" x="24" y="44" width="72" height="72"/></g>
-            <g class="flow-dst"><circle cx="296" cy="80" r="72" fill="url(#flow-glow)"/><circle class="flow-ring" cx="296" cy="80" r="38"/><circle class="flow-ring flow-ring-b" cx="296" cy="80" r="38"/><image class="flow-mark" href="/img/ui/logo.svg" x="260" y="44" width="72" height="72"/></g>
-          </svg>
-          <div class="flow-chat">
-            <div class="flow-row"><span class="flow-ch">#issues</span><span><b>lewis</b> opened #285 · frontmatter tags come back empty on Windows notes</span><time>09:12</time></div>
-            <div class="flow-row"><span class="flow-ch">#prs</span><span><b>bitbonsai</b> merged #312 · split frontmatter on CRLF too</span><time>09:14</time></div>
-            <div class="flow-row"><span class="flow-ch">#releases</span><span><b>v1.2</b> published · CLI flags for tags</span><time>09:16</time></div>
-          </div>
+        <div class="perk-row">
+          <button type="button" class="badge-btn" id="copy-md" data-tip="Click to copy README badge Markdown">
+            <svg width="14" height="14" viewBox="0 18.6 51 54" aria-hidden="true"><path fill="#62f6a7" fill-rule="evenodd" d="M45.3957 43.7024C45.3957 32.7768 36.6324 24.5511 25.2199 24.5511C13.8915 24.5511 5.6045 32.6959 5.6045 43.7024C5.6045 46.6511 5.97965 48.9795 6.76917 50.9855C7.55215 52.9747 8.79549 54.7806 10.7169 56.6135C11.294 57.1642 11.4946 57.8144 11.569 58.2263C11.6446 58.6449 11.6292 59.029 11.6019 59.3078C11.5472 59.8648 11.391 60.4596 11.2292 60.9628C11.0942 61.3827 10.9497 61.787 10.8225 62.1382L10.7332 62.3834C10.525 62.9502 10.4222 63.368 10.4648 63.6197C10.4832 63.7279 10.5179 63.7972 10.5835 63.8548C10.6594 63.9214 10.8185 63.9977 11.1583 63.9977C11.6537 63.9977 12.1558 63.8295 12.7073 63.5625C13.2683 63.2909 13.8414 62.9367 14.3698 62.5924C14.696 62.3797 15.0044 62.1726 15.265 61.9974C16.2123 61.3607 17.4024 61.1862 18.4904 61.5034C20.5786 62.1124 22.8439 62.4375 25.2199 62.4375C36.6324 62.4375 45.3957 54.6281 45.3957 43.7024ZM25.2199 18.6C39.6716 18.6 51.3468 29.2772 51.3468 43.7024C51.3468 58.1277 39.6716 68.3886 25.2199 68.3886C22.2998 68.3886 19.5129 67.9896 16.9094 67.2304C16.2451 67.6769 15.502 68.1516 14.7736 68.5042C13.6948 69.0265 12.4267 69.9488 11.1583 69.9488C7.6481 69.9488 4.46941 67.1778 4.58134 63.2377C4.6203 61.8667 5.10726 60.4158 5.45864 59.354C2.03784 55.6673 0 50.4713 0 43.7024C0 29.2772 11.1328 18.6 25.2199 18.6ZM21.5 39.5C21.5 41.433 19.933 43 18 43C16.067 43 14.5 41.433 14.5 39.5C14.5 37.567 16.067 36 18 36C19.933 36 21.5 37.567 21.5 39.5ZM36 39.5C36 41.433 34.433 43 32.5 43C30.567 43 29 41.433 29 39.5C29 37.567 30.567 36 32.5 36C34.433 36 36 37.567 36 39.5Z"/></svg>
+            <span id="rm-badge">chat on Slirc</span>
+          </button>
+
+          <label class="discord-pill" id="discord-drop" data-tip="Drop a DiscordChatExporter .json to preview locally">
+            <input type="file" id="discord-file" accept=".json,application/json">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .031-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.956 2.419-2.157 2.419Zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.419 0 1.333-.946 2.419-2.157 2.419Z"/></svg>
+            <span id="dd-label">Import Discord history (.json)</span>
+          </label>
         </div>
       </div>
-    </section>
 
-    <section class="chapter" id="irc" aria-labelledby="h-irc">
-      <div class="wrap">
-        <div class="chapter-head reveal">
-          <h2 id="h-irc">Real IRC underneath<span class="heading-dot">.</span></h2>
-          <p class="lede"><a href="https://ergo.chat/" target="_blank" rel="noopener noreferrer">Ergo</a> stores accounts, channels, and history in plain files and SQLite.</p>
-        </div>
-
-        <div class="split-grid reveal">
-          <dl class="irc-map" aria-label="How Slirc maps to IRC">
-            <dt>Channel</dt>
-            <dd>Standard IRC channel on Ergo.</dd>
-            <dt>Thread</dt>
-            <dd>Replies in the same room with an IRCv3 <code class="inline-code">+reply</code> tag.</dd>
-            <dt>DM</dt>
-            <dd>Private two-person channel (<code class="inline-code">#dm-a-b</code>).</dd>
-            <dt>Upload</dt>
-            <dd>Plain URL in the message.</dd>
-            <dt>Reaction</dt>
-            <dd>IRCv3 reaction tag rendered by clients like Halloy.</dd>
-          </dl>
-
-          <div class="card">
-            <h3>Any client, any device</h3>
-            <ul class="client-row">
-              <li><svg class="apple" viewBox="0 0 814 1000" aria-hidden="true"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"/></svg><span><strong>iPhone and Mac</strong> run our apps, signed in once.</span></li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span><strong>The web app</strong> in any browser, nothing to install.</span></li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19h8"/><path d="m4 17 6-5-6-5"/></svg><span><strong>Any IRCv3 client</strong> over SASL: Halloy, Senpai, WeeChat.</span></li>
-            </ul>
-            <div class="actions-row">
-              <a class="button" href="https://slirc.app/download/Slirc.dmg">Download for Mac <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></a>
-              <a class="more" href="/download/">All downloads</a>
-              <a class="more" href="https://docs.slirc.org/clients" data-dialog="dlg-irc" target="_blank" rel="noopener noreferrer">Clients guide</a>
-            </div>
-          </div>
-        </div>
+      <div class="close-meta">
+        <span>Free on slirc.org</span>
+        <a href="https://docs.slirc.org/setup">Self-host free</a>
+        <a href="https://slirc.app">Private team hosting, €29/mo</a>
       </div>
-    </section>
-
-    <section class="chapter" id="run" aria-labelledby="h-run">
-      <div class="wrap">
-        <div class="chapter-head reveal">
-          <h2 id="h-run">Run it your way<span class="heading-dot">.</span></h2>
-          <p class="lede">Self-host free on your own box, or get a private EU team instance.</p>
-        </div>
-
-        <div class="run-grid reveal">
-          <article class="run-card">
-            <div class="run-top">
-              <h3>Self-host</h3>
-              <span class="run-price">Free</span>
-            </div>
-            <p>Bun, Hono, SQLite, and Ergo IRC on Linux. <a class="inline" href="https://github.com/bitbonsai/slirc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>.</p>
-            <div class="cmd">
-              <div class="cmd-code"><span class="cmd-prompt">$</span>curl -fsSL https://install.slirc.org | sudo bash</div>
-              <button type="button" class="cmd-copy" data-copy="curl -fsSL https://install.slirc.org | sudo bash" aria-label="Copy self-host install command">Copy</button>
-            </div>
-            <div class="run-foot">
-              <a class="button" href="https://docs.slirc.org/setup" target="_blank" rel="noopener noreferrer">Self-hosting guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
-              <a class="more" href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
-            </div>
-          </article>
-
-          <article class="run-card run-card--managed">
-            <div class="run-top">
-              <h3>Managed team hosting</h3>
-              <span class="run-price">€29/mo</span>
-            </div>
-            <p>Flat team pricing in the EU <svg class="eu" viewBox="0 0 24 24" role="img" aria-label="Hosted in the EU"><title>Hosted in the EU</title><path d="M11.373 1.94 10.36 1.2h1.253L12 0l.387 1.2h1.253l-1.013.74.386 1.207L12 2.4l-1.013.747Zm1.254 20.86.386 1.2L12 23.26l-1.013.74.386-1.2-1.013-.74h1.253L12 20.853l.387 1.207h1.253ZM1.64 12.8l-1.013.747.386-1.2L0 11.627h1.253l.387-1.2.387 1.2h1.26l-1.02.746.386 1.2-1.013-.746Zm5.807-9.467.386 1.2L6.82 3.8l-1.013.74.386-1.2L5.18 2.6h1.253l.387-1.2.387 1.2H8.46Zm-4.78 3.08.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.747L2 8.36l.387-1.2-1.014-.747ZM1.387 16.84h1.28l.386-1.2.394 1.2h1.22l-1.014.747.387 1.2-1.02-.74-1.02.74.387-1.2-1.014-.747Zm4.806 4.56-1.013-.733h1.253l.387-1.2.387 1.2H8.46l-1.013.733.386 1.2-1.013-.74-1.013.74Zm16.794-9.027.386 1.2-1.013-.746-1.027.746.387-1.2-1.02-.746H22l.387-1.2.386 1.2H24Zm-6.434-9.04L15.54 2.6h1.253l.387-1.2.387 1.2h1.253l-1.013.733.386 1.2L17.18 3.8l-1.013.74.386-1.2Zm4 3.074.394-1.2.386 1.2h1.254l-.987.753.387 1.2-1.014-.747-1.02.747.387-1.2-1.007-.747Zm.78 10.433h1.254l-.987.747.387 1.2-1.014-.74-1.02.74.387-1.2-1.007-.747h1.254l.393-1.2.387 1.2zm-2.513 3.827-1.013.733.386 1.2-1.013-.74-1.013.74.386-1.2-1.013-.733h1.253l.387-1.2.387 1.2z"/></svg>. Managed backups, native apps, and agents.</p>
-            <div class="run-foot">
-              <a class="button primary" href="https://slirc.app" target="_blank" rel="noopener noreferrer">Managed hosting on slirc.app <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-  </main>
+    </div>
+  </section>
 
   <footer>
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="Slirc home"><img src="/brand-org-dark.svg" width="233" height="73" alt="Slirc"></a>
-      <nav class="footer-links" aria-label="Footer">
-        <a href="https://docs.slirc.org" target="_blank" rel="noopener noreferrer">Docs</a>
-        <a href="https://github.com/bitbonsai/slirc" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://www.npmjs.com/package/slirc-agent" target="_blank" rel="noopener noreferrer">slirc-agent</a>
-        <a href="/download/">Download</a>
-        <a href="/about/">About</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="https://slirc.app" target="_blank" rel="noopener noreferrer">slirc.app</a>
-      </nav>
-      <p class="footer-line">Made with <svg class="heart" viewBox="0 0 24 24" role="img" aria-label="love"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 3 8.5c0 2.3 1.5 4.05 3 5.5l6 6Z"/></svg> by <a href="https://mauriciowolff.com" target="_blank" rel="noopener noreferrer">@bitbonsai</a> in the Netherlands. Built with <a href="https://bun.sh" target="_blank" rel="noopener noreferrer">Bun</a>, <a href="https://hono.dev" target="_blank" rel="noopener noreferrer">Hono</a>, <a href="https://sqlite.org" target="_blank" rel="noopener noreferrer">SQLite</a>, and <a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo IRC</a>. <a href="https://github.com/bitbonsai/slirc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Elastic License 2.0</a>.</p>
+    <span>Slirc · Built in the Netherlands · Elastic License 2.0</span>
+    <div class="links">
+      <a href="/blog/">Blog</a>
+      <a href="https://docs.slirc.org">Docs</a>
+      <a href="https://github.com/bitbonsai/slirc">GitHub</a>
+      <a href="https://www.npmjs.com/package/slirc-agent">slirc-agent</a>
+      <a href="/download/">Downloads</a>
+      <a href="/about/">About</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="https://slirc.app">slirc.app</a>
     </div>
   </footer>
 
-  <dialog id="dlg-irc" class="sheet" aria-labelledby="dlg-irc-title">
-    <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
-    <h3 id="dlg-irc-title">How Slirc maps to IRC</h3>
-    <p><a href="https://ergo.chat" target="_blank" rel="noopener noreferrer">Ergo</a> runs standard IRC underneath. Grab host, port, and SASL credentials from the <strong>IRC clients</strong> tab.</p>
-    <dl class="map">
-      <dt>Channel</dt><dd>Standard IRC channel.</dd>
-      <dt>Thread</dt><dd>Replies in the same room carrying an IRCv3 <code>+reply</code> tag.</dd>
-      <dt>DM</dt><dd>Private two-person channel, <code>#dm-a-b</code>.</dd>
-      <dt>Upload</dt><dd>Plain URL in the message.</dd>
-      <dt>Reaction</dt><dd>IRCv3 reaction tag rendered by clients like Halloy.</dd>
-    </dl>
-    <a class="button" href="https://docs.slirc.org/clients" target="_blank" rel="noopener noreferrer">Clients guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
+  <dialog id="dlg-discord-doctor" class="doctor-sheet" aria-labelledby="doc-title">
+    <div class="doc-head">
+      <h3 id="doc-title">Discord import doctor</h3>
+      <button type="button" class="doc-close" id="doc-close" aria-label="Close">×</button>
+    </div>
+    <p class="doc-sub" id="doc-sub">Checked locally in your browser. Nothing was uploaded.</p>
+    <ul class="doc-list" id="doc-list"></ul>
+    <pre class="doc-cmd" id="doc-cmd" hidden>DiscordChatExporter.Cli export -c CHANNEL_ID -f Json</pre>
+    <div class="doc-actions">
+      <button type="button" class="btn glass" style="height:2.5rem;padding:0 1rem;font-size:0.875rem" id="doc-retry">Pick another file</button>
+      <a class="btn green" style="height:2.5rem;padding:0 1.15rem;font-size:0.875rem" id="doc-go" href="https://app.slirc.org/new">Connect repo &amp; import</a>
+    </div>
   </dialog>
 
-  <dialog id="dlg-agent" class="sheet" aria-labelledby="dlg-agent-title">
-    <button type="button" class="sheet-close" data-close aria-label="Close">×</button>
-    <h3 id="dlg-agent-title">Connect a local coding agent</h3>
-    <p>Pair Claude Code, Codex, Pi, or OpenCode from the <strong>Agents</strong> tab with <code>npx slirc-agent@latest</code>.</p>
-    <p>Your agent stays on your machine, verifies Ergo's IRC <code>account</code> tag to obey only you, and reads images from chat.</p>
-    <a class="button" href="https://docs.slirc.org/agents" target="_blank" rel="noopener noreferrer">Agents guide <svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/></svg></a>
-  </dialog>
+  <script>
+    // Rack-focus scroll choreography: translucent living app -> 100% sharp -> Agent + iPhone -> Halloy IRC
+    const track = document.getElementById('rack');
+    const macWrap = document.getElementById('mac-wrap');
+    const overlay = document.getElementById('hero-overlay');
+    const vignette = document.getElementById('hero-vignette');
+    const hud = document.getElementById('story-hud');
+    const chTitle = document.getElementById('ch-title');
+    const phone = document.getElementById('float-phone');
+    const dots = document.querySelectorAll('[data-dot]');
+    const waveCanvas = document.getElementById('hero-wave');
+    const grainEl = document.getElementById('hero-grain');
+    const tabMac = document.querySelector('[data-pair-tab="mac"]');
+    const tabIrc = document.querySelector('[data-pair-tab="irc"]');
 
+    // Subtle aurora borealis curtains in the top-left sky (Slirc lime, teal, and arctic blue)
+    if (waveCanvas && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const ctx = waveCanvas.getContext('2d');
+      let w = 0, h = 0, mx = 0.25, my = 0.25, smx = 0.25, smy = 0.25, t = 0;
+      const curtains = [
+        { yBase: 0.36, amp: 0.07, freq: 2.6, sp: 0.72, ph: 0.0, height: 0.42, c1: 'rgba(166, 227, 161, 0.17)', c2: 'rgba(80, 188, 207, 0.08)' },
+        { yBase: 0.24, amp: 0.06, freq: 3.4, sp: 0.54, ph: 1.9, height: 0.36, c1: 'rgba(80, 188, 207, 0.15)', c2: 'rgba(92, 141, 249, 0.08)' },
+        { yBase: 0.48, amp: 0.06, freq: 2.1, sp: 0.60, ph: 3.7, height: 0.34, c1: 'rgba(92, 141, 249, 0.12)', c2: 'rgba(166, 227, 161, 0.05)' }
+      ];
+      function initWave() {
+        w = Math.max(1, Math.floor(waveCanvas.clientWidth / 2));
+        h = Math.max(1, Math.floor(waveCanvas.clientHeight / 2));
+        waveCanvas.width = w; waveCanvas.height = h;
+      }
+      initWave();
+      addEventListener('resize', initWave);
+      addEventListener('pointermove', e => {
+        const r = waveCanvas.getBoundingClientRect();
+        mx = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+        my = Math.min(1, Math.max(0, (e.clientY - r.top) / Math.max(1, r.height)));
+      }, { passive: true });
+      let lastDraw = 0;
+      (function loop(now) {
+        if (!document.hidden && parseFloat(waveCanvas.style.opacity || '1') > 0.02 && now - lastDraw >= 42) {
+          lastDraw = now;
+          t += 0.017;
+          smx += (mx - smx) * 0.025;
+          smy += (my - smy) * 0.025;
+          ctx.clearRect(0, 0, w, h);
+          ctx.globalCompositeOperation = 'screen';
+          for (const c of curtains) {
+            const cols = 42;
+            const step = w / cols;
+            for (let i = 0; i <= cols; i++) {
+              const nx = i / cols;
+              const sway = (smx - 0.3) * 0.7;
+              const wave = Math.sin(nx * c.freq * Math.PI + t * c.sp + c.ph + sway) * c.amp
+                + Math.sin(nx * c.freq * 1.9 * Math.PI - t * c.sp * 0.6 + c.ph) * (c.amp * 0.45);
+              // Steeper diagonal drape following the top-center-left -> bottom-left arrow
+              const diag = (1 - nx) * 0.62;
+              const bottomY = (c.yBase - 0.08 + diag + wave + (smy - 0.25) * 0.05) * h;
+              const rayH = (c.height + Math.sin(nx * 9 + t * 1.4 + c.ph) * 0.09) * h;
+              const topY = bottomY - rayH;
+              const g = ctx.createLinearGradient(0, bottomY, 0, topY);
+              g.addColorStop(0, 'rgba(0,0,0,0)');
+              g.addColorStop(0.18, c.c1);
+              g.addColorStop(0.6, c.c2);
+              g.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(i * step - step * 0.6, topY, step * 1.4, rayH);
+            }
+          }
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        requestAnimationFrame(loop);
+      })();
+    }
+
+    const TITLES = [
+      'Open to read. <em>No account required.</em>',
+      'Your coding agent <em>runs on your machine.</em>',
+      'Backed by Ergo IRC <em>on port 6697.</em>'
+    ];
+    let lastStep = -1;
+
+    function onScroll() {
+      const r = track.getBoundingClientRect();
+      const span = Math.max(1, r.height - innerHeight);
+      const p = Math.min(1, Math.max(0, -r.top / span));
+
+      // Phase 0 -> 0.24: glide from right-half translucent stage to centered 100% sharp focus
+      const focus = Math.min(1, p / 0.24);
+      const isDesktop = innerWidth > 900;
+      const blur = (1 - focus) * (isDesktop ? 1.2 : 2.5);
+      const appOpacity = (isDesktop ? 0.78 : 0.34) + focus * (isDesktop ? 0.22 : 0.66);
+      const baseScale = 1.02 - focus * 0.02;
+      const parkX = isDesktop ? (1 - focus) * 34 : 0;
+      const enterP = Math.min(1, Math.max(0, (p - 0.44) / 0.08));
+      const exitP = Math.min(1, Math.max(0, (p - 0.72) / 0.08));
+      const shiftPx = isDesktop ? -36 * (enterP * (1 - exitP)) : 0;
+
+      macWrap.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none';
+      macWrap.style.opacity = appOpacity.toFixed(3);
+      macWrap.style.transform = `translate3d(calc(${parkX.toFixed(2)}% + ${shiftPx}px), 0, 0) scale(${baseScale.toFixed(4)})`;
+
+      const heroAlpha = Math.max(0, 1 - focus * 1.35);
+      overlay.style.opacity = heroAlpha.toFixed(3);
+      overlay.style.transform = `translate3d(0, ${(-focus * 48).toFixed(1)}px, 0)`;
+      overlay.style.pointerEvents = heroAlpha < 0.05 ? 'none' : 'auto';
+      vignette.style.opacity = Math.max(0, 1 - focus * 1.1).toFixed(3);
+      if (waveCanvas) waveCanvas.style.opacity = heroAlpha.toFixed(3);
+      if (grainEl) grainEl.style.opacity = (heroAlpha * 0.045).toFixed(4);
+
+      hud.classList.toggle('show', focus > 0.85);
+
+      const step = p < 0.48 ? 0 : p < 0.76 ? 1 : 2;
+      if (step !== lastStep) {
+        const first = lastStep === -1;
+        lastStep = step;
+        if (first || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          chTitle.innerHTML = TITLES[step];
+        } else {
+          chTitle.classList.add('swap');
+          clearTimeout(chTitle._t);
+          chTitle._t = setTimeout(() => {
+            chTitle.innerHTML = TITLES[step];
+            chTitle.classList.remove('swap');
+          }, 260);
+        }
+        dots.forEach((d, i) => d.classList.toggle('on', i === step));
+        phone.classList.toggle('show', step === 1);
+        if (step === 2 && tabIrc) tabIrc.click();
+        else if (step < 2 && tabMac) tabMac.click();
+      }
+    }
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    // Smart dual user/repo fields: '/' auto-tabs to repo, backspace returns, pastes split cleanly, owner persists in localStorage
+    const ghUser = document.getElementById('gh-user');
+    const ghRepo = document.getElementById('gh-repo');
+    const repoGo = document.getElementById('repo-go');
+    const copyMd = document.getElementById('copy-md');
+    const pills = document.querySelectorAll('.chan-pill');
+    let currentSlug = 'repo', lastPopped = '', popTimer = 0;
+
+    try {
+      const saved = localStorage.getItem('slirc_gh_user');
+      if (saved) ghUser.value = saved;
+    } catch {}
+
+    function popPills() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      pills.forEach((p, i) => {
+        p.classList.remove('pop');
+        setTimeout(() => { void p.offsetWidth; p.classList.add('pop'); }, i * 65);
+      });
+    }
+
+    function syncRepo(interactive = false) {
+      const u = ghUser.value.trim().replace(/[^a-zA-Z0-9-]/g, '');
+      const r = ghRepo.value.trim().replace(/[^a-zA-Z0-9._-]/g, '');
+      ghUser.style.width = `${Math.max(5, Math.min(18, (ghUser.value.length || 5)))}ch`;
+      if (u) { try { localStorage.setItem('slirc_gh_user', u); } catch {} }
+      const full = u && r ? `${u}/${r}` : (u || r || '');
+      repoGo.href = full ? `https://app.slirc.org/new?repo=${encodeURIComponent(full)}` : 'https://app.slirc.org/new';
+      currentSlug = (r || 'repo').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      document.getElementById('p-gen').textContent = `#${currentSlug}-general`;
+      document.getElementById('p-iss').textContent = `#${currentSlug}-issues`;
+      document.getElementById('p-prs').textContent = `#${currentSlug}-prs`;
+      document.getElementById('p-rel').textContent = `#${currentSlug}-releases`;
+      clearTimeout(popTimer);
+      if (interactive && r.length >= 2 && currentSlug !== lastPopped) {
+        popTimer = setTimeout(() => { lastPopped = currentSlug; popPills(); }, 450);
+      }
+    }
+
+    copyMd.addEventListener('click', async () => {
+      const md = `[![chat on Slirc](https://slirc.org/badge.svg)](https://app.slirc.org/${currentSlug}-general)`;
+      const lbl = document.getElementById('rm-badge');
+      try {
+        await navigator.clipboard.writeText(md);
+        lbl.textContent = 'Copied Markdown ✓';
+        setTimeout(() => lbl.textContent = 'chat on Slirc', 1500);
+      } catch {}
+    });
+
+    // Client-side DiscordChatExporter .json /doctor pre-flight check (never leaves the browser)
+    const drop = document.getElementById('discord-drop');
+    const fileIn = document.getElementById('discord-file');
+    const ddLabel = document.getElementById('dd-label');
+    const docDlg = document.getElementById('dlg-discord-doctor');
+    const docTitle = document.getElementById('doc-title');
+    const docSub = document.getElementById('doc-sub');
+    const docList = document.getElementById('doc-list');
+    const docCmd = document.getElementById('doc-cmd');
+    const docGo = document.getElementById('doc-go');
+
+    function row(kind, glyph, text, sub) {
+      return `<li><span class="${kind}">${glyph}</span><div>${text}${sub ? `<small>${sub}</small>` : ''}</div></li>`;
+    }
+
+    function handleDiscordJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rows = [];
+        let ok = false;
+        try {
+          const data = JSON.parse(String(reader.result));
+          const msgs = Array.isArray(data.messages) ? data.messages : null;
+          if (!msgs) throw new Error('Missing messages[] array');
+          const ch = data.channel?.name || 'general';
+          const authors = new Set(msgs.map(m => m.author?.name).filter(Boolean)).size;
+          const replies = msgs.filter(m => m.reference?.messageId).length;
+          const attachments = msgs.reduce((n, m) => n + (Array.isArray(m.attachments) ? m.attachments.length : 0), 0);
+          const dates = msgs.map(m => m.timestamp).filter(Boolean).sort();
+          const span = dates.length ? `${dates[0].slice(0, 10)} to ${dates[dates.length - 1].slice(0, 10)}` : 'No timestamps';
+
+          ok = msgs.length > 0;
+          rows.push(row('ok', '✓', `Valid DiscordChatExporter JSON`, `${file.name} (${(file.size / 1024).toFixed(0)} KB)`));
+          rows.push(row(ok ? 'ok' : 'warn', ok ? '✓' : '!', `#${ch}: ${msgs.length.toLocaleString('en-US')} messages from ${authors} authors`, `Date range: ${span}`));
+          rows.push(row('ok', '✓', `${replies.toLocaleString('en-US')} replies map cleanly to IRCv3 +reply`, 'Original timestamps and authors preserved.'));
+          rows.push(row(attachments ? 'ok' : 'ok', '✓', `${attachments.toLocaleString('en-US')} attachments detected`, attachments ? 'Links stay readable in chat.' : 'Text-only history, instant import.'));
+          if (file.size > 50 * 1024 * 1024) {
+            rows.push(row('warn', '!', 'Large export (> 50 MB)', 'Split by channel or year if import feels slow.'));
+          }
+
+          docTitle.textContent = ok ? 'Ready to import into Slirc' : 'Export is empty';
+          docSub.textContent = 'Checked locally in your browser. Nothing was uploaded.';
+          docCmd.hidden = true;
+          docGo.href = repoGo.href;
+          docGo.hidden = !ok;
+          ddLabel.textContent = `#${ch} · ${msgs.length.toLocaleString('en-US')} messages ready ✓`;
+          drop.classList.toggle('ready', ok);
+        } catch {
+          rows.push(row('err', '×', 'Not a DiscordChatExporter JSON file', 'Expected a JSON file with channel and messages[].'));
+          rows.push(row('warn', '!', 'Export your channel as JSON first', 'Run DiscordChatExporter with -f Json, then drop the file here.'));
+          docTitle.textContent = 'Could not read export';
+          docSub.textContent = 'Checked locally in your browser. Nothing was uploaded.';
+          docCmd.hidden = false;
+          docGo.hidden = true;
+          ddLabel.textContent = 'Import Discord history (.json)';
+          drop.classList.remove('ready');
+        }
+        docList.innerHTML = rows.join('');
+        docDlg.showModal();
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById('doc-close').addEventListener('click', () => docDlg.close());
+    document.getElementById('doc-retry').addEventListener('click', () => { docDlg.close(); fileIn.value = ''; fileIn.click(); });
+    docDlg.addEventListener('click', e => { if (e.target === docDlg) docDlg.close(); });
+    fileIn.addEventListener('change', () => handleDiscordJson(fileIn.files?.[0]));
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handleDiscordJson(e.dataTransfer?.files?.[0]); });
+
+    function applyCombined(raw) {
+      const clean = raw.trim().replace(/^https?:\/\/github\.com\//, '').replace(/^\/+|\/+$/g, '');
+      const parts = clean.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        ghUser.value = parts[0];
+        ghRepo.value = parts[1];
+        ghRepo.focus();
+      } else if (parts.length === 1) {
+        ghUser.value = parts[0];
+      }
+      syncRepo(true);
+    }
+
+    ghUser.addEventListener('keydown', e => {
+      if (e.key === '/') { e.preventDefault(); ghRepo.focus(); }
+      if (e.key === 'Enter') { location.href = repoGo.href; }
+    });
+    ghUser.addEventListener('input', () => {
+      if (ghUser.value.includes('/')) { applyCombined(ghUser.value); return; }
+      syncRepo(true);
+    });
+    ghRepo.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && ghRepo.selectionStart === 0 && ghRepo.selectionEnd === 0) {
+        ghUser.focus();
+      }
+      if (e.key === 'Enter') { location.href = repoGo.href; }
+    });
+    ghRepo.addEventListener('input', () => {
+      if (ghRepo.value.includes('/')) { applyCombined(ghRepo.value); return; }
+      syncRepo(true);
+    });
+    document.getElementById('copy-agent-cmd').addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      try {
+        await navigator.clipboard.writeText('bunx slirc-agent@latest app.slirc.org');
+        btn.textContent = 'Copied';
+        setTimeout(() => btn.textContent = 'Copy', 1400);
+      } catch {}
+    });
+
+    syncRepo(false);
+
+    // Mobile nav toggle
+    const menuBtn = document.getElementById('menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    if (menuBtn && mobileMenu) {
+      menuBtn.addEventListener('click', () => {
+        const open = mobileMenu.hidden;
+        mobileMenu.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', String(open));
+      });
+      mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+        mobileMenu.hidden = true;
+        menuBtn.setAttribute('aria-expanded', 'false');
+      }));
+    }
+  </script>
   <script src="/demo.js?v=37" defer></script>
 </body>
 </html>
