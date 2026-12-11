@@ -291,7 +291,7 @@ case "$*" in
       mv "$file" "$SLIRC_TEST_DONE/" 2>/dev/null || true
     done
     ;;
-  inspect*) printf 'false\n' ;;
+  inspect*) if [[ -n "${SLIRC_TEST_ERGO_RUNNING:-}" ]]; then printf 'true\n'; else printf 'false\n'; fi ;;
 esac
 exit 0
 STUB
@@ -342,7 +342,19 @@ STUB
   [[ "$(ls -A "$SLIRC_TEST_DONE" | wc -l | tr -d '[:space:]')" -eq 2 ]] || fail "both concurrent imports should end up in done/"
   pass "concurrent import-discord runs serialize on the lock and share one Ergo stop/start"
 
+  # A run that dies between stopping and starting Ergo still brings Ergo back.
+  rm -rf "${SLIRC_TEST_STAGED:?}" "${SLIRC_TEST_DONE:?}"
+  : > "$SLIRC_TEST_LOG"
+  if SLIRC_TEST_ERGO_RUNNING=1 run_cli import-discord "$IMP/export.json" --channel '#general' >/dev/null 2>&1; then
+    fail "import-discord should stop when Ergo did not stop"
+  fi
+  grep -q 'stop ergo' "$SLIRC_TEST_LOG" || fail "the failing run should have tried to stop Ergo"
+  grep -q 'start ergo' "$SLIRC_TEST_LOG" || fail "a run that fails after stopping Ergo must bring it back"
+  pass "a failed import-discord still starts Ergo again"
+  unset SLIRC_TEST_ERGO_RUNNING
+
   # A run with nothing staged must not stop Ergo.
+  rm -rf "${SLIRC_TEST_STAGED:?}" "${SLIRC_TEST_DONE:?}"
   : > "$SLIRC_TEST_LOG"
   if run_cli import-discord >/dev/null 2>&1; then
     fail "import-discord with nothing staged should fail"

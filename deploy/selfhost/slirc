@@ -569,6 +569,22 @@ cmd_export_group() {
 # Load a group export (Admin > Groups > Export on another Slirc). Channels, uploads and threads go
 # in while everything runs; the messages are written into Ergo's history database, which is only
 # safe while Ergo is stopped, so this stops Ergo for that step and starts it again.
+# Shared EXIT cleanup for import-group and import-discord: remove the temp copy, close queue dirs
+# if left open, and bring Ergo back if the run died between compose stop and compose start.
+import_cleanup() {
+  if [[ -n "${IMPORT_COPY:-}" ]]; then
+    rm -f "$IMPORT_COPY"
+    rmdir "$(dirname "$IMPORT_COPY")" 2>/dev/null || true
+  fi
+  if [[ -n "${IMPORT_QUEUE_OPEN:-}" ]]; then
+    chmod 755 "$IMPORT_QUEUE_OPEN/staged" "$IMPORT_QUEUE_OPEN/done" "$IMPORT_QUEUE_OPEN/failed" 2>/dev/null || true
+  fi
+  if [[ "${IMPORT_ERGO_DOWN:-0}" == 1 ]]; then
+    printf 'Ergo was down; starting it again.\n'
+    compose start ergo || true
+  fi
+}
+
 cmd_import_group() {
   require_install
   load_dot_env
@@ -597,8 +613,10 @@ cmd_import_group() {
   mkdir -p "$import_dir"
   chmod 755 "$import_dir"
   install -m 644 "$zip" "$import_dir/group.zip"
-  # shellcheck disable=SC2064
-  trap "rm -f $(printf '%q' "$import_dir/group.zip"); rmdir $(printf '%q' "$import_dir") 2>/dev/null || true" EXIT
+  IMPORT_COPY="$import_dir/group.zip"
+  IMPORT_QUEUE_OPEN=""
+  IMPORT_ERGO_DOWN=0
+  trap import_cleanup EXIT
 
   printf 'Creating channels and loading uploads...\n'
   # shellcheck disable=SC2086
@@ -606,6 +624,7 @@ cmd_import_group() {
     || die "Nothing was written to message history. Fix the problem above and run this again."
 
   printf 'Stopping Ergo to write message history...\n'
+  IMPORT_ERGO_DOWN=1
   compose stop ergo
   if docker inspect -f '{{.State.Running}}' slirc-ergo 2>/dev/null | grep -qx true; then
     die "Ergo is still running. Message history was not touched."
@@ -622,6 +641,7 @@ cmd_import_group() {
 
   printf 'Starting Ergo...\n'
   compose start ergo
+  IMPORT_ERGO_DOWN=0
   compose restart slirc
   printf 'Waiting for Slirc to become healthy...\n'
   if ! wait_for_health 30; then
@@ -656,6 +676,11 @@ cmd_import_discord() {
   [[ -f "$history_db" ]] || die "Missing $history_db. Start Slirc once before importing."
   mkdir -p "$queue/staged" "$queue/done" "$queue/failed"
 
+  IMPORT_COPY=""
+  IMPORT_QUEUE_OPEN=""
+  IMPORT_ERGO_DOWN=0
+  trap import_cleanup EXIT
+
   if [[ -n "$json" ]]; then
     [[ -f "$json" ]] || die "No such file: $json"
     mkdir -p "$import_dir"
@@ -663,8 +688,7 @@ cmd_import_discord() {
     # Unique per-PID copy so concurrent runs do not clobber each other before taking the lock.
     local staged_copy="discord-$$.json"
     install -m 644 "$json" "$import_dir/$staged_copy"
-    # shellcheck disable=SC2064
-    trap "rm -f $(printf '%q' "$import_dir/$staged_copy"); rmdir $(printf '%q' "$import_dir") 2>/dev/null || true" EXIT
+    IMPORT_COPY="$import_dir/$staged_copy"
     local -a channel_arg=()
     [[ -z "$channel" ]] || channel_arg=(--channel "$channel")
     printf 'Checking %s...\n' "$json"
@@ -688,6 +712,7 @@ cmd_import_discord() {
   fi
 
   printf 'Stopping Ergo to write message history...\n'
+  IMPORT_ERGO_DOWN=1
   compose stop ergo
   if docker inspect -f '{{.State.Running}}' slirc-ergo 2>/dev/null | grep -qx true; then
     die "Ergo is still running. Message history was not touched."
@@ -698,6 +723,7 @@ cmd_import_discord() {
   # The drain runs as the history database's owner, so Ergo can still write its database
   # afterwards. The queue belongs to the app user, so its three directories are opened for the
   # length of the run and closed again after it.
+  IMPORT_QUEUE_OPEN="$queue"
   chmod 777 "$queue/staged" "$queue/done" "$queue/failed"
   local status=0
   docker run --rm --network none -e HOME=/tmp --user "$(stat -c '%u:%g' "$history_db")" \
@@ -705,9 +731,11 @@ cmd_import_discord() {
     bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped \
     --staged /data/discord-import/staged --done /data/discord-import/done --failed /data/discord-import/failed || status=$?
   chmod 755 "$queue/staged" "$queue/done" "$queue/failed"
+  IMPORT_QUEUE_OPEN=""
 
   printf 'Starting Ergo...\n'
   compose start ergo
+  IMPORT_ERGO_DOWN=0
   compose restart slirc
   printf 'Waiting for Slirc to become healthy...\n'
   if ! wait_for_health 30; then

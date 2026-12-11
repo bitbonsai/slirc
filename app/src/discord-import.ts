@@ -184,7 +184,8 @@ export function parseDiscordExport(input: string, options: { channel?: string } 
     const message = (item && typeof item === "object" ? item : {}) as Record<string, any>;
     const nick = discordNick(message.author?.name);
     if (typeof message.author?.id === "string" && nick) names.set(message.author.id, nick);
-    if (typeof message.author?.name === "string" && nick && nick !== message.author.name && renamed.length < 3) renamed.push(`${message.author.name} → ${nick}`);
+    const changed = typeof message.author?.name === "string" && nick && nick !== message.author.name ? `${message.author.name} → ${nick}` : "";
+    if (changed && renamed.length < 3 && !renamed.includes(changed)) renamed.push(changed);
   }
 
   const skipped = new Map<string, number>();
