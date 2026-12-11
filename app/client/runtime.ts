@@ -60,7 +60,7 @@ import { createAdmissionFounder, createAdmissionScreen } from "@client/admission
 import { createIrcPage, normalizeIrcConnection } from "@client/irc-page.ts";
 import { createAgentsPage, stashConnectToken } from "@client/agents-page.ts";
 import { agentOfflineCard, agentOfflineFolded, createAgentBackToast, type AgentOfflineCard } from "@client/agent-offline.ts";
-import { githubEventCard } from "@client/github-card.ts";
+import { githubCardSuperseded, githubEventCard } from "@client/github-card.ts";
 import { createAdminPage } from "@client/admin-page.ts";
 import { isApplePlatform, isJumpShortcut, isWorkspacesShortcut, jumpRows, type JumpRow } from "@client/jump.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
@@ -625,7 +625,7 @@ export function createClient(Alpine: any) {
   });
   const mediaView = createMediaView(Alpine.reactive, { core: ui, nextTick, openPopup, session, origin: instance,
     autoCollapsed: (message) => collapsesOlderGiphy({ channel: String(ui.channel ?? ""), coarse: COARSE, open: isOpenRoom(String(ui.channel ?? "")), direct: !!ui.direct, thread: !!ui.activeThread }) && isOlderGiphy(transcript.displayedMessages(), message) });
-  const transcript = createTranscript({ core: ui, nextTick, authorized: () => rs.authorized, stopped: () => rs.stopped, menuOpenId: () => actions.actionMessageId, linkOpen: () => !!links.linkPopup, closeLink: () => links.closeLinkPopup(false), onPinChange: (pinned) => { if (pinned) scheduleMarkRead(); }, hidden: (message) => polls.hidesTally(message) || offlineFolded(message), rememberEmbed: (url, meta) => { if (rs.scope) rememberEmbed(rs.scope.accountId, url, meta); } });
+  const transcript = createTranscript({ core: ui, nextTick, authorized: () => rs.authorized, stopped: () => rs.stopped, menuOpenId: () => actions.actionMessageId, linkOpen: () => !!links.linkPopup, closeLink: () => links.closeLinkPopup(false), onPinChange: (pinned) => { if (pinned) scheduleMarkRead(); }, hidden: (message) => polls.hidesTally(message) || offlineFolded(message) || githubCardSuperseded(message, ui.messages as Message[]), rememberEmbed: (url, meta) => { if (rs.scope) rememberEmbed(rs.scope.accountId, url, meta); } });
   const peek = createPeekView({ ui, polls, scrollToBottom: (force) => transcript.scrollToBottom(force), nextTick: (callback) => { void nextTick(callback); }, signedInBefore: () => signedInHint(), openRoom: (room) => nav.open({ kind: "room", room }, { replace: true }) });
   peek.start();
   const giphy = createGiphyPicker(Alpine.reactive, { core: ui, session, openPopup, roomId: () => rs.roomId, isAuthorized: (id) => rs.directories.has(id), queueConversationText });

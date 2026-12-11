@@ -65,13 +65,17 @@ export function groupPath(pathname: string, hash = ""): string {
   const fromHash = /^#([a-z0-9][a-z0-9-]{0,14}[a-z0-9])-general$/i.exec(hash)?.[1];
   return fromHash ? fromHash.toLowerCase() : "";
 }
-// Any /#<channel> fragment at the root, so direct links to a project's other channels (like
-// /#myarc-feedback) can be read signed out too; the server decides whether the room is peekable.
-export function channelHashPath(pathname: string, hash = ""): string {
+// Any /#<channel> fragment or /?room=%23<channel> deep link at the root, so direct links to a
+// project's channels (like /#myarc-feedback or /?room=%23myarc-feedback&msg=…) can be read
+// signed out too; the server decides whether the room is peekable.
+export function channelHashPath(pathname: string, hash = "", search = ""): string {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path !== "/") return "";
   const match = /^#([a-z0-9][a-z0-9_-]{1,31})$/i.exec(hash);
-  return match ? match[1].toLowerCase() : "";
+  if (match) return match[1].toLowerCase();
+  const room = search ? new URLSearchParams(search).get("room") || "" : "";
+  const queryMatch = /^#([a-z0-9][a-z0-9_-]{1,31})$/i.exec(room.trim());
+  return queryMatch ? queryMatch[1].toLowerCase() : "";
 }
 const groupLanding = groupPath(initialLocation.pathname, initialLocation.hash);
 
@@ -369,8 +373,8 @@ export function createPeekView(deps: {
         || (typeof location === "undefined" ? "" : peekPath(location.pathname, location.hash, slug));
       const fromRoot = rootPeekPath(initialLocation.pathname, initialLocation.hash, initialLocation.search, playground, slug);
       const hashChannel = !direct && !fromRoot && playground
-        ? (channelHashPath(initialLocation.pathname, initialLocation.hash)
-          || (typeof location === "undefined" ? "" : channelHashPath(location.pathname, location.hash)))
+        ? (channelHashPath(initialLocation.pathname, initialLocation.hash, initialLocation.search)
+          || (typeof location === "undefined" ? "" : channelHashPath(location.pathname, location.hash, location.search)))
         : "";
       const target = direct || fromRoot || hashChannel;
       if (!target || stopped) {

@@ -536,4 +536,22 @@ describe("GET /uploads/:id authorization", () => {
     expect((await app.request("/uploads/emoji-upload")).status).toBe(200);
   });
 
+  test("uploads in a public project-group channel are readable signed out on the public playground", async () => {
+    const prevMode = process.env.SLIRC_MODE;
+    process.env.SLIRC_MODE = "public_playground";
+    try {
+      const now = Date.now();
+      db.query("INSERT INTO channel_groups (slug, name, repo_full_name, status, created_by, created_at) VALUES ('myarc', 'myarc', 'bitbonsai/myarc', 'active', 'bitbonsai', ?)").run(now);
+      db.query("INSERT INTO channel_group_members (group_slug, channel) VALUES ('myarc', '#myarc-feedback')").run();
+      db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#myarc-feedback', 'bitbonsai', 'workspace', ?)").run(now);
+      upload("group-upload", "#myarc-feedback", new Uint8Array([4, 5, 6]));
+      expect(canReadUploadChannel(null, "#myarc-feedback")).toBe(true);
+      const res = await app.request("/uploads/group-upload");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
+    } finally {
+      if (prevMode === undefined) delete process.env.SLIRC_MODE; else process.env.SLIRC_MODE = prevMode;
+    }
+  });
+
 });

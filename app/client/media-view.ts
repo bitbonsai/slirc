@@ -18,6 +18,7 @@ export function createMediaView(reactive: <T extends object>(value: T) => T, { c
     lightbox: null as null | { kind: "image" | "player"; src: string; url: string; alt?: string; aspect?: number; compact?: boolean; title?: string; site?: string; author?: string },
     lightboxMax: false,
     lightboxZoom: false, // an image at its natural size, panned by scrolling or dragging
+    lightboxCopied: false,
     mediaDims: {} as Record<string, { width: number; height: number }>,
     collapsedMedia: {} as Record<string, true>,
     expandedMedia: {} as Record<string, true>, // opened over autoCollapsed, this session only
@@ -185,6 +186,7 @@ export function createMediaView(reactive: <T extends object>(value: T) => T, { c
     local.lightbox = null;
     local.lightboxMax = false;
     local.lightboxZoom = false;
+    local.lightboxCopied = false;
     panning?.abort();
     panning = null;
     dragged = false;
@@ -250,6 +252,15 @@ export function createMediaView(reactive: <T extends object>(value: T) => T, { c
       : "";
   }
 
+  async function copyLightboxUrl(): Promise<void> {
+    const raw = local.lightbox?.url || local.lightbox?.src || "";
+    if (!raw || typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    const absolute = typeof location !== "undefined" ? new URL(raw, location.origin).href : raw;
+    try { await navigator.clipboard.writeText(absolute); } catch { return; }
+    local.lightboxCopied = true;
+    setTimeout(() => { local.lightboxCopied = false; }, 1_500);
+  }
+
   return Object.assign(local, {
     messageMedia,
     isMediaCollapsed,
@@ -261,6 +272,7 @@ export function createMediaView(reactive: <T extends object>(value: T) => T, { c
     openPlayer,
     escapeLightbox,
     closeLightbox,
+    copyLightboxUrl,
     toggleLightboxZoom,
     startLightboxPan,
     recordMediaDims,

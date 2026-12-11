@@ -2478,8 +2478,9 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .gh-card.compact .gh-mark svg { width: .95rem; height: .95rem; }
 .gh-card.compact .gh-head { margin: 0 0 .25rem; }
 .gh-subline { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; color: var(--muted); font-size: var(--text-xs); line-height: 1.35; }
-.gh-ext { margin-left: auto; color: var(--text); font-weight: 600; text-decoration: none; }
-.gh-ext:hover { text-decoration: underline; }
+.gh-ext { margin-left: auto; display: inline-flex; align-items: center; padding: .2rem; border-radius: var(--radius-sm); color: var(--muted); text-decoration: none; }
+.gh-ext svg { width: 1rem; height: 1rem; display: block; }
+.gh-ext:hover, .gh-ext:focus-visible { color: var(--text); }
 @media (max-width: 500px) {
   .gh-surface { --gh-pill-top: 1.77rem; --gh-pill-h: 1.5rem; gap: .65rem; padding: .72rem .78rem .78rem .92rem; }
   .gh-mark { width: 2.1rem; height: 2.1rem; }

@@ -365,6 +365,7 @@ export async function workspaceIconRenditions(bytes: Uint8Array): Promise<{ size
 export function canReadUploadChannel(nick: string | null, channel: string): boolean {
   const target = normalized(channel);
   if (!target.startsWith("#")) return false;
-  if (isOpenChannel(target)) return !!nick || peekable(target);
+  if (peekable(target)) return true;
+  if (isOpenChannel(target)) return !!nick;
   return !!nick && isMember(nick, target);
 }

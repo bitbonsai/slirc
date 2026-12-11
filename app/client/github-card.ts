@@ -122,3 +122,21 @@ export function githubEventCard(message: { authorNick: string; text: string }): 
     linkLabel: "GitHub",
   };
 }
+
+// Hide an earlier issue/PR/discussion card once a newer state for the same item arrives (e.g.
+// closing #12 removes the earlier #12 Open card from the PWA transcript). Releases stay put.
+export function githubCardSuperseded(
+  message: { id: string; authorNick: string; text: string },
+  messages: readonly { id: string; authorNick: string; text: string }[],
+): boolean {
+  const card = githubEventCard(message);
+  if (!card || card.kind === "release") return false;
+  const at = messages.findIndex((item) => item.id === message.id);
+  if (at < 0) return false;
+  const repo = card.repo.toLowerCase();
+  for (let index = at + 1; index < messages.length; index++) {
+    const later = githubEventCard(messages[index]!);
+    if (later && later.kind === card.kind && later.ref === card.ref && later.repo.toLowerCase() === repo) return true;
+  }
+  return false;
+}

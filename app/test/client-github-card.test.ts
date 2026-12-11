@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { githubEventCard } from "../client/github-card.ts";
+import { githubCardSuperseded, githubEventCard } from "../client/github-card.ts";
 
 process.env.DB_PATH = ":memory:";
 const { formatGithubEvent } = await import("../src/github-projects.ts");
@@ -66,5 +66,19 @@ describe("githubEventCard", () => {
     expect(githubEventCard(updates("hello world"))).toBeNull();
     expect(githubEventCard(updates("Issue #1 opened by ada in bitbonsai/slirc: Hi\nhttps://evil.example/issues/1"))).toBeNull();
     expect(githubEventCard(updates("Issue #1 opened by ada in bitbonsai/slirc: Hi\nUnexpected line\nhttps://github.com/bitbonsai/slirc/issues/1"))).toBeNull();
+  });
+
+  test("supersedes earlier issue/PR cards when a newer state for the same item arrives", () => {
+    const open12 = { id: "m1", authorNick: "updates", text: formatGithubEvent("issues", { action: "opened", issue: { number: 12, title: "Small welcome", user: { login: "bitbonsai" } } }, "bitbonsai/myarc")! };
+    const open14 = { id: "m2", authorNick: "updates", text: formatGithubEvent("issues", { action: "opened", issue: { number: 14, title: "Dia importer", user: { login: "bitbonsai" } } }, "bitbonsai/myarc")! };
+    const closed12 = { id: "m3", authorNick: "updates", text: formatGithubEvent("issues", { action: "closed", issue: { number: 12, title: "Small welcome", user: { login: "bitbonsai" } } }, "bitbonsai/myarc")! };
+    const list = [open12, open14, closed12];
+    expect(githubCardSuperseded(open12, list)).toBe(true);
+    expect(githubCardSuperseded(open14, list)).toBe(false);
+    expect(githubCardSuperseded(closed12, list)).toBe(false);
+
+    const rel1 = { id: "r1", authorNick: "updates", text: formatGithubEvent("release", { action: "published", release: { tag_name: "v1.0.0", author: { login: "bitbonsai" } } }, "bitbonsai/myarc")! };
+    const rel2 = { id: "r2", authorNick: "updates", text: formatGithubEvent("release", { action: "published", release: { tag_name: "v1.0.0", author: { login: "bitbonsai" } } }, "bitbonsai/myarc")! };
+    expect(githubCardSuperseded(rel1, [rel1, rel2])).toBe(false);
   });
 });

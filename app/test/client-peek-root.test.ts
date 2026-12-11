@@ -162,3 +162,9 @@ test("signed-out direct link to another project channel (/#<slug>-feedback) load
   expect(ui.peekSignIn).toBe(false);
   peek.stop();
 });
+
+test("channelHashPath also reads /?room=%23channel&msg=… deep links", async () => {
+  const { channelHashPath } = await import("../client/peek.ts");
+  expect(channelHashPath("/", "", "?room=%23myarc-feedback&msg=k6dsehiazs5edpah7emtjimjqs")).toBe("myarc-feedback");
+  expect(channelHashPath("/", "", "?room=not-a-channel")).toBe("");
+});

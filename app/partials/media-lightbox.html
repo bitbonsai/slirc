@@ -9,6 +9,7 @@
         <span x-show="mediaView.lightbox?.kind !== 'player'" x-text="mediaView.lightbox?.alt || ''"></span>
       </p>
       <div class="lightbox-actions">
+        <button type="button" class="lightbox-btn" x-show="mediaView.lightbox?.url || mediaView.lightbox?.src" :aria-label="mediaView.lightboxCopied ? 'Copied image URL' : 'Copy image URL'" x-tooltip x-on:click="mediaView.copyLightboxUrl()" x-html="lucideIcon(mediaView.lightboxCopied ? 'check' : 'copy')"></button>
         <button type="button" class="lightbox-btn" x-show="mediaView.lightbox?.kind === 'image'" :aria-label="mediaView.lightboxZoom ? 'Fit to window' : 'Actual size'" x-tooltip x-on:click="mediaView.toggleLightboxZoom()" x-html="lucideIcon(mediaView.lightboxZoom ? 'zoom-out' : 'zoom-in')"></button>
         <button type="button" class="lightbox-btn" :aria-label="mediaView.lightboxMax ? 'Restore size' : 'Fill the window'" x-tooltip x-on:click="mediaView.lightboxMax = !mediaView.lightboxMax" x-html="lucideIcon(mediaView.lightboxMax ? 'minimize' : 'maximize')"></button>
         <button type="button" class="lightbox-btn" aria-label="Close" x-tooltip x-on:click="mediaView.closeLightbox()" x-html="lucideIcon('x')"></button>

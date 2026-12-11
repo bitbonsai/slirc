@@ -49,6 +49,7 @@
           type="button"
           class="message-media"
           x-on:click.stop="mediaView.openLightbox(media)"
+          x-on:contextmenu.stop
           :aria-label="messageView.openLabel(media)"
           ><img
             class="thumb-img"
