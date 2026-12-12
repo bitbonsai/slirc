@@ -111,6 +111,32 @@ test("a blocked conversation and a dropped authorization are not searched", asyn
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("   "))).total).toBe(0);
 });
 
+test("redaction removes a search-only backfill and blocks reindexing", async () => {
+  const db = openDb("acct-index-backfill-redact");
+  const original = message(GENERAL, { text: "backfilled secret" });
+  const events = [{ type: "message", message: original }] as const;
+  await db.indexSearchEvents(GENERAL, events);
+  expect(await db.messages.count()).toBe(0);
+  expect(await db.searchDocs.count()).toBe(1);
+
+  await db.applyBatch({ conversationId: GENERAL, events: [{ type: "redaction", conversationId: GENERAL, serverId: original.serverId! }], complete: true });
+  expect(await db.searchDocs.count()).toBe(0);
+  await db.indexSearchEvents(GENERAL, events);
+  expect(await db.searchDocs.count()).toBe(0);
+});
+
+test("history reconciliation prunes only the missing message's search doc", async () => {
+  const db = openDb("acct-index-prune");
+  const gone = message(GENERAL, { text: "gone" });
+  const kept = message(GENERAL, { text: "kept" });
+  await store(db, GENERAL, [gone, kept]);
+  expect(await db.searchDocs.count()).toBe(2);
+
+  await db.applyBatch({ conversationId: GENERAL, events: [{ type: "message", message: kept }], complete: true, window: {} });
+  expect(await db.messages.get(gone.id)).toBeUndefined();
+  expect(await db.searchDocs.toCollection().primaryKeys()).toEqual([searchDocId(GENERAL, kept.serverId!)]);
+});
+
 test("a redaction removes the doc and an edit replaces the old body", async () => {
   const db = openDb("acct-index-redact");
   const original = message(GENERAL, { text: "please delete this secret" });
@@ -123,6 +149,8 @@ test("a redaction removes the doc and an edit replaces the old body", async () =
 
   const edit = message(GENERAL, { text: "please delete this notice", replaces: original.serverId });
   await store(db, GENERAL, [edit]);
+  await store(db, GENERAL, [original]);
+  expect((await db.messages.get(original.id))?.text).toBe("");
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("secret"))).total).toBe(0);
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("notice"))).total).toBe(1);
 });

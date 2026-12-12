@@ -163,7 +163,17 @@ test("a confirmed own echo confirms the matching operation atomically", async ()
   expect(rows).toHaveLength(1);
   expect(rows[0].id).toBe(send.message.id); // local row identity survives the echo
   expect(rows[0]).toMatchObject({ serverId: "srv-9", state: "confirmed" });
-  expect(await db.operations.get(send.operation.id)).toMatchObject({ state: "confirmed" });
+  expect(await db.operations.get(send.operation.id)).toMatchObject({ state: "confirmed", text: "" });
+
+  // Older clients retained the send body even after confirmation.
+  await db.operations.update(send.operation.id, { text: echo.text });
+  await db.applyBatch(batch(room, [{ type: "redaction", conversationId: room, serverId: "srv-9" }]));
+  expect((await db.operations.get(send.operation.id))?.text).toBe("");
+
+  await db.applyBatch(batch(room, [{ type: "message", message: echo }]));
+  expect(await db.messages.get(send.message.id)).toMatchObject({ deleted: true, text: "" });
+  expect(await db.searchDocs.count()).toBe(0);
+  expect((await db.operations.get(send.operation.id))?.text).toBe("");
 });
 
 test("another account's correlation id cannot confirm the authenticated row", async () => {
