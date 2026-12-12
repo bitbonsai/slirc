@@ -245,12 +245,16 @@ describe("RemoteInstanceClient and RemoteInstanceManager", () => {
     expect(client.status).toBe("connected");
 
     socket.receive(":ada!u@h JOIN #ops");
-    await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 40 && !socket.sent.some((line) => line.startsWith("CHATHISTORY LATEST #ops")); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
     expect(socket.sent.some((line) => line.startsWith("CHATHISTORY LATEST #ops"))).toBe(true);
     socket.receive(":ergo BATCH +b1 chathistory #ops");
     socket.receive("@batch=b1;msgid=m1;time=2026-01-01T00:00:00.000Z;account=ben :ben!u@h PRIVMSG #ops :hello from remote");
     socket.receive(":ergo BATCH -b1");
-    await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 40 && !client.isReady(remoteRoomId); i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
 
     expect(client.isReady(remoteRoomId)).toBe(true);
     const messages = await client.getMessages(remoteRoomId);

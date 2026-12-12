@@ -97,7 +97,7 @@ test("a Contact click opens a pending DM at once, queues text locally, and stays
     expect(client.ui.directList().some((row: { pending?: boolean; nick: string }) => row.pending === true && row.nick === "clara")).toBe(true);
 
     // The durable draft is restored, and sending enqueues locally while the server has not authorized.
-    await tick();
+    await waitFor(() => client.ui.composer === "hi clara");
     expect(client.ui.composer).toBe("hi clara");
     await client.ui.send();
     const op = await seed.operations.where("conversationId").equals(dmId).first();
@@ -198,7 +198,7 @@ test("a reload on a pending DM route restores the durable draft and queued messa
     // The route alone recreates the optimistic conversation and resumes provisioning.
     expect(client.ui.pendingDm).toBe(true);
     expect(client.ui.direct).toBe(true);
-    await tick();
+    await waitFor(() => client.ui.composer === "reload draft");
     expect(client.ui.composer).toBe("reload draft");
     expect(await seed.messages.get("op-reload")).toBeTruthy();
     expect((await seed.operations.where("conversationId").equals(dmId).first())?.state).toBe("queued");
