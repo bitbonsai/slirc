@@ -1081,6 +1081,41 @@ test("a link lookup never asks for a conversation that is not ready or not autho
   expect(sent.length).toBe(before);
 });
 
+test("index and link lookups retry behind each other and consume only their own pages", async () => {
+  const db = open("index-around");
+  const { engine, sent } = harness(db);
+  const cid = conversationId("room", "#links");
+  await readyRoom(engine, db, "#links", cid);
+  engine.push(historyBatch("#links", [{ id: "latest" }], "latest"));
+  await engine.whenIdle();
+  sent.length = 0;
+
+  const first = engine.indexHistory(cid, undefined, 1);
+  expect(await engine.around(cid, "hit")).toBeNull();
+  await expect(engine.loadOlder(cid)).rejects.toThrow("Sync is still in progress");
+  expect(sent).toHaveLength(1);
+  engine.push(historyBatch("#links", [{ id: "index1", time: "2026-09-10T00:00:00.000Z" }], "index1"));
+  const page = await first;
+  expect(page?.oldest?.msgid).toBe("index1");
+
+  const linked = engine.around(cid, "hit");
+  expect(await engine.indexHistory(cid, page?.oldest?.time)).toBeNull();
+  expect(sent).toHaveLength(2);
+  engine.push(historyBatch("#links", [{ id: "hit" }], "around"));
+  expect(await linked).toBe(true);
+  const second = engine.indexHistory(cid, page?.oldest?.time);
+  expect(sent.at(-1)).toContain("BEFORE #links timestamp=2026-09-10T00:00:00.000Z");
+  engine.push(historyBatch("#links", [{ id: "index2", time: "2026-09-01T00:00:00.000Z" }], "index2"));
+  expect((await second)?.oldest?.msgid).toBe("index2");
+  expect((await db.messages.toArray()).map((row) => row.serverId).sort()).toEqual(["hit", "latest"]);
+
+  const older = engine.loadOlder(cid);
+  expect(await engine.around(cid, "another")).toBeNull();
+  await engine.whenIdle();
+  engine.push(historyBatch("#links", [{ id: "older" }], "older"));
+  expect((await older).loaded).toBe(1);
+});
+
 test("a refresh page asked behind a link lookup still gets its own answer", async () => {
   const db = open("around-then-page");
   const { engine, sent } = harness(db);
@@ -1092,9 +1127,11 @@ test("a refresh page asked behind a link lookup still gets its own answer", asyn
   const answer = engine.around(cid, "old-1");
   const caught = engine.catchUp([cid]);
   await engine.whenIdle();
-  expect(sent.slice(-2)[0]).toBe("CHATHISTORY AROUND #links msgid=old-1 100");
-  expect(sent.at(-1)).toMatch(/^CHATHISTORY AFTER #links /);
+  expect(sent.at(-1)).toBe("CHATHISTORY AROUND #links msgid=old-1 100");
   engine.push(historyBatch("#links", [{ id: "old-1", time: "2026-09-20T10:00:00.000Z" }], "around"));
+  await engine.whenIdle();
+  expect(sent.at(-1)).toMatch(/^CHATHISTORY AFTER #links /);
+  expect(await engine.indexHistory(cid, undefined)).toBeNull();
   engine.push(historyBatch("#links", [{ id: "new-1", time: "2026-09-27T12:00:00.000Z" }, { id: "new-2", time: "2026-09-27T12:05:00.000Z" }], "after"));
   expect(await answer).toBe(true);
   expect(await caught).toBe(true);

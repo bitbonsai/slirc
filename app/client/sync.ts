@@ -412,10 +412,8 @@ export class SyncEngine implements ReadinessSource {
   private readonly indexRequests = new Map<string, IndexRequest>();
   private readonly exhausted = new Set<string>();
   private readonly inflight = new Set<Promise<void>>();
-  // One AROUND lookup per conversation. It is sent only while no page is in flight there, and the
-  // server answers in order, so the next chathistory batch or FAIL for that target is its answer,
-  // even after a sync page is requested behind it. A timed-out lookup stays until that answer
-  // arrives, so a late reply can never be read as a sync page.
+  // A timed-out lookup keeps its slot until the answer arrives so a late reply cannot be
+  // mistaken for another request's page.
   private readonly arounds = new Map<string, { serverId: string; epoch: number; resolve: (found: boolean | null) => void }>();
   private authenticated = false;
   private epoch = 0;
@@ -465,6 +463,22 @@ export class SyncEngine implements ReadinessSource {
     return this.exhausted.has(conversationId);
   }
 
+  private lookupBusy(id: string): boolean {
+    return this.olderRequests.has(id) || this.indexRequests.has(id) || this.arounds.has(id);
+  }
+
+  // CHATHISTORY replies identify the conversation, not the request. Reserve a refresh even
+  // while reading its checkpoint or applying a page that may lead to another request.
+  private historyBusy(id: string): boolean {
+    const room = this.pending.get(id);
+    return !!(room?.awaiting || room?.waiters) || this.lookupBusy(id);
+  }
+
+  private resumeRefresh(id: string): void {
+    const room = this.pending.get(id);
+    if (room?.waiters && !room.joined) this.track(this.startSync(room));
+  }
+
   /** Fetch one older page via CHATHISTORY BEFORE without touching forward sync progress or pruning. */
   loadOlder(conversationId: string): Promise<LoadOlderResult> {
     const existing = this.olderRequests.get(conversationId);
@@ -472,11 +486,12 @@ export class SyncEngine implements ReadinessSource {
     if (this.exhausted.has(conversationId)) return Promise.resolve({ loaded: 0, hasMore: false });
     const conversation = this.authorized.get(conversationId);
     if (!this.authenticated || !conversation) return Promise.reject(new Error("Conversation is not connected"));
-    if (this.pending.get(conversationId)?.awaiting) return Promise.reject(new Error("Sync is still in progress"));
+    if (!this.isReady(conversationId) || this.historyBusy(conversationId)) return Promise.reject(new Error("Sync is still in progress"));
 
     let resolve!: (result: LoadOlderResult) => void;
     let reject!: (error: Error) => void;
-    const promise = new Promise<LoadOlderResult>((res, rej) => { resolve = res; reject = rej; });
+    const promise = new Promise<LoadOlderResult>((res, rej) => { resolve = res; reject = rej; })
+      .finally(() => this.resumeRefresh(conversationId));
     const request: OlderRequest = { conversation, epoch: this.epoch, promise, resolve, reject };
     this.olderRequests.set(conversationId, request);
 
@@ -515,9 +530,7 @@ export class SyncEngine implements ReadinessSource {
    */
   indexHistory(conversationId: string, anchor: string | undefined, limit = 500): Promise<HistorySlice | null> {
     const conversation = this.authorized.get(conversationId);
-    if (!conversation || !this.isReady(conversationId)) return Promise.resolve(null);
-    if (this.indexRequests.has(conversationId) || this.olderRequests.has(conversationId)) return Promise.resolve(null);
-    if (this.pending.get(conversationId)?.awaiting || this.arounds.has(conversationId)) return Promise.resolve(null);
+    if (!conversation || !this.isReady(conversationId) || this.historyBusy(conversationId)) return Promise.resolve(null);
     return new Promise<HistorySlice | null>((resolve, reject) => {
       const request: IndexRequest = { conversation, epoch: this.epoch, limit, resolve, reject };
       this.indexRequests.set(conversationId, request);
@@ -525,7 +538,7 @@ export class SyncEngine implements ReadinessSource {
         this.indexRequests.delete(conversationId);
         reject(new Error(`Send failed for ${conversation.wireTarget}`));
       }
-    });
+    }).finally(() => this.resumeRefresh(conversationId));
   }
 
   /** The caller's complete authorized set: every conversation to join and catch up. Not capped. */  recover(conversations: AuthorizedConversation[]): void {
@@ -602,9 +615,8 @@ export class SyncEngine implements ReadinessSource {
       if (!conversation || !this.ready.has(id)) continue;
       waits.push(new Promise<boolean>((resolve) => {
         const current = this.pending.get(id);
-        // A page already in flight answers this caller too.
-        if (current?.awaiting && current.epoch === this.epoch) { (current.waiters ??= []).push(resolve); return; }
-        this.dropRoom(id);
+        if (current?.waiters) { current.waiters.push(resolve); return; }
+        // Queue behind a lookup instead of dropping it and consuming its reply as a refresh.
         const room: PendingRoom = { conversation, epoch: this.epoch, joined: false, awaiting: false, pages: 0, probes: 0, live: new Set(), waiters: [resolve] };
         this.pending.set(id, room);
         this.track(this.startSync(room));
@@ -621,11 +633,16 @@ export class SyncEngine implements ReadinessSource {
    */
   around(conversationId: string, serverId: string, limit = 100): Promise<boolean | null> {
     const conversation = this.authorized.get(conversationId);
-    if (!conversation || !this.isReady(conversationId) || this.pending.get(conversationId)?.awaiting || this.arounds.has(conversationId)) return Promise.resolve(null);
+    if (!conversation || !this.isReady(conversationId) || this.historyBusy(conversationId)) return Promise.resolve(null);
     if (!/^[a-z0-9_-]{1,512}$/i.test(serverId)) return Promise.resolve(false);
     return new Promise((resolve) => {
       const timer = setTimeout(() => resolve(null), 10_000);
-      const query = { serverId, epoch: this.epoch, resolve: (found: boolean | null) => { clearTimeout(timer); if (this.arounds.get(conversationId) === query) this.arounds.delete(conversationId); resolve(found); } };
+      const query = { serverId, epoch: this.epoch, resolve: (found: boolean | null) => {
+        clearTimeout(timer);
+        if (this.arounds.get(conversationId) === query) this.arounds.delete(conversationId);
+        resolve(found);
+        this.resumeRefresh(conversationId);
+      } };
       this.arounds.set(conversationId, query);
       if (!this.opts.send(buildAroundCommand(conversation.wireTarget, serverId, limit))) query.resolve(null);
     });
@@ -635,7 +652,7 @@ export class SyncEngine implements ReadinessSource {
     const query = this.arounds.get(conversation.conversationId);
     if (!query) return;
     if (query.epoch !== this.epoch) { query.resolve(null); return; }
-    // Take the slot now: the next batch for this target belongs to whatever was sent after.
+    // The reply has arrived; the slot is free even while the rows commit.
     this.arounds.delete(conversation.conversationId);
     const events = eventsFromBatch(conversation.conversationId, batch);
     const found = events.some((event) => event.type === "message" && event.message.serverId === query.serverId);
@@ -841,6 +858,7 @@ export class SyncEngine implements ReadinessSource {
     const room = this.pending.get(conversationId);
     if (room) { this.clearProbe(room); this.settle(room, false); }
     this.pending.delete(conversationId);
+    this.arounds.get(conversationId)?.resolve(null);
     const older = this.olderRequests.get(conversationId);
     if (older) {
       this.olderRequests.delete(conversationId);
@@ -971,6 +989,7 @@ export class SyncEngine implements ReadinessSource {
 
   private async startSync(room: PendingRoom): Promise<void> {
     if (room.joined) return; // JOIN echo, self-JOIN and NAMES can race; recover history only once
+    if (this.lookupBusy(room.conversation.conversationId)) return;
     room.joined = true;
     this.clearProbe(room);
     const saved = await this.opts.db.progress.get(room.conversation.conversationId);

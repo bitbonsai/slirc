@@ -217,6 +217,52 @@ async function settle(indexer: { status(): { running: boolean } }): Promise<void
   throw new Error("indexer did not settle");
 }
 
+test("readiness wakes the indexer for a late first room and again after that room finishes", async () => {
+  const db = openDb("acct-late");
+  const ready = new Set<string>();
+  const { calls, engine } = fakeSync(new Map([
+    [GENERAL, [slice(1, "2026-10-01T00:00:00.000Z", false)]],
+    [TEA, [slice(2, "2026-10-02T00:00:00.000Z", false)]],
+  ]));
+  engine.isReady = (id) => ready.has(id);
+  const indexer = createSearchIndexer({
+    db: () => db, sync: () => engine, paceMs: 0,
+    conversations: () => [{ conversationId: GENERAL, wireTarget: "#general" }, { conversationId: TEA, wireTarget: "#tea" }],
+  });
+  indexer.start();
+  await settle(indexer);
+  expect(calls).toHaveLength(0);
+  for (const id of [GENERAL, TEA]) {
+    ready.add(id);
+    indexer.start();
+    await settle(indexer);
+    expect(calls.map((call) => call.conversationId)).toEqual([...ready]);
+  }
+  indexer.start();
+  expect(indexer.status()).toMatchObject({ running: false, indexed: 3, capped: false });
+  indexer.stop();
+});
+
+test("six months exposes more() below the message budget and resumes at the oldest page", async () => {
+  const db = openDb("acct-horizon");
+  const { calls, engine } = fakeSync(new Map([[GENERAL, [
+    slice(200, "2026-04-01T00:00:00.000Z"), slice(1, "2026-03-01T00:00:00.000Z", false),
+  ]]]));
+  const indexer = createSearchIndexer({
+    db: () => db, sync: () => engine, paceMs: 0,
+    conversations: () => [{ conversationId: GENERAL, wireTarget: "#general" }],
+    now: () => Date.parse("2026-11-15T00:00:00.000Z"),
+  });
+  indexer.start();
+  await settle(indexer);
+  expect(indexer.status()).toMatchObject({ indexed: 200, capped: true });
+  indexer.more();
+  await settle(indexer);
+  expect(calls[1]?.anchor).toBe("2026-03-31T23:59:59.999Z");
+  expect(indexer.status()).toMatchObject({ indexed: 201, capped: false });
+  indexer.stop();
+});
+
 test("the indexer walks newest-first in waves, persists cursors, caps, and more() extends the cap", async () => {
   const db = openDb("acct-index-run");
   const pages = new Map<string, HistorySlice[]>([

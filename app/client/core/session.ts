@@ -82,7 +82,7 @@ export interface SessionDeps {
   restorePendingDirects: (targetDb: ClientDatabase) => Promise<void>;
   refreshDrafts: (expectedDb?: ClientDatabase | null) => Promise<void>;
   wireSend: (line: string) => boolean;
-  hooks: () => Parameters<typeof createSyncEngine>[0]["hooks"];
+  hooks: (wakeSearch: () => void) => Parameters<typeof createSyncEngine>[0]["hooks"];
   paintNow: () => void;
   applyUnreadChrome: () => void;
   scheduleMarkRead: () => void;
@@ -438,7 +438,7 @@ export function createSession(deps: SessionDeps) {
     // Last known Threads rows paint with the channels; load() reconciles them with the server.
     controllers().replyThreads.restore();
     void refreshDrafts(accountDb);
-    rs.sync = createSyncEngine({ db: accountDb, send: wireSend, nick: access.scope.account, hooks: hooks() });
+    rs.sync = createSyncEngine({ db: accountDb, send: wireSend, nick: access.scope.account, hooks: hooks(() => searchIndexer?.start()) });
     searchIndexer?.stop();
     searchIndexer = createSearchIndexer({
       db: () => (rs.db === accountDb ? accountDb : null),
