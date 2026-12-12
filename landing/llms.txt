@@ -2,7 +2,7 @@
 
 > Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC.
 
-Sites: https://slirc.org (overview and core), https://app.slirc.org (free public instance for open-source projects), https://docs.slirc.org (guides), https://slirc.app (managed EU team hosting, EUR 29/mo flat).
+Sites: https://slirc.org (overview and core), https://app.slirc.org (free public instance for open-source projects), https://docs.slirc.org (guides), https://slirc.app (waiting list for planned EU managed hosting).
 
 ## Read these
 
@@ -21,4 +21,4 @@ Sites: https://slirc.org (overview and core), https://app.slirc.org (free public
 - **Local coding agents**: Pair via `npx slirc-agent@latest`. Runs on your machine, obeys only your verified Ergo IRC `account` tag, reads chat images.
 - **Open-source projects**: Free forever on https://app.slirc.org/new with GitHub webhooks (issues, PRs, releases, discussions), public peek (https://app.slirc.org/open-chat), and a README badge.
 - **IRC underneath**: Ergo IRC, plain files + SQLite. Threads use IRCv3 `+reply` tags in the same room; DMs are `#dm-a-b` channels; uploads are URLs; reactions are IRCv3 tags.
-- **Hosting & license**: Self-host free under Elastic License 2.0 (https://github.com/bitbonsai/slirc), or managed private team hosting on https://slirc.app (EUR 29/mo flat in the EU).
+- **Hosting & license**: Self-host free under Elastic License 2.0 (https://github.com/bitbonsai/slirc), or join the waiting list for planned managed hosting on https://slirc.app (not yet open for sale).

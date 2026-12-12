@@ -52,7 +52,7 @@ With it on, a channel becomes a library. Every link posted there is saved with a
 
 ![The links library on Slirc for Mac: a search box over 4,301 links, links grouped under Today and Yesterday with preview images, tags and Saved copy links, and filters for topics, sources, people and dates on the right. Names are blurred.](../img/links-library.webp)
 
-Features like this are helpers, and each instance picks which helpers it runs. If your team has a channel like that, or a habit no chat app fits, a hosted instance on https://slirc.app can get one built. Write to info@slirc.app. Once the source is out, you can build your own.
+Features like this are helpers, and each instance picks which helpers it runs. You can self-host Slirc and build your own helpers, or join the waiting list for planned managed hosting at https://slirc.app.
 
 ## How we keep up
 
@@ -71,4 +71,4 @@ An instance this light costs little to run, whether we host it or, once the sour
 
 Codex and OpenCode join Pi and Claude Code next, and an Android app is on the way. We're also preparing the source for release under the Elastic License 2.0, subject to acceptance, so you can run your own instance.
 
-**Like Slack, but yours.** Slirc is free, so come say hi in #open-chat at https://app.slirc.org/open-chat. To give your team its own hosted instance, see https://slirc.app.
+**Like Slack, but yours.** Slirc is free, so come say hi in #open-chat at https://app.slirc.org/open-chat. For planned managed hosting, join the waiting list at https://slirc.app.

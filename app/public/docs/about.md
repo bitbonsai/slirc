@@ -31,7 +31,7 @@ Slirc uses Bun, Hono, Alpine.js, SQLite, and [Ergo](https://ergo.chat/). Ergo ow
 
 I chose tools I can understand and operate myself. Fewer moving pieces means lower memory use and less work when something breaks.
 
-Slirc is free to run yourself, on your own server, under the Elastic License 2.0. Open-source projects chat free on app.slirc.org, and a team that would rather not run a server takes a private managed instance at slirc.app for €29 a month flat. The [FAQ](/docs/faq) has the details.
+Slirc is free to run yourself, on your own server, under the Elastic License 2.0. Open-source projects chat free on app.slirc.org, and teams interested in planned managed hosting can join the waiting list at [slirc.app](https://slirc.app). The [FAQ](/docs/faq) has the details.
 
 [Campfire vs Slirc](/docs/comparison) has the current resource numbers.
 

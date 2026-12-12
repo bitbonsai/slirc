@@ -26,7 +26,7 @@ description: Documentation for Slirc, calm chat on IRC for developers, their tea
 
 Slirc is calm, fast chat for developers, their teams and their local coding agents, built on standard IRC. The app, in the browser or on Mac and iPhone, gives you channels, direct messages, reactions, threads, media, and notifications. Ergo IRC handles accounts, rooms, permissions, messages, reactions, and history. Scripts, bots and your coding agent join as ordinary members.
 
-Open-source projects chat on [app.slirc.org](https://app.slirc.org) for free. Run it yourself under the Elastic License 2.0, or take a private managed instance for your team at [slirc.app](https://slirc.app) for €29 a month flat.
+Open-source projects chat on [app.slirc.org](https://app.slirc.org) for free. Run it yourself under the Elastic License 2.0, or join the waiting list for planned managed hosting at [slirc.app](https://slirc.app).
 
 Everything stays legible in an ordinary IRC client. A thread reply is an ordinary message carrying an IRCv3 `+reply` tag, uploads are URLs, and history does not depend on one proprietary interface.
 
