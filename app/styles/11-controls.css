@@ -193,7 +193,7 @@
   box-shadow: var(--composer-edge);
   backdrop-filter: var(--glass-filter);
   translate: -50% 0;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, border-radius var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, border-radius var(--dur-base) var(--ease-standard);
 }
 .composer:focus-within { border-color: var(--composer-focus-border); }
 

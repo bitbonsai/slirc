@@ -72,14 +72,14 @@
   pointer-events: auto;
 }
 @media (prefers-reduced-motion: reduce) {
-  .reply-thread-panel, .chat, .composer, .composer.tall, .archived-channel { transition: none; }
+  .reply-thread-panel, .chat, .composer, .composer.tall, .composer-plus, .composer-send, .reply-composer-box, .reply-send-btn, .archived-channel { transition: none; }
 }
 @media (min-width: 900px) {
   .chat, .archived-channel {
     transition: right var(--dur-entrance) var(--ease-standard);
   }
   .composer, .composer.tall {
-    transition: background-color var(--dur-fast) ease, right var(--dur-entrance) var(--ease-standard);
+    transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, border-radius var(--dur-base) var(--ease-standard), right var(--dur-entrance) var(--ease-standard);
   }
   body.rooms-docked.reply-thread-docked .chat,
   body.rooms-docked.reply-thread-docked .composer,
@@ -218,7 +218,7 @@
   border-radius: calc(1.075rem + .375rem + 1px);
   background: var(--composer-surface);
   box-shadow: var(--composer-edge);
-  transition: border-color var(--dur-fast) ease, border-radius var(--dur-fast) ease;
+  transition: border-color var(--dur-fast) ease, border-radius var(--dur-base) var(--ease-standard);
 }
 .reply-composer-box.tall { border-radius: var(--radius-lg); }
 .reply-composer-box.tall .reply-send-btn { border-radius: var(--radius-sm); }
@@ -242,12 +242,12 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--radius-round);
+  border-radius: 1.075rem;
   background: var(--brand-fill);
   color: var(--on-brand);
   cursor: pointer;
   flex-shrink: 0;
-  transition: border-radius var(--dur-fast) ease;
+  transition: border-radius var(--dur-base) var(--ease-standard);
 }
 .reply-send-btn:disabled { opacity: .2; cursor: default; }
 .reply-send-btn svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.2; }

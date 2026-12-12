@@ -28,11 +28,11 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-round);
+  border-radius: 1.075rem;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: color var(--dur-fast) ease, transform var(--dur-micro) ease, border-radius var(--dur-fast) ease;
+  transition: color var(--dur-fast) ease, transform var(--dur-micro) ease, border-radius var(--dur-base) var(--ease-standard);
 }
 .composer-plus:hover { color: var(--brand); }
 .composer-plus:active { transform: scale(.92); }
@@ -47,12 +47,12 @@
   padding: 0;
   position: relative;
   border: 0;
-  border-radius: var(--radius-round);
+  border-radius: 1.075rem;
   background: transparent;
   color: var(--brand);
   box-shadow: none;
   cursor: pointer;
-  transition: transform var(--dur-micro) ease, border-radius var(--dur-fast) ease;
+  transition: transform var(--dur-micro) ease, border-radius var(--dur-base) var(--ease-standard);
 }
 .composer-send img { display: block; width: 1.5rem; height: 1.5rem; transition: filter var(--dur-fast) ease, opacity var(--dur-fast) ease; }
 .composer-send:disabled { cursor: default; color: color-mix(in srgb, var(--muted) 60%, transparent); box-shadow: none; opacity: var(--disabled-opacity); filter: saturate(0); }
