@@ -168,6 +168,39 @@ test("shutdown cancels a pending readiness retry", async () => {
   }
 }, 15_000);
 
+test("a full journal reload evicts only the oldest completed receipt for request 201", async () => {
+  const h = makeHarness();
+  const file = join(h.root, "saved.jsonl");
+  writeFileSync(file, "{}\n");
+  useStateRoot(h.stateRoot);
+  const session = makeSession(h.server.port, "completed", file);
+  try {
+    await session.connect();
+    const secret = h.state.connected[0].secret;
+    await until(() => h.state.streams.has(secret));
+    await session.fire("session_shutdown");
+    await until(() => !h.state.streams.has(secret));
+    const dir = join(h.stateRoot, "slirc");
+    const path = join(dir, readdirSync(dir)[0]);
+    const saved = JSON.parse(readFileSync(path, "utf8"));
+    for (let i = 1; i <= 200; i++) saved.requests[`r${i}`] = { revision: 1, status: i % 2 ? "failed" : "replied" };
+    writeFileSync(path, JSON.stringify(saved));
+    await session.fire("session_start");
+    await until(() => h.state.streams.has(secret));
+    const request = { id: "r201", revision: 1, source_channel: "#private", reply_channel: "#private", text: "new" };
+    h.push(secret, [request, request]);
+    await until(() => session.messages.length === 1);
+    expect(h.state.accepts).toEqual([{ id: "r201", revision: 1 }]);
+    const { requests } = JSON.parse(readFileSync(path, "utf8"));
+    expect(Object.keys(requests)).toHaveLength(200);
+    expect(requests.r1).toBeUndefined();
+    expect(requests.r201).toBeDefined();
+  } finally {
+    await session.fire("session_shutdown");
+    restoreConfig(); await h.server.stop(true); rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
 test("journal capacity retains uncertain receipts and stops new dispatch", async () => {
   const h = makeHarness();
   const root = mkdtempSync(join(tmpdir(), "slirc-journal-"));
@@ -183,7 +216,11 @@ test("journal capacity retains uncertain receipts and stops new dispatch", async
     const secret = h.state.connected[0].secret;
     const many = Array.from({ length: 200 }, (_, i) => ({ id: `uncertain-${i}`, revision: 1, source_channel: "#private", reply_channel: "#private", text: `work ${i}` }));
     h.push(secret, many);
-    await until(() => h.state.accepts.length === 200, 6_000);
+    await until(() => h.state.statuses.length === 200, 6_000);
+    await session.fire("session_shutdown");
+    await until(() => !h.state.streams.has(secret));
+    await session.fire("session_start");
+    await until(() => h.state.streams.has(secret));
     h.push(secret, [{ id: "blocked-new", revision: 1, source_channel: "#private", reply_channel: "#private", text: "blocked" }]);
     await until(() => session.notifications.some((item) => item.message.includes("recovery limit")), 2_000);
     await pause(40);
@@ -476,6 +513,39 @@ test("a busy sibling stays eligible and is accepted after the active request fin
   } finally {
     session.fire("session_shutdown");
     restoreConfig(); rmSync(root, { recursive: true, force: true }); await h.server.stop(true); rmSync(h.root, { recursive: true, force: true });
+  }
+});
+
+test("reply validation allows corrections before delivery but not after a terminal conflict", async () => {
+  const h = makeHarness();
+  const file = join(h.root, "saved.jsonl");
+  writeFileSync(file, "{}\n");
+  useStateRoot(h.stateRoot);
+  const session = makeSession(h.server.port, "validation", file);
+  try {
+    await session.connect();
+    const secret = h.state.connected[0].secret;
+    await until(() => h.state.streams.has(secret));
+    h.push(secret, ["local", "server", "closed"].map(id => ({ id, revision: 1, source_channel: "#private", reply_channel: "#private", text: "work" })));
+    await until(() => session.messages.length === 3);
+    for (const text of [Array(31).fill("x").join("\n"), "é".repeat(2001), "a\rb", "a\0b", "  "]) {
+      await expect(session.reply(session.ctx, "local", text)).rejects.toThrow(/too long|invalid/);
+    }
+    expect(await session.reply(session.ctx, "local", "short")).toContain("accepted");
+    expect(h.state.replies).toEqual([{ id: "local", kind: "reply", text: "short" }]);
+
+    for (const status of [400, 422, 409]) {
+      h.state.hooks.reply = () => Response.json({ error: "reply is too long: at most 30 lines and 4000 bytes" }, { status });
+      await expect(session.reply(session.ctx, "server", `attempt ${status}`)).rejects.toThrow("too long");
+    }
+    h.state.hooks.reply = undefined;
+    expect(await session.reply(session.ctx, "server", "short")).toContain("accepted");
+    h.state.hooks.reply = () => Response.json({ error: "already closed" }, { status: 409 });
+    await expect(session.reply(session.ctx, "closed", "first")).rejects.toThrow("already closed");
+    await expect(session.reply(session.ctx, "closed", "different")).rejects.toThrow("different outcome");
+  } finally {
+    await session.fire("session_shutdown");
+    restoreConfig(); await h.server.stop(true); rmSync(h.root, { recursive: true, force: true });
   }
 });
 

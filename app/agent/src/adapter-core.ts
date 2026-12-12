@@ -478,13 +478,18 @@ export class SessionClient {
 
   // Only proven-terminal receipts may be pruned. Uncertain/stale tombstones are retained to prevent
   // replay; if the journal is full of them, new work waits instead of silently deleting evidence.
-  private pruneJournal(): void {
-    for (const id of Object.keys(this.state.requests)) {
-      if (Object.keys(this.state.requests).length <= MAX_JOURNAL) break;
+  private pruneJournal(maxSize = MAX_JOURNAL): void {
+    const ids = Object.keys(this.state.requests);
+    let size = ids.length;
+    for (const id of ids) {
+      if (size <= maxSize) break;
       const status = this.state.requests[id].status;
-      if (status === "replied" || status === "failed") delete this.state.requests[id];
+      if (status === "replied" || status === "failed") {
+        delete this.state.requests[id];
+        size--;
+      }
     }
-    if (Object.keys(this.state.requests).length < MAX_JOURNAL) this.warnedFull = false;
+    if (size < MAX_JOURNAL) this.warnedFull = false;
   }
 
   private async persist(): Promise<void> {
@@ -686,7 +691,7 @@ export class SessionClient {
     if (known && known.revision > raw.revision) return;
     if (known && known.revision === raw.revision && known.status !== "offered") return;
     if (!known) {
-      this.pruneJournal();
+      this.pruneJournal(MAX_JOURNAL - 1);
       if (Object.keys(this.state.requests).length >= MAX_JOURNAL) {
         if (!this.warnedFull) {
           this.warnedFull = true;
@@ -835,6 +840,13 @@ export class SessionClient {
     if (entry.replyText !== undefined && (entry.replyKind !== kind || entry.replyText !== text)) {
       throw new Error("A different outcome was already submitted for this request");
     }
+    if (kind === "reply") {
+      if (!text.trim() || /[\0\r]/.test(text)) throw new Error("reply text is invalid");
+      if (text.split("\n").length > 30 || Buffer.byteLength(text, "utf8") > 4_000) {
+        throw new Error("reply is too long: at most 30 lines and 4000 bytes");
+      }
+    }
+    const prevStatus = entry.status;
     entry.replyKind = kind;
     entry.replyText = text;
     entry.status = kind === "fail" ? "failing" : "replying";
@@ -854,8 +866,20 @@ export class SessionClient {
         : `Slirc accepted the reply (${result.status}). Delivery is confirmed only when the server reports replied.`;
     } catch (error) {
       if (this.retired) throw new Error("Slirc session changed; the outcome was not submitted");
-      await this.persist();
-      if (error instanceof HttpError && error.status >= 400 && error.status < 500) { this.releaseDownloads(id); throw new Error(error.message); }
+      if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
+        const invalid = error.status === 400 || error.status === 422 || (error.status === 409 &&
+          (error.message === "reply text is invalid" || error.message.startsWith("reply is too long:")));
+        // A rejected retry says nothing about delivery of the original attempt.
+        if (kind === "reply" && invalid && (prevStatus === "accepted" || prevStatus === "injected")) {
+          entry.status = prevStatus;
+          delete entry.replyKind;
+          delete entry.replyText;
+          await this.persist();
+        } else {
+          this.releaseDownloads(id);
+        }
+        throw new Error(error.message);
+      }
       return "Slirc did not confirm the outcome. It is recorded locally; repeat the exact same call to reconcile, or check the request status.";
     }
   }
