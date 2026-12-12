@@ -210,9 +210,9 @@
     <a class="header-logo" href="/" aria-label="Slirc" x-show="!(authenticated && isDesktop && roomsOpen)" x-on:click.prevent><img class="header-wordmark brand-wordmark" src="/brand-org-dark.svg" width="233" height="73" alt="Slirc" /></a>
     <button type="button" class="workspace-mark" x-show="authenticated && isDesktop && roomsOpen && workspace.name" aria-haspopup="dialog" :aria-label="'Workspaces, now ' + workspace.name" :data-tooltip="workspace.name" :aria-expanded="String(workspaceDialog)" x-tooltip x-on:click="openWorkspaces()"><span class="workspace-badge" aria-hidden="true" :class="workspace.logo ? 'logo' : workspace.iconReady ? 'logo icon' : ''" :style="workspace.logo || workspace.iconReady ? '' : 'background:' + workspace.color"><img x-show="workspace.logo || workspace.iconReady" :src="workspace.logo || workspace.icon || null" alt="" x-on:load="if (!workspace.logo) workspace.iconReady = true" x-on:error="workspace.logo = ''; workspace.iconReady = false" /><span x-show="!workspace.logo && !workspace.iconReady" x-text="workspace.letter"></span></span></button>
     <button id="rooms-toggle" class="rooms-toggle" type="button" data-peek-ok x-show="isDesktop" :aria-label="roomsOpen ? 'Collapse sidebar' : 'Expand sidebar'" :aria-expanded="roomsOpen" aria-controls="rooms" :data-tooltip="roomsOpen ? 'Collapse sidebar' : 'Expand sidebar'" x-tooltip x-on:click="toggleRooms()"><span class="menu-icon" x-html="lucideIcon('panel-left')"></span></button>
-    <span id="status" class="status header-status" x-show="authenticated && phase !== 'live'">
+    <span id="status" class="status header-status" x-show="authenticated && (phase !== 'live' || !!directBusy)">
       <span class="status-spinner" aria-hidden="true"></span>
-      <span x-text="phase === 'connecting' ? 'Connecting…' : phase"></span>
+      <span x-text="phase === 'connecting' ? 'Connecting…' : (phase !== 'live' ? phase : 'Opening DM…')"></span>
     </span>
     <div class="room-heading">
       <div class="room-heading-main">
@@ -349,6 +349,10 @@
         <p class="channel-intro-topic muted" x-show="pendingDmState !== 'failed'">Waiting for IRC server sync…</p>
         <p class="channel-intro-topic" x-show="pendingDmState === 'failed'" x-text="pendingDmError || 'Could not start this conversation yet.'"></p>
         <p class="channel-intro-meta"><button type="button" class="thread-parent-link" x-cloak x-show="pendingDmState === 'failed'" x-on:click="retryPendingDirect()">Try again</button></p>
+      </section>
+      <section class="channel-intro pending-intro syncing-intro" x-cloak x-show="conversationSyncing()" role="status">
+        <h2 x-text="roomLabel || channel"></h2>
+        <p class="channel-intro-topic muted loading"><span class="status-spinner" aria-hidden="true"></span><span x-text="phase !== 'live' ? 'Connecting…' : 'Syncing messages…'"></span></p>
       </section>
       <section class="channel-intro thread-intro" x-cloak x-show="pendingThread" role="status">
         <span class="channel-intro-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span>
@@ -2953,12 +2957,12 @@
         <strong>Thread</strong>
         <small x-text="roomLabel || channel"></small>
       </div>
-      <button type="button" class="link-button reply-thread-close reply-thread-more" x-ref="more" x-show="isDesktop && activeReplyThreadRoot()?.serverId" aria-label="More message actions" aria-haspopup="menu" :aria-expanded="actions.actionMessageId === activeReplyThreadRoot()?.id" data-tooltip="More" x-tooltip x-on:click.stop="actions.toggleMenuAt(activeReplyThreadRoot())"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+      <button type="button" class="link-button reply-thread-close reply-thread-more" x-ref="more" x-show="isDesktop && activeReplyThreadRoot()?.serverId" aria-label="More message actions" aria-haspopup="menu" :aria-expanded="actions.panelMenu && actions.actionMessageId === activeReplyThreadRoot()?.id" data-tooltip="More" x-tooltip x-on:click.stop="actions.toggleMenuAt(activeReplyThreadRoot(), $event.currentTarget)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
       <button type="button" class="link-button reply-thread-close" x-show="isDesktop" aria-label="Close thread" data-tooltip="Close (Esc)" x-tooltip x-on:click="closeReplyThread()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></button>
     </div>
     <!-- At the end of <body>: the panel's backdrop-filter is a backdrop root, so a menu inside it blurs nothing. -->
     <template x-teleport="body">
-      <div class="message-menu reply-thread-menu" x-data="{ get message() { return activeReplyThreadRoot(); } }" x-show="actions.panelMenu && actions.actionMessageId === message?.id" x-effect="actions.panelMenu && placeMenuUnder($el, $refs.more)" x-on:resize.window="actions.panelMenu && placeMenuUnder($el, $refs.more)" x-on:click.stop x-on:click.outside="actions.closeMessageMenu(false)" x-on:keydown="actions.menuKeydown($event)" x-on:focusout="if (!$el.contains($event.relatedTarget) && !(actions.remindOpen && !$event.relatedTarget)) actions.closeMessageMenu(false)">
+      <div class="message-menu reply-thread-menu" x-data="{ get message() { return actions.actionMessage(); } }" x-show="actions.panelMenu && actions.actionMessage()" :style="actions.panelMenu && actions.menuPoint ? actions.menuStyle() : ''" x-effect="actions.panelMenu && !actions.menuPoint && placeMenuUnder($el, actions.panelMenuAnchor() || $refs.more)" x-on:resize.window="actions.panelMenu && !actions.menuPoint && placeMenuUnder($el, actions.panelMenuAnchor() || $refs.more)" x-on:click.stop x-on:click.outside="actions.closeMessageMenu(false)" x-on:keydown="actions.menuKeydown($event)" x-on:focusout="if (!$el.contains($event.relatedTarget) && !(actions.remindOpen && !$event.relatedTarget)) actions.closeMessageMenu(false)">
         <div x-show="!actions.remindOpen">
   <button type="button" x-show="canEdit(message)" x-on:click="startEdit(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
   <button type="button" x-show="!activeThread && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
@@ -2981,7 +2985,7 @@
     <div class="reply-thread-stream" id="reply-thread-stream">
       <template x-if="activeReplyThreadRoot()">
         <div class="reply-thread-root" x-data="{ get message() { return activeReplyThreadRoot(); } }">
-          <div class="reply-row">
+          <div class="reply-row" :class="actions.actionMessageId === message.id && 'menu-open'" :data-message-id="message.id" x-on:touchstart.passive="actions.pressStart($event, message)" x-on:touchmove.passive="actions.pressMove($event)" x-on:touchend="actions.pressEnd($event)" x-on:touchcancel="actions.pressCancel()" x-on:contextmenu="actions.pressContextMenu($event, message, true)">
             <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
             <div class="reply-main">
               <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time></div>
@@ -3000,7 +3004,7 @@
       ></span
     ></template
   ></span
-></template></div>
+></template><span class="message-edited" x-show="message.editedAt">(edited)</span></div>
               <template x-if="!isDesktop"><div class="reply-root-media"><template
   x-for="(media, mi) in mediaView.messageMedia(message.text)"
   :key="'media-' + message.id + '-' + mi"
@@ -3079,6 +3083,59 @@
     ></a
   ></span
 ></template></div></template>
+              <span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
+                ><button
+                  x-show="message.state === 'confirmed' && message.serverId"
+                  type="button"
+                  class="message-add"
+                  aria-label="Add reaction"
+                  x-tooltip
+                  :aria-expanded="actions.openReactionId === message.id"
+                  :disabled="!reactionsReady()"
+                  x-on:click.stop="actions.toggleReactionPicker(message, $event.currentTarget)"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path d="M13.267 2.08a10 10 0 108.653 8.653"></path
+                    ><path d="M15 10V9"></path
+                    ><path d="M16 5h6"></path
+                    ><path d="M16.472 15a6 6 0 01-8.943 0"></path
+                    ><path d="M19 2v6"></path
+                    ><path d="M9 10V9"></path
+                  ></svg
+                ></button
+                ><button
+                  x-show="message.state === 'confirmed' && message.serverId"
+                  type="button"
+                  class="message-more"
+                  aria-label="More message actions"
+                  x-tooltip
+                  :aria-expanded="actions.panelMenu && actions.actionMessageId === message.id"
+                  x-on:click.stop="isDesktop ? actions.toggleMenuAt(message, $event.currentTarget) : actions.toggleThreadMenu(message)"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><circle cx="12" cy="5" r="1.25"></circle
+                    ><circle cx="12" cy="12" r="1.25"></circle
+                    ><circle cx="12" cy="19" r="1.25"></circle
+                  ></svg
+                ></button
+                ><template x-for="chip in reactionChips(message)" :key="'reply-root-' + message.id + chip.emoji"
+                  ><button
+                    type="button"
+                    class="reaction-chip"
+                    :class="messageView.chipClass(message, chip)"
+                    :disabled="!reactionsReady()"
+                    :aria-label="chip.emoji + ', ' + chip.count"
+                    :data-tooltip="reactionTooltip(message, chip.emoji)"
+                    x-tooltip
+                    x-on:click.stop="chooseReaction(message, chip.emoji)"
+                    ><template x-if="emoji.urlFor(chip.emoji)"
+                      ><img class="custom-emoji" :src="emoji.urlFor(chip.emoji)" :alt="chip.emoji"
+                    ></template
+                    ><span x-show="!emoji.urlFor(chip.emoji)" x-text="chip.emoji"
+                    ></span
+                    ><small x-text="chip.count"
+                    ></small
+                  ></button
+                ></template
+              ></span>
             </div>
           </div>
         </div>
@@ -3090,7 +3147,7 @@
       <template x-for="message in activeReplyThreadReplies()" :key="message.id">
         <div class="reply-entry">
           <div class="reply-row blocked-message" x-show="safety.hides(message)"><span class="blocked-message-note">Message from a blocked person</span><button type="button" class="link-button" x-on:click="safety.reveal(message)">Show</button></div>
-          <div class="reply-row" x-show="!safety.hides(message)" :class="messageView.isPending(message) && 'pending'">
+          <div class="reply-row" x-show="!safety.hides(message)" :class="[messageView.isPending(message) && 'pending', actions.actionMessageId === message.id && 'menu-open']" :data-message-id="message.id" x-on:touchstart.passive="actions.pressStart($event, message)" x-on:touchmove.passive="actions.pressMove($event)" x-on:touchend="actions.pressEnd($event)" x-on:touchcancel="actions.pressCancel()" x-on:contextmenu="actions.pressContextMenu($event, message, true)">
             <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
             <div class="reply-main">
               <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
@@ -3109,8 +3166,62 @@
       ></span
     ></template
   ></span
-></template></div>
+></template><span class="message-edited" x-show="message.editedAt">(edited)</span></div>
               <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
+              <span class="redact-status" x-show="redactLabel(message)"><span x-text="redactLabel(message)"></span> <button type="button" class="outbox-retry" x-show="messageView.canRetryRedact(message)" x-on:click.stop="retryRedact(message)" x-text="messageView.retryRedactLabel(message)"></button></span>
+              <span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
+                ><button
+                  x-show="message.state === 'confirmed' && message.serverId"
+                  type="button"
+                  class="message-add"
+                  aria-label="Add reaction"
+                  x-tooltip
+                  :aria-expanded="actions.openReactionId === message.id"
+                  :disabled="!reactionsReady()"
+                  x-on:click.stop="actions.toggleReactionPicker(message, $event.currentTarget)"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path d="M13.267 2.08a10 10 0 108.653 8.653"></path
+                    ><path d="M15 10V9"></path
+                    ><path d="M16 5h6"></path
+                    ><path d="M16.472 15a6 6 0 01-8.943 0"></path
+                    ><path d="M19 2v6"></path
+                    ><path d="M9 10V9"></path
+                  ></svg
+                ></button
+                ><button
+                  x-show="message.state === 'confirmed' && message.serverId"
+                  type="button"
+                  class="message-more"
+                  aria-label="More message actions"
+                  x-tooltip
+                  :aria-expanded="actions.panelMenu && actions.actionMessageId === message.id"
+                  x-on:click.stop="isDesktop ? actions.toggleMenuAt(message, $event.currentTarget) : actions.toggleThreadMenu(message)"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><circle cx="12" cy="5" r="1.25"></circle
+                    ><circle cx="12" cy="12" r="1.25"></circle
+                    ><circle cx="12" cy="19" r="1.25"></circle
+                  ></svg
+                ></button
+                ><template x-for="chip in reactionChips(message)" :key="'reply-' + message.id + chip.emoji"
+                  ><button
+                    type="button"
+                    class="reaction-chip"
+                    :class="messageView.chipClass(message, chip)"
+                    :disabled="!reactionsReady()"
+                    :aria-label="chip.emoji + ', ' + chip.count"
+                    :data-tooltip="reactionTooltip(message, chip.emoji)"
+                    x-tooltip
+                    x-on:click.stop="chooseReaction(message, chip.emoji)"
+                    ><template x-if="emoji.urlFor(chip.emoji)"
+                      ><img class="custom-emoji" :src="emoji.urlFor(chip.emoji)" :alt="chip.emoji"
+                    ></template
+                    ><span x-show="!emoji.urlFor(chip.emoji)" x-text="chip.emoji"
+                    ></span
+                    ><small x-text="chip.count"
+                    ></small
+                  ></button
+                ></template
+              ></span>
             </div>
           </div>
         </div>
@@ -3291,7 +3402,7 @@
         <div class="sheet-divider" x-show="!actions.remindOpen && !actions.reactionSearch"></div>
         <div class="sheet-actions" x-show="!actions.remindOpen && !actions.reactionSearch">
           <button type="button" x-show="canEdit(actions.actionMessage())" x-on:click="actions.fromSheet(startEdit)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
-          <button type="button" x-show="!activeThread" x-on:click="actions.fromSheet(openThreadForMessage)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
+          <button type="button" x-show="!activeThread && !replyThreadRootId" x-on:click="actions.fromSheet(openThreadForMessage)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
           <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
           <button type="button" x-on:click="actions.fromSheet(copyMessageLink)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
           <button type="button" x-show="safety.canReport(actions.actionMessage())" x-on:click="actions.fromSheet((message) => safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message))"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>

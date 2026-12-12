@@ -39,7 +39,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export interface RoutingDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "connecting" | "db" | "navIntent" | "pendingDms" | "projection" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen">;
+  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "pendingThread" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen" | "transcriptLoading">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   mediaView: () => ReturnType<typeof createMediaView>;
@@ -228,7 +228,7 @@ export function createRouting(deps: RoutingDeps) {
     if (selectedComposer) selectedComposer.onNote = (note) => {
       if (rs.db === selectedDb && rs.composer === selectedComposer && !rs.stopped) ui.draftNote = note;
     };
-    ui.composer = ""; ui.messages = []; ui.sendError = "";
+    ui.composer = ""; ui.messages = []; ui.sendError = ""; ui.transcriptLoading = !!id;
     if (focusMessageId && id) void focusLinked(id, focusMessageId, focusThread);
     void loadRoomMembers(item, id);
     // A conversation switch closes any open lightbox; it belongs to the previous conversation.

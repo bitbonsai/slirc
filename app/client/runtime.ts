@@ -337,6 +337,12 @@ export function createClient(Alpine: any) {
     isAction: (message: Message | null | undefined) => !!message && isActionText(message.text),
     chooseReaction,
     reactionsReady,
+    conversationSyncing: () => {
+      void ui.readyVersion;
+      if (!ui.authenticated || !ui.currentConversationId || ui.pendingDm || ui.pendingThread) return false;
+      if (ui.transcriptLoading || ui.messages.length > 0) return false;
+      return ui.phase !== "live" || !rs.sync?.isReady(ui.currentConversationId);
+    },
     hideActiveTooltip,
     reactionChips: (message: Message | null) => (message ? reactionChips(ui.reactions, message.serverId) : []),
     reactionTooltip: (message: Message, emoji: string) => reactionTooltip(ui.reactions, message.serverId, emoji, ui.account),

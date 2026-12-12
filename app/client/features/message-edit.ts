@@ -178,7 +178,7 @@ export function createMessageEdit(deps: MessageEditDeps) {
     ui.editServerId = message.serverId;
     ui.editConversationId = message.conversationId;
     ui.sendError = "";
-    actions().actionMessageId = "";
+    actions().closeMessageMenu(false);
     ui.composer = split.text;
     editor().resizeComposer();
     editor().focusComposer();

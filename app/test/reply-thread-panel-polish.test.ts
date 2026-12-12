@@ -26,3 +26,37 @@ test("toggleMenuAt opens the panel's menu, and a second press closes it", () => 
   actions.toggleThreadMenu(message); // the row's own menu is not the panel's
   expect(actions.panelMenu).toBe(false);
 });
+
+test("toggleMenuAt tracks the clicked reply trigger and right-click in the panel opens the panel menu", () => {
+  const core = createClientState(true, false);
+  const root = { id: "m1", serverId: "s1", state: "confirmed" } as Message;
+  const reply = { id: "m2", serverId: "s2", state: "confirmed" } as Message;
+  core.messages = [root, reply];
+  const actions = createMessageActions(<T extends object>(value: T) => value, {
+    core, nextTick: async (cb?: () => void) => { cb?.(); }, openPopup: createPopupOpener(),
+    canEdit: () => false, canDelete: () => false, startEdit() {}, quoteMessage() {}, openThreadForMessage: async () => {},
+    chooseReaction() {}, focusComposer() {}, deleteMessage: async () => {}, focusAfterDelete() {},
+  } as any);
+  const rootBtn = { isConnected: true } as unknown as HTMLElement;
+  const replyBtn = { isConnected: true } as unknown as HTMLElement;
+
+  actions.toggleMenuAt(root, rootBtn);
+  expect(actions.actionMessageId).toBe("m1");
+  expect(actions.panelMenuAnchor()).toBe(rootBtn);
+
+  actions.toggleMenuAt(reply, replyBtn);
+  expect(actions.actionMessageId).toBe("m2");
+  expect(actions.panelMenu).toBe(true);
+  expect(actions.panelMenuAnchor()).toBe(replyBtn);
+
+  actions.toggleMenuAt(reply, replyBtn);
+  expect(actions.actionMessageId).toBe("");
+  expect(actions.panelMenuAnchor()).toBeNull();
+
+  let prevented = false;
+  actions.pressContextMenu({ clientX: 420, clientY: 260, target: null, preventDefault() { prevented = true; } } as unknown as MouseEvent, reply, true);
+  expect(prevented).toBe(true);
+  expect(actions.panelMenu).toBe(true);
+  expect(actions.actionMessageId).toBe("m2");
+  expect(actions.menuPoint).toEqual({ x: 420, y: 260 });
+});

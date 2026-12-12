@@ -3471,6 +3471,12 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.reply-row:hover .message-add,
+.reply-row:focus-within .message-add,
+.reply-row.menu-open .message-add,
+.reply-row:hover .message-more,
+.reply-row:focus-within .message-more,
+.reply-row.menu-open .message-more { opacity: .9; }
 .reply-thread-composer {
   padding: .35rem .9rem max(1rem, env(safe-area-inset-bottom));
   display: grid;

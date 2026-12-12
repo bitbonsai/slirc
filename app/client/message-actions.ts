@@ -87,6 +87,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   });
   let stampTimer: ReturnType<typeof setTimeout> | null = null;
   let reactionTrigger: HTMLElement | null = null;
+  let panelMenuTrigger: HTMLElement | null = null;
   function viewportChanged(): void { local.viewportRevision += 1; }
   function stamp(value: string): void {
     if (stampTimer !== null) clearTimeout(stampTimer);
@@ -111,6 +112,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     pressCancel();
     local.actionMessageId = "";
     local.panelMenu = false;
+    panelMenuTrigger = null;
     local.menuPoint = null;
     local.openReactionId = "";
     reactionTrigger = null;
@@ -130,12 +132,30 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (opening) void nextTick(() => viewportChanged());
   }
 
-  // The thread panel's More button: the same actions, in a menu inside the panel. The row's own menu
-  // sits under the panel's stacking layer.
-  function toggleMenuAt(message: Message): void {
-    const closing = local.actionMessageId === message.id;
-    toggleThreadMenu(message);
-    local.panelMenu = !closing;
+  // The thread panel's More button (and per-reply More buttons): the same actions, in a teleported
+  // menu above the panel's stacking layer.
+  function toggleMenuAt(message: Message, trigger?: HTMLElement | null): void {
+    const sameTrigger = !trigger || !panelMenuTrigger || trigger === panelMenuTrigger;
+    const closing = local.panelMenu && local.actionMessageId === message.id && sameTrigger;
+    if (closing) {
+      closeMessageMenu(false);
+      return;
+    }
+    openPopup(closeActions);
+    local.actionMessageId = message.id;
+    local.panelMenu = true;
+    panelMenuTrigger = trigger ?? null;
+    local.menuPoint = null;
+    local.openReactionId = "";
+    reactionTrigger = null;
+    local.pressFired = false;
+    local.remindOpen = false; local.remindForm = false;
+    hideActiveTooltip();
+    void nextTick(() => viewportChanged());
+  }
+
+  function panelMenuAnchor(): HTMLElement | null {
+    return panelMenuTrigger && panelMenuTrigger.isConnected ? panelMenuTrigger : null;
   }
 
   function toggleReactionPicker(message: Message, trigger?: HTMLElement | null): void {
@@ -243,7 +263,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (!box || !picker) return "display: none";
     const size = { width: Math.max(picker.offsetWidth, 340), height: Math.max(picker.offsetHeight, 44) };
     const viewport = visualViewportRect();
-    const useAnchor = supportsAnchorPositioning() && (!reactionTrigger || reactionTrigger.classList.contains("message-add"));
+    const useAnchor = supportsAnchorPositioning() && (!reactionTrigger || (reactionTrigger.classList.contains("message-add") && !reactionTrigger.closest("#reply-thread-panel")));
     if (useAnchor) {
       const side = popupSide(box, size, viewport);
       const maxHeight = popupMaxHeight(box, size, viewport, side);
@@ -284,7 +304,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   }
 
   function isInteractiveTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false;
+    if (typeof Element === "undefined" || !(target instanceof Element)) return false;
     if (target.closest(".message-menu")) return true;
     if (target.closest("input, textarea, select, a, [contenteditable=''], [contenteditable='true']")) return true;
     const button = target.closest("button");
@@ -369,7 +389,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   // Android Chrome turns its own long press into a text selection, the Copy/Share toolbar and Touch
   // to Search. On desktop (web and Mac app), right-clicking a confirmed message opens its actions
   // menu at the pointer unless text is selected or an interactive child (like a link) owns the click.
-  function pressContextMenu(event: MouseEvent | Event, message?: Message): void {
+  function pressContextMenu(event: MouseEvent | Event, message?: Message, inPanel = false): void {
     if (pressTimer !== null || local.pressFired) { event.preventDefault(); return; }
     if (globalThis.matchMedia?.("(pointer: coarse)").matches || !message || message.state !== "confirmed" || !message.serverId) return;
     if (typeof window !== "undefined" && window.getSelection?.()?.toString()) return;
@@ -378,6 +398,8 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     const mouse = event as MouseEvent;
     openPopup(closeActions);
     local.actionMessageId = message.id;
+    local.panelMenu = inPanel;
+    panelMenuTrigger = null;
     local.menuPoint = typeof mouse.clientX === "number" && typeof mouse.clientY === "number"
       ? { x: mouse.clientX, y: mouse.clientY }
       : null;
@@ -394,14 +416,17 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
 
   function closeMessageMenu(focusTrigger = false): void {
     const rowId = local.actionMessageId;
+    const panelTrigger = panelMenuTrigger;
     local.actionMessageId = "";
     local.panelMenu = false;
+    panelMenuTrigger = null;
     local.menuPoint = null;
     local.openReactionId = "";
     reactionTrigger = null;
     local.reactionQuery = ""; local.reactionSearch = false;
     local.remindOpen = false; local.remindForm = false;
     if (!focusTrigger || !rowId) return;
+    if (panelTrigger?.isConnected) { panelTrigger.focus(); return; }
     const row = [...document.querySelectorAll<HTMLElement>(".msg[data-message-id]")].find((el) => el.dataset.messageId === rowId);
     row?.querySelector<HTMLElement>(".message-more")?.focus();
   }
@@ -512,6 +537,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     closeActions,
     toggleThreadMenu,
     toggleMenuAt,
+    panelMenuAnchor,
     toggleReactionPicker,
     pickEmoji,
     closeReactionPicker,

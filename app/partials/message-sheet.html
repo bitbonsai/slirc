@@ -17,7 +17,7 @@
         <div class="sheet-divider" x-show="!actions.remindOpen && !actions.reactionSearch"></div>
         <div class="sheet-actions" x-show="!actions.remindOpen && !actions.reactionSearch">
           <button type="button" x-show="canEdit(actions.actionMessage())" x-on:click="actions.fromSheet(startEdit)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
-          <button type="button" x-show="!activeThread" x-on:click="actions.fromSheet(openThreadForMessage)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
+          <button type="button" x-show="!activeThread && !replyThreadRootId" x-on:click="actions.fromSheet(openThreadForMessage)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
           <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
           <button type="button" x-on:click="actions.fromSheet(copyMessageLink)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>
           <button type="button" x-show="safety.canReport(actions.actionMessage())" x-on:click="actions.fromSheet((message) => safety.openReport(message.authorAccount || message.authorNick, authorName(message.authorNick), message))"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('flag')"></span>Report</button>

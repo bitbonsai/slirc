@@ -183,6 +183,7 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // Bumped on every per-room readiness change. phase is one flag for all rooms, so the open room
     // turning ready while another already made phase "live" is a no-op write Alpine never sees.
     readyVersion: 0,
+    transcriptLoading: false,
     sendEnabled: false,
     sendOwner: false,
     sendReason: "",

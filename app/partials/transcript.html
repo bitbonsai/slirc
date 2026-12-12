@@ -12,6 +12,10 @@
         <p class="channel-intro-topic" x-show="pendingDmState === 'failed'" x-text="pendingDmError || 'Could not start this conversation yet.'"></p>
         <p class="channel-intro-meta"><button type="button" class="thread-parent-link" x-cloak x-show="pendingDmState === 'failed'" x-on:click="retryPendingDirect()">Try again</button></p>
       </section>
+      <section class="channel-intro pending-intro syncing-intro" x-cloak x-show="conversationSyncing()" role="status">
+        <h2 x-text="roomLabel || channel"></h2>
+        <p class="channel-intro-topic muted loading"><span class="status-spinner" aria-hidden="true"></span><span x-text="phase !== 'live' ? 'Connecting…' : 'Syncing messages…'"></span></p>
+      </section>
       <section class="channel-intro thread-intro" x-cloak x-show="pendingThread" role="status">
         <span class="channel-intro-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span>
         <h2 x-text="pendingThread?.title"></h2>
