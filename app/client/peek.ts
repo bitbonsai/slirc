@@ -8,6 +8,7 @@ import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
 import { conversationId, type Message } from "@client/model.ts";
 import { type ReactionMap } from "@client/store.ts";
 import { type PollView } from "@client/polls.ts";
+import { validateMultiline, validateText } from "@client/protocol.ts";
 
 export type PeekMessage = {
   id: string; time: string; nick: string; text: string; action?: boolean;
@@ -129,6 +130,11 @@ export function peekSavedDraft(now = Date.now()): { channel: string; text: strin
   } catch { return null; }
 }
 
+// A pending post is only ever the text explicitly submitted; opening sign-in any other way drops it.
+export function clearPeekDraft(): void {
+  try { localStorage.removeItem(PEEK_DRAFT_KEY); } catch { /* ignore storage errors */ }
+}
+
 export function takePeekDraft(channel: string, now = Date.now()): string {
   const room = channel.trim().toLowerCase();
   if (!room) return "";
@@ -200,7 +206,7 @@ export function needsAccount(target: EventTarget | null): boolean {
 }
 
 export function createPeekView(deps: {
-  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "peekDraft" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "sendReason">;
+  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "peekDraft" | "peekError" | "peekCancel" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "sendReason">;
   polls: { prime(views: Record<number, PollView | "missing">): void };
   scrollToBottom(force?: boolean): void;
   nextTick(callback: () => void): void;
@@ -368,15 +374,35 @@ export function createPeekView(deps: {
     signIn();
   }
 
+  // Only an explicit submit keeps the text as a pending post, and only text that could be sent:
+  // a draft the room would refuse says so here, before anyone leaves for the sign-in round trip.
   function submitDraft(): void {
     const draft = String(ui.peekDraft ?? "").trim();
-    if (draft && ui.peekRoom) savePeekDraft(ui.peekRoom, draft);
-    signIn();
+    if (!draft || !ui.peekRoom) return;
+    const check = draft.includes("\n") ? validateMultiline(draft.split("\n")) : validateText(draft);
+    if (!check.ok) { ui.peekError = String(check.error); return; }
+    ui.peekError = "";
+    savePeekDraft(ui.peekRoom, draft);
+    openSignIn();
+  }
+
+  // Escape, Keep reading, an emptied composer and every other way into sign-in cancel the pending
+  // post; the typed text stays in the composer, editable.
+  function cancelDraft(): void {
+    clearPeekDraft();
+    ui.peekError = "";
+  }
+
+  ui.peekCancel = () => { cancelDraft(); ui.peekSignIn = false; };
+
+  function signIn(): void {
+    cancelDraft();
+    openSignIn();
   }
 
   // The sign-in card opens over the room with the email field ready. From a group page, signing
   // in is how a visitor joins, so the group is remembered for the signed-in app.
-  function signIn(): void {
+  function openSignIn(): void {
     if (ui.peekGroup) saveJoinIntent(ui.peekGroup.slug);
     ui.peekSignIn = true;
     deps.nextTick(() => {
@@ -476,6 +502,7 @@ export function createPeekView(deps: {
     selectChannel,
     signIn,
     submitDraft,
-    keepReading(): void { ui.peekSignIn = false; },
+    cancelDraft,
+    keepReading(): void { cancelDraft(); ui.peekSignIn = false; },
   };
 }

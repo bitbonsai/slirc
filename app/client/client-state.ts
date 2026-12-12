@@ -115,6 +115,10 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     peekPending: false,
     // Draft typed in the public peek composer before verifying; survives the auth round trip.
     peekDraft: "",
+    // Why that draft cannot be posted as typed, shown under the peek composer.
+    peekError: "",
+    // Escape and Keep reading close the peek sign-in card: the pending post goes, the text stays.
+    peekCancel: (() => {}) as () => void,
     // Optional OAuth providers advertised by /auth/me when configured on the server.
     oauthProviders: { github: false, google: false },
     // The public playground signs up new addresses, so its sign-in form also asks a newcomer's name.

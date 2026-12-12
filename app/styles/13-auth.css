@@ -7,6 +7,7 @@
 /* No composer measures itself here, so the transcript clears the bar by a fixed amount. */
 body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 .peek-more { margin: .75rem 10px 0; color: var(--muted); font: var(--text-xs)/1.45 var(--ui); }
+.peek-error { margin: .6rem .3rem 0; font-size: var(--text-xs); }
 /* Guest has no photo or initial: the person icon on a muted disc, the same size as every avatar. */
 .peek-guest-avatar { background: var(--panel-hi); color: var(--muted); }
 .peek-guest-avatar svg { width: 1.1rem; height: 1.1rem; }

@@ -20,9 +20,10 @@
       <template x-for="ch in (peekGroup ? peekGroup.channels : [])" :key="ch.channel"><button type="button" data-peek-ok :class="ch.channel.toLowerCase() === peekRoom.toLowerCase() && 'active'" :aria-current="ch.channel.toLowerCase() === peekRoom.toLowerCase() ? 'page' : null" x-on:click="selectChannel(ch.channel)" x-text="'#' + ch.name"></button></template>
     </nav>
     <div class="archived-channel peek-bar" x-show="isDesktop || mobileNav === null" x-on:click="$refs.peekInput?.focus()">
-      <textarea class="peek-input" x-ref="peekInput" rows="1" maxlength="4000" x-model="peekDraft" :placeholder="'Message ' + peekRoom + '…'" :aria-label="'Message ' + peekRoom" x-on:click.stop x-on:input="$el.style.height = 'auto'; const h = $el.scrollHeight; $el.style.height = Math.min(h, 120) + 'px'; $el.parentElement?.classList.toggle('tall', $el.value.includes('\n') || h > 44)" x-on:keydown="if ($event.key === 'Enter' && !$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (peekDraft.trim()) submitDraft(); }"></textarea>
+      <textarea class="peek-input" x-ref="peekInput" rows="1" maxlength="4000" x-model="peekDraft" :placeholder="'Message ' + peekRoom + '…'" :aria-label="'Message ' + peekRoom" x-on:click.stop x-on:input="$el.style.height = 'auto'; const h = $el.scrollHeight; $el.style.height = Math.min(h, 120) + 'px'; $el.parentElement?.classList.toggle('tall', $el.value.includes('\n') || h > 44); if (!$el.value.trim()) cancelDraft(); if (peekError) peekError = ''" x-on:keydown="if ($event.key === 'Enter' && !$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (peekDraft.trim()) submitDraft(); }"></textarea>
       <button type="button" class="peek-send" :disabled="!peekDraft.trim()" aria-label="Post message" x-on:click.stop="submitDraft()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#arrow-up"></use></svg>
       </button>
     </div>
+    <p class="profile-error peek-error" role="alert" x-show="peekError" x-text="peekError"></p>
   </div>
