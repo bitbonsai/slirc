@@ -15,7 +15,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ReplyThreadActionsDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "messages" | "pendingThread" | "replyThreadBroadcast" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadRootId" | "roomLabel">;
+  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "mentionOpen" | "messages" | "pendingThread" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadRootId" | "roomLabel">;
   nextTick: (callback?: () => void) => unknown;
   actions: () => ReturnType<typeof createMessageActions>;
   members: () => ReturnType<typeof createMembersPanel>;
@@ -82,8 +82,11 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   function closeReplyThread(): void {
     ui.replyThreadRootId = "";
     ui.replyThreadDraft = "";
+    ui.replyThreadFocused = false;
+    ui.replyThreadCaret = 0;
     ui.replyThreadBroadcast = false;
     ui.replyThreadError = "";
+    window.dispatchEvent(new CustomEvent("slirc:mention-reset"));
     document.body.classList.toggle("reply-thread-docked", false);
   }
 
@@ -105,6 +108,12 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   }
 
   function replyThreadKeydown(event: KeyboardEvent): void {
+    if (ui.mentionOpen && !event.isComposing) {
+      if (event.key === "ArrowDown") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-move", { detail: { delta: 1 } })); return; }
+      if (event.key === "ArrowUp") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-move", { detail: { delta: -1 } })); return; }
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); window.dispatchEvent(new CustomEvent("slirc:mention-dismiss")); return; }
+      if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-choose")); return; }
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       closeReplyThread();

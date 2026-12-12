@@ -13,7 +13,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface WindowEventsDeps {
   state: Pick<RuntimeState, "roomId">;
-  ui: Pick<ClientState, "authenticated" | "composer" | "mentionOpen" | "channelOpen" | "slashOpen" | "workspaceDialog"> & { openWorkspaces: () => void };
+  ui: Pick<ClientState, "authenticated" | "composer" | "mentionOpen" | "channelOpen" | "replyThreadCaret" | "replyThreadDraft" | "replyThreadFocused" | "replyThreadRootId" | "slashOpen" | "workspaceDialog"> & { openWorkspaces: () => void };
   signal: AbortSignal;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -132,6 +132,25 @@ export function createWindowEvents(deps: WindowEventsDeps) {
   window.addEventListener("slirc:mention-pick", (event) => {
     const nick = (event as CustomEvent<{ nick?: unknown }>).detail?.nick;
     if (typeof nick !== "string" || !nick) return;
+    if (ui.replyThreadFocused && ui.replyThreadRootId) {
+      const text = String(ui.replyThreadDraft ?? "");
+      const input = document.querySelector<HTMLTextAreaElement>("#reply-thread-input");
+      const caret = input?.selectionStart ?? ui.replyThreadCaret ?? text.length;
+      const token = mentionToken(text, caret);
+      if (!token) return;
+      const after = text.slice(caret);
+      const insert = "@" + nick + (after.startsWith(" ") ? "" : " ");
+      const updated = text.slice(0, token.start) + insert + after;
+      const nextCaret = token.start + insert.length;
+      ui.replyThreadDraft = updated;
+      ui.replyThreadCaret = nextCaret;
+      if (input) {
+        input.value = updated;
+        input.focus();
+        input.setSelectionRange(nextCaret, nextCaret);
+      }
+      return;
+    }
     const text = String(ui.composer ?? "");
     // An /invite pick fills in the command; Enter then runs it and shows the Add note.
     if (inviteToken(text) !== null) { replaceComposerText(`/invite @${nick} `); return; }

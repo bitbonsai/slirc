@@ -1036,7 +1036,7 @@
     </template>
   </div>
 
-  <div class="command-palette mention-palette" x-data="mentionPicker" x-ref="list" x-effect="composer; emoji.caret; dismissed; roomMembers.length; contacts.length; directs.length; messages.length; $nextTick(() => sync())" role="listbox" aria-label="People" :style="matches().length ? commandPaletteStyle() : 'display:none'" x-cloak x-show="matches().length" x-on:mousedown.prevent>
+  <div class="command-palette mention-palette" :class="replyThreadFocused && replyThreadRootId && 'in-thread'" x-data="mentionPicker" x-ref="list" x-effect="composer; emoji.caret; replyThreadDraft; replyThreadCaret; replyThreadFocused; replyThreadRootId; dismissed; roomMembers.length; contacts.length; directs.length; messages.length; $nextTick(() => sync())" role="listbox" aria-label="People" :style="matches().length ? commandPaletteStyle(replyThreadFocused && replyThreadRootId ? '.reply-composer-box' : '#composer') : 'display:none'" x-cloak x-show="matches().length" x-on:mousedown.prevent>
     <template x-for="(nick, i) in matches()" :key="nick">
       <button type="button" :class="i === index && 'active'" role="option" :aria-selected="i === index" x-on:click="choose(nick)"><span class="mention-avatar" aria-hidden="true"><img :src="avatarUrl(nick)" alt="" /></span><span x-text="label(nick)"></span><code class="mention-nick" x-show="label(nick) !== nick" x-text="'@' + nick"></code></button>
     </template>
@@ -3231,7 +3231,7 @@
       <p class="profile-error" role="alert" x-show="replyThreadError" x-text="replyThreadError"></p>
       <label class="reply-also-check"><input type="checkbox" x-model="replyThreadBroadcast" /> <span x-text="'Also send to ' + (roomLabel || channel)"></span></label>
       <div class="reply-composer-box">
-        <textarea id="reply-thread-input" rows="1" placeholder="Reply in thread…" x-model="replyThreadDraft" x-on:keydown="replyThreadKeydown($event)"></textarea>
+        <textarea id="reply-thread-input" rows="1" placeholder="Reply in thread…" x-model="replyThreadDraft" x-on:focus="replyThreadFocused = true; replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:blur="replyThreadFocused = false" x-on:input="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:click="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:keyup="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:keydown="replyThreadKeydown($event)"></textarea>
         <button type="submit" class="reply-send-btn" :disabled="!replyThreadDraft.trim() || !sendEnabled" aria-label="Send thread reply">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#arrow-up"></use></svg>
         </button>

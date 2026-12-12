@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createClientState } from "@client/client-state.ts";
+import { mentionPickerComponent } from "@client/composer-pickers.ts";
 import { createMessageActions } from "@client/message-actions.ts";
 import { createPopupOpener, menuUnderPlacement } from "@client/popups.ts";
 import { type Message } from "@client/model.ts";
@@ -59,4 +60,24 @@ test("toggleMenuAt tracks the clicked reply trigger and right-click in the panel
   expect(actions.panelMenu).toBe(true);
   expect(actions.actionMessageId).toBe("m2");
   expect(actions.menuPoint).toEqual({ x: 420, y: 260 });
+});
+
+test("mentionPicker autocompletes @mentions in the focused reply thread composer", () => {
+  const picker: any = Object.assign(mentionPickerComponent(), {
+    account: "bitbonsai",
+    composer: "no mention here",
+    replyThreadRootId: "root-1",
+    replyThreadFocused: true,
+    replyThreadDraft: "Done @ru",
+    replyThreadCaret: 8,
+    roomMembers: ["bitbonsai", "rui", "ada"],
+    contacts: [],
+    directs: [],
+    messages: [],
+    agentProfiles: {},
+  });
+  expect(picker.matches()).toEqual(["rui"]);
+
+  picker.replyThreadFocused = false;
+  expect(picker.matches()).toEqual([]);
 });

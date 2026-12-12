@@ -183,11 +183,13 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
     },
     matches(this: any): string[] {
       if (this.dismissed) return [];
-      const invite = inviteToken(String(this.composer ?? ""));
+      const inThread = !!(this.replyThreadFocused && this.replyThreadRootId);
+      const text = String((inThread ? this.replyThreadDraft : this.composer) ?? "");
+      const invite = inThread ? null : inviteToken(text);
       if (invite !== null) {
         // A bare `@` has nothing to search yet: offer your own agents, direct peers and contacts.
         if (!invite) {
-          if (!inviteAtOnly(String(this.composer ?? ""))) return [];
+          if (!inviteAtOnly(text)) return [];
           const known = [...ownAgentNicks(this.agentProfiles, String(this.account ?? "")), ...(Array.isArray(this.directs) ? this.directs.map((direct: { nick?: string }) => direct?.nick ?? "") : []), ...(Array.isArray(this.contacts) ? this.contacts : [])]
             .filter((nick, i, all) => !!nick && all.findIndex((other) => foldIdentifier(other) === foldIdentifier(nick)) === i);
           return inviteCandidates(known, [String(this.account ?? ""), ...(Array.isArray(this.roomMembers) ? this.roomMembers : [])]);
@@ -199,7 +201,8 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
         return inviteCandidates([...agents, ...fits].filter((nick, i, all) => all.findIndex((other) => foldIdentifier(other) === foldIdentifier(nick)) === i),
           [String(this.account ?? ""), ...(Array.isArray(this.roomMembers) ? this.roomMembers : [])]);
       }
-      const token = mentionToken(String(this.composer ?? ""), this.emoji?.caret ?? undefined);
+      const caret = inThread ? (typeof this.replyThreadCaret === "number" ? this.replyThreadCaret : text.length) : (this.emoji?.caret ?? undefined);
+      const token = mentionToken(text, caret);
       if (!token) return [];
       const members: string[] = Array.isArray(this.roomMembers) ? [...this.roomMembers] : [];
       // Open channels hide their roster, so fall back to people who have spoken in the room. A room
@@ -275,9 +278,12 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
     sync(this: any): void {
       // Escape (or another popup opening) hides the list for the current token only; once that token
       // is gone, the next `@` or `/invite` opens it again.
-      const text = String(this.composer ?? "");
-      if (this.dismissed && !inviteToken(text) && !inviteAtOnly(text) && (!mentionToken(text, this.emoji?.caret ?? undefined) || inviteToken(text) === "")) this.reset();
-      const invite = this.dismissed ? null : inviteToken(String(this.composer ?? ""));
+      const inThread = !!(this.replyThreadFocused && this.replyThreadRootId);
+      const text = String((inThread ? this.replyThreadDraft : this.composer) ?? "");
+      const caret = inThread ? (typeof this.replyThreadCaret === "number" ? this.replyThreadCaret : text.length) : (this.emoji?.caret ?? undefined);
+      const inv = inThread ? null : inviteToken(text);
+      if (this.dismissed && !inv && (inThread || !inviteAtOnly(text)) && (!mentionToken(text, caret) || inv === "")) this.reset();
+      const invite = this.dismissed ? null : inv;
       if (!invite) { this._inviteAsked = ""; this.stopInviteSearch(); }
       else if (invite !== this._inviteAsked) { this._inviteAsked = invite; if (invite !== this.inviteFor) this.searchInvite(invite); }
       const open = this.matches().length > 0;

@@ -202,6 +202,7 @@
 .reply-row:hover .message-more,
 .reply-row:focus-within .message-more,
 .reply-row.menu-open .message-more { opacity: .9; }
+.mention-palette.in-thread { z-index: calc(var(--z-floating-panel) + 3); }
 .reply-thread-composer {
   padding: .35rem .9rem max(1rem, env(safe-area-inset-bottom));
   display: grid;

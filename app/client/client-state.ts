@@ -162,6 +162,8 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     // Rows that have had their thread open, so only they carry the highlight's fade; other rows stay instant.
     replyThreadFaded: {} as Record<string, true>,
     replyThreadDraft: "",
+    replyThreadFocused: false,
+    replyThreadCaret: 0,
     replyThreadBroadcast: false,
     replyThreadError: "",
     directs: [] as { nick: string; channel: string }[],

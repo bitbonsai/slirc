@@ -149,8 +149,8 @@ export function placePlusMenu(menu: HTMLElement | undefined, button: HTMLElement
   menu.style.bottom = `${place.bottom}px`;
 }
 
-export function commandPaletteStyle(isDesktop: boolean): string {
-  const composer = document.querySelector<HTMLElement>("#composer")?.getBoundingClientRect();
+export function commandPaletteStyle(isDesktop: boolean, selector = "#composer"): string {
+  const composer = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
   if (!composer) return "display: none";
   return popupStyleFrom(composerPopupPlacement(composer, isDesktop, { width: globalThis.innerWidth, height: globalThis.innerHeight }));
 }
