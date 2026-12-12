@@ -126,14 +126,14 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
     ui.error = `Draft not posted: ${reason} ${kept ? "It is back in your draft." : "It is still in the message box."}`;
   }
 
-  function hooks(wakeSearch: () => void) {
+  function hooks(wakeSearch?: () => void) {
     return {
       onReady: (conversation: AuthorizedConversation) => {
         if (rs.stopped || rs.signingOut) return;
         ui.phase = "live";
         resetReconnectBackoff();
         ui.readyVersion += 1;
-        wakeSearch();
+        wakeSearch?.();
         // Only connection notes end here; a confirmation set just before a refresh stays.
         if (ui.note === "Reconnecting…") ui.note = "";
         connectionNotice().reset();
