@@ -10,6 +10,8 @@ const safeNext = (next: unknown): string =>
 export function createSignIn(reactive: <T extends object>(value: T) => T, core: Pick<ClientState, "error">, navigate: (next: string) => void = (next) => location.assign(next)) {
   const local = reactive({
     email: "",
+    // When OAuth is shown, Email starts collapsed behind a button to avoid a double "or" divider.
+    emailOpen: false,
     // Public playground only: the nick a new address starts with. Ignored for an existing account.
     name: "",
     linkBusy: false,

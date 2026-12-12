@@ -48,7 +48,7 @@
 .report-excerpt { margin: 0; padding: var(--space-1) var(--space-2); border-left: 2px solid var(--line); color: var(--muted); font-size: var(--text-sm); max-height: 6rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .report-reason { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .report-reason textarea { width: 100%; resize: vertical; font: inherit; }
-.terms-note { margin-top: var(--space-1); }
+.terms-note { margin: 1rem 0 0; text-align: center; }
 .safety-settings { gap: var(--space-3); margin-top: var(--space-5); padding-top: 0; border-top: 0; }
 .safety-head { display: flex; align-items: center; gap: var(--space-2); }
 .safety-head h3 { margin: 0; font: 700 var(--text-sm)/1.3 var(--ui); color: var(--text); }

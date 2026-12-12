@@ -372,7 +372,8 @@ export function hash(value: string): string {
 // Magic-link redirect target; guards against open redirects.
 export function isValidNext(next: string | undefined): boolean {
   return typeof next === "string" && next.length <= 200
-    && /^\/[a-zA-Z0-9._/-]*$/.test(next) && !next.startsWith("//");
+    && (/^\/[a-zA-Z0-9._/-]*$/.test(next) || /^\/#[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(next))
+    && !next.startsWith("//");
 }
 // The instance's default channel (IRC_CHANNEL): everyone lands there, so it is never deleted.
 export function defaultChannel(): string {

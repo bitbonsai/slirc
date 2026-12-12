@@ -239,6 +239,7 @@
 
   <aside id="rooms" class="rooms" x-cloak x-show="authenticated && isDesktop && roomsOpen" x-transition:enter="rooms-enter" x-transition:enter-start="rooms-hidden" x-transition:enter-end="rooms-visible" x-transition:leave="rooms-leave" x-transition:leave-start="rooms-visible" x-transition:leave-end="rooms-hidden" x-on:click.self="if (!isDesktop) roomsOpen = false">
     <div class="rooms-sheet" x-data="conversationRows" x-show="!view.inSettings">
+      <button type="button" class="sidebar-jump" x-on:click="openJump()" aria-label="Jump to channel, DM or person"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('search')"></span><span>Jump to…</span><kbd x-text="jumpShortcut"></kbd></button>
       <div class="draft-section starred-section" x-show="starredItems().length" x-transition:enter="draft-enter" x-transition:enter-start="draft-enter-start" x-transition:enter-end="draft-enter-end" x-transition:leave="draft-leave" x-transition:leave-start="draft-leave-start" x-transition:leave-end="draft-leave-end"><div class="draft-section-inner"><button class="section-title" type="button" :class="!starredOpen && 'collapsed'" :aria-expanded="starredOpen" x-on:click="starredOpen = !starredOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Starred</span></button><div x-show="starredOpen"><template x-for="item in starredItems()" :key="'starred-' + item.conversationId"><div class="draft-section star-item" x-transition:enter="draft-enter" x-transition:enter-start="draft-enter-start" x-transition:enter-end="draft-enter-end" x-transition:leave="draft-leave" x-transition:leave-start="draft-leave-start" x-transition:leave-end="draft-leave-end"><div class="draft-section-inner"><div class="channel-row"><button class="room" type="button" :class="starredClass(item)" x-on:click="openStarred(item)"><template x-if="item.kind === 'dm'"><span class="room-mark peer-avatar avatar-status-host" aria-hidden="true" :data-status="avatarStatus(item.nick)"><span>@</span><img  :src="avatarUrl(item.nick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span></template><template x-if="item.kind !== 'dm'"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span></template><span class="sr-only" x-show="item.kind === 'dm'" x-text="avatarStatusLabel(item.nick)"></span><span class="room-name" x-text="item.label"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" :aria-label="'Options for ' + item.label" x-on:click.stop="menus.openNavMenu($event, item.conversationId, item.kind, item.kind === 'dm' ? item.nick : item.wireTarget, item.label)">⋮</button></div></div></div></template></div></div></div>
       <div class="draft-section" x-show="draftsList().length" x-transition:enter="draft-enter" x-transition:enter-start="draft-enter-start" x-transition:enter-end="draft-enter-end" x-transition:leave="draft-leave" x-transition:leave-start="draft-leave-start" x-transition:leave-end="draft-leave-end">
         <div class="draft-section-inner">
@@ -3271,26 +3272,57 @@
     <nav class="peek-group-channels" aria-label="Project channels" x-show="!isDesktop && mobileNav === null && peekGroup && peekGroup.channels.length > 1">
       <template x-for="ch in (peekGroup ? peekGroup.channels : [])" :key="ch.channel"><button type="button" data-peek-ok :class="ch.channel.toLowerCase() === peekRoom.toLowerCase() && 'active'" :aria-current="ch.channel.toLowerCase() === peekRoom.toLowerCase() ? 'page' : null" x-on:click="selectChannel(ch.channel)" x-text="'#' + ch.name"></button></template>
     </nav>
-    <div class="archived-channel peek-bar" x-show="isDesktop || mobileNav === null" x-on:click="signIn()">
-      <input class="peek-input" type="text" readonly :placeholder="'Message ' + peekRoom" :aria-label="'Message ' + peekRoom + '. Sign in to post.'" x-on:focus="signIn()" x-on:keydown="if ($event.key.length === 1 || $event.key === 'Enter') { $event.preventDefault(); signIn() }" />
-      <button type="button" class="btn-primary" x-on:click.stop="signIn()" x-text="peekGroup ? 'Join ' + peekGroup.name : 'Sign in to post'">Sign in to post</button>
+    <div class="archived-channel peek-bar" x-show="isDesktop || mobileNav === null" x-on:click="$refs.peekInput?.focus()">
+      <textarea class="peek-input" x-ref="peekInput" rows="1" maxlength="4000" x-model="peekDraft" :placeholder="'Message ' + peekRoom + '…'" :aria-label="'Message ' + peekRoom" x-on:click.stop x-on:input="$el.style.height = 'auto'; const h = $el.scrollHeight; $el.style.height = Math.min(h, 120) + 'px'; $el.parentElement?.classList.toggle('tall', $el.value.includes('\n') || h > 44)" x-on:keydown="if ($event.key === 'Enter' && !$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (peekDraft.trim()) submitDraft(); }"></textarea>
+      <button type="button" class="peek-send" :disabled="!peekDraft.trim()" aria-label="Post message" x-on:click.stop="submitDraft()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#arrow-up"></use></svg>
+      </button>
     </div>
   </div>
-  <div x-data="signIn" class="custom-modal auth-modal" x-cloak x-show="(booting || !authenticated || phase === 'denied') && !joinRoute && (!admissionRoute || admissionSignIn) && (booting || authenticated || !(peekRoom || peekPending) || peekSignIn)" x-on:keydown.escape.window="if (peekSignIn && !authenticated) peekSignIn = false">
+  <div x-data="signIn" class="custom-modal auth-modal" x-cloak x-show="(booting || !authenticated || phase === 'denied') && !joinRoute && (!admissionRoute || admissionSignIn) && (booting || authenticated || !(peekRoom || peekPending) || peekSignIn)" x-on:keydown.escape.window="if (peekSignIn && !authenticated) { peekSignIn = false; signIn.emailOpen = false; }">
     <section class="auth-card" role="dialog" aria-modal="true" aria-label="Sign in to Slirc">
       <img class="login-logo login-wordmark brand-wordmark" src="/brand-org-dark.svg" width="233" height="73" alt="Slirc" x-show="phase !== 'denied'" />
       <div class="auth-step auth-view" x-show="phase === 'signin'" :class="(signIn.linkSent || pairing.pairCode || scanner.open) && 'collapsed'">
         <div>
-          <form x-on:submit.prevent="signIn.requestLink()">
-            <label>Email<input x-ref="signInEmail" x-code="trim" type="email" name="email" autocomplete="email" required x-model="signIn.email" :disabled="signIn.linkBusy" x-effect="phase === 'signin' && !booting && !signIn.linkSent && !pairing.pairCode && (!document.activeElement || document.activeElement === document.body) && $nextTick(() => $refs.signInEmail?.focus())" /></label>
-            <label x-show="signupOpen">What should we call you?<input type="text" name="name" maxlength="80" autocomplete="nickname" placeholder="Only needed if you're new" x-model="signIn.name" :disabled="signIn.linkBusy" /></label>
-            <button type="submit" class="btn-primary" :disabled="signIn.linkBusy || !validSignInEmail(signIn.email)" x-text="signIn.linkBusy ? 'Sending…' : 'Send sign-in link'"></button>
-          </form>
+          <div class="peek-draft-preview" x-show="peekSignIn && peekDraft.trim()" x-effect="void peekDraft; void peekSignIn; $nextTick(() => { const p = $el.querySelector('p'); $el.classList.toggle('clamped', !!p && p.scrollHeight > p.clientHeight + 2); })">
+            <small x-text="'Verify to post in ' + peekRoom"></small>
+            <p x-text="peekDraft"></p>
+          </div>
+          <div x-show="!inNativeShell && (oauthProviders.github || oauthProviders.google) && !signIn.emailOpen">
+            <div class="oauth-row">
+              <a class="btn-oauth btn-github" x-show="oauthProviders.github" :href="oauthHref('github')">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.1-.4-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.6.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>
+                <span>GitHub</span>
+              </a>
+              <a class="btn-oauth btn-google" x-show="oauthProviders.google" :href="oauthHref('google')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.2 14.2a7.2 7.2 0 0 1 0-4.4V6.7H1.2a12 12 0 0 0 0 10.6l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A11.9 11.9 0 0 0 1.2 6.7l4 3.1c1-2.9 3.7-5 6.8-5z"/></svg>
+                <span>Google</span>
+              </a>
+            </div>
+            <div class="auth-divider" role="separator">or</div>
+            <div class="auth-stack">
+              <button type="button" class="auth-secondary" x-on:click="signIn.emailOpen = true; $nextTick(() => $refs.signInEmail?.focus())"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('mail')"></span><span>Continue with email</span></button>
+              <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
+              <button type="button" class="auth-secondary" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
+              <button type="button" class="auth-secondary" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
+            </div>
+          </div>
+          <div x-show="inNativeShell || !(oauthProviders.github || oauthProviders.google) || signIn.emailOpen">
+            <form x-on:submit.prevent="signIn.requestLink()">
+              <label>Email<input x-ref="signInEmail" x-code="trim" type="email" name="email" autocomplete="email" required x-model="signIn.email" :disabled="signIn.linkBusy" /></label>
+              <button type="submit" class="btn-primary" :disabled="signIn.linkBusy || !validSignInEmail(signIn.email)" x-text="signIn.linkBusy ? 'Sending…' : (peekSignIn && peekDraft.trim() ? 'Verify & post' : 'Send sign-in link')"></button>
+            </form>
+            <button type="button" class="link-button auth-back" x-show="!inNativeShell && (oauthProviders.github || oauthProviders.google)" x-on:click="signIn.emailOpen = false">Back</button>
+            <div x-show="inNativeShell || !(oauthProviders.github || oauthProviders.google)">
+              <div class="auth-divider" role="separator">or</div>
+              <div class="auth-stack">
+                <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
+                <button type="button" class="auth-secondary" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
+                <button type="button" class="auth-secondary" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
+              </div>
+            </div>
+          </div>
           <p class="field-hint terms-note" x-show="signupOpen">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
-          <div class="auth-divider" role="separator">or</div>
-          <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
-          <button type="button" class="auth-secondary" :class="!isDesktop && 'auth-code'" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
-          <button type="button" class="auth-secondary" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
         </div>
       </div>
       <div class="auth-step auth-view" x-show="phase === 'signin'" :class="!pairing.pairCode && 'collapsed'">
@@ -3303,7 +3335,7 @@
               <strong class="pair-code-value" x-text="formatPairCode(pairing.pairCode)"></strong>
             </div>
             <p class="profile-error" role="alert" x-show="pairing.pairError"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('circle-alert')"></span><span x-text="pairing.pairError"></span></p>
-            <button type="button" class="btn-secondary" x-on:click="pairing.clearPairRequest()">Use email instead</button>
+            <button type="button" class="link-button auth-back" x-on:click="pairing.clearPairRequest()">Back</button>
           </section>
         </div>
       </div>
@@ -3317,7 +3349,7 @@
             <p class="profile-error" role="alert" x-show="scanner.error"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('circle-alert')"></span><span x-text="scanner.error"></span></p>
             <button type="button" class="btn-primary" x-show="scanner.elsewhere" x-on:click="scanner.openElsewhere()">Open that workspace</button>
             <button type="button" class="btn-primary" x-show="scanner.error && !scanner.elsewhere" x-on:click="scanner.close(); pairing.startPair()">Link with a code</button>
-            <button type="button" class="btn-secondary" x-on:click="scanner.close()">Use email instead</button>
+            <button type="button" class="link-button auth-back" x-on:click="scanner.close()">Back</button>
           </section>
         </div>
       </div>
@@ -3342,7 +3374,7 @@
       </div>
       <p class="profile-error" role="alert" x-show="pairing.pairError && !pairing.pairCode && !signIn.linkSent"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('circle-alert')"></span><span x-text="pairing.pairError"></span></p>
       <p class="profile-error" role="alert" x-show="error && !signIn.linkSent && !scanner.open"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('circle-alert')"></span><span x-text="error"></span></p>
-      <button type="button" class="link-button auth-keep-reading" x-show="peekSignIn && peekRoom && !authenticated && phase === 'signin'" x-on:click="peekSignIn = false">Keep reading</button>
+      <button type="button" class="link-button auth-keep-reading" x-show="peekSignIn && peekRoom && !authenticated && phase === 'signin'" x-on:click="peekSignIn = false; signIn.emailOpen = false">Keep reading</button>
       <button type="button" class="btn-secondary auth-denied-signout" x-show="phase === 'denied'" x-on:click="logout()">Sign out</button>
     </section>
   </div>

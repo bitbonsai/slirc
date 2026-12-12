@@ -116,6 +116,11 @@ dev:
         # membership are unaffected; this is source configuration, not a stack label.
         SLIRC_MODE: "public_playground"
         OPEN_CHANNELS: "#dev-open"
+        OPEN_CHAT_ROOM: "#dev-open"
+        SLIRC_GITHUB_OAUTH_CLIENT_ID: "${SLIRC_GITHUB_OAUTH_CLIENT_ID:-}"
+        SLIRC_GITHUB_OAUTH_CLIENT_SECRET: "${SLIRC_GITHUB_OAUTH_CLIENT_SECRET:-}"
+        SLIRC_GOOGLE_OAUTH_CLIENT_ID: "${SLIRC_GOOGLE_OAUTH_CLIENT_ID:-}"
+        SLIRC_GOOGLE_OAUTH_CLIENT_SECRET: "${SLIRC_GOOGLE_OAUTH_CLIENT_SECRET:-}"
         MAGIC_LINK_LOG: "true"
   ${model_env}
         # The local stack is on a Tailscale address, which the embed SSRF guard blocks.

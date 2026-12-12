@@ -107,6 +107,41 @@ export function takeJoinIntent(now = Date.now()): string {
   } catch { return ""; }
 }
 
+// Draft typed in the authless peek composer before verifying. Kept in localStorage across the
+// OAuth redirect or email sign-in round trip, and expires after an hour like join intent.
+const PEEK_DRAFT_KEY = "slirc-peek-draft";
+
+export function savePeekDraft(channel: string, text: string, now = Date.now()): void {
+  const clean = text.trim();
+  const room = channel.trim().toLowerCase();
+  if (!clean || !room) return;
+  try { localStorage.setItem(PEEK_DRAFT_KEY, JSON.stringify({ channel: room, text: clean, at: now })); } catch { /* ignore storage errors */ }
+}
+
+export function peekSavedDraft(now = Date.now()): { channel: string; text: string } | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PEEK_DRAFT_KEY) || "null");
+    if (!saved || typeof saved.channel !== "string" || typeof saved.text !== "string") return null;
+    if (now - Number(saved.at) >= JOIN_INTENT_MS) { localStorage.removeItem(PEEK_DRAFT_KEY); return null; }
+    const channel = saved.channel.trim();
+    const text = saved.text.trim();
+    return channel && text ? { channel, text } : null;
+  } catch { return null; }
+}
+
+export function takePeekDraft(channel: string, now = Date.now()): string {
+  const room = channel.trim().toLowerCase();
+  if (!room) return "";
+  try {
+    const saved = JSON.parse(localStorage.getItem(PEEK_DRAFT_KEY) || "null");
+    if (!saved || typeof saved.channel !== "string" || typeof saved.text !== "string") return "";
+    if (now - Number(saved.at) >= JOIN_INTENT_MS) { localStorage.removeItem(PEEK_DRAFT_KEY); return ""; }
+    if (saved.channel.toLowerCase() !== room) return "";
+    localStorage.removeItem(PEEK_DRAFT_KEY);
+    return saved.text;
+  } catch { return ""; }
+}
+
 const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // One payload to the transcript's own model. Ids are stable across refreshes so rows keep their DOM.
@@ -165,7 +200,7 @@ export function needsAccount(target: EventTarget | null): boolean {
 }
 
 export function createPeekView(deps: {
-  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "sendReason">;
+  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "peekDraft" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "sendReason">;
   polls: { prime(views: Record<number, PollView | "missing">): void };
   scrollToBottom(force?: boolean): void;
   nextTick(callback: () => void): void;
@@ -320,15 +355,22 @@ export function createPeekView(deps: {
     if (el?.closest("#chat .msg") && !el.closest("a[href], .message-media")) event.stopImmediatePropagation();
   }
 
-  // Typing is posting: a printable key anywhere in the room (a focused row's shortcuts included)
-  // opens sign-in, the way it would land in the composer when signed in. Fields keep their keys.
+  // Typing in the room focuses the peek composer so visitors can draft their message before verifying.
   function gateKey(event: KeyboardEvent): void {
     if (!active() || !ui.peekRoom || ui.peekSignIn || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     if (event.key.length !== 1 || event.key === " ") return;
     const el = elementOf(event.target);
     if (el?.closest("input, textarea, select, [contenteditable], dialog, .auth-modal")) return;
+    const input = document.querySelector<HTMLInputElement>(".peek-input");
+    if (input) { input.focus(); return; }
     event.preventDefault();
     event.stopImmediatePropagation();
+    signIn();
+  }
+
+  function submitDraft(): void {
+    const draft = String(ui.peekDraft ?? "").trim();
+    if (draft && ui.peekRoom) savePeekDraft(ui.peekRoom, draft);
     signIn();
   }
 
@@ -408,6 +450,7 @@ export function createPeekView(deps: {
       ui.peekGroup = null;
       ui.peekSignIn = false;
       ui.peekPending = false;
+      ui.peekDraft = "";
       if (timer) clearInterval(timer);
       timer = null;
       if (listening) {
@@ -432,6 +475,7 @@ export function createPeekView(deps: {
     refresh,
     selectChannel,
     signIn,
+    submitDraft,
     keepReading(): void { ui.peekSignIn = false; },
   };
 }

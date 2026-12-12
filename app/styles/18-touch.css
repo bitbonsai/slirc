@@ -182,22 +182,22 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   color: var(--muted);
   font-size: var(--text-base);
 }
-.auth-modal { perspective: 700px; backdrop-filter: none; }
-.auth-card { position: relative; padding: 1.25rem 1.25rem .85rem; }
+.auth-modal { perspective: 700px; }
+.auth-card { position: relative; padding: 1.5rem 1.5rem 1.35rem; }
 .invite-heading { margin-bottom: .8rem; }
 .auth-card .login-logo { width: 7rem; height: 7rem; margin-bottom: .75rem; }
-.auth-card .login-logo.login-wordmark { width: auto; height: 2.25rem; margin-bottom: 1.1rem; }
+.auth-card .login-logo.login-wordmark { width: auto; height: 2.25rem; margin-bottom: 1.5rem; }
 .auth-card:has(.auth-view:not(.collapsed) .email-sent) > .login-logo { display: none; }
 .auth-card:has(.auth-view:not(.collapsed) .pair-panel) > .login-logo { display: none; }
 .auth-code { margin-top: .5rem; }
 .scan-panel { width: 100%; }
 .scan-video { width: 100%; max-width: 20rem; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-lg); background: #000; }
-.auth-card form { display: grid; gap: 1rem; }
+.auth-card form { display: grid; gap: .75rem; }
 .auth-card .profile-error { display: flex; align-items: flex-start; gap: .5rem; width: 100%; color: var(--danger); font-size: var(--text-sm); line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
 .auth-card .profile-error .menu-icon { margin-top: .15rem; }
 .auth-card > .profile-error { margin-top: 1rem; }
 .auth-card > .auth-denied-signout { margin-top: 1.25rem; }
-.auth-divider { display: flex; align-items: center; gap: .6rem; margin: 1.4rem 0 1.3rem; color: var(--muted); font: 650 var(--text-2xs)/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; }
+.auth-divider { display: flex; align-items: center; gap: .6rem; margin: 1.15rem 0; color: var(--muted); font: 650 var(--text-2xs)/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; }
 .auth-divider::before, .auth-divider::after { content: ""; height: 1px; flex: 1; background: color-mix(in srgb, var(--line) 80%, transparent); }
 .auth-secondary { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 2.5rem; padding: 0 .9rem; border: 1px solid color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--brand) 6%, transparent); color: var(--text); font: 700 var(--text-sm)/1 var(--ui); cursor: pointer; transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
 .auth-secondary .menu-icon { color: var(--brand); }

@@ -249,7 +249,8 @@ export function createRouting(deps: RoutingDeps) {
     } else if (selectedComposer && selectedDb) {
       void selectedDb.drafts.get(id!).then((draft) => {
         if (rs.roomId !== id || rs.composer !== selectedComposer || rs.db !== selectedDb || selectedComposer.revision !== null) return;
-        selectedComposer.load(draft); ui.composer = selectedComposer.text; editor().resizeComposer(); focusLoadedDraft(id!);
+        selectedComposer.load(draft);
+        ui.composer = selectedComposer.text; editor().resizeComposer(); focusLoadedDraft(id!);
       });
     }
     // Desktop room switch lands the caret in the composer once the new room is on screen. A late

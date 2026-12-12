@@ -19,7 +19,7 @@ import type { createSafety } from "@client/safety.ts";
 import type { createDevicePairing } from "@client/device-pairing.ts";
 import type { createProfilePage } from "@client/profile-page.ts";
 import type { createConnectionNotice } from "@client/connection-notice.ts";
-import type { createPeekView } from "@client/peek.ts";
+import { peekSavedDraft, type createPeekView } from "@client/peek.ts";
 import type { createTypingIndicators } from "@client/typing.ts";
 import type { createPresence } from "@client/presence.ts";
 import type { createReplyThreadList } from "@client/reply-thread-list.ts";
@@ -43,7 +43,7 @@ async function fetchJson(path: string): Promise<unknown> {
 
 export interface SessionDeps {
   state: Pick<RuntimeState, "authenticatedAccountId" | "authorized" | "composer" | "composerTextByConversation" | "connectEpoch" | "connecting" | "currentScope" | "db" | "directories" | "outbox" | "pendingDms" | "pendingInitialRoute" | "projection" | "renderEpoch" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync" | "unreadProjection">;
-  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "transcriptLoading" | "unread">;
+  ui: Pick<ClientState, "account" | "accountIds" | "admissionRoute" | "agentProfiles" | "authenticated" | "avatarVersions" | "calls" | "channelDetails" | "channelGroups" | "githubConnect" | "channelOrder" | "channels" | "companions" | "composer" | "contacts" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "drafts" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "helpers" | "ircConnection" | "ircReset" | "isAdmin" | "isFounder" | "joinRoute" | "me" | "media" | "mediaBusy" | "mediaError" | "mentionOpen" | "messages" | "mutedRooms" | "note" | "oauthProviders" | "openRooms" | "phase" | "phoneShortcutDismissed" | "reactions" | "redactions" | "searchIndex" | "searchIndexMore" | "signupOpen" | "slashOpen" | "starred" | "threads" | "transcriptLoading" | "unread">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   dmPeerIds: Map<string, string>;
@@ -241,6 +241,8 @@ export function createSession(deps: SessionDeps) {
         ui.me = "";
         ui.phase = "signin";
         ui.signupOpen = (me as { signup?: unknown })?.signup === true;
+        const oauth = (me as { oauth?: { github?: unknown; google?: unknown } })?.oauth;
+        ui.oauthProviders = { github: oauth?.github === true, google: oauth?.google === true };
         // An invitation or admission link is opened signed out on purpose: its own screen says
         // what to do, so "Sign in to open the client." would be a wrong instruction there.
         ui.note = ui.joinRoute || ui.admissionRoute ? "" : access.reason;
@@ -261,6 +263,8 @@ export function createSession(deps: SessionDeps) {
     const changedAccount = key !== rs.currentScope;
     if (changedAccount) resetForAccountChange();
     ui.authenticated = true;
+    const oauth = (me as { oauth?: { github?: unknown; google?: unknown } })?.oauth;
+    if (oauth) ui.oauthProviders = { github: oauth.github === true, google: oauth.google === true };
     refreshWorkspaceChoices();
     controllers().pairing.clearPairRequest();
     ui.account = access.scope.account;
@@ -352,6 +356,16 @@ export function createSession(deps: SessionDeps) {
     // A group's public page (/g/<slug>) hands over here once this browser is signed in.
     const groupLanding = controllers().peek.takeGroupLanding();
     if (groupLanding) controllers().channelCreate.openGroup(groupLanding.slug, groupLanding.join);
+    // A visitor who typed a message in a public room before signing in lands back in that room
+    // (even if first-time onboarding pointed at /dm/help or /); the help DM stays in the sidebar.
+    const pendingPeekDraft = peekSavedDraft();
+    if (pendingPeekDraft && !groupLanding) {
+      const draftRoom = rs.authorized.find((item) => item.kind !== "dm" && foldIdentifier(item.wireTarget) === foldIdentifier(pendingPeekDraft.channel));
+      const currentScreen = nav.$state.get().screen;
+      if (draftRoom && (currentScreen.kind !== "room" || foldIdentifier(currentScreen.room) !== foldIdentifier(draftRoom.wireTarget))) {
+        nav.open({ kind: "room", room: draftRoom.wireTarget }, { replace: true });
+      }
+    }
     if (nav.$state.get().screen.kind === "invitations") controllers().invitationsPage.open();
     if (nav.$state.get().screen.kind === "invitations" && ui.isFounder) controllers().admissionFounder.open();
     rs.sync?.recover(rs.authorized);

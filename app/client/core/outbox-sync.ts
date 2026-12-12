@@ -1,9 +1,11 @@
-import { conversationId, type Operation } from "@client/model.ts";
+import { conversationId, foldIdentifier, type Operation } from "@client/model.ts";
 import type { IrcMessage } from "@client/irc.ts";
 import type { AuthorizedConversation } from "@client/sync.ts";
 import { SendRefusedError, createOutbox, type OutboxTransport } from "@client/outbox.ts";
 import { clientAccess, recoveryTargets, type ThreadGrant, wireTargetForOperation } from "@client/access.ts";
-import { serializeOperation } from "@client/protocol.ts";
+import { randomId, serializeOperation, validateMultiline, validateText } from "@client/protocol.ts";
+import { queuedTextFor } from "@client/drafts.ts";
+import { peekSavedDraft, takePeekDraft } from "@client/peek.ts";
 import { typingAccount, type createTypingIndicators } from "@client/typing.ts";
 import type { createConnectionNotice } from "@client/connection-notice.ts";
 import type { createAutoRefresh } from "@client/auto-refresh.ts";
@@ -78,6 +80,18 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
     },
   };
 
+  async function flushPeekDraft(conversation: AuthorizedConversation): Promise<void> {
+    if (rs.stopped || rs.signingOut || conversation.kind === "dm" || !rs.outbox || !rs.scope || !rs.capsOk) return;
+    const saved = peekSavedDraft();
+    if (!saved || foldIdentifier(saved.channel) !== foldIdentifier(conversation.wireTarget)) return;
+    const text = takePeekDraft(conversation.wireTarget);
+    if (!text) return;
+    const check = text.includes("\n") ? validateMultiline(text.split("\n")) : validateText(text);
+    if (!check.ok || (text.includes("\n") && !rs.bridge?.enabled.has("draft/multiline"))) return;
+    const queued = queuedTextFor(conversation.conversationId, rs.scope.account, { text, revision: randomId() }, randomId(), Date.now());
+    await rs.outbox.enqueueText(queued).catch(() => {});
+  }
+
   function hooks() {
     return {
       onReady: (conversation: AuthorizedConversation) => {
@@ -91,6 +105,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
         void seedReadMarker(conversation);
         scheduleMarkRead();
         void rs.outbox?.notifyReady();
+        void flushPeekDraft(conversation);
         void autoRefresh().check();
         // Readiness is the point at which a queued welcome DM can actually reach the wire.
         void drainWelcome();

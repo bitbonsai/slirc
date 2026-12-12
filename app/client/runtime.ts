@@ -14,7 +14,7 @@ import { createIphoneApp } from "@client/iphone-app.ts";
 import { animateListHeight, RAIL_MOTION, filterWorkspaces, railWorkspaces, workspaceActivity, installWorkspaceKeys, savedWorkspaceCount, workspaceMark, workspaceRows, type WorkspaceFilter } from "@client/workspace-mark.ts";
 import { readRailExpanded, savedWorkspaces, takeCarriedWorkspaces, workspaceLink, writeRailExpanded } from "@client/workspace-list.ts";
 import { createWorkspaceIcon } from "@client/workspace-icon.ts";
-import { aboutLabel, canSwitchWorkspace, exposeWorkspaceDialog, inMacApp, openWorkspace, openWorkspaceLink, shellListsWorkspaces, shellVersion, showShellNotification, shellWorkspaces, signedOut, switchWorkspace as switchShellWorkspace } from "@client/native-shell.ts";
+import { aboutLabel, canSwitchWorkspace, exposeWorkspaceDialog, inIosApp, inMacApp, openWorkspace, openWorkspaceLink, shellListsWorkspaces, shellVersion, showShellNotification, shellWorkspaces, signedOut, switchWorkspace as switchShellWorkspace } from "@client/native-shell.ts";
 import { createQrScanner } from "@client/qr-scanner.ts";
 import { phoneLayout, watchLayout } from "@client/layout.ts";
 import { conversationId, foldIdentifier, scopeKey, type AccountScope, type Draft, type Message, type Operation } from "@client/model.ts";
@@ -33,7 +33,7 @@ import { kickNotice, parseKick, parseSlash, slashCommand, slashSelection, type S
 import { helpInsert, type HelpTopic } from "@client/help.ts";
 import { createMediaSender, draftPhotos, pastedImages, type StagedMedia } from "@client/media-send.ts";
 import { canCompressVideo, compressVideo, loadVideoEncoder } from "@client/video-compress.ts";
-import { DEFAULT_REACTIONS, animatePhoneScreen, avatarUrl, canAdminEditBotMessage, canDeleteMessage, canEditMessage, draftNavigationItems, excludeStarred, fenceHtml, formatTime, historyAvailability, isGiphyUrl, lucideIcon, mountUrl, phoneScreenDirection, reactionChips, reactionTooltip, rememberAvatarVersions, routeFromMount, starredIdsFromStorage, visibleDraftNavigationItems } from "@client/presentation.ts";
+import { DEFAULT_REACTIONS, animatePhoneScreen, avatarUrl, canAdminEditBotMessage, canDeleteMessage, canEditMessage, draftNavigationItems, excludeStarred, fenceHtml, formatTime, historyAvailability, isGiphyUrl, lucideIcon, mountUrl, phoneScreenDirection, reactionChips, reactionTooltip, rememberAvatarVersions, routeFromMount, signInNext, starredIdsFromStorage, visibleDraftNavigationItems } from "@client/presentation.ts";
 import { commandPaletteStyle, createPopupOpener, giphyPanelStyle, placeMenuUnder, placePlusMenu } from "@client/popups.ts";
 import { hideActiveTooltip } from "@client/tooltips.ts";
 import { SIGN_IN_REASON, cachedDirectIsAuthorized, clientAccess, contactsWithoutDirects, defaultConversationIdFor, recoveryTargets, requiresLogoutConfirmation, type AccessGrant, type ThreadGrant, wireTargetForOperation } from "@client/access.ts";
@@ -311,6 +311,14 @@ export function createClient(Alpine: any) {
     isExpanded,
     pickChannel,
     openJump,
+    jumpShortcut: isApplePlatform() ? "⌘K" : "Ctrl K",
+    inNativeShell: inMacApp() || inIosApp(),
+    oauthHref: (provider: "github" | "google") => {
+      const next = ui.peekRoom
+        ? `/#${ui.peekRoom.replace(/^#/, "")}`
+        : signInNext(routeFromMount(location.pathname, location.hash, location.search), location.origin);
+      return `/auth/oauth/${provider}?next=${encodeURIComponent(next)}`;
+    },
     canSearchChannel,
     canSearch,
     openChannelSearch,

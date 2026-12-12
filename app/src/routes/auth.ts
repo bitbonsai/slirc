@@ -23,6 +23,7 @@ import { ircConnectionMeta } from "../http/irc-connection.ts";
 import { accountDetails, profileJson } from "../http/profiles.ts";
 import { instanceCalls } from "../calls.ts";
 import { instanceCompanions } from "../companions.ts";
+import { oauthProviders } from "./oauth.ts";
 import { Hono } from "hono";
 
 export const auth = new Hono();
@@ -334,6 +335,7 @@ auth.get("/auth/me", (c) => {
   if (!account) return c.json({
     authenticated: false,
     serviceNicks: serviceNicks(),
+    oauth: oauthProviders(),
     ...(slircMode() === "public_playground" ? { signup: true, openRoom: openRoom() } : {}),
   });
   if (!devUser && auth?.kind === "cookie") { setCookie(c, "slirc_session", auth.token, sessionCookie); setCookie(c, "slirc_acct", account.nick, acctCookie); }
@@ -349,6 +351,7 @@ auth.get("/auth/me", (c) => {
   return c.json({
     authenticated: true,
     serviceNicks: serviceNicks(),
+    oauth: oauthProviders(),
     // Stable identity for cache scoping and DM peer keys; the nick is display data and can change.
     accountId: account.id,
     theme: row?.theme ?? "system",

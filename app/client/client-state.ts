@@ -113,6 +113,10 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     peekSignIn: false,
     // A signed-out /open-chat read in flight: the sign-in card waits for it instead of flashing.
     peekPending: false,
+    // Draft typed in the public peek composer before verifying; survives the auth round trip.
+    peekDraft: "",
+    // Optional OAuth providers advertised by /auth/me when configured on the server.
+    oauthProviders: { github: false, google: false },
     // The public playground signs up new addresses, so its sign-in form also asks a newcomer's name.
     signupOpen: false,
     admissionRoute: false,
