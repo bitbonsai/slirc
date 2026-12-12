@@ -43,6 +43,10 @@ Small things, made well. Favor the smallest change that makes correct behavior u
 - Rootless podman: Caddy's requests reach the app from the app container's own address. `SLIRC_TRUSTED_PROXIES` needs that address pinned (see `deploy/README.md`).
 - `app/.dockerignore` drops `agent/` except `agent/package.json` (the server reads the published version from it). Anything the server shares with the agent lives in `app/shared/`; a new server import from `../agent` crash-loops prod "Cannot find module" (16 Nov 2026). `scripts/deploy-app.py` `bun build`s main.ts inside the image before downtime.
 - IRC passwords are never stored: HMAC of `account_id` and `irc_password_gen` under the key at `SLIRC_IRC_KEY_PATH` (`app/src/irc-key.ts`). Rotating means bumping the counter (`rotateIrcPassword`). A new or lost key breaks every password client and managed bot on that instance; keys live in `~/.config/slirc-keys/<slug>/`, outside the backed-up config.
+- `app/src/routes/oauth.ts`: callback `redirect_uri` must read `APP_ORIGIN` (not `SLIRC_ORIGIN`), or behind Caddy/Tailscale it builds `http://` and fails with `redirect_uri_mismatch`.
+- `app/src/routes/auth.ts`: `/auth/me` must return `oauth` on both authenticated and signed-out responses; otherwise signing out leaves `ui.oauthProviders` false and hides OAuth buttons.
+- Stylesheet load order: `app/styles/18-touch.css` overrides `13-auth.css` (e.g. `.auth-modal` rules); check higher-numbered stylesheets before debugging missing `backdrop-filter` or spacing.
+- `app/test/`: use `SLIRC_TEST_CONCURRENCY=2` under high host load; prefer condition waits (`waitFor`) over 5–20ms sleeps around `fake-indexeddb`.
 
 ## Local commands
 

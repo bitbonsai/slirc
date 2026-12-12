@@ -1,13 +1,13 @@
   <div x-data="signIn" class="custom-modal auth-modal" x-cloak x-show="(booting || !authenticated || phase === 'denied') && !joinRoute && (!admissionRoute || admissionSignIn) && (booting || authenticated || !(peekRoom || peekPending) || peekSignIn)" x-on:keydown.escape.window="if (peekSignIn && !authenticated) { peekSignIn = false; signIn.emailOpen = false; }">
     <section class="auth-card" role="dialog" aria-modal="true" aria-label="Sign in to Slirc">
       <img class="login-logo login-wordmark brand-wordmark" src="/brand-org-dark.svg" width="233" height="73" alt="Slirc" x-show="phase !== 'denied'" />
-      <div class="auth-step auth-view" x-show="phase === 'signin'" :class="(signIn.linkSent || pairing.pairCode || scanner.open) && 'collapsed'">
+      <div class="peek-draft-preview" x-show="phase === 'signin' && !signIn.linkSent && !pairing.pairCode && !scanner.open && peekSignIn && peekDraft.trim()" x-effect="void peekDraft; void peekSignIn; $nextTick(() => { const p = $el.querySelector('p'); $el.classList.toggle('clamped', !!p && p.scrollHeight > p.clientHeight + 2); })">
+        <small x-text="'Verify to post in ' + peekRoom"></small>
+        <p x-text="peekDraft"></p>
+      </div>
+      <div class="auth-step auth-view" x-show="phase === 'signin'" :class="(signIn.linkSent || pairing.pairCode || scanner.open || signIn.emailOpen || inNativeShell || !(oauthProviders.github || oauthProviders.google)) && 'collapsed'">
         <div>
-          <div class="peek-draft-preview" x-show="peekSignIn && peekDraft.trim()" x-effect="void peekDraft; void peekSignIn; $nextTick(() => { const p = $el.querySelector('p'); $el.classList.toggle('clamped', !!p && p.scrollHeight > p.clientHeight + 2); })">
-            <small x-text="'Verify to post in ' + peekRoom"></small>
-            <p x-text="peekDraft"></p>
-          </div>
-          <div x-show="!inNativeShell && (oauthProviders.github || oauthProviders.google) && !signIn.emailOpen">
+          <div class="auth-methods">
             <div class="oauth-row">
               <a class="btn-oauth btn-github" x-show="oauthProviders.github" :href="oauthHref('github')">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.1-.4-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.6.2 2.9.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>
@@ -18,32 +18,30 @@
                 <span>Google</span>
               </a>
             </div>
-            <div class="auth-divider" role="separator">or</div>
-            <div class="auth-stack">
-              <button type="button" class="auth-secondary" x-on:click="signIn.emailOpen = true; $nextTick(() => $refs.signInEmail?.focus())"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('mail')"></span><span>Continue with email</span></button>
-              <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
-              <button type="button" class="auth-secondary" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
-              <button type="button" class="auth-secondary" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
-            </div>
+            <button type="button" class="btn-oauth" x-on:click="signIn.emailOpen = true; setTimeout(() => $refs.signInEmail?.focus(), 180)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('mail')"></span><span>Continue with email</span></button>
           </div>
-          <div x-show="inNativeShell || !(oauthProviders.github || oauthProviders.google) || signIn.emailOpen">
-            <form x-on:submit.prevent="signIn.requestLink()">
-              <label>Email<input x-ref="signInEmail" x-code="trim" type="email" name="email" autocomplete="email" required x-model="signIn.email" :disabled="signIn.linkBusy" /></label>
-              <button type="submit" class="btn-primary" :disabled="signIn.linkBusy || !validSignInEmail(signIn.email)" x-text="signIn.linkBusy ? 'Sending…' : (peekSignIn && peekDraft.trim() ? 'Verify & post' : 'Send sign-in link')"></button>
-            </form>
-            <button type="button" class="link-button auth-back" x-show="!inNativeShell && (oauthProviders.github || oauthProviders.google)" x-on:click="signIn.emailOpen = false">Back</button>
-            <div x-show="inNativeShell || !(oauthProviders.github || oauthProviders.google)">
-              <div class="auth-divider" role="separator">or</div>
-              <div class="auth-stack">
-                <button type="button" class="auth-secondary" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
-                <button type="button" class="auth-secondary" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
-                <button type="button" class="auth-secondary" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
-              </div>
-            </div>
+          <div class="auth-alt-links">
+            <button type="button" class="auth-ghost" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
+            <button type="button" class="auth-ghost" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
+            <button type="button" class="auth-ghost" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
           </div>
-          <p class="field-hint terms-note" x-show="signupOpen">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
         </div>
       </div>
+      <div class="auth-step auth-view" x-show="phase === 'signin'" :class="(signIn.linkSent || pairing.pairCode || scanner.open || (!signIn.emailOpen && !inNativeShell && (oauthProviders.github || oauthProviders.google))) && 'collapsed'">
+        <div>
+          <form x-on:submit.prevent="signIn.requestLink()">
+            <label>Email<input x-ref="signInEmail" x-code="trim" type="email" name="email" autocomplete="email" required x-model="signIn.email" :disabled="signIn.linkBusy" /></label>
+            <button type="submit" class="btn-primary" :disabled="signIn.linkBusy || !validSignInEmail(signIn.email)" x-text="signIn.linkBusy ? 'Sending…' : (peekSignIn && peekDraft.trim() ? 'Verify & post' : 'Send sign-in link')"></button>
+          </form>
+          <button type="button" class="link-button auth-back" x-show="!inNativeShell && (oauthProviders.github || oauthProviders.google)" x-on:click="signIn.emailOpen = false">Back</button>
+          <div class="auth-alt-links" x-show="inNativeShell || !(oauthProviders.github || oauthProviders.google)">
+            <button type="button" class="auth-ghost" x-show="!isDesktop" :disabled="scanner.starting" x-on:click="scanner.start($refs.scanVideo)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('scan-line')"></span><span>Scan to sign in</span></button>
+            <button type="button" class="auth-ghost" :disabled="pairing.pairBusy" x-on:click="pairing.startPair()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('smartphone')"></span><span x-text="pairing.pairBusy ? 'Creating code…' : (isDesktop ? 'Link with another device' : 'Use a code instead')"></span></button>
+            <button type="button" class="auth-ghost" x-show="canSwitchWorkspace" x-on:click="switchWorkspace()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('layout-grid')"></span><span>Switch workspace</span></button>
+          </div>
+        </div>
+      </div>
+      <p class="field-hint terms-note" x-show="phase === 'signin' && signupOpen && !signIn.linkSent && !pairing.pairCode && !scanner.open">By joining you agree to the <a href="/docs/terms" target="_blank" rel="noopener">terms</a>.</p>
       <div class="auth-step auth-view" x-show="phase === 'signin'" :class="!pairing.pairCode && 'collapsed'">
         <div>
           <section class="pair-panel" aria-live="polite">

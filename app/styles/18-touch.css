@@ -183,16 +183,17 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   font-size: var(--text-base);
 }
 .auth-modal { perspective: 700px; }
-.auth-card { position: relative; padding: 1.5rem 1.5rem 1.35rem; }
+.auth-card { position: relative; padding: 2.25rem 2rem 1.75rem; }
 .invite-heading { margin-bottom: .8rem; }
 .auth-card .login-logo { width: 7rem; height: 7rem; margin-bottom: .75rem; }
-.auth-card .login-logo.login-wordmark { width: auto; height: 2.25rem; margin-bottom: 1.5rem; }
+.auth-card .login-logo.login-wordmark { width: auto; height: 2.25rem; margin-bottom: 2rem; }
 .auth-card:has(.auth-view:not(.collapsed) .email-sent) > .login-logo { display: none; }
 .auth-card:has(.auth-view:not(.collapsed) .pair-panel) > .login-logo { display: none; }
 .auth-code { margin-top: .5rem; }
 .scan-panel { width: 100%; }
 .scan-video { width: 100%; max-width: 20rem; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-lg); background: #000; }
-.auth-card form { display: grid; gap: .75rem; }
+.auth-card form { display: grid; gap: .85rem; }
+.auth-card .btn-primary { min-height: 2.75rem; }
 .auth-card .profile-error { display: flex; align-items: flex-start; gap: .5rem; width: 100%; color: var(--danger); font-size: var(--text-sm); line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
 .auth-card .profile-error .menu-icon { margin-top: .15rem; }
 .auth-card > .profile-error { margin-top: 1rem; }
