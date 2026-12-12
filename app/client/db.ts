@@ -329,8 +329,10 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
       if (row.state !== "confirmed" || !row.serverId || present.has(row.serverId)) return false;
       const time = Date.parse(row.time);
       return time > lo && time < hi;
-    }).primaryKeys();
-    if (gone.length) await this.messages.bulkDelete(gone);
+    }).toArray();
+    if (!gone.length) return;
+    await this.messages.bulkDelete(gone.map((row) => row.id));
+    await this.searchDocs.bulkDelete(gone.map((row) => searchDocId(batch.conversationId, row.serverId!)));
   }
 
   // Duplicate server msgids and client correlation ids merge into one stable local row. The row
@@ -366,7 +368,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     const stored = { ...existing, ...incoming, id: existing.id, text: deleted ? "" : incoming.text, deleted };
     await this.messages.put(stored);
     await this.syncSearchDoc(stored);
-    await this.applyEditAssociation({ ...existing, ...incoming }, existing.id);
+    await this.applyEditAssociation(stored, existing.id);
     const confirmed = await this.confirmOwnOperation(incoming, existing.id);
     if (confirmed?.editOf) await this.enqueueEditRedaction(incoming.conversationId, confirmed.editOf);
   }
@@ -433,7 +435,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     }
     if (!operation) operation = await this.operations.where("messageId").equals(rowId).first();
     if (!operation) return undefined;
-    await this.operations.put({ ...operation, state: "confirmed" });
+    await this.operations.put({ ...operation, state: "confirmed", text: "" });
     return operation;
   }
 
@@ -541,8 +543,11 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
       .first();
     // Delete is content removal, not a flag: drop the text/media reference from IndexedDB and
     // keep only the non-content row identity. The tombstone above is the resurrection guard.
-    if (row) await this.messages.put({ ...row, text: "", deleted: true });
-    if (row) await this.syncSearchDoc({ ...row, text: "", deleted: true });
+    await this.searchDocs.delete(searchDocId(conversationId, serverId));
+    if (row) {
+      await this.messages.put({ ...row, text: "", deleted: true });
+      await this.operations.where("messageId").equals(row.id).modify({ text: "" });
+    }
     const pending = await this.operations.where("conversationId").equals(conversationId)
       .filter((op) => (op.kind === "redact" || op.kind === "admin-redact") && op.redactId === serverId && op.state !== "confirmed")
       .toArray();
