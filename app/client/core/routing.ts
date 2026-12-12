@@ -178,6 +178,7 @@ export function createRouting(deps: RoutingDeps) {
         if (answer === null) await sleep(300);
       }
       found = answer === true;
+      if (found && current()) rs.projection?.select(id, serverId);
     }
     if (!current()) return;
     if (!found) { hint(LINK_MISSING); return; }
@@ -216,7 +217,14 @@ export function createRouting(deps: RoutingDeps) {
     ui.pendingDm = !!pending;
     ui.pendingDmState = pending?.state ?? "";
     ui.pendingDmError = pending?.error ?? "";
-    if (rs.roomId === id && rs.composer) { if (focusMessageId) void focusLinked(id!, focusMessageId, focusThread); focusLoadedDraft(id!); return; }
+    if (rs.roomId === id && rs.composer) {
+      if (id && focusMessageId) {
+        rs.projection?.select(id, focusMessageId);
+        void focusLinked(id, focusMessageId, focusThread);
+      }
+      focusLoadedDraft(id!);
+      return;
+    }
     transcript().prepare(rs.roomId, id, !ui.booting && ui.authenticated);
     if (rs.roomId && rs.composer) rs.composerTextByConversation.set(rs.roomId, rs.composer.text);
     rs.roomId = id;

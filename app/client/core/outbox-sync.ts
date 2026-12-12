@@ -92,13 +92,14 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
     await rs.outbox.enqueueText(queued).catch(() => {});
   }
 
-  function hooks() {
+  function hooks(wakeSearch: () => void) {
     return {
       onReady: (conversation: AuthorizedConversation) => {
         if (rs.stopped || rs.signingOut) return;
         ui.phase = "live";
         resetReconnectBackoff();
         ui.readyVersion += 1;
+        wakeSearch();
         // Only connection notes end here; a confirmation set just before a refresh stays.
         if (ui.note === "Reconnecting…") ui.note = "";
         connectionNotice().reset();

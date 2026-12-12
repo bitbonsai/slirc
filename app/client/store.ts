@@ -181,7 +181,10 @@ export function createConversationProjection(db: ClientDatabase): ConversationPr
       view.set({ conversationId: null, messages: [], reactions: {}, redactions: {}, loading: false });
       return;
     }
-    view.set({ conversationId, messages: [], reactions: {}, redactions: {}, loading: true });
+    // A same-room jump keeps the current transcript visible while its focus window loads.
+    if (view.get().conversationId !== conversationId) {
+      view.set({ conversationId, messages: [], reactions: {}, redactions: {}, loading: true });
+    }
     subscription = liveQuery(async () => {
       const messages = await readConversation(db, conversationId, focusServerId);
       return {

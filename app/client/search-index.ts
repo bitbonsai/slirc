@@ -227,7 +227,12 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
   }
 
   function publish(next: Partial<SearchIndexStatus> = {}): void {
-    status = { ...status, indexed: totalIndexed(), ...next };
+    const indexed = totalIndexed();
+    const capped = indexed >= budget || backfillable().some(({ conversationId }) => {
+      const cursor = cursorFor(conversationId);
+      return cursor.done && !cursor.exhausted;
+    });
+    status = { ...status, indexed, capped, ...next };
     status = { ...status, percent: percent() };
     options.onChange?.(status);
   }
@@ -241,17 +246,15 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
     return cursor;
   }
 
-  function finished(cursor: SearchCursor): boolean {
-    if (cursor.done) return true;
-    const oldest = Date.parse(cursor.oldestTime ?? "");
-    return Number.isFinite(oldest) && oldest <= now() - horizonMs();
+  function reachedHorizon(cursor: SearchCursor): boolean {
+    return Date.parse(cursor.oldestTime ?? "") <= now() - horizonMs();
   }
 
   // Round robin, skipping conversations that are done or not caught up on this connection yet.
   function nextRoom(sync: SyncEngine, rooms: readonly AuthorizedConversation[]): AuthorizedConversation | null {
     for (let step = 0; step < rooms.length; step++) {
       const candidate = rooms[(turn + step) % rooms.length]!;
-      if (finished(cursorFor(candidate.conversationId))) continue;
+      if (cursorFor(candidate.conversationId).done) continue;
       if (!sync.isReady(candidate.conversationId)) continue;
       turn = (turn + step + 1) % rooms.length;
       return candidate;
@@ -267,6 +270,8 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
       if (db !== scope) {
         scope = db;
         cursors = await db.searchCursors.toArray();
+        // A saved cursor may have aged past the horizon since the last session.
+        for (const cursor of cursors) if (reachedHorizon(cursor)) cursor.done = true;
         stalls.clear();
         publish({ running: true });
       }
@@ -275,10 +280,9 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
       if (!sync.isAuthenticated()) { publish({ running: true }); await sleep(retryMs * 2); continue; }
 
       const rooms = backfillable();
-      if (!rooms.length) break;
-      if (totalIndexed() >= budget) { publish({ running: false, capped: true }); break; }
+      if (totalIndexed() >= budget) break;
       const room = nextRoom(sync, rooms);
-      if (!room) break;
+      if (!room) break; // Finished, or parked until the next onReady.
 
       const cursor = cursorFor(room.conversationId);
       const anchor = cursor.oldestTime ? new Date(Date.parse(cursor.oldestTime) - 1).toISOString() : undefined;
@@ -298,7 +302,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
       if (!slice.hasMore || !slice.oldest) {
         next.done = true;
         next.exhausted = true;
-      } else if (Date.parse(next.oldestTime ?? "") <= now() - horizonMs()) {
+      } else if (reachedHorizon(next)) {
         next.done = true;
       } else if (next.oldestTime !== cursor.oldestTime) {
         stalls.delete(room.conversationId);
@@ -319,6 +323,10 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
 
   function start(): void {
     if (running) return;
+    // onReady can fire for every room on reconnect. Only wake for unfinished work.
+    if (scope && scope === options.db()) {
+      if (totalIndexed() >= budget || backfillable().every(({ conversationId }) => cursorFor(conversationId).done)) return;
+    }
     running = true;
     stopped = false;
     globalThis.addEventListener?.(SEARCH_INDEX_ACTIVITY_EVENT, pause);
@@ -343,7 +351,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
     for (const cursor of cursors) if (!cursor.exhausted) cursor.done = false;
     const db = options.db();
     if (db) for (const cursor of cursors) void db.searchCursors.put(cursor);
-    publish({ capped: false });
+    publish();
     start();
   }
 

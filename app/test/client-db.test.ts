@@ -382,8 +382,33 @@ test("focusing an old message adds a bounded window at that root and never resur
   await db.messages.bulkPut(rows);
 
   const projection = createConversationProjection(db);
-  projection.select(room, "srv-0");
-  await waitFor(() => !projection.view.get().loading && projection.view.get().messages.some((m) => m.serverId === "srv-0"));
+  projection.select(room);
+  await waitFor(() => projection.view.get().messages.length === CONFIRMED_LIMIT);
+  const initial = projection.view.get();
+  expect(initial.messages.some((m) => m.serverId === "srv-0")).toBe(false);
+
+  const { createRouting } = await import("../client/core/routing.ts");
+  const composer = { text: "unfinished draft" };
+  const sync = {
+    isReady: () => true,
+    async around(conversationId: string, serverId: string) {
+      await db.messages.put(message({ conversationId, serverId, time: "2020-01-01T00:00:00.000Z" }));
+      return true;
+    },
+  };
+  const state = { db, sync, projection, composer, roomId: room, authorized: [{ conversationId: room, wireTarget: "#focus" }], pendingDms: new Map() };
+  const ui = { messages: initial.messages, threads: [] };
+  const unsubscribe = projection.view.subscribe((view) => { ui.messages = view.messages; });
+  let focused = "";
+  const noop = () => {};
+  const routing = createRouting({
+    state, ui, clearDraftFocus: noop, focusLoadedDraft: noop,
+    actions: () => ({ closeActions: noop }), menus: () => ({}), links: () => ({ closeLinkPopup: noop }),
+    transcript: () => ({ cancelConversationTransition: noop, focus: (id: string) => { focused = id; } }),
+  } as unknown as Parameters<typeof createRouting>[0]);
+  routing.selectConversation(room, "srv-0");
+  expect(projection.view.get()).toBe(initial);
+  await waitFor(() => focused === "srv-0");
   const view = projection.view.get();
   // Both the newest window and the focused root are present, and the total stays bounded.
   expect(view.messages.some((m) => m.serverId === `srv-${CONFIRMED_LIMIT + 9}`)).toBe(true);
@@ -392,6 +417,12 @@ test("focusing an old message adds a bounded window at that root and never resur
   // A redacted root is filtered, not re-fetched by serverId.
   await db.applyBatch(batch(room, [{ type: "redaction", conversationId: room, serverId: "srv-0" }]));
   await waitFor(() => !projection.view.get().messages.some((m) => m.serverId === "srv-0"));
+
+  routing.selectConversation(room, "uncached");
+  await waitFor(() => focused === "uncached");
+  expect(state.composer).toBe(composer);
+  expect(composer.text).toBe("unfinished draft");
+  unsubscribe();
   projection.dispose();
 });
 
