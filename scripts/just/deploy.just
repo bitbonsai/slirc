@@ -25,6 +25,7 @@ deploy:
   curl -fsS "http://127.0.0.1:$PORT/api/version"
   test "$ergo" = "$(started_at "$(podman inspect "$ERGO")")" || { echo "Ergo restarted" >&2; exit 1; }
   REMOTE
+  printf '\nSLIRC_DEPLOY_COMMIT=%s\n' "$commit"
 
 [group('deployment')]
 deploy-ergo:
