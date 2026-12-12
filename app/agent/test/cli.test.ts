@@ -9,8 +9,19 @@ import { fakeCodex } from "../src/harnesses/codex/fake-codex.ts";
 // The built CLI (dist/ is tracked; root `bun run test` and `bun run agent:test` rebuild it once first), run the way npx and bunx run it: by Node, and by Bun when there is no Node. Each
 // case runs under both. A fake Slirc answers /api/agent/version and a fake pi stands in for Pi.
 const bin = resolve(import.meta.dir, "../dist/slirc-agent.js");
-const runtimes = [["bun", process.execPath], ["node", Bun.which("node")]].filter((entry): entry is [string, string] => !!entry[1]);
-if (!Bun.which("node") && process.env.CI) throw new Error("node is required for the CLI checks in CI");
+function resolveNode(): string | null {
+  const found = Bun.which("node");
+  if (!found) return null;
+  // Resolve through version-manager shims (mise, asdf, volta) once under the real env so tests that
+  // override HOME/PATH execute the actual node binary instead of the shim.
+  const probe = Bun.spawnSync([found, "-p", "process.execPath"], { stdout: "pipe", stderr: "ignore" });
+  const real = probe.exitCode === 0 ? probe.stdout.toString().trim() : "";
+  return real && existsSync(real) ? real : found;
+}
+
+const nodeBin = resolveNode();
+const runtimes = [["bun", process.execPath], ["node", nodeBin]].filter((entry): entry is [string, string] => !!entry[1]);
+if (!nodeBin && process.env.CI) throw new Error("node is required for the CLI checks in CI");
 
 let expected = VERSION;
 let server: ReturnType<typeof Bun.serve>;
