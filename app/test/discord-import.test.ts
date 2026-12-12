@@ -156,6 +156,14 @@ describe("the rows Ergo would have written", () => {
     expect(written.length).toBe(2);
     expect(written[1]!.nanotime - written[0]!.nanotime).toBe(1n);
   });
+
+  test("a whole second comes before a fraction of it, in either input order", () => {
+    const at = (id: string, timestamp: string) => ({ id, timestamp, author: { name: "ada" }, content: id });
+    const forward = parseDiscordExport(discord("general", [at("1", "2021-08-22T10:01:00Z"), at("2", "2021-08-22T10:01:00.250Z")]));
+    const reversed = parseDiscordExport(discord("general", [at("2", "2021-08-22T10:01:00.250Z"), at("1", "2021-08-22T10:01:00Z")]));
+    expect(forward.messages.map((message) => message.id)).toEqual(["1", "2"]);
+    expect(reversed.messages.map((message) => message.id)).toEqual(["1", "2"]);
+  });
 });
 
 describe("the admin route", () => {
@@ -203,6 +211,22 @@ describe("the history step", () => {
     const [again] = applyDiscord({ historyDb, ergoStopped: true, sources });
     expect(again).toEqual({ channel: "#general", written: 0, present: 4 });
     expect(rows(historyDb, "#general").length).toBe(4);
+  });
+
+  test("two messages of one instant get their own nanotimes, and a second run adds nothing", () => {
+    const historyDb = ergoDb();
+    const same = discord("general", [
+      { id: "1", timestamp: "2021-08-22T20:11:16Z", author: { name: "ada" }, content: "a" },
+      { id: "2", timestamp: "2021-08-22T20:11:16Z", author: { name: "ben" }, content: "b" },
+    ]);
+    const sources = [{ file: "x", channel: "#general", messages: parseDiscordExport(same).messages }];
+    expect(applyDiscord({ historyDb, ergoStopped: true, sources })[0]).toEqual({ channel: "#general", written: 2, present: 0 });
+    const written = rows(historyDb, "#general");
+    expect(written.map((row) => row.msgid)).toEqual(["1", "2"]);
+    expect(written[1]!.nanotime).not.toBe(written[0]!.nanotime);
+    expect(BigInt(written[1]!.nanotime) - BigInt(written[0]!.nanotime)).toBe(1n);
+    expect(applyDiscord({ historyDb, ergoStopped: true, sources })[0]).toEqual({ channel: "#general", written: 0, present: 2 });
+    expect(rows(historyDb, "#general").length).toBe(2);
   });
 
   test("a staged import is checked again on the way in", async () => {

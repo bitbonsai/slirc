@@ -203,8 +203,14 @@ export function parseDiscordExport(input: string, options: { channel?: string } 
     authors.add(message.nick);
     messages.push(message);
   }
-  // Oldest first, and equal times keep the file's order.
-  messages.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+  // Oldest first, and equal times keep the file's order. Compared as instants, not as strings:
+  // "10:01:00Z" comes before "10:01:00.250Z", and the strings put ".250" first.
+  const order = new Map(messages.map((message) => [message, nanotimeOf(message.time) ?? 0n]));
+  messages.sort((a, b) => {
+    const left = order.get(a)!;
+    const right = order.get(b)!;
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
   if (!messages.length) return refuse("Nothing in this export can be imported.");
   // A reply to a message this import does not write would point at nothing, so it comes in plain.
   const kept = new Set(messages.map((message) => message.id));
@@ -228,7 +234,9 @@ export function parseDiscordExport(input: string, options: { channel?: string } 
 
 // One import's messages as the rows Ergo would have written for them. `taken` says whether a
 // nanotime is already used in this channel, so two messages of one second move apart instead of
-// colliding. A message with a newline becomes a multiline row, which is how Ergo stores one.
+// colliding — but only for the messages passed at once: writeSource builds one message at a time
+// so `taken` also sees the rows it has already inserted. A message with a newline becomes a
+// multiline row, which is how Ergo stores one.
 export function discordRows(messages: DiscordMessage[], taken: (nanotime: bigint) => boolean): HistoryItem[] {
   const rows: HistoryItem[] = [];
   for (const message of messages) {
@@ -294,8 +302,12 @@ function writeSource(database: Database, source: StagedImport): ApplyReport {
   const report: ApplyReport = { channel: source.channel, written: 0, present: 0 };
   database.exec("BEGIN IMMEDIATE");
   try {
-    for (const row of discordRows(source.messages, (nanotime) => !!usedAt.get(source.channel, nanotime))) {
-      if (known.get(row.msgid)) { report.present += 1; continue; }
+    // One row at a time, so `usedAt` sees the row just inserted and two messages of the same
+    // instant get two nanotimes instead of one each (the group importer does this too).
+    for (const message of source.messages) {
+      if (known.get(message.id)) { report.present += 1; continue; }
+      const [row] = discordRows([message], (nanotime) => !!usedAt.get(source.channel, nanotime));
+      if (!row) continue;
       const { lastInsertRowid } = addItem.run(Buffer.from(row.data, "utf8"), row.msgid);
       addSequence.run(lastInsertRowid, source.channel, row.nanotime);
       report.written += 1;
