@@ -1,4 +1,4 @@
-  <div x-data="signIn" class="custom-modal auth-modal" x-cloak x-show="(booting || !authenticated || phase === 'denied') && !joinRoute && (!admissionRoute || admissionSignIn) && (booting || authenticated || !(peekRoom || peekPending) || peekSignIn)" x-on:keydown.escape.window="if (peekSignIn && !authenticated) { peekSignIn = false; signIn.emailOpen = false; }">
+  <div x-data="signIn" class="custom-modal auth-modal" x-cloak x-show="(booting || !authenticated || phase === 'denied') && !joinRoute && (!admissionRoute || admissionSignIn) && (booting || authenticated || !(peekRoom || peekPending) || peekSignIn)" x-on:keydown.escape.window="if (peekSignIn && !authenticated) { peekCancel(); signIn.emailOpen = false; }">
     <section class="auth-card" role="dialog" aria-modal="true" aria-label="Sign in to Slirc">
       <img class="login-logo login-wordmark brand-wordmark" src="/brand-org-dark.svg" width="233" height="73" alt="Slirc" x-show="phase !== 'denied'" />
       <div class="peek-draft-preview" x-show="phase === 'signin' && !signIn.linkSent && !pairing.pairCode && !scanner.open && peekSignIn && peekDraft.trim()" x-effect="void peekDraft; void peekSignIn; $nextTick(() => { const p = $el.querySelector('p'); $el.classList.toggle('clamped', !!p && p.scrollHeight > p.clientHeight + 2); })">
@@ -91,7 +91,7 @@
       </div>
       <p class="profile-error" role="alert" x-show="pairing.pairError && !pairing.pairCode && !signIn.linkSent"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('circle-alert')"></span><span x-text="pairing.pairError"></span></p>
       <p class="profile-error" role="alert" x-show="error && !signIn.linkSent && !scanner.open"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('circle-alert')"></span><span x-text="error"></span></p>
-      <button type="button" class="link-button auth-keep-reading" x-show="peekSignIn && peekRoom && !authenticated && phase === 'signin'" x-on:click="peekSignIn = false; signIn.emailOpen = false">Keep reading</button>
+      <button type="button" class="link-button auth-keep-reading" x-show="peekSignIn && peekRoom && !authenticated && phase === 'signin'" x-on:click="peekCancel(); signIn.emailOpen = false">Keep reading</button>
       <button type="button" class="btn-secondary auth-denied-signout" x-show="phase === 'denied'" x-on:click="logout()">Sign out</button>
     </section>
   </div>

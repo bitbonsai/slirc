@@ -5,7 +5,7 @@ import { SendRefusedError, createOutbox, type OutboxTransport } from "@client/ou
 import { clientAccess, recoveryTargets, type ThreadGrant, wireTargetForOperation } from "@client/access.ts";
 import { randomId, serializeOperation, validateMultiline, validateText } from "@client/protocol.ts";
 import { queuedTextFor } from "@client/drafts.ts";
-import { peekSavedDraft, takePeekDraft } from "@client/peek.ts";
+import { peekSavedDraft, clearPeekDraft } from "@client/peek.ts";
 import { typingAccount, type createTypingIndicators } from "@client/typing.ts";
 import type { createConnectionNotice } from "@client/connection-notice.ts";
 import type { createAutoRefresh } from "@client/auto-refresh.ts";
@@ -16,8 +16,8 @@ import type { RuntimeState } from "@client/core/runtime-state.ts";
 import type { ClientState } from "@client/client-state.ts";
 
 export interface OutboxSyncDeps {
-  state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "currentScope" | "db" | "directories" | "outbox" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync">;
-  ui: Pick<ClientState, "error" | "note" | "phase" | "readyVersion" | "sendEnabled" | "sendOwner" | "sendReason" | "threads">;
+  state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "composer" | "currentScope" | "db" | "directories" | "outbox" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync">;
+  ui: Pick<ClientState, "composer" | "error" | "note" | "pendingThread" | "phase" | "readyVersion" | "sendEnabled" | "sendOwner" | "sendReason" | "threads">;
   instance: string;
   connectionNotice: () => ReturnType<typeof createConnectionNotice>;
   autoRefresh: () => ReturnType<typeof createAutoRefresh>;
@@ -80,16 +80,50 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
     },
   };
 
+  // Two readiness events can overlap (a reconnect while a room is already ready); one flush owns
+  // the draft, so the same text never queues twice.
+  let flushingPeekDraft = false;
+
   async function flushPeekDraft(conversation: AuthorizedConversation): Promise<void> {
-    if (rs.stopped || rs.signingOut || conversation.kind === "dm" || !rs.outbox || !rs.scope || !rs.capsOk) return;
+    if (rs.stopped || rs.signingOut || flushingPeekDraft || conversation.kind === "dm" || !rs.outbox || !rs.scope || !rs.capsOk) return;
     const saved = peekSavedDraft();
     if (!saved || foldIdentifier(saved.channel) !== foldIdentifier(conversation.wireTarget)) return;
-    const text = takePeekDraft(conversation.wireTarget);
-    if (!text) return;
-    const check = text.includes("\n") ? validateMultiline(text.split("\n")) : validateText(text);
-    if (!check.ok || (text.includes("\n") && !rs.bridge?.enabled.has("draft/multiline"))) return;
-    const queued = queuedTextFor(conversation.conversationId, rs.scope.account, { text, revision: randomId() }, randomId(), Date.now());
-    await rs.outbox.enqueueText(queued).catch(() => {});
+    flushingPeekDraft = true;
+    try {
+      const text = saved.text;
+      const multiline = text.includes("\n");
+      const check = multiline ? validateMultiline(text.split("\n")) : validateText(text);
+      if (!check.ok) return await handBackPeekDraft(conversation, text, String(check.error));
+      if (multiline && !rs.bridge?.enabled.has("draft/multiline")) return await handBackPeekDraft(conversation, text, "This server cannot post several lines at once.");
+      const queued = queuedTextFor(conversation.conversationId, rs.scope.account, { text, revision: randomId() }, randomId(), Date.now());
+      try {
+        await rs.outbox.enqueueText(queued);
+      } catch {
+        // The durable write is the promise: a rejected one must not swallow the text.
+        return await handBackPeekDraft(conversation, text, "This device did not save it.");
+      }
+      // Only a committed message clears the peek copy, and only while it is still the same draft.
+      if (peekSavedDraft()?.text === text) clearPeekDraft();
+    } finally {
+      flushingPeekDraft = false;
+    }
+  }
+
+  // A peek draft that cannot be posted stays theirs: back in that room's composer draft with the
+  // reason on screen. No silent drop, and no automatic retry that could post twice. The pending
+  // post is dropped only once the text is somewhere durable.
+  async function handBackPeekDraft(conversation: AuthorizedConversation, text: string, reason: string): Promise<void> {
+    let kept = false;
+    if (rs.roomId === conversation.conversationId && rs.composer && !ui.pendingThread) {
+      rs.composer.edit(text);
+      ui.composer = text;
+      kept = true;
+    } else if (rs.db) {
+      // A failing device write must not burn the draft with it: the peek copy then stays.
+      kept = await rs.db.drafts.put({ conversationId: conversation.conversationId, revision: randomId(), text, updatedAt: Date.now() }).then(() => true, () => false);
+    }
+    if (kept && peekSavedDraft()?.text === text) clearPeekDraft();
+    ui.error = `Draft not posted: ${reason} ${kept ? "It is back in your draft." : "It is still in the message box."}`;
   }
 
   function hooks() {
