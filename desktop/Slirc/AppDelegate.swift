@@ -156,13 +156,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        // The page runs up to the top edge and the window controls float over its header. The
-        // empty toolbar makes the title bar 52 pt tall, the height the web client gives its header
-        // inside the app (html.mac-shell in app/public/style.css), so the controls centre on it.
+        // The page runs up to the top edge and the window controls float over its header. No empty
+        // NSToolbar: on macOS 26 an empty unified toolbar forces a 26 pt window corner radius,
+        // letting standard 16 pt windows behind Slirc peek out at every corner. Keeping a plain
+        // titled full-size window gives the standard 16 pt corner radius that matches other apps.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.toolbar = NSToolbar()
-        window.toolbarStyle = .unified
         window.title = "Slirc"
         window.minSize = NSSize(width: 720, height: 480)
         window.isReleasedWhenClosed = false
@@ -823,13 +822,13 @@ final class ShellWebView: WKWebView, WKScriptMessageHandler, WKScriptMessageHand
     }
 }
 
-/// The title bar strip: the top 52 pt of the window, the height of the title bar and of the web
-/// header inside the app. WKWebView takes every mouse-down, so the window could never be dragged
+/// The title bar strip: the top 40 pt of the window, the height of the web header inside the app.
+/// WKWebView takes every mouse-down, so the window could never be dragged
 /// by its title bar. The strip takes presses there instead and starts the drag inside AppKit's own
 /// mouse-down, as a real title bar does, unless the pointer is over a control on the page. The
 /// window controls sit above it and stay clickable.
 final class TitleBarStrip: NSView {
-    static let height: CGFloat = 52
+    static let height: CGFloat = 40
     /// The page on screen, whose controls let the click through to it.
     weak var webView: WKWebView?
 

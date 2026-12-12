@@ -154,7 +154,7 @@
 .giphy-results img { display: block; width: 5rem; height: 4rem; object-fit: cover; border-radius: var(--radius-xs); }
 .command-palette { position: fixed; z-index: var(--z-floating); display: grid; max-height: min(18rem, 45vh); overflow-y: auto; padding: .35rem; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-lg); background: var(--glass-tint); box-shadow: var(--shadow-md); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); scrollbar-width: none; -ms-overflow-style: none; }
 .command-palette::-webkit-scrollbar { display: none; }
-.command-palette button { display: flex; align-items: baseline; gap: .7rem; width: 100%; padding: .5rem .6rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
+.command-palette button { display: flex; align-items: baseline; gap: .7rem; width: 100%; padding: .5rem .6rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
 .command-palette button:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); outline: none; }
 @media (hover: hover) { .command-palette button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); outline: none; } }
 .command-palette code { min-width: 4.8rem; color: var(--brand); font: var(--text-sm)/1 var(--mono); }
@@ -184,8 +184,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: .375rem;
-  padding: .35rem .45rem;
-  border-radius: var(--radius-pill);
+  padding: .375rem;
+  border-radius: calc(1.075rem + .375rem + 1px);
   /* Native feel: taps never start a double-tap zoom or a delayed click. */
   touch-action: manipulation;
   border: 1px solid var(--composer-border);
@@ -193,7 +193,7 @@
   box-shadow: var(--composer-edge);
   backdrop-filter: var(--glass-filter);
   translate: -50% 0;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, border-radius var(--dur-fast) ease;
 }
 .composer:focus-within { border-color: var(--composer-focus-border); }
 

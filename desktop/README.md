@@ -4,7 +4,7 @@ A Swift app around WKWebView. On first launch, and after signing out, it shows i
 
 The picker draws its rows with the web client's workspace marks. `desktop/picker-assets.ts` copies them from `app/client/workspace-mark.ts` into `Slirc/Picker/workspace-mark.js`, along with the Slirc mark. Run `bun desktop/picker-assets.ts` after changing either; `app/test/desktop-picker.test.ts` fails while the copies are stale.
 
-The app sets the `mac-shell` class on the page. Under that class, `app/public/style.css` shrinks the header to the 52 pt title bar and makes room for the window controls. The page can ask the app for three things, a window drag, a zoom and the workspace picker, and only from the workspace's own top-level page. The app also hides CSS anchor positioning from the page, because WebKit places anchored popups too low in a scrolled transcript.
+The app sets the `mac-shell` class on the page. Under that class, `app/public/style.css` shrinks the header to the 40 pt title bar and makes room for the window controls. The page can ask the app for three things, a window drag, a zoom and the workspace picker, and only from the workspace's own top-level page. The app also hides CSS anchor positioning from the page, because WebKit places anchored popups too low in a scrolled transcript.
 
 ## Updates
 

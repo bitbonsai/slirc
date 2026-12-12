@@ -297,7 +297,7 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 .instance-rail-drag-ghost .workspace-badge { border-radius: var(--radius-lg); opacity: .9; box-shadow: var(--shadow-md); }
 :root[data-theme="light"] .instance-rail-drag-ghost .workspace-badge:not(.logo) { box-shadow: inset 0 0 0 1px rgb(17 17 27 / .12), var(--shadow-md); }
 .instance-rail-drag-ghost .instance-rail-pill { display: none; }
-.instance-rail-add .menu-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .65rem; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--brand); }
+.instance-rail-add .menu-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-md); background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--brand); }
 .instance-rail-add:hover .menu-icon, .instance-rail-add:focus-visible .menu-icon { background: color-mix(in srgb, var(--brand) 18%, transparent); }
 /* While the rail opens or closes its tiles fade in with the height; the chevron stays put. */
 @media (prefers-reduced-motion: no-preference) {
@@ -338,7 +338,7 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 /* Mac app (desktop/ sets the class): the window controls float over the header's left end, as in
    Slack. The header takes the 52px height of the title bar they sit in, the logo gives them its place,
    and with the sidebar collapsed the toggle and title start after them. */
-html.mac-shell { --header-h: 3.25rem; }
+html.mac-shell { --header-h: 2.5rem; }
 html.mac-shell .header-logo { display: none; }
 /* The badge starts .75rem after the green window button, which ends at 78px. */
 html.mac-shell .workspace-mark { left: 5.125rem; }
@@ -348,17 +348,15 @@ html.mac-shell body:not(.rooms-docked) header { padding-left: max(8rem, calc((10
 /* A sign-in link opens in the default browser and signs in the browser, not the app, so inside the
    app the email's code is the only way the sign-in screen offers. */
 html.mac-shell .email-link-hint { display: none; }
-/* The Mac window's corners have a 26pt radius (macOS 26, a window with a unified toolbar). Inside
-   the app the composer and the bottom-left profile card sit 8px from the window's edges with an
-   18px radius (26 - 8), so each corner shares the window corner's centre and keeps a thin, even gap
-   along the curve. A 10px curve 16px in read as a sharp box. */
-html.mac-shell .composer, html.mac-shell .composer.tall { bottom: 8px; border-radius: 18px; }
+/* Standard macOS 26 window corners are 16pt (no empty unified toolbar). Edge-adjacent containers sit
+   8px from the window edges using --radius-lg (12px) so they sit cleanly inside the 16pt continuous
+   window curve without bulging or pinching, and inner controls use --radius-sm concentrically. */
+html.mac-shell .composer, html.mac-shell .composer.tall { bottom: 8px; }
 html.mac-shell body.rooms-docked:not(.members-docked):not(.reply-thread-docked) .composer { right: 8px; }
 html.mac-shell .reply-thread-composer { padding-right: 8px; padding-bottom: 8px; }
-html.mac-shell .reply-composer-box { border-radius: 18px; }
 html.mac-shell .panel-footer { left: 8px; bottom: 8px; width: calc(min(300px, 100vw - 28px) - 22px); }
 html.mac-shell body.rooms-docked .panel-footer { left: 8px; bottom: 8px; width: calc(15rem - 22px); }
-html.mac-shell .profile-card { border-radius: 18px; }
+html.mac-shell .profile-card { border-radius: var(--radius-lg); }
 .room-mark { position: relative; width: 1.5rem; height: 1.5rem; flex: 0 0 auto; display: grid; place-items: center; border-radius: var(--radius-round); background: var(--panel-hi); color: var(--muted); font: 750 var(--text-sm)/1 var(--ui); transition: opacity var(--dur-fast) ease; }
 /* A muted channel keeps its name legible and dims the mark: quieter, not gone. */
 .muted-room .room-mark { opacity: .4; }
@@ -1025,6 +1023,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-row-main small { color: var(--muted); font-size: var(--text-sm); }
 /* More: three cards near the tab bar: you, the workspace, then help with the build as its caption. */
 .more-card { display: flex; flex-direction: column; margin-top: .75rem; padding: .2rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
+.more-card .mobile-row { border-radius: var(--radius-md); }
 .more-avatar { width: 2.25rem; height: 2.25rem; flex: 0 0 auto; overflow: hidden; border-radius: var(--radius-round); background: var(--panel-hi); }
 .more-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .more-profile-row strong { display: flex; align-items: center; gap: .35rem; }
@@ -1359,7 +1358,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .giphy-results img { display: block; width: 5rem; height: 4rem; object-fit: cover; border-radius: var(--radius-xs); }
 .command-palette { position: fixed; z-index: var(--z-floating); display: grid; max-height: min(18rem, 45vh); overflow-y: auto; padding: .35rem; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-lg); background: var(--glass-tint); box-shadow: var(--shadow-md); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); scrollbar-width: none; -ms-overflow-style: none; }
 .command-palette::-webkit-scrollbar { display: none; }
-.command-palette button { display: flex; align-items: baseline; gap: .7rem; width: 100%; padding: .5rem .6rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
+.command-palette button { display: flex; align-items: baseline; gap: .7rem; width: 100%; padding: .5rem .6rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
 .command-palette button:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); outline: none; }
 @media (hover: hover) { .command-palette button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); outline: none; } }
 .command-palette code { min-width: 4.8rem; color: var(--brand); font: var(--text-sm)/1 var(--mono); }
@@ -1389,8 +1388,8 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   flex-wrap: wrap;
   align-items: center;
   gap: .375rem;
-  padding: .35rem .45rem;
-  border-radius: var(--radius-pill);
+  padding: .375rem;
+  border-radius: calc(1.075rem + .375rem + 1px);
   /* Native feel: taps never start a double-tap zoom or a delayed click. */
   touch-action: manipulation;
   border: 1px solid var(--composer-border);
@@ -1398,7 +1397,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   box-shadow: var(--composer-edge);
   backdrop-filter: var(--glass-filter);
   translate: -50% 0;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, border-radius var(--dur-fast) ease;
 }
 .composer:focus-within { border-color: var(--composer-focus-border); }
 
@@ -1463,7 +1462,8 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .typing-dots i:nth-child(3) { animation-delay: .24s; }
 @keyframes typing-bounce { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; opacity: .6; } }
-.composer.tall { align-items: start; border-radius: 1.25rem; }
+.composer.tall { align-items: flex-end; border-radius: var(--radius-lg); }
+.composer.tall .composer-plus, .composer.tall .composer-send { border-radius: var(--radius-sm); }
 .composer-nick.editing { color: var(--mine); }
 /* The edit label takes its own line above the field, so the draft keeps the full width. On phones
    Esc becomes a Cancel button. Its padding is pulled back by margins: a full touch target, no taller row. */
@@ -1479,10 +1479,11 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-round);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: color var(--dur-fast) ease, transform var(--dur-micro) ease;
+  transition: color var(--dur-fast) ease, transform var(--dur-micro) ease, border-radius var(--dur-fast) ease;
 }
 .composer-plus:hover { color: var(--brand); }
 .composer-plus:active { transform: scale(.92); }
@@ -1502,7 +1503,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   color: var(--brand);
   box-shadow: none;
   cursor: pointer;
-  transition: transform var(--dur-micro) ease;
+  transition: transform var(--dur-micro) ease, border-radius var(--dur-fast) ease;
 }
 .composer-send img { display: block; width: 1.5rem; height: 1.5rem; transition: filter var(--dur-fast) ease, opacity var(--dur-fast) ease; }
 .composer-send:disabled { cursor: default; color: color-mix(in srgb, var(--muted) 60%, transparent); box-shadow: none; opacity: var(--disabled-opacity); filter: saturate(0); }
@@ -2114,7 +2115,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   /* Exact numeric radius (half of 2.25rem) so it morphs smoothly to 10px (concentric inside 18px card with 8px padding). */
   .composer-plus, .composer-send { border-radius: 1.125rem; transition: border-radius var(--dur-fast) ease, transform var(--dur-micro) ease, color var(--dur-fast) ease; }
   .composer:focus-within .composer-plus, .composer.tall .composer-plus,
-  .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 10px; }
+  .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 9px; }
   /* iOS pans the page up under the keyboard; --vv-top (composer-editor.ts) moves the bars back into view. */
   header, .mobile-screen-head { translate: 0 var(--vv-top, 0px); }
   /* The phone message avatar is 24px; a 40px invisible pad makes it an easy tap and long press target. */
@@ -3486,22 +3487,24 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 }
 .reply-composer-box {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: .375rem;
-  padding: .35rem .45rem .35rem .9rem;
+  padding: .375rem .375rem .375rem .9rem;
   border: 1px solid var(--composer-border);
-  border-radius: var(--radius-pill);
+  border-radius: calc(1.075rem + .375rem + 1px);
   background: var(--composer-surface);
   box-shadow: var(--composer-edge);
-  transition: border-color var(--dur-fast) ease;
+  transition: border-color var(--dur-fast) ease, border-radius var(--dur-fast) ease;
 }
+.reply-composer-box.tall { border-radius: var(--radius-lg); }
+.reply-composer-box.tall .reply-send-btn { border-radius: var(--radius-sm); }
 .reply-composer-box:focus-within { border-color: var(--composer-focus-border); }
 .reply-composer-box textarea {
   flex: 1;
   min-width: 0;
-  min-height: 1.5rem;
+  min-height: 2.15rem;
   max-height: 7rem;
-  padding: .15rem 0;
+  padding: .35rem 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -3520,6 +3523,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   color: var(--on-brand);
   cursor: pointer;
   flex-shrink: 0;
+  transition: border-radius var(--dur-fast) ease;
 }
 .reply-send-btn:disabled { opacity: .2; cursor: default; }
 .reply-send-btn svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.2; }
@@ -3532,11 +3536,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   font: var(--text-xs)/1.2 var(--ui);
   cursor: pointer;
 }
-/* Desktop composers use an 18px rounded-rect frame; 12px buttons sit concentric with the ~6px padding. */
-@media (not (pointer: coarse)) and (min-width: 641px) {
-  .composer, .composer.tall, .reply-composer-box { border-radius: 18px; }
-  .composer .composer-plus, .composer .composer-send, .reply-send-btn { border-radius: var(--radius-lg); }
-}
+/* Desktop composers keep the concentric pill/card radius (button radius + equal 6px padding + 1px border) with circular + and Send buttons. */
 /* Desktop thread docked beside the channel: two composers on screen, so only one looks ready to send.
    The focused one is active; with neither focused, the thread composer is. The other keeps its draft
    and works, but its send button and border go gray until it takes focus. Phones never dock the thread. */

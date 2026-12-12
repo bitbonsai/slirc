@@ -74,7 +74,7 @@
   /* Exact numeric radius (half of 2.25rem) so it morphs smoothly to 10px (concentric inside 18px card with 8px padding). */
   .composer-plus, .composer-send { border-radius: 1.125rem; transition: border-radius var(--dur-fast) ease, transform var(--dur-micro) ease, color var(--dur-fast) ease; }
   .composer:focus-within .composer-plus, .composer.tall .composer-plus,
-  .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 10px; }
+  .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 9px; }
   /* iOS pans the page up under the keyboard; --vv-top (composer-editor.ts) moves the bars back into view. */
   header, .mobile-screen-head { translate: 0 var(--vv-top, 0px); }
   /* The phone message avatar is 24px; a 40px invisible pad makes it an easy tap and long press target. */

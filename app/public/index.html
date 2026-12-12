@@ -3230,7 +3230,7 @@
     <form class="reply-thread-composer" x-on:submit.prevent="sendReplyThread()">
       <p class="profile-error" role="alert" x-show="replyThreadError" x-text="replyThreadError"></p>
       <label class="reply-also-check"><input type="checkbox" x-model="replyThreadBroadcast" /> <span x-text="'Also send to ' + (roomLabel || channel)"></span></label>
-      <div class="reply-composer-box">
+      <div class="reply-composer-box" :class="replyThreadDraft.includes('\n') && 'tall'">
         <textarea id="reply-thread-input" rows="1" placeholder="Reply in thread…" x-model="replyThreadDraft" x-on:focus="replyThreadFocused = true; replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:blur="replyThreadFocused = false" x-on:input="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:click="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:keyup="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:keydown="replyThreadKeydown($event)"></textarea>
         <button type="submit" class="reply-send-btn" :disabled="!replyThreadDraft.trim() || !sendEnabled" aria-label="Send thread reply">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#arrow-up"></use></svg>

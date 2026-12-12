@@ -211,22 +211,24 @@
 }
 .reply-composer-box {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: .375rem;
-  padding: .35rem .45rem .35rem .9rem;
+  padding: .375rem .375rem .375rem .9rem;
   border: 1px solid var(--composer-border);
-  border-radius: var(--radius-pill);
+  border-radius: calc(1.075rem + .375rem + 1px);
   background: var(--composer-surface);
   box-shadow: var(--composer-edge);
-  transition: border-color var(--dur-fast) ease;
+  transition: border-color var(--dur-fast) ease, border-radius var(--dur-fast) ease;
 }
+.reply-composer-box.tall { border-radius: var(--radius-lg); }
+.reply-composer-box.tall .reply-send-btn { border-radius: var(--radius-sm); }
 .reply-composer-box:focus-within { border-color: var(--composer-focus-border); }
 .reply-composer-box textarea {
   flex: 1;
   min-width: 0;
-  min-height: 1.5rem;
+  min-height: 2.15rem;
   max-height: 7rem;
-  padding: .15rem 0;
+  padding: .35rem 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -245,6 +247,7 @@
   color: var(--on-brand);
   cursor: pointer;
   flex-shrink: 0;
+  transition: border-radius var(--dur-fast) ease;
 }
 .reply-send-btn:disabled { opacity: .2; cursor: default; }
 .reply-send-btn svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2.2; }
@@ -257,11 +260,7 @@
   font: var(--text-xs)/1.2 var(--ui);
   cursor: pointer;
 }
-/* Desktop composers use an 18px rounded-rect frame; 12px buttons sit concentric with the ~6px padding. */
-@media (not (pointer: coarse)) and (min-width: 641px) {
-  .composer, .composer.tall, .reply-composer-box { border-radius: 18px; }
-  .composer .composer-plus, .composer .composer-send, .reply-send-btn { border-radius: var(--radius-lg); }
-}
+/* Desktop composers keep the concentric pill/card radius (button radius + equal 6px padding + 1px border) with circular + and Send buttons. */
 /* Desktop thread docked beside the channel: two composers on screen, so only one looks ready to send.
    The focused one is active; with neither focused, the thread composer is. The other keeps its draft
    and works, but its send button and border go gray until it takes focus. Phones never dock the thread. */
