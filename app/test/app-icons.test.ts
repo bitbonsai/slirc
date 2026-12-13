@@ -21,6 +21,7 @@ test("each generated icon has its declared size, and the App Store ones have no 
 
 test("the manifest keeps the rounded icon and the full-bleed maskable icon apart", async () => {
   const manifest = await Bun.file(root + "app/public/manifest.webmanifest").json();
+  expect(manifest.id).toBe("/");
   for (const icon of manifest.icons) {
     const [width, height] = icon.sizes.split("x").map(Number);
     expect(await png("app/public" + icon.src)).toMatchObject({ width, height });

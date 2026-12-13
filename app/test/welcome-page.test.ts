@@ -72,3 +72,68 @@ test("/welcome drops the IRC card when the instance advertises no IRC server", a
   expect(body).not.toContain("data-irc");
   expect(body).not.toContain("{{");
 });
+
+test("/welcome links the versioned web manifest and progressively enhances Web Install API", async () => {
+  const body = await (await app.request("/welcome")).text();
+  expect(body).toMatch(/<link rel="manifest" href="\/manifest\.webmanifest\?v=[^"]+">/);
+  expect(body).toContain('data-web-install hidden>Install app</button>');
+
+  const script = await Bun.file("./public/welcome.js").text();
+  const run = (opts: { userAgent: string; displayStandalone?: boolean; install?: () => Promise<void> }) => {
+    const root = { dataset: {} as Record<string, string> };
+    let onReady: (() => void) | undefined;
+    let onClick: (() => void) | undefined;
+    const button = {
+      hidden: true,
+      disabled: false,
+      textContent: "Install app",
+      addEventListener: (event: string, fn: () => void) => { if (event === "click") onClick = fn; },
+    };
+    const nav = { userAgent: opts.userAgent, maxTouchPoints: 0, install: opts.install };
+    const matchMedia = (query: string) => ({ matches: query === "(display-mode: standalone)" && !!opts.displayStandalone });
+    const doc = {
+      documentElement: root,
+      addEventListener: (event: string, fn: () => void) => { if (event === "DOMContentLoaded") onReady = fn; },
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel === "[data-web-install]" ? [button] : []),
+    };
+    new Function("navigator", "matchMedia", "document", "window", script)(nav, matchMedia, doc, {});
+    onReady?.();
+    return { button, click: () => onClick?.() };
+  };
+
+  // Safari (no navigator.install): button stays hidden.
+  const safari = run({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15" });
+  expect(safari.button.hidden).toBe(true);
+
+  // Already-installed standalone Chromium: button stays hidden.
+  const installed = run({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/158.0.0.0", displayStandalone: true, install: async () => {} });
+  expect(installed.button.hidden).toBe(true);
+
+  // Desktop Chromium with Web Install API: unhides button, handles cancel and install.
+  let calls = 0;
+  let outcome: "reject" | "resolve" = "reject";
+  const chromium = run({
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/158.0.0.0",
+    install: () => {
+      calls++;
+      return outcome === "resolve" ? Promise.resolve() : Promise.reject(new Error("AbortError"));
+    },
+  });
+  expect(chromium.button.hidden).toBe(false);
+  chromium.click();
+  expect(calls).toBe(1);
+  expect(chromium.button.disabled).toBe(true);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(chromium.button.disabled).toBe(false);
+  expect(chromium.button.textContent).toBe("Install app");
+
+  outcome = "resolve";
+  chromium.click();
+  expect(calls).toBe(2);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(chromium.button.disabled).toBe(true);
+  expect(chromium.button.textContent).toBe("Installed");
+});

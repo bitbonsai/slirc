@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
   <link rel="icon" type="image/svg+xml" href="/logo.svg">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <script src="/welcome.js"></script>
   <style>
     :root { color-scheme: dark; --bg: #11111b; --panel: #181825; --panel-hi: #313244; --line: #313244; --text: #cdd6f4; --muted: #7f849c; --brand: #a6e3a1; --mine: #94e2d5; --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, monospace; }
@@ -44,10 +45,15 @@
     html[data-device="installed"] .first-step { display: none; }
     @media (max-width: 560px) { .step { grid-template-columns: 1fr; } .media { justify-self: center; } .media video { width: min(16rem, 100%); } }
 
-    .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; margin-top: .25rem; padding: 0 1.1rem; border-radius: .55rem; background: var(--brand); color: var(--bg); font: 700 .95rem/1 var(--sans); transition: transform .15s ease, background-color .15s ease; }
+    .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; margin-top: .25rem; padding: 0 1.1rem; border: 0; border-radius: .55rem; background: var(--brand); color: var(--bg); font: 700 .95rem/1 var(--sans); cursor: pointer; transition: transform .15s ease, background-color .15s ease; }
+    .button[hidden] { display: none; }
+    .button:disabled { opacity: .65; cursor: default; transform: none; }
     .button:hover, .button:focus-visible { background: color-mix(in srgb, var(--brand) 86%, white); transform: translateY(-1px); }
+    .button:disabled:hover { background: var(--brand); transform: none; }
     .button.ghost { border: 1px solid var(--panel-hi); background: transparent; color: var(--text); }
-    .button.ghost:hover, .button.ghost:focus-visible { border-color: #45475a; }
+    .button.ghost:hover, .button.ghost:focus-visible { border-color: #45475a; background: transparent; }
+    .button.ghost:disabled:hover { border-color: var(--panel-hi); }
+    .step-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 
     /* Features: each card opens its guide. */
     .features { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
@@ -77,7 +83,10 @@
         <div class="step-copy">
           <h2>Add your phone</h2>
           <p>Open <strong>Devices</strong> and choose <strong>Show code</strong>. Point your phone's camera at the code and it's signed in. Nothing to type.</p>
-          <a class="button" href="/settings">Open Devices</a>
+          <div class="step-actions">
+            <a class="button" href="/settings">Open Devices</a>
+            <button class="button ghost" type="button" data-web-install hidden>Install app</button>
+          </div>
         </div>
       </div>
       <div class="step" data-for="iphone">
@@ -91,6 +100,7 @@
         <div class="step-copy">
           <h2>Save Slirc to your Home screen</h2>
           <p>Open <strong>{{host}}</strong> in your browser, open its menu and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>. From then on, open Slirc from its icon, like any other app.</p>
+          <button class="button" type="button" data-web-install hidden>Install app</button>
         </div>
         <figure class="media"><video data-src="/media/a2hs-android.mp4" width="1080" height="1920" muted loop playsinline preload="none" aria-label="Adding Slirc to the Home screen on Android"></video></figure>
       </div>
