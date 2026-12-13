@@ -42,10 +42,28 @@ deploy-ergo:
   test -f "$CONFIG_DIR/ergo.yaml" || { echo "$CONFIG_DIR/ergo.yaml is missing" >&2; exit 1; }
   started_at() { printf '%s' "$1" | sed -n 's/.*"StartedAt": *"\([^"]*\)".*/\1/p'; }
   app="$(started_at "$(podman inspect "$APP" 2>/dev/null || true)")"
-  export SLIRC_CONFIG_DIR="$CONFIG_DIR" SLIRC_ERGO_CONTAINER="$ERGO" SLIRC_NETWORK="$NETWORK" \
-    ERGO_IP="$ERGO_IP" SLIRC_ERGO_DATA_VOLUME="$ERGO_DATA_VOLUME" SLIRC_ERGO_API_VOLUME="$API_VOLUME"
-  podman-compose --in-pod=false -p "$ERGO" -f "$CHECKOUT/deploy/ergo.compose.yaml" pull
-  podman-compose --in-pod=false -p "$ERGO" -f "$CHECKOUT/deploy/ergo.compose.yaml" up -d
+  quadlet_unit="$HOME/.config/containers/systemd/$ERGO.container"
+  if [ -f "$quadlet_unit" ]; then
+    ergo_image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*//p' "$CHECKOUT/deploy/ergo.compose.yaml" | head -n1 | tr -d '[:space:]')"
+    podman pull "$ergo_image"
+    python3 - "$quadlet_unit" "$ergo_image" <<'PY'
+from pathlib import Path
+import os, sys
+p, img = Path(sys.argv[1]), sys.argv[2]
+lines = [f"Image={img}\n" if l.startswith("Image=") else l for l in p.read_text().splitlines(keepends=True)]
+tmp = p.with_name(f".{p.name}.tmp")
+tmp.write_text("".join(lines))
+os.chmod(tmp, 0o644)
+tmp.replace(p)
+PY
+    systemctl --user daemon-reload
+    systemctl --user restart "$ERGO.service"
+  else
+    export SLIRC_CONFIG_DIR="$CONFIG_DIR" SLIRC_ERGO_CONTAINER="$ERGO" SLIRC_NETWORK="$NETWORK" \
+      ERGO_IP="$ERGO_IP" SLIRC_ERGO_DATA_VOLUME="$ERGO_DATA_VOLUME" SLIRC_ERGO_API_VOLUME="$API_VOLUME"
+    podman-compose --in-pod=false -p "$ERGO" -f "$CHECKOUT/deploy/ergo.compose.yaml" pull
+    podman-compose --in-pod=false -p "$ERGO" -f "$CHECKOUT/deploy/ergo.compose.yaml" up -d
+  fi
   test -z "$app" || test "$app" = "$(started_at "$(podman inspect "$APP")")" || { echo "app restarted" >&2; exit 1; }
   REMOTE
 

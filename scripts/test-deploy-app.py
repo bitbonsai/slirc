@@ -175,6 +175,74 @@ class DeploymentTests(unittest.TestCase):
             self.assertFalse(any(call[:2] == ("podman", "stop") for call in self.calls))
             self.app, self.ergo = app, ergo
 
+    def _setup_quadlet(self):
+        quadlet_dir = self.root / "systemd"
+        quadlet_dir.mkdir()
+        unit = quadlet_dir / "app-target.container"
+        unit.write_text("[Container]\nContainerName=app-target\nImage=localhost/slirc-app:old\n")
+        (self.root / "slirc.commit").write_text("0" * 40 + "\n")
+        self.app["Config"]["Labels"] = {"PODMAN_SYSTEMD_UNIT": "app-target.service"}
+        self.app["HostConfig"]["RestartPolicy"]["Name"] = "no"
+        patcher = patch.dict(module.os.environ, {"SLIRC_QUADLET_DIR": str(quadlet_dir)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return unit
+
+    def test_quadlet_deploy_stops_updates_image_reloads_and_starts_without_compose(self):
+        unit = self._setup_quadlet()
+        orig_run = self.fake_run
+        def quadlet_run(*args, **kwargs):
+            if args[:3] == ("systemctl", "--user", "stop"):
+                self.calls.append(args)
+                self.app["State"]["Running"] = False
+                return subprocess.CompletedProcess(args, 0, "")
+            if args[:3] == ("systemctl", "--user", "start"):
+                self.calls.append(args)
+                self.app["State"]["Running"] = True
+                return subprocess.CompletedProcess(args, 0, "")
+            return orig_run(*args, **kwargs)
+        self.fake_run = quadlet_run
+        def fake_subproc(cmd, **kwargs):
+            if cmd[:3] == ["systemctl", "--user", "is-active"]:
+                active = self.app["State"]["Running"]
+                return subprocess.CompletedProcess(cmd, 0 if active else 3, "active\n" if active else "inactive\n")
+            raise AssertionError(f"Unexpected subprocess.run: {cmd}")
+        with patch.object(module.subprocess, "run", fake_subproc):
+            self.execute()
+        self.assertIn(("systemctl", "--user", "stop", "app-target.service"), self.calls)
+        self.assertIn(("systemctl", "--user", "daemon-reload"), self.calls)
+        self.assertIn(("systemctl", "--user", "start", "app-target.service"), self.calls)
+        self.assertFalse(any(call[0] == "podman-compose" for call in self.calls))
+        self.assertIn("Image=localhost/slirc-app:" + "c" * 40, unit.read_text())
+        self.assertEqual((self.root / "slirc.commit").read_text().strip(), "c" * 40)
+
+    def test_quadlet_proof_failure_resumes_unchanged_unit(self):
+        unit = self._setup_quadlet()
+        self.fail_proof = True
+        orig_run = self.fake_run
+        def quadlet_run(*args, **kwargs):
+            if args[:3] == ("systemctl", "--user", "stop"):
+                self.calls.append(args)
+                self.app["State"]["Running"] = False
+                return subprocess.CompletedProcess(args, 0, "")
+            if args[:3] == ("systemctl", "--user", "start"):
+                self.calls.append(args)
+                self.app["State"]["Running"] = True
+                return subprocess.CompletedProcess(args, 0, "")
+            return orig_run(*args, **kwargs)
+        self.fake_run = quadlet_run
+        def fake_subproc(cmd, **kwargs):
+            if cmd[:3] == ["systemctl", "--user", "is-active"]:
+                active = self.app["State"]["Running"]
+                return subprocess.CompletedProcess(cmd, 0 if active else 3, "active\n" if active else "inactive\n")
+            raise AssertionError(f"Unexpected subprocess.run: {cmd}")
+        with patch.object(module.subprocess, "run", fake_subproc):
+            with self.assertRaisesRegex(AssertionError, "verification failed"):
+                self.execute()
+        self.assertTrue(self.app["State"]["Running"])
+        self.assertIn("Image=localhost/slirc-app:old", unit.read_text())
+        self.assertNotIn(("systemctl", "--user", "daemon-reload"), self.calls)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,33 @@ def environment(container):
     return dict(item.split("=", 1) for item in container["Config"]["Env"] if "=" in item)
 
 
+def is_quadlet(app, args):
+    unit = (app.get("Config", {}).get("Labels") or {}).get("PODMAN_SYSTEMD_UNIT", "")
+    return unit == f"{args.app}.service"
+
+
+def quadlet_unit_path(app_name):
+    base = Path(os.environ.get("SLIRC_QUADLET_DIR") or (Path.home() / ".config/containers/systemd"))
+    return base / f"{app_name}.container"
+
+
+def update_quadlet_image(unit_path, image):
+    lines = unit_path.read_text().splitlines(keepends=True)
+    updated = []
+    found = False
+    for line in lines:
+        if line.startswith("Image="):
+            updated.append(f"Image={image}\n")
+            found = True
+        else:
+            updated.append(line)
+    require(found, f"No Image= line in {unit_path}")
+    tmp = unit_path.with_name(f".{unit_path.name}.tmp")
+    tmp.write_text("".join(updated))
+    os.chmod(tmp, 0o644)
+    tmp.replace(unit_path)
+
+
 def check_target(app, ergo, args):
     env = environment(app)
     require(app["Name"].lstrip("/") == args.app, "App container mismatch")
@@ -42,14 +69,21 @@ def check_target(app, ergo, args):
     require(ergo["NetworkSettings"]["Networks"][args.network]["IPAddress"] == args.ergo_host, "Ergo address mismatch")
     require(args.app_ip != args.ergo_host, "App address must differ from Ergo's")
     require(any(m["Destination"] == "/ircd/ircd.yaml" and m["Source"] == str(Path(args.config_dir) / "ergo.yaml") for m in ergo["Mounts"]), "Ergo config/profile mismatch")
-    require(app["Config"]["Labels"].get("com.docker.compose.project") == args.app, "App Compose project mismatch")
-    require(app["Config"]["Labels"].get("com.docker.compose.service") == "app", "App Compose service mismatch")
+    if is_quadlet(app, args):
+        require(quadlet_unit_path(args.app).is_file(), f"Quadlet unit missing: {quadlet_unit_path(args.app)}")
+    else:
+        require(app["Config"]["Labels"].get("com.docker.compose.project") == args.app, "App Compose project mismatch")
+        require(app["Config"]["Labels"].get("com.docker.compose.service") == "app", "App Compose service mismatch")
 
 
-def check_writers(stopped_id, volume, migration_id=None):
-    old = inspect(stopped_id)
-    require(not old["State"]["Running"] and not old["State"].get("Paused"), "Old app is not stopped")
-    require(old["HostConfig"]["RestartPolicy"]["Name"] == "no", "Old app restart policy is not disabled")
+def check_writers(stopped_id, volume, migration_id=None, quadlet_service=None):
+    if quadlet_service:
+        state = subprocess.run(["systemctl", "--user", "is-active", quadlet_service], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        require(state.returncode != 0 and state.stdout.strip() != "active", "Old app is not stopped")
+    else:
+        old = inspect(stopped_id)
+        require(not old["State"]["Running"] and not old["State"].get("Paused"), "Old app is not stopped")
+        require(old["HostConfig"]["RestartPolicy"]["Name"] == "no", "Old app restart policy is not disabled")
     ids = run("podman", "ps", "-q", "--no-trunc", stdout=subprocess.PIPE).stdout.split()
     for container_id in ids:
         if container_id == migration_id:
@@ -71,8 +105,11 @@ def deploy(args):
     require(app["State"]["Running"] and not app["State"].get("Paused"), "Expected a running old app")
     old_id, ergo_id = app["Id"], ergo["Id"]
     ergo_started = ergo["State"]["StartedAt"]
+    quadlet = is_quadlet(app, args)
+    quadlet_service = f"{args.app}.service" if quadlet else None
     policy = app["HostConfig"]["RestartPolicy"]["Name"]
-    require(policy in ("unless-stopped", "always", "no"), "Unsupported app restart policy")
+    if not quadlet:
+        require(policy in ("unless-stopped", "always", "no"), "Unsupported app restart policy")
     image = f"localhost/slirc-app:{commit}"
     # Build and verify the shipped artifact before downtime. No checkout bind in migration.
     run("podman", "build", "-t", image, str(checkout / "app"))
@@ -97,9 +134,12 @@ def deploy(args):
         # Save and disable restart before stopping; never remove the old container on proof failure.
         print(f"Maintenance checkpoint: old app {old_id}; restart policy {policy}; image {app['Image']}", flush=True)
         paused = True
-        run("podman", "update", "--restart=no", old_id, stdout=subprocess.DEVNULL)
-        run("podman", "stop", "--time", "30", old_id, stdout=subprocess.DEVNULL)
-        check_writers(old_id, args.volume)
+        if quadlet:
+            run("systemctl", "--user", "stop", quadlet_service, stdout=subprocess.DEVNULL)
+        else:
+            run("podman", "update", "--restart=no", old_id, stdout=subprocess.DEVNULL)
+            run("podman", "stop", "--time", "30", old_id, stdout=subprocess.DEVNULL)
+        check_writers(old_id, args.volume, quadlet_service=quadlet_service)
         with tempfile.TemporaryDirectory(prefix="slirc-dm-upgrade-") as checkpoint:
             Path(checkpoint, "stopped").write_text(old_id)
             migration_id = run("podman", "create", "--network", args.network,
@@ -110,34 +150,45 @@ def deploy(args):
                 "--entrypoint", "bun", image, "/app/src/direct-readiness.ts", "verify",
                 args.origin, "/data/chat.sqlite", old_id, stdout=subprocess.PIPE).stdout.strip()
             print(f"Migration container: {migration_id}", flush=True)
-            check_writers(old_id, args.volume)
+            check_writers(old_id, args.volume, quadlet_service=quadlet_service)
             process = subprocess.Popen(["podman", "start", "--attach", migration_id])
             while process.poll() is None:
                 if Path(checkpoint, "ready").exists() and not Path(checkpoint, "commit").exists():
                     require(Path(checkpoint, "ready").read_text() == old_id, "Wrong migration checkpoint")
-                    check_writers(old_id, args.volume, migration_id)
+                    check_writers(old_id, args.volume, migration_id, quadlet_service=quadlet_service)
                     require(inspect(ergo_id)["State"]["StartedAt"] == ergo_started, "Ergo restarted during proof")
                     Path(checkpoint, "commit.tmp").write_text(old_id)
                     Path(checkpoint, "commit.tmp").replace(Path(checkpoint, "commit"))
                 time.sleep(0.1)
             require(process.returncode == 0, "Legacy verification failed; rollout aborted")
-            check_writers(old_id, args.volume)
+            check_writers(old_id, args.volume, quadlet_service=quadlet_service)
         run("podman", "rm", migration_id, stdout=subprocess.DEVNULL)
         migration_id = None
-        # From here Compose can replace the old container. A subsequent failure needs an
+        # From here the runtime can replace the old container. A subsequent failure needs an
         # operator rollback to the printed image, not a second app competing for the volume.
         print(f"Readiness verified. Previous app image for rollback: {app['Image']}", flush=True)
         replaced = True
-        # Pinned address, so SLIRC_TRUSTED_PROXIES keeps naming the app across recreates (deploy/README.md).
-        run("podman-compose", "--in-pod=false", "-p", args.app, "-f", str(checkout / "deploy/app.compose.yaml"),
-            "-f", str(checkout / "deploy/app.fixed-ip.compose.yaml"), "up", "-d", "--no-build", "--force-recreate", env=compose_env)
+        if quadlet:
+            update_quadlet_image(quadlet_unit_path(args.app), image)
+            commit_file = config / "slirc.commit"
+            if commit_file.exists():
+                commit_file.write_text(f"{commit}\n")
+            run("systemctl", "--user", "daemon-reload", stdout=subprocess.DEVNULL)
+            run("systemctl", "--user", "start", quadlet_service, stdout=subprocess.DEVNULL)
+        else:
+            # Pinned address, so SLIRC_TRUSTED_PROXIES keeps naming the app across recreates (deploy/README.md).
+            run("podman-compose", "--in-pod=false", "-p", args.app, "-f", str(checkout / "deploy/app.compose.yaml"),
+                "-f", str(checkout / "deploy/app.fixed-ip.compose.yaml"), "up", "-d", "--no-build", "--force-recreate", env=compose_env)
     finally:
         if migration_id:
             # Captured ID belongs only to this invocation; closing SQLite rolls back pending writes.
             run("podman", "rm", "--force", migration_id, stdout=subprocess.DEVNULL)
         if paused and not replaced:
-            run("podman", "update", f"--restart={policy}", old_id, stdout=subprocess.DEVNULL)
-            run("podman", "start", old_id, stdout=subprocess.DEVNULL)
+            if quadlet:
+                run("systemctl", "--user", "start", quadlet_service, stdout=subprocess.DEVNULL)
+            else:
+                run("podman", "update", f"--restart={policy}", old_id, stdout=subprocess.DEVNULL)
+                run("podman", "start", old_id, stdout=subprocess.DEVNULL)
             print("Rollout stopped; original app container resumed. No mappings or history were removed.", flush=True)
         require(inspect(ergo_id)["State"]["StartedAt"] == ergo_started, "Ergo restarted")
 
