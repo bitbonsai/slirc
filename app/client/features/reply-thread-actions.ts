@@ -1,9 +1,12 @@
 import { emojiText } from "@client/emoji.ts";
 import { conversationId, foldIdentifier, type Message } from "@client/model.ts";
 import type { ReplyThreadItem, createReplyThreadList } from "@client/reply-thread-list.ts";
-import { validateMultiline, validateText } from "@client/protocol.ts";
+import { bytesToBase64, randomId, validateMultiline, validateText } from "@client/protocol.ts";
 import { pendingThreadFallbackText } from "@client/threads.ts";
 import { broadcastParent, buildReplyIndex, replyThreadReplies, replyThreadRoot, replyThreadSummary, type ReplyThreadSummary } from "@client/reply-threads.ts";
+import { MAX_PHOTOS, pastedImages, photoMessages, type StagedMedia, type StagedPhoto } from "@client/media-send.ts";
+import { isVideoMime, pickAttachment } from "@client/media.ts";
+import { closeUnclosedCodeFence } from "@client/render.ts";
 import { noteUserActivity } from "@client/search-index.ts";
 import type { createMessageActions } from "@client/message-actions.ts";
 import type { createMembersPanel } from "@client/members-panel.ts";
@@ -15,7 +18,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ReplyThreadActionsDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "mentionOpen" | "messages" | "pendingThread" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadRootId" | "roomLabel">;
+  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "mentionOpen" | "messages" | "pendingThread" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDragActive" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadMedia" | "replyThreadMediaBusy" | "replyThreadRootId" | "roomLabel" | "sendEnabled">;
   nextTick: (callback?: () => void) => unknown;
   actions: () => ReturnType<typeof createMessageActions>;
   members: () => ReturnType<typeof createMembersPanel>;
@@ -23,13 +26,106 @@ export interface ReplyThreadActionsDeps {
   transcript: () => ReturnType<typeof createTranscript>;
   emoji: () => ReturnType<typeof createEmojiPicker>;
   editor: () => ReturnType<typeof createComposerEditor>;
+  threadEditor?: () => ReturnType<typeof createComposerEditor>;
+  uploadMedia?: (input: { channel: string; kind: "image" | "video"; mime: string; data: string; accountId: string; width?: number; height?: number }) => Promise<string>;
+  probeVideoDims?: (file: File) => Promise<{ width: number; height: number } | null>;
   openDirect: (nick: string) => Promise<void>;
   openRoom: (room?: string) => void;
   queueConversationText: (conversationId: string, text: string, options?: { replyTo?: string; broadcast?: boolean }) => Promise<void>;
 }
 
 export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
-  const { state: rs, ui, nextTick, actions, members, replyThreads, transcript, emoji, editor, openDirect, openRoom, queueConversationText } = deps;
+  const { state: rs, ui, nextTick, actions, members, replyThreads, transcript, emoji, editor, threadEditor, uploadMedia, probeVideoDims, openDirect, openRoom, queueConversationText } = deps;
+
+  function clearReplyThreadMedia(): void {
+    for (const photo of ui.replyThreadMedia?.photos ?? []) URL.revokeObjectURL(photo.objectUrl);
+    ui.replyThreadMedia = null;
+    ui.replyThreadMediaBusy = false;
+    ui.replyThreadDragActive = false;
+  }
+
+  async function addReplyThreadFiles(files: File[]): Promise<void> {
+    if (!files.length || !ui.replyThreadRootId || ui.replyThreadMediaBusy) return;
+    ui.replyThreadError = "";
+    const existing = ui.replyThreadMedia?.photos ?? [];
+    const added: StagedPhoto[] = [];
+    for (const file of files) {
+      if (existing.length + added.length >= MAX_PHOTOS) {
+        ui.replyThreadError = `You can attach up to ${MAX_PHOTOS} files per message.`;
+        break;
+      }
+      const checked = pickAttachment(file);
+      if (!checked.ok) {
+        ui.replyThreadError = checked.error;
+        continue;
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const dims = isVideoMime(checked.mime) && probeVideoDims ? await probeVideoDims(file) : null;
+        added.push({
+          name: file.name || (isVideoMime(checked.mime) ? "video" : "photo"),
+          mime: checked.mime,
+          bytes,
+          objectUrl: URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: checked.mime })),
+          ...(dims ? dims : {}),
+        });
+      } catch {
+        ui.replyThreadError = "Could not read that file.";
+      }
+    }
+    if (added.length) {
+      ui.replyThreadMedia = { revision: randomId(), photos: [...existing, ...added] };
+      if (!matchMedia("(pointer: coarse)").matches) threadEditor?.().focusComposer();
+    }
+  }
+
+  function pickReplyThreadMedia(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    void addReplyThreadFiles(files);
+  }
+
+  function pasteReplyThreadMedia(event: ClipboardEvent): void {
+    const files = pastedImages(event.clipboardData);
+    if (files.length) void addReplyThreadFiles(files);
+  }
+
+  function removeReplyThreadMedia(index: number): void {
+    const current = ui.replyThreadMedia;
+    if (!current || ui.replyThreadMediaBusy) return;
+    const removed = current.photos[index];
+    if (removed) URL.revokeObjectURL(removed.objectUrl);
+    const remaining = current.photos.filter((_, i) => i !== index);
+    ui.replyThreadMedia = remaining.length ? { revision: randomId(), photos: remaining } : null;
+  }
+
+  function carriesFiles(event: DragEvent): boolean {
+    return [...(event.dataTransfer?.types ?? [])].includes("Files");
+  }
+
+  function onReplyThreadDragOver(event: DragEvent): void {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    ui.replyThreadDragActive = true;
+  }
+
+  function onReplyThreadDragLeave(event: DragEvent): void {
+    if (event.relatedTarget && (event.currentTarget as Node).contains(event.relatedTarget as Node)) return;
+    ui.replyThreadDragActive = false;
+  }
+
+  function onReplyThreadDrop(event: DragEvent): void {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    ui.replyThreadDragActive = false;
+    void addReplyThreadFiles([...(event.dataTransfer?.files ?? [])]);
+  }
+
+  function canSendReplyThread(): boolean {
+    const hasContent = !!String(ui.replyThreadDraft ?? "").trim() || !!ui.replyThreadMedia?.photos.length;
+    return hasContent && ui.sendEnabled && !ui.replyThreadMediaBusy;
+  }
 
   function replyThreadSummaryFor(message: Message | null | undefined): ReplyThreadSummary | null {
     if (!message || ui.activeThread) return null;
@@ -57,7 +153,7 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
         if (ui.replyThreadRootId !== rootId) return;
         const stream = document.querySelector<HTMLElement>("#reply-thread-stream");
         if (stream) stream.scrollTop = stream.scrollHeight;
-        document.querySelector<HTMLTextAreaElement>("#reply-thread-input")?.focus({ preventScroll: true });
+        document.querySelector<HTMLElement>("#reply-thread-input")?.focus({ preventScroll: true });
       };
       focusInput();
       requestAnimationFrame(focusInput);
@@ -86,6 +182,7 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
     ui.replyThreadCaret = 0;
     ui.replyThreadBroadcast = false;
     ui.replyThreadError = "";
+    clearReplyThreadMedia();
     window.dispatchEvent(new CustomEvent("slirc:mention-reset"));
     document.body.classList.toggle("reply-thread-docked", false);
   }
@@ -128,30 +225,64 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   async function sendReplyThread(): Promise<void> {
     const root = activeReplyThreadRoot();
     const rootId = root?.serverId ?? ui.replyThreadRootId;
-    if (!rootId || !rs.roomId || !rs.outbox || !rs.scope) return;
-    const raw = String(ui.replyThreadDraft ?? "").trim();
-    if (!raw) return;
-    const wireText = emojiText(raw, emoji().custom);
-    const check = wireText.includes("\n") ? validateMultiline(wireText.split("\n")) : validateText(wireText);
-    if (!check.ok) {
-      ui.replyThreadError = check.error ?? "Cannot send that reply.";
-      return;
-    }
-    if (raw.includes("\n") && !rs.bridge?.enabled.has("draft/multiline")) {
-      ui.replyThreadError = "This server cannot send multiline messages.";
-      return;
-    }
-    ui.replyThreadError = "";
+    if (!rootId || !rs.roomId || !rs.outbox || !rs.scope || ui.replyThreadMediaBusy) return;
+    const rawDraft = closeUnclosedCodeFence(String(ui.replyThreadDraft ?? ""));
+    const raw = rawDraft.trim();
+    const staged = ui.replyThreadMedia;
+    if (!raw && !staged?.photos.length) return;
     const broadcast = !!ui.replyThreadBroadcast;
+    ui.replyThreadError = "";
+
+    const validateLine = (text: string): void => {
+      const wireText = emojiText(text, emoji().custom);
+      const check = wireText.includes("\n") ? validateMultiline(wireText.split("\n")) : validateText(wireText);
+      if (!check.ok) throw new Error(check.error ?? "Cannot send that reply.");
+      if (text.includes("\n") && !rs.bridge?.enabled.has("draft/multiline")) {
+        throw new Error("This server cannot send multiline messages.");
+      }
+    };
+
     try {
-      await queueConversationText(rs.roomId, raw, { replyTo: rootId, broadcast });
+      let messages: string[];
+      if (staged?.photos.length) {
+        if (!uploadMedia) throw new Error("Uploads are not available here.");
+        const channel = rs.authorized.find((entry) => entry.conversationId === rs.roomId)?.wireTarget;
+        if (!channel) throw new Error("Conversation is no longer authorized.");
+        if (raw) validateLine(raw);
+        ui.replyThreadMediaBusy = true;
+        const urls: string[] = [];
+        for (const photo of staged.photos) {
+          if (!photo.uploadedUrl) {
+            const path = await uploadMedia({
+              channel,
+              kind: isVideoMime(photo.mime) ? "video" : "image",
+              mime: photo.mime,
+              data: bytesToBase64(photo.bytes),
+              accountId: rs.scope.accountId,
+              ...(photo.width && photo.height ? { width: photo.width, height: photo.height } : {}),
+            });
+            photo.uploadedUrl = new URL(path, location.origin).href;
+          }
+          urls.push(photo.uploadedUrl);
+        }
+        messages = photoMessages(raw, urls, validateLine);
+      } else {
+        validateLine(raw);
+        messages = [raw];
+      }
+      for (const body of messages) {
+        await queueConversationText(rs.roomId, body, { replyTo: rootId, broadcast });
+      }
       ui.replyThreadDraft = "";
       ui.replyThreadBroadcast = false;
+      clearReplyThreadMedia();
+      threadEditor?.().resizeComposer();
       void nextTick(() => {
         const stream = document.querySelector<HTMLElement>("#reply-thread-stream");
         if (stream) stream.scrollTop = stream.scrollHeight;
       });
     } catch (error) {
+      ui.replyThreadMediaBusy = false;
       ui.replyThreadError = error instanceof Error ? error.message : "Could not send reply.";
     }
   }
@@ -171,5 +302,5 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
     editor().resizeComposer();
   }
 
-  return { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, abandonPendingThread };
+  return { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, abandonPendingThread, pickReplyThreadMedia, pasteReplyThreadMedia, removeReplyThreadMedia, onReplyThreadDragOver, onReplyThreadDragLeave, onReplyThreadDrop, canSendReplyThread };
 }

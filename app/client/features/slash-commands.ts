@@ -313,6 +313,15 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     return new URL(threadSourceUrl(item?.kind === "dm" ? "dm" : "room", wire, nick, message.serverId ?? "", thread), location.origin).href;
   }
 
+  // Copy message text in the message menu (main transcript and threads).
+  async function copyMessageText(message: Message): Promise<void> {
+    actions().closeActions();
+    const text = String(message?.text ?? "");
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); hint("Message copied"); }
+    catch { hint("Could not copy the message."); }
+  }
+
   // Copy link in the message menu. A message that starts a reply thread, or has its thread open, links to the thread.
   async function copyMessageLink(message: Message): Promise<void> {
     actions().closeActions();
@@ -376,5 +385,5 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     }
   }
 
-  return { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, canStartCall, startCall, queueConversationText, runRemind, runPollVote, messageLink, copyMessageLink };
+  return { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, canStartCall, startCall, queueConversationText, runRemind, runPollVote, messageLink, copyMessageText, copyMessageLink };
 }

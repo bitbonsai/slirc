@@ -21,7 +21,7 @@
           <div class="reply-row" :class="actions.actionMessageId === message.id && 'menu-open'" :data-message-id="message.id" x-on:touchstart.passive="actions.pressStart($event, message)" x-on:touchmove.passive="actions.pressMove($event)" x-on:touchend="actions.pressEnd($event)" x-on:touchcancel="actions.pressCancel()" x-on:contextmenu="actions.pressContextMenu($event, message, true)">
             <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
             <div class="reply-main">
-              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time></div>
+              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatThreadTime(message.time)"></time></div>
               <div class="reply-body"><!-- include: message-text --><span class="message-edited" x-show="message.editedAt">(edited)</span></div>
               <template x-if="!isDesktop"><div class="reply-root-media"><!-- include: message-media --></div></template>
               <span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
@@ -91,8 +91,9 @@
           <div class="reply-row" x-show="!safety.hides(message)" :class="[messageView.isPending(message) && 'pending', actions.actionMessageId === message.id && 'menu-open']" :data-message-id="message.id" x-on:touchstart.passive="actions.pressStart($event, message)" x-on:touchmove.passive="actions.pressMove($event)" x-on:touchend="actions.pressEnd($event)" x-on:touchcancel="actions.pressCancel()" x-on:contextmenu="actions.pressContextMenu($event, message, true)">
             <span class="reply-avatar" aria-hidden="true"><img :src="avatarUrl(message.authorNick)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /><span x-text="messageView.initial(message.authorNick)"></span></span>
             <div class="reply-main">
-              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
+              <div class="reply-meta"><strong x-text="authorName(message.authorNick)"></strong><time :datetime="message.time" x-text="formatThreadTime(message.time)"></time><span class="reply-broadcast-pill" x-show="message.broadcast">also in channel</span></div>
               <div class="reply-body"><!-- include: message-text --><span class="message-edited" x-show="message.editedAt">(edited)</span></div>
+              <div class="reply-entry-media"><!-- include: message-media --></div>
               <span class="outbox-status" :data-state="message.state" x-show="stateLabel(message)"><span x-text="stateLabel(message)"></span></span>
               <span class="redact-status" x-show="redactLabel(message)"><span x-text="redactLabel(message)"></span> <button type="button" class="outbox-retry" x-show="messageView.canRetryRedact(message)" x-on:click.stop="retryRedact(message)" x-text="messageView.retryRedactLabel(message)"></button></span>
               <span class="reaction-chips" x-show="reactionChips(message).length || (message.state === 'confirmed' && message.serverId)"
@@ -153,12 +154,24 @@
         </div>
       </template>
     </div>
-    <form class="reply-thread-composer" x-on:submit.prevent="sendReplyThread()">
+    <form class="reply-thread-composer" :class="replyThreadDragActive && 'drag-active'" x-on:dragover="onReplyThreadDragOver($event)" x-on:dragleave="onReplyThreadDragLeave($event)" x-on:drop="onReplyThreadDrop($event)" x-on:submit.prevent="sendReplyThread()">
       <p class="profile-error" role="alert" x-show="replyThreadError" x-text="replyThreadError"></p>
+      <div class="media-preview" :class="replyThreadMediaBusy && 'uploading'" x-show="replyThreadMedia">
+        <template x-for="(photo, index) in replyThreadMedia?.photos ?? []" :key="photo.objectUrl"><div class="media-chip">
+          <template x-if="photo.mime.startsWith('video/')"><video :src="photo.objectUrl" muted playsinline preload="metadata" aria-hidden="true"></video></template>
+          <template x-if="!photo.mime.startsWith('video/')"><img :src="photo.objectUrl" alt="" /></template>
+          <span class="media-name" x-text="photo.name"></span>
+          <button type="button" class="media-remove" :aria-label="'Remove ' + photo.name" x-tooltip :disabled="replyThreadMediaBusy" x-on:click="removeReplyThreadMedia(index)">×</button>
+        </div></template>
+      </div>
       <label class="reply-also-check"><input type="checkbox" x-model="replyThreadBroadcast" /> <span x-text="'Also send to ' + (roomLabel || channel)"></span></label>
-      <div class="reply-composer-box" :class="replyThreadDraft.includes('\n') && 'tall'">
-        <textarea id="reply-thread-input" rows="1" placeholder="Reply in thread…" x-model="replyThreadDraft" x-on:focus="replyThreadFocused = true; replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:blur="replyThreadFocused = false" x-on:input="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:click="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:keyup="replyThreadCaret = $el.selectionStart ?? replyThreadDraft.length" x-on:keydown="replyThreadKeydown($event)"></textarea>
-        <button type="submit" class="reply-send-btn" :disabled="!replyThreadDraft.trim() || !sendEnabled" aria-label="Send thread reply">
+      <div class="reply-composer-box" :class="(threadEditor.composerTall || replyThreadMedia) && 'tall'">
+        <input x-ref="replyMediaInput" name="reply-media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden x-on:change="pickReplyThreadMedia($event)" />
+        <button type="button" class="composer-plus" :class="replyThreadMediaBusy && 'busy'" :disabled="replyThreadMediaBusy || !sendEnabled" aria-label="Add photo or video" x-tooltip x-on:mousedown.prevent x-on:click="$refs.replyMediaInput.click()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#plus"></use></svg>
+        </button>
+        <div id="reply-thread-input" class="composer-input" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Reply in thread…" aria-label="Reply in thread" autocorrect="on" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" x-effect="replyThreadDraft; replyThreadRootId; $nextTick(() => { threadEditor.syncComposerEditor(); threadEditor.resizeComposer(); })" x-on:focus="replyThreadFocused = true; replyThreadCaret = threadEditor.composerSelectionOffset($el)" x-on:blur="threadEditor.composerBlur()" x-on:input.capture="threadEditor.captureComposerCaret($event)" x-on:input="threadEditor.onInput($event)" x-on:keydown="threadEditor.composerKeydown($event)" x-on:paste="pasteReplyThreadMedia($event); threadEditor.pasteLink($event)" x-on:keyup="replyThreadCaret = threadEditor.composerSelectionOffset($el)" x-on:click="$event.target.closest('a') && $event.preventDefault(); replyThreadCaret = threadEditor.composerSelectionOffset($el)" x-on:compositionstart="threadEditor.composerComposing = true" x-on:compositionend="threadEditor.composerComposing = false; threadEditor.onInput($event)"></div>
+        <button type="submit" class="reply-send-btn" :disabled="!canSendReplyThread()" aria-label="Send thread reply">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#arrow-up"></use></svg>
         </button>
       </div>

@@ -141,6 +141,22 @@ export function formatTime(time: string): string {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
+export function formatThreadTime(time: string, now: Date = new Date()): string {
+  const date = new Date(time);
+  if (Number.isNaN(date.valueOf())) return "";
+  const hm = formatTime(time);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (date.toDateString() === today.toDateString()) return hm;
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday ${hm}`;
+  const day = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
+  }).format(date);
+  return `${day} ${hm}`;
+}
+
 export function avatarUrl(nick: string, version?: number, harness?: string): string {
   const account = String(nick || "").trim();
   if (!account) return "";

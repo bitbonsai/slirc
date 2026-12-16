@@ -17,6 +17,7 @@ export interface WindowEventsDeps {
   signal: AbortSignal;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
+  threadEditor?: () => ReturnType<typeof createComposerEditor>;
   emoji: () => ReturnType<typeof createEmojiPicker>;
   giphy: () => ReturnType<typeof createGiphyPicker>;
   openJump: () => void;
@@ -32,7 +33,7 @@ export interface WindowEventsDeps {
 }
 
 export function createWindowEvents(deps: WindowEventsDeps) {
-  const { state: rs, ui, signal, transcript, editor, emoji, giphy, openJump, canSearchChannel, canSearchGlobal, openChannelSearch, openSearchHit, selectConversation, openRoom, openDirect, replaceComposerText, chooseCommandByName } = deps;
+  const { state: rs, ui, signal, transcript, editor, threadEditor, emoji, giphy, openJump, canSearchChannel, canSearchGlobal, openChannelSearch, openSearchHit, selectConversation, openRoom, openDirect, replaceComposerText, chooseCommandByName } = deps;
 
   // Cmd+K on Apple keyboards, Ctrl+K elsewhere, from anywhere in the signed-in app. Another open
   // dialog keeps the keyboard; the palette's own shortcut toggles it closed.
@@ -134,8 +135,9 @@ export function createWindowEvents(deps: WindowEventsDeps) {
     if (typeof nick !== "string" || !nick) return;
     if (ui.replyThreadFocused && ui.replyThreadRootId) {
       const text = String(ui.replyThreadDraft ?? "");
-      const input = document.querySelector<HTMLTextAreaElement>("#reply-thread-input");
-      const caret = input?.selectionStart ?? ui.replyThreadCaret ?? text.length;
+      const input = document.querySelector<HTMLElement>("#reply-thread-input");
+      const activeEditor = threadEditor?.() ?? editor();
+      const caret = input ? activeEditor.composerSelectionOffset(input) : (ui.replyThreadCaret ?? text.length);
       const token = mentionToken(text, caret);
       if (!token) return;
       const after = text.slice(caret);
@@ -145,9 +147,9 @@ export function createWindowEvents(deps: WindowEventsDeps) {
       ui.replyThreadDraft = updated;
       ui.replyThreadCaret = nextCaret;
       if (input) {
-        input.value = updated;
+        activeEditor.renderComposerMarkdown(input, updated, activeEditor.displayOffsetAtSource(updated, nextCaret));
+        activeEditor.resizeComposer();
         input.focus();
-        input.setSelectionRange(nextCaret, nextCaret);
       }
       return;
     }

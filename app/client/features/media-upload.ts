@@ -215,5 +215,5 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     await mediaSender.send();
   }
 
-  return { mediaSender, revokeMedia, pickMedia, removeMedia, cancelCompress, pasteMedia, onDragOver, onDragLeave, onDrop, restoreMediaDraft, sendMedia };
+  return { mediaSender, uploadMedia, probeVideoDims, revokeMedia, pickMedia, removeMedia, cancelCompress, pasteMedia, onDragOver, onDragLeave, onDrop, restoreMediaDraft, sendMedia };
 }

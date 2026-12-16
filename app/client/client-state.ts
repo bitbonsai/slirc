@@ -174,6 +174,9 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     replyThreadCaret: 0,
     replyThreadBroadcast: false,
     replyThreadError: "",
+    replyThreadMedia: null as StagedMedia | null,
+    replyThreadMediaBusy: false,
+    replyThreadDragActive: false,
     directs: [] as { nick: string; channel: string }[],
     contacts: [] as string[],
     // Known agent accounts by folded nick: harness, display name, repo, model and owner.

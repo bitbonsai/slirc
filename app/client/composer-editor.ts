@@ -10,7 +10,7 @@ import { Composer } from "@client/drafts.ts";
 import { bindKeyboardDismiss } from "@client/keyboard-dismiss.ts";
 import { type ClientState } from "@client/client-state.ts";
 
-export function createComposerEditor(reactive: <T extends object>(value: T) => T, { core, nextTick, draftComposer, roomId, rememberText, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy, moveGiphy, onChatScroll, scrollToBottom, coarse, giphy, emoji, recallSent = () => false, onActivity, onBlur, answerAddPrompt = () => false, resolveChannel, channelIcon, origin = "" }: {
+export function createComposerEditor(reactive: <T extends object>(value: T) => T, { core, nextTick, draftComposer, roomId, rememberText, updateDraftNavigation, send, cancelEdit, chooseCommand, closeGiphy, moveGiphy, onChatScroll, scrollToBottom, coarse, giphy, emoji, recallSent = () => false, onActivity, onBlur, answerAddPrompt = () => false, resolveChannel, channelIcon, origin = "", inputSelector = "#input", getText, setText, manageViewport = true, onEscape, onCaretChange }: {
   core: Pick<ClientState, 'composer' | 'editingMessageId' | 'mentionOpen' | 'channelOpen' | 'slashOpen'>;
   nextTick: (callback?: () => void) => Promise<void>;
   draftComposer: () => Composer | null;
@@ -41,7 +41,21 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   channelIcon?: (channel: string) => string;
   /** App origin for building in-app channel hrefs. */
   origin?: string;
+  /** Selector for this editor's contenteditable element (defaults to "#input"). */
+  inputSelector?: string;
+  /** Draft getter/setter when bound to a secondary surface such as the reply-thread panel. */
+  getText?: () => string;
+  setText?: (text: string) => void;
+  /** Whether this editor owns the global visualViewport / --composer-space layout variables. */
+  manageViewport?: boolean;
+  /** Called on unhandled Escape (e.g. closing the reply-thread panel). */
+  onEscape?: () => void;
+  /** Called after input/caret updates with the source-text caret offset. */
+  onCaretChange?: (offset: number) => void;
 }) {
+  const readText = (): string => (getText ? getText() : String(core.composer ?? ""));
+  const writeText = (text: string): void => { if (setText) setText(text); else core.composer = text; };
+  const getInput = (): HTMLElement | null => document.querySelector<HTMLElement>(inputSelector);
   let composerInputCaret: { input: HTMLElement; offset: number } | null = null;
   let cleanupLayout: (() => void) | null = null;
   let blurTimer: ReturnType<typeof setTimeout> | null = null;
@@ -51,7 +65,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   });
 
   function resizeComposer(): void {
-    const input = document.querySelector<HTMLElement>("#input");
+    const input = getInput();
     if (!input) return;
     input.style.height = "auto";
     const height = Math.min(Math.max(input.scrollHeight, 24), 160);
@@ -61,15 +75,15 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   }
 
   function composerInsideCodeFence(): boolean {
-    const input = document.querySelector<HTMLElement>("#input");
-    if (!input) return hasUnclosedCodeFence(String(core.composer ?? ""));
+    const input = getInput();
+    if (!input) return hasUnclosedCodeFence(readText());
     const anchor = window.getSelection()?.anchorNode;
     if (anchor && input.contains(anchor) && (anchor instanceof Element ? anchor : anchor.parentElement)?.closest("pre")) return true;
-    return hasUnclosedCodeFence(String(core.composer ?? ""));
+    return hasUnclosedCodeFence(readText());
   }
 
   function insertComposerNewline(): void {
-    const input = document.querySelector<HTMLElement>("#input");
+    const input = getInput();
     if (!input) return;
     const before = serializeComposer(input);
     // On a list line the new line starts with the next marker; an empty item ends the list.
@@ -96,7 +110,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       range.collapse(true);
       selection?.removeAllRanges(); selection?.addRange(range);
     }
-    if (serializeComposer(input) !== String(core.composer ?? "")) onInput({ target: input } as unknown as Event);
+    if (serializeComposer(input) !== readText()) onInput({ target: input } as unknown as Event);
   }
 
   function composerKeydown(event: KeyboardEvent): void {
@@ -163,6 +177,11 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       cancelEdit();
       return;
     }
+    if (onEscape && event.key === "Escape" && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      onEscape();
+      return;
+    }
     // Alt+Up / Alt+Down walk your sent messages, shell style. Plain Up (below) selects a message.
     if (composerRecallDirection({
       key: event.key, isComposing: event.isComposing, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
@@ -176,14 +195,14 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     if (composerArrowUpTarget({
       isDesktop: !coarse, key: event.key, isComposing: event.isComposing,
       ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
-      text: String(core.composer ?? ""), menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || core.channelOpen || emoji.isOpen(),
+      text: readText(), menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || core.channelOpen || emoji.isOpen(),
     }) && focusNewestMessage()) {
       event.preventDefault();
       return;
     }
     // An open Add note and an empty composer: Enter confirms it and Escape dismisses it, focus stays here.
     if ((event.key === "Enter" || event.key === "Escape") && !event.shiftKey && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey
-      && !String(core.composer ?? "").trim() && answerAddPrompt(event.key)) {
+      && !readText().trim() && answerAddPrompt(event.key)) {
       event.preventDefault();
       return;
     }
@@ -199,7 +218,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   }
 
   function focusComposer(): void {
-    document.querySelector<HTMLElement>("#input")?.focus();
+    getInput()?.focus();
   }
 
   function focusNewestMessage(): boolean {
@@ -426,8 +445,8 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   }
 
   function syncComposerEditor(): void {
-    const input = document.querySelector<HTMLElement>("#input");
-    const text = String(core.composer ?? "");
+    const input = getInput();
+    const text = readText();
     if (!input || serializeComposer(input) === text) return;
     const caret = document.activeElement === input ? displayOffsetAtSource(text, composerSelectionOffset(input)) : undefined;
     renderComposerMarkdown(input, text, caret);
@@ -468,7 +487,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   }
 
   function onInput(event?: Event): void {
-    const input = (event?.target as HTMLElement | null) ?? document.querySelector<HTMLElement>("#input");
+    const input = (event?.target as HTMLElement | null) ?? getInput();
     if (!input) return;
     if (!local.composerComposing) ejectTypedSuffix(input);
     const savedCaret = composerInputCaret?.input === input ? composerInputCaret.offset : null;
@@ -480,7 +499,8 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       renderComposerMarkdown(input, text, caret);
       text = serializeComposer(input);
     }
-    core.composer = text;
+    writeText(text);
+    onCaretChange?.(composerSelectionOffset(input));
     window.dispatchEvent(new CustomEvent("slirc:slash-reset"));
     if (giphy.giphyOpen) closeGiphy();
     if (!core.editingMessageId && roomId()) rememberText(text);
@@ -499,9 +519,9 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   function composerBlur(): void { emoji.cancel(); onBlur(); }
 
   function chooseEmoji(row: EmojiSuggestion): void {
-    const input = document.querySelector<HTMLElement>("#input");
+    const input = getInput();
     if (!input) return;
-    const text = core.composer;
+    const text = readText();
     const context = emojiContext(text, composerSelectionOffset(input));
     if (!context) return;
     const after = text.slice(context.end);
@@ -536,7 +556,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   }
 
   function formatComposerSelection(marker: string): void {
-    const input = document.querySelector<HTMLElement>("#input");
+    const input = getInput();
     if (!input?.isContentEditable) return;
     let selection = window.getSelection();
     if (!selection?.rangeCount || !input.contains(selection.anchorNode)) return;
@@ -560,11 +580,12 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       const inCode = (anchor instanceof Element ? anchor : anchor?.parentElement)?.closest("code");
       document.execCommand(inCode ? "insertText" : "insertHTML", false, inCode ? selected : `<code>${escapeHtml(selected)}</code>`);
     }
-    if (serializeComposer(input) !== String(core.composer ?? "")) onInput({ target: input } as unknown as Event);
+    if (serializeComposer(input) !== readText()) onInput({ target: input } as unknown as Event);
   }
 
   function init(): void {
-    const input = document.querySelector<HTMLElement>("#input");
+    if (!manageViewport) return;
+    const input = getInput();
     const composerEl = document.querySelector<HTMLElement>("#composer");
     const layout = (): void => {
       const vv = window.visualViewport;
