@@ -50,13 +50,13 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return null;
   }
 
-  function groupSections(): { slug: string; name: string; iconUrl: string; open: boolean; rows: { conversationId: string; wireTarget: string; label: string }[] }[] {
+  function groupSections(): { slug: string; name: string; iconUrl: string; canManage: boolean; open: boolean; rows: { conversationId: string; wireTarget: string; label: string }[] }[] {
     return (ui.channelGroups as ChannelGroupInfo[]).map((group) => {
       const joined = group.channels.flatMap((channel) => {
         const item = ui.channels.find((entry: AuthorizedConversation) => foldIdentifier(entry.wireTarget) === foldIdentifier(channel.channel));
         return item ? [{ conversationId: item.conversationId, wireTarget: item.wireTarget, label: channel.name }] : [];
       });
-      return { slug: group.slug, name: group.name, iconUrl: groupIconUrl(group), open: !ui.collapsedGroups.includes(group.slug), rows: excludeStarred(joined, ui.starred, (row) => row.conversationId) };
+      return { slug: group.slug, name: group.name, iconUrl: groupIconUrl(group), canManage: group.canManage === true, open: !ui.collapsedGroups.includes(group.slug), rows: excludeStarred(joined, ui.starred, (row) => row.conversationId) };
     }).filter((section) => section.rows.length > 0);
   }
 

@@ -254,7 +254,7 @@
       </div>
       <div class="section-head"><button class="section-title" type="button" :class="!channelsOpen && 'collapsed'" :aria-expanded="channelsOpen" x-on:click="channelsOpen = !channelsOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Channels</span></button><button class="section-add" type="button" aria-label="Create a channel" data-tooltip="Create a channel" x-tooltip x-on:click="openChannels()"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div>
       <div id="channel-list" x-show="channelsOpen" :class="channelDrag.draggingId && 'is-dragging'"><template x-for="item in channelList()" :key="item.conversationId"><div class="channel-item" :data-channel-id="item.conversationId"><div class="channel-row" :class="channelDrag.draggingId === item.conversationId && 'is-dragging'" x-on:pointerdown="channelDrag.pointerDown($event, item.conversationId)"><button class="room" :class="channelClass(item)" type="button" x-on:click="if (!channelDrag.consumeClick()) openRoom(item.wireTarget)" x-on:keydown="channelDrag.keydown($event, item.conversationId)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.wireTarget.replace(/^#/, '')"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></div></template></div>
-      <template x-for="group in groupSections()" :key="'group-' + group.slug"><div class="channel-group"><button class="section-title" type="button" :class="!group.open && 'collapsed'" :aria-expanded="group.open" x-on:click="toggleGroup(group.slug)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="group-icon small" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span x-text="group.name"></span><span class="unread-badge" x-show="!group.open && unreadSum(group.rows)" x-text="groupBadge(group.rows)" :aria-label="unreadSum(group.rows) + ' unread'"></span></button><div x-show="group.open"><template x-for="item in group.rows" :key="item.conversationId"><div class="channel-row"><button class="room" :class="channelClass(item)" type="button" x-on:click="openRoom(item.wireTarget)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.label"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></template></div></div></template>
+      <template x-for="group in groupSections()" :key="'group-' + group.slug"><div class="channel-group"><div class="section-head"><button class="section-title" type="button" :class="!group.open && 'collapsed'" :aria-expanded="group.open" x-on:click="toggleGroup(group.slug)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span class="group-icon small" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span><span x-text="group.name"></span><span class="unread-badge" x-show="!group.open && unreadSum(group.rows)" x-text="groupBadge(group.rows)" :aria-label="unreadSum(group.rows) + ' unread'"></span></button><button class="section-add" type="button" x-show="group.canManage" :aria-label="'Add channel to ' + group.name" :data-tooltip="'Add channel to ' + group.name" x-tooltip x-on:click="channelCreate.openAddChannel(group)"><img src="/icons/ui/plus.svg?v=555549fc" alt="" /></button></div><div x-show="group.open"><template x-for="item in group.rows" :key="item.conversationId"><div class="channel-row"><button class="room" :class="channelClass(item)" type="button" x-on:click="openRoom(item.wireTarget)"><span class="room-mark channel" aria-hidden="true" :class="isOpenRoom(item.wireTarget) && 'open'"><span class="lock-icon" x-show="!isOpenRoom(item.wireTarget)"></span><span class="channel-hash" x-show="isOpenRoom(item.wireTarget)">#</span></span><span class="room-name" x-text="item.label"></span><span class="unread-badge" x-show="unreadCount(item.conversationId)" x-text="badgeText(item.conversationId)"></span></button><button class="channel-kebab" type="button" aria-label="Channel options" x-on:click.stop="menus.openNavMenu($event, item.conversationId, 'room', item.wireTarget, item.wireTarget)">⋮</button></div></template></div></div></template>
       <div x-show="replyThreads.items.length">
         <button class="section-title" type="button" :class="!replyThreads.listOpen && 'collapsed'" :aria-expanded="replyThreads.listOpen" x-on:click="replyThreads.toggle()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>Threads</span><span class="unread-badge" x-show="!replyThreads.listOpen && replyThreads.unreadTotal()" x-text="replyThreads.badge(replyThreads.unreadTotal())" :aria-label="replyThreads.unreadTotal() + ' unread'"></span></button>
         <div x-show="replyThreads.listOpen"><template x-for="thread in replyThreads.visible().shown" :key="'reply-thread-' + thread.rootId"><div class="channel-row"><button class="room thread-room" :class="replyThreads.isActive(thread) && 'active'" type="button" :aria-label="threadLabel(thread)" x-on:click="replyThreads.open(thread)"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span><span><span class="thread-name" x-text="thread.title"></span><small x-text="thread.label"></small></span><span class="unread-badge" x-show="thread.unread" x-text="replyThreads.badge(thread.unread)"></span></button></div></template><div class="channel-row nested-thread" x-show="replyThreads.visible().more > 0 || replyThreads.collapsible()"><button class="room thread-room thread-more" type="button" x-on:click="replyThreads.toggleExpanded()"><span class="room-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span class="thread-name" x-text="replyThreads.expanded ? 'Show fewer' : replyThreads.visible().more + ' more'"></span></button></div></div>
@@ -1247,23 +1247,28 @@
       </div>
       <template x-for="group in groupSections()" :key="'mobile-group-' + group.slug">
         <div>
-          <button
-            type="button"
-            class="mobile-section-label mobile-section-toggle"
-            :class="!group.open && 'collapsed'"
-            :aria-expanded="group.open"
-            x-on:click="toggleGroup(group.slug)"
-          >
-            <span class="group-icon small" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>
-            <span x-text="group.name"></span>
-            <span
-              class="unread-badge"
-              x-show="!group.open && unreadSum(group.rows)"
-              x-text="groupBadge(group.rows)"
-              :aria-label="unreadSum(group.rows) + ' unread'"
-            ></span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-          </button>
+          <div class="mobile-section-head">
+            <button
+              type="button"
+              class="mobile-section-label mobile-section-toggle"
+              :class="!group.open && 'collapsed'"
+              :aria-expanded="group.open"
+              x-on:click="toggleGroup(group.slug)"
+            >
+              <span class="group-icon small" aria-hidden="true"><img x-show="groupIconUrl(group)" :src="groupIconUrl(group) || null" alt="" x-on:error="$el.hidden = true; $el.nextElementSibling.style.display = ''" /><svg class="group-icon-mark" x-show="!groupIconUrl(group)" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></span>
+              <span x-text="group.name"></span>
+              <span
+                class="unread-badge"
+                x-show="!group.open && unreadSum(group.rows)"
+                x-text="groupBadge(group.rows)"
+                :aria-label="unreadSum(group.rows) + ' unread'"
+              ></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+            <button class="plus-button" type="button" x-show="group.canManage" :aria-label="'Add channel to ' + group.name" x-on:click="channelCreate.openAddChannel(group)">
+              <img src="/icons/ui/plus.svg?v=555549fc" alt="" />
+            </button>
+          </div>
           <div class="mobile-group" x-show="group.open">
             <template x-for="item in group.rows" :key="item.conversationId">
               <button type="button" class="mobile-row" x-on:click="openRoom(item.wireTarget)">
@@ -2194,6 +2199,23 @@
         </div>
       </div>
     </div></section>
+  </dialog>
+  <dialog id="group-channel-dialog" class="custom-modal" aria-labelledby="group-channel-title" x-cloak x-modal="authenticated && !!channelCreate.addChannelGroup" data-modal-focus="#group-channel-input" x-on:cancel.prevent="channelCreate.closeAddChannel()" x-on:click="if ($event.target === $el) channelCreate.closeAddChannel()">
+    <section class="notice-card group-channel-card">
+      <h2 id="group-channel-title" x-text="'Add channel to ' + (channelCreate.addChannelGroup?.name || '')"></h2>
+      <p>Regular project channel, not wired to GitHub.</p>
+      <form class="group-channel-form" x-on:submit.prevent="channelCreate.addGroupChannel()">
+        <div class="group-channel-row">
+          <span class="group-manage-prefix" aria-hidden="true" x-text="'#' + (channelCreate.addChannelGroup?.slug || '') + '-'"></span>
+          <input id="group-channel-input" class="agent-rename-input" type="text" :maxlength="32 - (channelCreate.addChannelGroup?.slug.length || 0) - 1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="dev" aria-label="Channel name" x-model="channelCreate.newGroupChannel" x-on:input="channelCreate.addChannelError = ''" :disabled="channelCreate.addChannelBusy" required />
+        </div>
+        <p class="profile-error" role="alert" x-show="channelCreate.addChannelError" x-text="channelCreate.addChannelError"></p>
+        <div class="pair-actions">
+          <button type="button" class="btn-secondary" :disabled="channelCreate.addChannelBusy" x-on:click="channelCreate.closeAddChannel()">Cancel</button>
+          <button type="submit" class="btn-primary" :disabled="channelCreate.addChannelBusy || !channelCreate.newGroupChannel.trim()" x-text="channelCreate.addChannelBusy ? 'Adding…' : 'Add channel'"></button>
+        </div>
+      </form>
+    </section>
   </dialog>
   <dialog id="poll-dialog" class="custom-modal poll-modal" :class="!isDesktop && 'sheet-modal'" aria-labelledby="poll-dialog-title" x-cloak x-modal="authenticated && polls.dialogOpen" x-on:cancel.prevent="polls.closeDialog()" x-on:click="if ($event.target === $el) polls.closeDialog()">
     <section class="poll-dialog-card" :class="isDesktop ? 'notice-card' : 'action-sheet'">

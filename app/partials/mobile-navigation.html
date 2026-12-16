@@ -205,23 +205,28 @@
       </div>
       <template x-for="group in groupSections()" :key="'mobile-group-' + group.slug">
         <div>
-          <button
-            type="button"
-            class="mobile-section-label mobile-section-toggle"
-            :class="!group.open && 'collapsed'"
-            :aria-expanded="group.open"
-            x-on:click="toggleGroup(group.slug)"
-          >
-            <!-- include: group-icon group=group size=small -->
-            <span x-text="group.name"></span>
-            <span
-              class="unread-badge"
-              x-show="!group.open && unreadSum(group.rows)"
-              x-text="groupBadge(group.rows)"
-              :aria-label="unreadSum(group.rows) + ' unread'"
-            ></span>
-            <!-- include: row-chevron -->
-          </button>
+          <div class="mobile-section-head">
+            <button
+              type="button"
+              class="mobile-section-label mobile-section-toggle"
+              :class="!group.open && 'collapsed'"
+              :aria-expanded="group.open"
+              x-on:click="toggleGroup(group.slug)"
+            >
+              <!-- include: group-icon group=group size=small -->
+              <span x-text="group.name"></span>
+              <span
+                class="unread-badge"
+                x-show="!group.open && unreadSum(group.rows)"
+                x-text="groupBadge(group.rows)"
+                :aria-label="unreadSum(group.rows) + ' unread'"
+              ></span>
+              <!-- include: row-chevron -->
+            </button>
+            <button class="plus-button" type="button" x-show="group.canManage" :aria-label="'Add channel to ' + group.name" x-on:click="channelCreate.openAddChannel(group)">
+              <img src="/icons/ui/plus.svg?v=555549fc" alt="" />
+            </button>
+          </div>
           <div class="mobile-group" x-show="group.open">
             <template x-for="item in group.rows" :key="item.conversationId">
               <button type="button" class="mobile-row" x-on:click="openRoom(item.wireTarget)">

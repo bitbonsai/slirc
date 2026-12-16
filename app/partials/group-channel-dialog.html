@@ -1,0 +1,17 @@
+  <dialog id="group-channel-dialog" class="custom-modal" aria-labelledby="group-channel-title" x-cloak x-modal="authenticated && !!channelCreate.addChannelGroup" data-modal-focus="#group-channel-input" x-on:cancel.prevent="channelCreate.closeAddChannel()" x-on:click="if ($event.target === $el) channelCreate.closeAddChannel()">
+    <section class="notice-card group-channel-card">
+      <h2 id="group-channel-title" x-text="'Add channel to ' + (channelCreate.addChannelGroup?.name || '')"></h2>
+      <p>Regular project channel, not wired to GitHub.</p>
+      <form class="group-channel-form" x-on:submit.prevent="channelCreate.addGroupChannel()">
+        <div class="group-channel-row">
+          <span class="group-manage-prefix" aria-hidden="true" x-text="'#' + (channelCreate.addChannelGroup?.slug || '') + '-'"></span>
+          <input id="group-channel-input" class="agent-rename-input" type="text" :maxlength="32 - (channelCreate.addChannelGroup?.slug.length || 0) - 1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="dev" aria-label="Channel name" x-model="channelCreate.newGroupChannel" x-on:input="channelCreate.addChannelError = ''" :disabled="channelCreate.addChannelBusy" required />
+        </div>
+        <p class="profile-error" role="alert" x-show="channelCreate.addChannelError" x-text="channelCreate.addChannelError"></p>
+        <div class="pair-actions">
+          <button type="button" class="btn-secondary" :disabled="channelCreate.addChannelBusy" x-on:click="channelCreate.closeAddChannel()">Cancel</button>
+          <button type="submit" class="btn-primary" :disabled="channelCreate.addChannelBusy || !channelCreate.newGroupChannel.trim()" x-text="channelCreate.addChannelBusy ? 'Adding…' : 'Add channel'"></button>
+        </div>
+      </form>
+    </section>
+  </dialog>

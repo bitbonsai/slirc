@@ -503,7 +503,7 @@ describe("webhook", () => {
     await deliver("issues", issue);
     expect(posted.map((item) => item.channel)).toEqual(["#halloy-issues"]);
 
-    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/dev", { on: true })).status).toBe(404);
+    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/-bad", { on: true })).status).toBe(400);
     expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: "yes" })).status).toBe(400);
 
     expect((await app.request("/api/groups/halloy/channels/prs", { method: "PUT", headers: { ...cookie("ada-session"), "Content-Type": "application/json" }, body: JSON.stringify({ on: false }) })).status).toBe(403);
@@ -530,6 +530,43 @@ describe("webhook", () => {
     expect(((await back.json()) as any).group.channels[0]).toMatchObject({ heading: "General chat about squidowl/halloy.", written: false });
     await manage("ada-session", "PUT", "/api/groups/halloy/channels/feedback", { on: false });
     expect((await manage("ada-session", "PATCH", "/api/groups/halloy/channels/feedback", { heading: "x" })).status).toBe(404);
+  });
+
+  test("the maintainer adds custom channels up to the limit, auto-joins project members, edits headings, and toggles them off and back on", async () => {
+    await attempt();
+    await app.request("/api/groups/halloy/join", { method: "POST", headers: write("eve-session", "X-Slirc-Groups"), body: "{}" });
+    db.query("INSERT OR IGNORE INTO accounts (nick, email, role, kind, owner, verified_at, created_at) VALUES ('eve-agent', 'eve-agent@example.com', 'member', 'agent', 'eve', 1, 1)").run();
+    db.query("INSERT OR IGNORE INTO channel_members (channel, nick) VALUES ('#halloy-general', 'eve-agent')").run();
+
+    created.length = 0;
+    const added = await manage("ada-session", "PUT", "/api/groups/halloy/channels/dev", { on: true });
+    expect(added.status).toBe(200);
+    const devRow = ((await added.json()) as any).group.channels.find((row: any) => row.name === "dev");
+    expect(devRow).toMatchObject({ name: "dev", channel: "#halloy-dev", on: true, heading: "", link: "", defaultHeading: "", defaultLink: "", written: false });
+    expect(created).toEqual(["#halloy-dev ada workspace"]);
+    const devMembers = (db.query("SELECT nick FROM channel_members WHERE channel = '#halloy-dev' ORDER BY nick").all() as { nick: string }[]).map((row) => row.nick);
+    expect(devMembers).toEqual(["ada", "eve"]);
+
+    const headed = await manage("ada-session", "PATCH", "/api/groups/halloy/channels/dev", { heading: "Core development.", link: "halloy.example/dev" });
+    expect(headed.status).toBe(200);
+    expect(((await headed.json()) as any).group.channels.find((row: any) => row.name === "dev")).toMatchObject({ heading: "Core development.", link: "https://halloy.example/dev", written: true });
+
+    const off = await manage("ada-session", "PUT", "/api/groups/halloy/channels/dev", { on: false });
+    expect(off.status).toBe(200);
+    expect(((await off.json()) as any).group.channels.some((row: any) => row.name === "dev")).toBe(false);
+    expect(db.query("SELECT channel FROM channels WHERE channel = '#halloy-dev'").get()).toEqual({ channel: "#halloy-dev" });
+
+    created.length = 0;
+    expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/dev", { on: true })).status).toBe(200);
+    expect(created).toEqual([]);
+
+    for (const extra of ["design", "docs", "help", "plugins", "themes"]) {
+      expect((await manage("ada-session", "PUT", `/api/groups/halloy/channels/${extra}`, { on: true })).status).toBe(200);
+    }
+    const over = await manage("ada-session", "PUT", "/api/groups/halloy/channels/extra", { on: true });
+    expect(over.status).toBe(409);
+    expect(((await over.json()) as any).error).toContain("up to 12 channels");
+    expect((await manage("ada-session", "PUT", `/api/groups/halloy/channels/${"x".repeat(30)}`, { on: true })).status).toBe(400);
   });
 });
 

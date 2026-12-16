@@ -22,7 +22,7 @@ import { removeOwnerAgentsFromChannel } from "../http/agent-support.ts";
 import {
   DEFAULT_GROUP_CHANNELS, GROUP_CHANNEL_LIMIT, addGroupChannel, channelGroup, channelGroups, cleanLine, cleanLink,
   deleteGroup, groupChannelName, blockGroupOrigin, groupMemberCount, groupOfChannel, groupOrigin, groupPreviewChannel, headingTopic, isGroupPreviewChannel, removeGroupChannel,
-  setGroupChannelHeading, updateGroup, canManageGroup, defaultHeading, type ChannelGroup,
+  setGroupChannelHeading, updateGroup, canManageGroup, defaultHeading, type ChannelGroup, type GroupChannel,
 } from "../channel-groups.ts";
 
 export const groups = new Hono();
@@ -74,20 +74,28 @@ async function addChannel(group: ChannelGroup, name: unknown, owner: string): Pr
   if (group.channels.length >= GROUP_CHANNEL_LIMIT) throw new GroupError(`A project can have up to ${GROUP_CHANNEL_LIMIT} channels.`, 409);
   if (groupOfChannel(channel)) throw new GroupError("That channel is already in a project.", 409);
   if (isOpenChannel(channel)) throw new GroupError("That channel can't be added to a project.", 400);
+  const existingMembers = (db.query(`SELECT DISTINCT m.nick FROM channel_group_members g
+    JOIN channel_members m ON m.channel = g.channel
+    JOIN accounts a ON a.nick = m.nick COLLATE NOCASE AND a.kind = 'human' AND a.removed_at IS NULL
+    WHERE g.group_slug = ?`).all(group.slug) as { nick: string }[]).map((row) => row.nick);
+  const targets = [...new Map([owner, ...existingMembers].map((nick) => [nick.toLowerCase(), nick])).values()];
   const info = channelInfo(channel);
+  let joined: string[] = [];
   if (info) {
     if (info.visibility !== "workspace" || info.isGroup) throw new GroupError("Only public channels can be in a project.", 400);
+    joined = targets.filter((nick) => !isMember(nick, channel) && joinWorkspaceChannel(nick, channel));
   } else {
     if (await ircChannelExists(channel)) throw new GroupError("That channel name is taken.", 409);
     await createChannel(channel, owner, "workspace");
     db.transaction(() => {
       db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, ?, 'workspace', ?)").run(channel, owner, Date.now());
-      db.query("INSERT INTO channel_members (channel, nick) VALUES (?, ?) ON CONFLICT DO NOTHING").run(channel, owner);
+      for (const nick of targets) db.query("INSERT INTO channel_members (channel, nick) VALUES (?, ?) ON CONFLICT DO NOTHING").run(channel, nick);
     })();
-    channelsChanged(channel, [owner], true);
+    joined = targets;
     void opAdmins(channel);
   }
   addGroupChannel(group.slug, channel);
+  if (joined.length) channelsChanged(channel, joined, true);
   return channel;
 }
 
@@ -381,27 +389,25 @@ function manager(c: any, write: boolean): { group: ChannelGroup; nick: string; a
   return { group, nick: account.nick, admin: account.role === "admin" };
 }
 
-const standardName = (value: string): string | null => {
-  const name = value.replace(/^#+/, "").toLowerCase();
-  return DEFAULT_GROUP_CHANNELS.includes(name) ? name : null;
-};
-
 export function manageView(group: ChannelGroup) {
+  const toRow = (name: string, member?: GroupChannel) => {
+    const channel = member?.channel ?? groupChannelName(group.slug, name)!;
+    const fallback = defaultHeading(group.repo, name);
+    return {
+      name, channel, on: !!member,
+      heading: member?.heading ?? fallback.heading, link: member?.link ?? fallback.link,
+      defaultHeading: fallback.heading, defaultLink: fallback.link,
+      written: !!member && (member.heading !== fallback.heading || member.link !== fallback.link),
+    };
+  };
   return {
     slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl,
 
     badge: !!publicGroup(group.slug),
-    channels: DEFAULT_GROUP_CHANNELS.map((name) => {
-      const channel = groupChannelName(group.slug, name)!;
-      const member = group.channels.find((item) => item.channel === channel);
-      const fallback = defaultHeading(group.repo, name);
-      return {
-        name, channel, on: !!member,
-        heading: member?.heading ?? fallback.heading, link: member?.link ?? fallback.link,
-        defaultHeading: fallback.heading, defaultLink: fallback.link,
-        written: !!member && (member.heading !== fallback.heading || member.link !== fallback.link),
-      };
-    }),
+    channels: [
+      ...DEFAULT_GROUP_CHANNELS.map((name) => toRow(name, group.channels.find((item) => item.name === name))),
+      ...group.channels.filter((item) => !DEFAULT_GROUP_CHANNELS.includes(item.name)).map((item) => toRow(item.name, item)),
+    ],
   };
 }
 
@@ -415,11 +421,11 @@ groups.put("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 1_024 }), as
   const found = manager(c, true);
   if (found instanceof Response) return found;
   const { group, nick, admin: isAdmin } = found;
-  const name = standardName(c.req.param("name"));
-  if (!name) return c.json({ error: "channel not found" }, 404);
+  const name = c.req.param("name").trim().replace(/^#+/, "").toLowerCase();
+  const channel = groupChannelName(group.slug, name);
+  if (!channel) return c.json({ error: "Use letters, numbers, dashes, or underscores. The full channel name can be up to 32 characters." }, 400);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   if (typeof body.on !== "boolean") return c.json({ error: "Send on as true or false." }, 400);
-  const channel = groupChannelName(group.slug, name)!;
   const inGroup = group.channels.some((item) => item.channel === channel);
   try {
     if (body.on && !inGroup) {
@@ -441,9 +447,8 @@ groups.patch("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 4_096 }), 
   const found = manager(c, true);
   if (found instanceof Response) return found;
   const { group } = found;
-  const name = standardName(c.req.param("name"));
-  const channel = name ? groupChannelName(group.slug, name)! : "";
-  if (!name || !group.channels.some((item) => item.channel === channel)) return c.json({ error: "channel not found" }, 404);
+  const channel = groupChannelName(group.slug, c.req.param("name"));
+  if (!channel || !group.channels.some((item) => item.channel === channel)) return c.json({ error: "channel not found" }, 404);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const heading = cleanLine(body.heading ?? "", 140);
   if (heading === null) return c.json({ error: "Keep the heading to one line of up to 140 characters." }, 400);

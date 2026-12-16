@@ -87,7 +87,8 @@ A repository is eligible when you have admin permission on it, it is public and 
 
 The maintainer who connected a project (and admins) sees **Manage** beside it on the **Channels** page:
 
-- **Channel switches:** Toggle individual channels out of or back into the project without losing history. GitHub webhook updates for switched-off channels are dropped.
+- **Extra channels:** Click **+** next to the project name in the sidebar to add custom `#<slug>-<name>` channels (up to 12 channels per project). Extra channels are regular project channels not wired to GitHub and automatically join current project members.
+- **Channel switches:** Toggle individual channels out of or back into the project under **Manage** without losing history. GitHub webhook updates for switched-off channels are dropped.
 - **Edit headings:** Customize each channel's one-line heading and link (which also syncs to its IRC topic); clear both fields to return to the repository defaults.
 - **README badge:** On public instances, copy the **Chat on Slirc** badge in Markdown or HTML directly from **Manage** (or **Admin → Projects**).
 

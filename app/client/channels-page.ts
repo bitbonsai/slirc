@@ -74,6 +74,10 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     manage: null as ManageGroup | null,
     manageBusy: "",
     manageError: "",
+    addChannelGroup: null as { slug: string; name: string } | null,
+    newGroupChannel: "",
+    addChannelBusy: false,
+    addChannelError: "",
     headingsOpen: false,
     drafts: {} as Record<string, { heading: string; link: string }>,
   });
@@ -159,6 +163,40 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
   }
 
   function closeManage(): void { local.manage = null; local.manageError = ""; local.headingsOpen = false; local.drafts = {}; }
+
+  function openAddChannel(group: { slug: string; name: string }): void {
+    local.addChannelGroup = { slug: group.slug, name: group.name };
+    local.newGroupChannel = "";
+    local.addChannelError = "";
+    local.addChannelBusy = false;
+  }
+
+  function closeAddChannel(): void {
+    if (local.addChannelBusy) return;
+    local.addChannelGroup = null;
+    local.newGroupChannel = "";
+    local.addChannelError = "";
+  }
+
+  async function addGroupChannel(): Promise<void> {
+    const owner = scope();
+    const group = local.addChannelGroup;
+    const name = local.newGroupChannel.trim().replace(/^#+/, "").toLowerCase();
+    if (!owner || !group || local.addChannelBusy || !name) return;
+    local.addChannelBusy = true; local.addChannelError = "";
+    try {
+      const path = `/api/groups/${encodeURIComponent(group.slug)}/channels/${encodeURIComponent(name)}`;
+      const next = await manageRequest(path, { ...GROUP_WRITE, method: "PUT", body: JSON.stringify({ on: true }) }, "Could not add the channel.");
+      if (!owner.current()) return;
+      if (local.manage?.slug === group.slug) local.manage = next;
+      local.addChannelGroup = null;
+      local.newGroupChannel = "";
+      await connect();
+      if (owner.current()) openRoom(`#${group.slug}-${name}`);
+    } catch (error) {
+      if (owner.current()) local.addChannelError = error instanceof Error ? error.message : "Could not add the channel.";
+    } finally { if (owner.current()) local.addChannelBusy = false; }
+  }
 
   async function toggleChannel(row: ManageChannel): Promise<void> {
     const owner = scope();
@@ -286,7 +324,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else browse();
   }
 
-  function reset(): void { epoch += 1; closeManage(); local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectLoading = ""; local.connectInstall = ""; local.connectSlug = ""; local.connectRepoName = ""; local.connectLive = false; local.connectBadge = false; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
+  function reset(): void { epoch += 1; closeManage(); local.addChannelGroup = null; local.newGroupChannel = ""; local.addChannelBusy = false; local.addChannelError = ""; local.manageBusy = ""; local.groupBusy = ""; local.groupError = ""; local.connectBusy = false; local.connectError = ""; local.connectNote = ""; local.connectPick = []; local.connectLoading = ""; local.connectInstall = ""; local.connectSlug = ""; local.connectRepoName = ""; local.connectLive = false; local.connectBadge = false; local.newChannel = ""; local.channelVisibility = "secret"; local.channelBusy = false; local.channelError = ""; }
 
-  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, pickRepo, openLive, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
+  return Object.assign(local, { createChannel, connectRepo, loadConnectResult, pickRepo, openLive, openGroup, groupJoined, groupSubtitle, joinGroup: (group: ChannelGroupInfo) => changeGroup(group, true), leaveGroup: (group: ChannelGroupInfo) => changeGroup(group, false), openManage, closeManage, openAddChannel, closeAddChannel, addGroupChannel, toggleChannel, openHeadings, saveHeadings, reset, destroy: reset });
 }

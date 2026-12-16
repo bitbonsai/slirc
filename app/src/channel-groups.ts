@@ -1,6 +1,6 @@
 import { db } from "./db.ts";
 
-export const GROUP_CHANNEL_LIMIT = 8;
+export const GROUP_CHANNEL_LIMIT = 12;
 export const DEFAULT_GROUP_CHANNELS = ["general", "feedback", "issues", "prs", "discussions", "releases"];
 
 const SLUG = /^[a-z][a-z0-9-]{0,14}[a-z0-9]$/;
@@ -56,7 +56,7 @@ export function cleanLink(value: unknown): string | null {
 export function groupChannelName(slug: string, name: unknown): string | null {
   const short = typeof name === "string" ? name.trim().replace(/^#+/, "").toLowerCase() : "";
   const channel = `#${slug}-${short}`;
-  return short && CHANNEL.test(channel) ? channel : null;
+  return /^[a-z0-9][a-z0-9_-]*$/.test(short) && CHANNEL.test(channel) ? channel : null;
 }
 
 export function defaultHeading(repo: string, name: string): { heading: string; link: string } {

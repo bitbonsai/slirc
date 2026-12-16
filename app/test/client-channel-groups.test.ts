@@ -26,7 +26,7 @@ function sidebar(overrides: Record<string, unknown> = {}) {
 test("joined group channels sit under the group, in its order, without the prefix", () => {
   const { lists } = sidebar();
   expect(lists.channelList().map((item) => item.wireTarget)).toEqual(["#lobby"]);
-  expect(lists.groupSections()).toEqual([{ slug: "halloy", name: "Halloy", iconUrl: "", open: true, rows: [
+  expect(lists.groupSections()).toEqual([{ slug: "halloy", name: "Halloy", iconUrl: "", canManage: false, open: true, rows: [
     { conversationId: "id-halloy-general", wireTarget: "#halloy-general", label: "general" },
     { conversationId: "id-halloy-issues", wireTarget: "#halloy-issues", label: "issues" },
   ] }]);
@@ -203,6 +203,7 @@ const managed = (rows: ReturnType<typeof row>[]) => ({ group: { slug: "halloy", 
 
 function managePage(answers: (path: string, init: RequestInit) => Response) {
   const sent: { path: string; method: string; body: unknown }[] = [];
+  const opened: string[] = [];
   let connected = 0;
   const saved = Object.getOwnPropertyDescriptor(globalThis, "fetch");
   Object.defineProperty(globalThis, "fetch", { configurable: true, value: async (path: string, init: RequestInit = {}) => {
@@ -213,9 +214,9 @@ function managePage(answers: (path: string, init: RequestInit) => Response) {
     core: { authenticated: true, account: "ada", channels: [room("#lobby")] },
     session: { scope: () => ({ instance: "https://slirc.example.test", account: "ada", accountId: "ada-id" }), key: () => "ada-id", stopped: () => false, signingOut: () => false },
     connect: async () => { connected += 1; },
-    openRoom: () => {},
+    openRoom: (target) => { opened.push(target); },
   });
-  return { view, sent, connected: () => connected,
+  return { view, sent, opened, connected: () => connected,
     restore: () => { if (saved) Object.defineProperty(globalThis, "fetch", saved); else Reflect.deleteProperty(globalThis, "fetch"); } };
 }
 
@@ -261,6 +262,34 @@ test("Save headings sends only the channels that changed, and clearing a written
     expect(env.sent.filter((call) => call.method === "PATCH")).toEqual([{ path: "/api/groups/halloy/channels/feedback", method: "PATCH", body: { heading: "", link: "" } }]);
     expect(env.view.headingsOpen).toBe(false);
     expect(env.view.manage!.channels[1]!.written).toBe(false);
+  } finally { env.restore(); }
+});
+
+test("Add channel from sidebar sends PUT with on:true, closes dialog, refreshes and opens the new channel; refusal keeps input and shows why", async () => {
+  let refuse = false;
+  const env = managePage((_path, init) => {
+    if (!init.method) return Response.json(managed([row("general", true)]));
+    if (refuse) return Response.json({ error: "A project can have up to 12 channels." }, { status: 409 });
+    return Response.json(managed([row("general", true), row("dev", true, { heading: "", defaultHeading: "" })]));
+  });
+  try {
+    env.view.openAddChannel(halloy);
+    env.view.newGroupChannel = " #Dev ";
+    await env.view.addGroupChannel();
+    expect(env.sent.at(-1)).toEqual({ path: "/api/groups/halloy/channels/dev", method: "PUT", body: { on: true } });
+    expect(env.view.addChannelGroup).toBeNull();
+    expect(env.view.newGroupChannel).toBe("");
+    expect(env.opened).toContain("#halloy-dev");
+    expect(env.connected()).toBe(1);
+
+    refuse = true;
+    env.view.openAddChannel(halloy);
+    env.view.newGroupChannel = "extra";
+    await env.view.addGroupChannel();
+    expect(env.view.addChannelGroup?.slug).toBe("halloy");
+    expect(env.view.newGroupChannel).toBe("extra");
+    expect(env.view.addChannelError).toBe("A project can have up to 12 channels.");
+    expect(env.connected()).toBe(1);
   } finally { env.restore(); }
 });
 
