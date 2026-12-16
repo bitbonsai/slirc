@@ -136,7 +136,9 @@
                   <template x-if="!card.compact">
                     <div>
                       <p class="gh-meta"><span x-text="card.verb + ' by '"></span><strong x-text="card.author"></strong><span> in </span><strong x-text="card.repo"></strong></p>
-                      <p class="gh-notes" x-show="card.notes" x-text="card.notes"></p>
+                      <ul class="gh-notes" x-show="card.notes.length">
+                        <template x-for="(note, noteIndex) in card.notes" :key="noteIndex"><li x-text="note"></li></template>
+                      </ul>
                       <div class="gh-actions">
                         <a class="btn-secondary" :href="card.url" target="_blank" rel="noopener noreferrer" x-on:click.stop x-text="card.linkLabel + ' ↗'"></a>
                         <button type="button" class="gh-reply" x-on:click.stop="openThreadForMessage(message)">Reply</button>

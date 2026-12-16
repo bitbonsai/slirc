@@ -14,7 +14,7 @@ export type GithubCard = {
   repo: string;
   verb: string;
   labels: string[];
-  notes: string;
+  notes: string[];
   url: string;
   icon: string;
   linkLabel: string;
@@ -56,18 +56,22 @@ function itemVisual(kind: "issue" | "pr" | "discussion", action: string): { tone
 export function githubEventCard(message: { authorNick: string; text: string }): GithubCard | null {
   if (message.authorNick.toLowerCase() !== UPDATES_NICK) return null;
   const lines = message.text.split("\n").map((line) => line.trim()).filter(Boolean);
-  if (lines.length < 2 || lines.length > 4) return null;
+  if (lines.length < 2 || lines.length > 20) return null;
   const head = lines[0]!;
   const url = lines.at(-1)!;
   if (!GITHUB_URL.test(url)) return null;
 
   let labels: string[] = [];
-  let notes = "";
+  const notes: string[] = [];
   for (const middle of lines.slice(1, -1)) {
     if (middle.startsWith("Labels: ")) {
       labels = middle.slice(8).split(",").map((item) => item.trim()).filter(Boolean).slice(0, 6);
     } else if (middle.startsWith("Notes: ")) {
-      notes = middle.slice(7).trim();
+      const note = middle.slice(7).trim();
+      if (note) notes.push(note);
+    } else if (middle.startsWith("- ")) {
+      const note = middle.slice(2).trim();
+      if (note) notes.push(note);
     } else {
       return null;
     }
@@ -95,7 +99,7 @@ export function githubEventCard(message: { authorNick: string; text: string }): 
   }
 
   const item = ITEM_LINE.exec(head);
-  if (!item) return null;
+  if (!item || lines.length > 4) return null;
   const [, rawKind, number, action, author, repo, title] = item as unknown as [string, string, string, string, string, string, string];
   const kind: "issue" | "pr" | "discussion" = rawKind === "Pull request" ? "pr" : rawKind === "Discussion" ? "discussion" : "issue";
   const { tone, pill, icon } = itemVisual(kind, action);
@@ -110,7 +114,7 @@ export function githubEventCard(message: { authorNick: string; text: string }): 
     repo,
     verb: action[0]!.toUpperCase() + action.slice(1),
     labels,
-    notes: "",
+    notes: [],
     url,
     icon,
     linkLabel: "GitHub",

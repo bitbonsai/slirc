@@ -972,7 +972,9 @@ test("tooltip placement prefers above, flips below, and clamps into the viewport
 
   expect(tooltipPlacement({ left: 450, top: 10, right: 550, bottom: 40, width: 100, height: 30 }, tip, viewport)).toMatchObject({ top: 46, placement: "bottom" });
 
-  expect(tooltipPlacement({ left: 980, top: 400, right: 990, bottom: 430, width: 10, height: 30 }, tip, viewport).left).toBe(892);
+  expect(tooltipPlacement({ left: 980, top: 400, right: 990, bottom: 430, width: 10, height: 30 }, tip, viewport).left).toBe(890);
+
+  expect(tooltipPlacement({ left: 956, top: 6, right: 984, bottom: 34, width: 28, height: 28 }, tip, viewport).left).toBe(884);
 
   expect(tooltipPlacement({ left: 0, top: 400, right: 10, bottom: 430, width: 10, height: 30 }, tip, viewport).left).toBe(8);
 

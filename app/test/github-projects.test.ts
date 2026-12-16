@@ -20,6 +20,8 @@ process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
 const projects = await import("../src/github-projects.ts");
+const { githubEventCard } = await import("../client/github-card.ts");
+const { UPDATES_NICK } = await import("../shared/service-bots.ts");
 
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 db.query("INSERT OR IGNORE INTO accounts (nick, email, role, kind, verified_at, created_at) VALUES ('ada', 'ada@example.com', 'member', 'human', 1, 1)").run();
@@ -254,6 +256,55 @@ describe("formatGithubEvent", () => {
     const text = projects.formatGithubEvent("issues", issue("opened", { title: "Hi\r\nQUIT :bye" }), "acme/rocket");
     expect(text).not.toContain("\nQUIT");
     expect(text?.split("\n")[0]).toContain("Hi QUIT :bye");
+  });
+
+  test("release notes preserve markdown bullets, skip headings and Full Changelog, and parse into card items", () => {
+    const text = projects.formatGithubEvent("release", {
+      action: "published",
+      release: {
+        tag_name: "v2026.12.16",
+        name: "myArc v2026.12.16",
+        author: { login: "bitbonsai" },
+        html_url: "https://github.com/bitbonsai/myarc/releases/tag/v2026.12.16",
+        body: [
+          "## What's Changed",
+          "- **Collapsed sidebar** peeks open on left-edge hover.",
+          "- `favorites_grid` owns the top tile grid; [docs](https://example.com).",
+          "  Wrapped continuation line.",
+          "**Full Changelog**: https://github.com/bitbonsai/myarc/compare/v1...v2",
+        ].join("\n"),
+      },
+    }, "bitbonsai/myarc");
+    expect(text).toBe([
+      "Release v2026.12.16 published by bitbonsai in bitbonsai/myarc: myArc v2026.12.16",
+      "- Collapsed sidebar peeks open on left-edge hover.",
+      "- favorites_grid owns the top tile grid; docs. Wrapped continuation line.",
+      "https://github.com/bitbonsai/myarc/releases/tag/v2026.12.16",
+    ].join("\n"));
+
+    const card = githubEventCard({ authorNick: UPDATES_NICK, text: text! });
+    expect(card?.kind).toBe("release");
+    expect(card?.notes).toEqual([
+      "Collapsed sidebar peeks open on left-edge hover.",
+      "favorites_grid owns the top tile grid; docs. Wrapped continuation line.",
+    ]);
+
+    const legacy = githubEventCard({
+      authorNick: UPDATES_NICK,
+      text: "Release v1.0.0 published by bitbonsai in bitbonsai/myarc\nNotes: Older single-line summary\nhttps://github.com/bitbonsai/myarc/releases/tag/v1.0.0",
+    });
+    expect(legacy?.notes).toEqual(["Older single-line summary"]);
+  });
+
+  test("long release bullets trim at word boundaries without cutting mid-word", () => {
+    const longBullet = `- ${"word ".repeat(60)}tail`;
+    const text = projects.formatGithubEvent("release", {
+      action: "published",
+      release: { tag_name: "v1.0.0", author: { login: "ada" }, body: longBullet },
+    }, "acme/rocket")!;
+    const bulletLine = text.split("\n")[1]!;
+    expect(bulletLine.endsWith("word…")).toBe(true);
+    expect(bulletLine.length).toBeLessThanOrEqual(242);
   });
 });
 

@@ -14,7 +14,13 @@ export function tooltipPlacement(
   const above = trigger.top - tip.height - gap;
   const placement: "top" | "bottom" = above >= margin ? "top" : "bottom";
   const top = Math.max(margin, Math.min(placement === "top" ? above : trigger.bottom + gap, viewport.height - tip.height - margin));
-  const left = Math.max(margin, Math.min(trigger.left + trigger.width / 2 - tip.width / 2, viewport.width - tip.width - margin));
+  const centered = trigger.left + trigger.width / 2 - tip.width / 2;
+  const maxLeft = viewport.width - tip.width - margin;
+  const left = centered < margin
+    ? Math.min(maxLeft, Math.max(margin, trigger.left))
+    : centered > maxLeft
+      ? Math.max(margin, Math.min(maxLeft, trigger.right - tip.width))
+      : centered;
   return { left, top, placement };
 }
 

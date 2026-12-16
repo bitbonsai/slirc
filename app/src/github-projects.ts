@@ -119,21 +119,61 @@ function githubUrl(value: unknown, repo: string, kind: "issues" | "pull" | "disc
   return `https://github.com/${repo}/${kind}/${number}`;
 }
 
-function releaseNotes(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const plain = value
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/^[#>*\-\s]+/gm, "")
-    .replace(/[*_~]+/g, "");
-  const summary = oneLine(plain, 220);
-  return summary ? `Notes: ${summary}` : "";
+const MAX_RELEASE_BULLETS = 12;
+const MAX_RELEASE_BULLET_CHARS = 240;
+const MAX_RELEASE_NOTES_CHARS = 1800;
+
+function trimWord(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
-function updateText(summary: string, labels: string[], url: string, notes = ""): string {
-  return [summary, labels.length ? `Labels: ${labels.join(", ")}` : "", notes, url].filter(Boolean).join("\n");
+function cleanInlineMarkdown(text: string): string {
+  return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/~~([^~]+)~~/g, "$1")
+    .replace(/(^|\s)\*([^*]+)\*(?=\s|[.,;:!?)]|$)/g, "$1$2");
+}
+
+function releaseNotes(value: unknown): string[] {
+  if (typeof value !== "string") return [];
+  const stripped = value.replace(/```[\s\S]*?```/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const items: string[] = [];
+  for (const raw of stripped.split(/\r?\n/)) {
+    const trimmed = raw.trim();
+    if (!trimmed || /^[-*_]{3,}$/.test(trimmed) || /^#{1,6}\s+/.test(trimmed) || /^\*{0,2}full changelog\*{0,2}\s*:/i.test(trimmed)) continue;
+    const isList = /^(?:[-*+•]|\d+[.)])\s+/.test(trimmed);
+    const cleaned = oneLine(
+      cleanInlineMarkdown(trimmed.replace(/^(?:[-*+•]|\d+[.)])\s+/, "").replace(/^>\s*/, "").replace(/^\[[ xX]\]\s+/, "")),
+      MAX_RELEASE_BULLET_CHARS * 2,
+    );
+    if (!cleaned) continue;
+    if (!isList && /^\s{2,}\S/.test(raw) && items.length) {
+      items[items.length - 1] = `${items[items.length - 1]} ${cleaned}`;
+    } else {
+      items.push(cleaned);
+    }
+  }
+  const lines: string[] = [];
+  let total = 0;
+  for (const item of items) {
+    if (lines.length >= MAX_RELEASE_BULLETS) break;
+    const line = `- ${trimWord(item, MAX_RELEASE_BULLET_CHARS)}`;
+    if (lines.length && total + line.length + 1 > MAX_RELEASE_NOTES_CHARS) break;
+    lines.push(line);
+    total += line.length + 1;
+  }
+  return lines;
+}
+
+function updateText(summary: string, labels: string[], url: string, notes: string[] = []): string {
+  return [summary, labels.length ? `Labels: ${labels.join(", ")}` : "", ...notes, url].filter(Boolean).join("\n");
 }
 
 export function formatGithubEvent(event: string, payload: unknown, repo: string): string | null {
