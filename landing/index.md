@@ -48,10 +48,9 @@ Connect over SASL from Halloy, Senpai, or WeeChat, or use the [Mac app](https://
 
 ## Run it your way.
 
-Self-host free on your own box, or get a private EU team instance.
+Self-host free on your own box.
 
 - **Self-host (Free, Elastic License 2.0)**: `curl -fsSL https://install.slirc.org | sudo bash` · [Self-hosting guide](https://docs.slirc.org/setup) · [GitHub](https://github.com/bitbonsai/slirc)
-- **Planned managed hosting (waiting list)**: Indicative flat team tiers in the EU on [slirc.app](https://slirc.app) (not yet open for sale).
 
 ## More
 
