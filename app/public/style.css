@@ -311,21 +311,20 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 .workspace-list .workspace-row { animation: workspace-row-in .18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .workspace-list .workspace-row { animation: none; } }
 
-html.mac-shell { --header-h: 2.5rem; }
+html.mac-shell { --header-h: 3.5rem; }
 html.mac-shell .header-logo { display: none; }
+html.mac-shell header { padding-top: .5rem; padding-bottom: .5rem; }
+html.mac-shell .instance-rail { padding-top: 3rem; }
 
 html.mac-shell .workspace-mark { left: 5.125rem; }
-html.mac-shell header > .header-icon, html.mac-shell .rooms-toggle, html.mac-shell .workspace-mark { flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; }
-html.mac-shell body.rooms-docked header { padding-right: .5rem; }
+html.mac-shell .rooms-toggle, html.mac-shell .workspace-mark { top: 1.25rem; flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; }
+html.mac-shell header > .header-icon { flex: 0 0 2rem; width: 2rem; height: 2rem; }
 html.mac-shell body.rooms-docked .rooms-toggle { left: calc(var(--rail-w) + 15rem - 2.25rem); }
 html.mac-shell body:not(.rooms-docked) .rooms-toggle { left: 5rem; }
 html.mac-shell body:not(.rooms-docked) header { padding-left: max(8rem, calc((100vw - 860px) / 2)); }
 
 html.mac-shell .email-link-hint { display: none; }
 
-html.mac-shell .composer, html.mac-shell .composer.tall { bottom: 8px; }
-html.mac-shell body.rooms-docked:not(.members-docked):not(.reply-thread-docked) .composer { right: 8px; }
-html.mac-shell .reply-thread-composer { padding-right: 8px; padding-bottom: 8px; }
 html.mac-shell .panel-footer { left: 8px; bottom: 8px; width: calc(min(300px, 100vw - 28px) - 22px); }
 html.mac-shell body.rooms-docked .panel-footer { left: 8px; bottom: 8px; width: calc(15rem - 22px); }
 html.mac-shell .profile-card { border-radius: var(--radius-lg); }
