@@ -4,7 +4,7 @@ import { conversationId, foldIdentifier, type Message } from "@client/model.ts";
 import { kickNotice, parseKick, slashCommand, slashSelection, type SlashCommand, unknownCommandMessage } from "@client/commands.ts";
 import { randomId } from "@client/protocol.ts";
 import { validSignInEmail } from "@client/pairing.ts";
-import { threadForRoot, threadSourceUrl } from "@client/threads.ts";
+import { threadSourceUrl, type ReplyThreadSummary } from "@client/reply-threads.ts";
 import { queuedTextFor } from "@client/drafts.ts";
 import { remindResult } from "@client/reminder-notice.ts";
 import { workspaceName } from "@client/workspace-mark.ts";
@@ -20,13 +20,12 @@ import type { createPeopleCard } from "@client/people-card.ts";
 import type { createTranscript } from "@client/transcript.ts";
 import type { createView } from "@client/view.ts";
 import type { AuthorizedConversation } from "@client/sync.ts";
-import type { ReplyThreadSummary } from "@client/reply-threads.ts";
 import type { RuntimeState } from "@client/core/runtime-state.ts";
 import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "note" | "openRooms" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "note" | "openRooms" | "replyThreadRootId" | "sendError" | "threadError">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -135,9 +134,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         await runKick(input.argument);
         return;
       case "threads":
-        ui.threadCommandBusy = true;
-        try { await runThreads(input.argument); }
-        finally { ui.threadCommandBusy = false; }
+        await runThreads(input.argument);
         return;
       case "poll": {
         if (!ui.helpers.includes("poll")) { hint(unknownCommandMessage(input.name)); return; }
@@ -329,13 +326,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     }
     await openThreadForMessage(root);
     if (!reply.trim()) return;
-    const thread = threadForRoot(ui.threads, parent, root.serverId);
-    const conversation = thread && rs.authorized.find((entry) => entry.conversationId === thread.conversationId);
-    if (conversation) {
-      try { await queueConversationText(conversation.conversationId, reply.trim()); }
-      catch { ui.sendError = "Could not save that thread reply. It is still in your box."; }
-      return;
-    }
     if (root.serverId && rs.roomId) {
       try { await queueConversationText(rs.roomId, reply.trim(), { replyTo: root.serverId }); }
       catch { ui.sendError = "Could not save that thread reply. It is still in your box."; }

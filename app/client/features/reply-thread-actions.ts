@@ -17,7 +17,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ReplyThreadActionsDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "mentionOpen" | "messages" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDragActive" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadMedia" | "replyThreadMediaBusy" | "replyThreadRootId" | "roomLabel" | "sendEnabled">;
+  ui: Pick<ClientState, "composer" | "currentConversationId" | "mentionOpen" | "messages" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDragActive" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadMedia" | "replyThreadMediaBusy" | "replyThreadRootId" | "roomLabel" | "sendEnabled">;
   nextTick: (callback?: () => void) => unknown;
   actions: () => ReturnType<typeof createMessageActions>;
   members: () => ReturnType<typeof createMembersPanel>;
@@ -127,18 +127,18 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   }
 
   function replyThreadSummaryFor(message: Message | null | undefined): ReplyThreadSummary | null {
-    if (!message || ui.activeThread) return null;
+    if (!message) return null;
     return replyThreadSummary(buildReplyIndex(ui.messages), message);
   }
 
   function replyThreadBroadcastParent(message: Message | null | undefined): Message | null {
-    if (!message || ui.activeThread) return null;
+    if (!message) return null;
     return broadcastParent(buildReplyIndex(ui.messages), message);
   }
 
   function openReplyThread(target: Message | string | null | undefined): void {
     const rootId = typeof target === "string" ? target : target?.serverId;
-    if (!rootId || ui.activeThread) return;
+    if (!rootId) return;
 
     noteUserActivity();
     actions().closeActions();

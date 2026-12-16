@@ -2,8 +2,6 @@ import type { ClientDatabase } from "./db.ts";
 import type { Message } from "./model.ts";
 import { formatTime, messageDateLabel } from "./presentation.ts";
 import type { AuthorizedConversation } from "./sync.ts";
-import type { ThreadGrant } from "./access.ts";
-import { isHiddenThreadAnnouncement } from "./threads.ts";
 import { isLegacyThreadAnnouncement } from "./reply-threads.ts";
 import { inlineMedia } from "./media.ts";
 import { embedImageUrl, youtubeId } from "./render.ts";
@@ -79,7 +77,6 @@ export interface SearchOptions {
   kind?: SearchKind | null;
   origin?: string;
   embeds?: Record<string, EmbedMeta>;
-  threads?: readonly ThreadGrant[];
   conversations?: readonly AuthorizedConversation[];
   hidden?: (message: Message) => boolean;
   limit?: number;
@@ -305,15 +302,12 @@ export function searchMessages(
   if (!kind && !hasSearchCriteria(parsed)) return { hits: [], total: 0, parsed };
 
   const origin = options.origin ?? globalThis.location?.origin ?? "http://localhost";
-  const threads = options.threads ?? [];
-  const conversations = options.conversations ?? [];
   const hidden = options.hidden;
   const limit = options.limit ?? SEARCH_RESULT_LIMIT;
   const now = options.now ?? new Date();
 
   const visible = messages.filter((message) => {
     if (message.deleted || isLegacyThreadAnnouncement(message)) return false;
-    if (threads.length && isHiddenThreadAnnouncement(message, threads, conversations, messages)) return false;
     if (hidden?.(message)) return false;
     return true;
   });

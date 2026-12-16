@@ -26,64 +26,10 @@ export function requiresLogoutConfirmation(draftCount: number, pendingCount: num
   return draftCount > 0 || pendingCount > 0 || !!composerText.trim() || [...unsavedDrafts].some((text) => text.trim());
 }
 
-export interface ThreadGrant {
-  channel: string;
-  conversationId: string;
-  parent: string;
-  parentLabel: string;
-  title: string;
-  root: string;
-  rootNick: string;
-  rootText: string;
-  rootTime: string;
-  lastActivity: number;
-  createdBy: string;
-}
-
-const THREAD_CHANNEL = /^#t-[a-z0-9_-]{1,32}$/i;
-
-export function authorizedThreads(me: unknown, conversations: readonly AuthorizedConversation[]): ThreadGrant[] {
-  const body = me as { threads?: unknown; directs?: unknown } | null;
-  const authorized = new Set(conversations.map((item) => foldIdentifier(item.wireTarget)));
-  const labels = new Map<string, string>();
-  for (const item of conversations) if (item.kind === "room") labels.set(foldIdentifier(item.wireTarget), item.wireTarget.replace(/^#/, ""));
-  for (const value of Array.isArray(body?.directs) ? body.directs : []) {
-    if (!value || typeof value !== "object") continue;
-    const direct = value as { nick?: unknown; channel?: unknown };
-    if (typeof direct.nick === "string" && typeof direct.channel === "string") labels.set(foldIdentifier(direct.channel), direct.nick);
-  }
-  const rows: ThreadGrant[] = [];
-  const seen = new Set<string>();
-  for (const value of Array.isArray(body?.threads) ? body.threads : []) {
-    if (!value || typeof value !== "object") continue;
-    const raw = value as Record<string, unknown>;
-    const channel = typeof raw.channel === "string" ? raw.channel.trim() : "";
-    const parent = typeof raw.parent === "string" ? raw.parent.trim() : "";
-    if (!THREAD_CHANNEL.test(channel) || !parent || !authorized.has(foldIdentifier(parent)) || seen.has(foldIdentifier(channel))) continue;
-    seen.add(foldIdentifier(channel));
-    const rootText = typeof raw.rootText === "string" ? raw.rootText : "";
-    rows.push({
-      channel,
-      conversationId: conversationId("thread", channel),
-      parent,
-      parentLabel: labels.get(foldIdentifier(parent)) ?? parent.replace(/^#/, ""),
-      title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : rootText.trim() || channel,
-      root: typeof raw.root === "string" ? raw.root : "",
-      rootNick: typeof raw.rootNick === "string" ? raw.rootNick : "",
-      rootText,
-      rootTime: typeof raw.rootTime === "string" ? raw.rootTime : "",
-      lastActivity: typeof raw.lastActivity === "number" ? raw.lastActivity : 0,
-      createdBy: typeof raw.createdBy === "string" ? raw.createdBy : "",
-    });
-  }
-  return rows;
-}
-
 export interface AccessGrant {
   scope: AccountScope;
   conversation: AuthorizedConversation;
   conversations: AuthorizedConversation[];
-  threads: ThreadGrant[];
 
   role: string;
 }
@@ -144,15 +90,11 @@ export function clientAccess(me: unknown, instance: string): AccessResult {
     scope,
     conversation: preferred,
     conversations,
-    threads: authorizedThreads(body, conversations),
     role: typeof (body as { role?: unknown }).role === "string" ? (body as { role: string }).role : "member",
   };
 }
 
 export function recoveryTargets(access: AccessResult, ownerScopeKey: string): AuthorizedConversation[] | null {
   if (!access.ok || scopeKey(access.scope) !== ownerScopeKey) return null;
-  return [
-    ...access.conversations,
-    ...access.threads.map((thread) => ({ conversationId: thread.conversationId, wireTarget: thread.channel, kind: "thread" as const })),
-  ];
+  return [...access.conversations];
 }

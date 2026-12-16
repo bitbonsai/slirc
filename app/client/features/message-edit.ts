@@ -4,9 +4,7 @@ import { type createNavigation } from "@client/navigation.ts";
 import { closeUnclosedCodeFence } from "@client/render.ts";
 import { removeInlineMedia, splitInlineMedia, type InlineMedia } from "@client/media.ts";
 import { canAdminEditBotMessage, canDeleteMessage, canEditMessage } from "@client/presentation.ts";
-import type { ThreadGrant } from "@client/access.ts";
 import { randomId, validateMultiline } from "@client/protocol.ts";
-import { adminDeletesOverIrc } from "@client/threads.ts";
 import { queuedTextFor } from "@client/drafts.ts";
 import { HELPER_NICKS, UPDATES_NICK } from "../../shared/service-bots.ts";
 import { isBotRow } from "@client/job-cards.ts";
@@ -20,7 +18,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface MessageEditDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "currentScope" | "db" | "directories" | "navIntent" | "outbox" | "roomId" | "scope" | "sync">;
-  ui: Pick<ClientState, "account" | "composer" | "directs" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "isAdmin" | "messages" | "redactions" | "roomMemberRows" | "sendError" | "threads">;
+  ui: Pick<ClientState, "account" | "composer" | "directs" | "editAttachments" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "isAdmin" | "messages" | "redactions" | "roomMemberRows" | "sendError">;
   instance: string;
   nav: ReturnType<typeof createNavigation>;
   hint: (text: string) => void;
@@ -94,19 +92,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
     }
   }
 
-  function forgetThread(thread: ThreadGrant): void {
-    const id = thread.conversationId;
-    if (!ui.threads.some((item: ThreadGrant) => item.conversationId === id)) return;
-    ui.threads = ui.threads.filter((item: ThreadGrant) => item.conversationId !== id);
-    rs.authorized = rs.authorized.filter((item) => item.conversationId !== id);
-    rs.directories.delete(id);
-    rs.sync?.ensure(rs.authorized);
-    if (rs.roomId !== id) return;
-    const direct = ui.directs.find((entry: any) => foldIdentifier(entry.channel) === foldIdentifier(thread.parent));
-    rs.navIntent += 1;
-    nav.open(direct ? { kind: "dm", nick: direct.nick } : { kind: "room", room: thread.parent });
-  }
-
   function isOwn(message: Message | null | undefined): boolean {
     return canEditMessage(message, ui.account);
   }
@@ -132,7 +117,8 @@ export function createMessageEdit(deps: MessageEditDeps) {
   function deleteKind(message: Message): "redact" | "admin-redact" {
     if (isOwn(message)) return "redact";
     const conversation = rs.authorized.find((entry) => entry.conversationId === message.conversationId);
-    return adminDeletesOverIrc(conversation, ui.threads) ? "redact" : "admin-redact";
+    const overIrc = !!conversation && conversation.kind !== "dm" && /^#(?!dm-|g-|t-)/i.test(conversation.wireTarget);
+    return overIrc ? "redact" : "admin-redact";
   }
 
   function quoteMessage(message: Message): void {
@@ -248,5 +234,5 @@ export function createMessageEdit(deps: MessageEditDeps) {
     return true;
   }
 
-  return { redactFor, redactLabel, confirmDelete, retryRedact, forgetThread, canEdit, canDelete, quoteMessage, startEdit, cancelEdit, saveEdit, editingMedia, removeEditingMedia };
+  return { redactFor, redactLabel, confirmDelete, retryRedact, canEdit, canDelete, quoteMessage, startEdit, cancelEdit, saveEdit, editingMedia, removeEditingMedia };
 }

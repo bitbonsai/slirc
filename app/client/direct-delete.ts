@@ -1,12 +1,11 @@
 import { foldIdentifier } from "@client/model.ts";
 import { type AuthorizedConversation } from "@client/sync.ts";
 import { type Navigation } from "@client/navigation.ts";
-import { type ThreadGrant } from "@client/access.ts";
 import { DEV_CHANNEL } from "@client/protocol.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
 export function createDirectDelete(reactive: <T extends object>(value: T) => T, { core, nextTick, session, authorized, nav, connect, closeMenu }: {
-  core: Pick<ClientState, 'channels' | 'directs' | 'mutedRooms' | 'starred' | 'threads'>;
+  core: Pick<ClientState, 'channels' | 'directs' | 'mutedRooms' | 'starred'>;
   nextTick: (callback?: () => void) => Promise<void>;
   session: ClientSession;
   authorized: () => AuthorizedConversation[];
@@ -46,9 +45,8 @@ export function createDirectDelete(reactive: <T extends object>(value: T) => T, 
 
     if (removedDirect) core.directs = core.directs.filter((item: any) => foldIdentifier(item.nick) !== foldIdentifier(nick));
     const screen = nav.$state.get().screen;
-    const activeThread = screen.kind === "room" && direct && core.threads.some((thread: ThreadGrant) => foldIdentifier(thread.channel) === foldIdentifier(screen.room) && foldIdentifier(thread.parent) === foldIdentifier(direct.channel));
     const fallback = core.channels[0]?.wireTarget ?? DEV_CHANNEL;
-    const navigatedAway = (screen.kind === "dm" && foldIdentifier(screen.nick) === foldIdentifier(nick)) || activeThread;
+    const navigatedAway = screen.kind === "dm" && foldIdentifier(screen.nick) === foldIdentifier(nick);
     if (navigatedAway) nav.open({ kind: "room", room: fallback });
     try {
       const response = await fetch(`/api/dms/${encodeURIComponent(nick)}`, { method: "DELETE", credentials: "same-origin" });

@@ -1,6 +1,6 @@
 <div x-show="!actions.remindOpen">
   <button type="button" x-show="canEdit(message)" x-on:click="startEdit(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('pencil')"></span>Edit</button>
-  <button type="button" x-show="!activeThread && !actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
+  <button type="button" x-show="!actions.panelMenu" x-on:click="openThreadForMessage(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('corner-down-right')"></span>Reply in thread</button>
   <button type="button" x-on:click="actions.openRemind()"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('bell')"></span>Remind me</button>
   <button type="button" x-show="message?.text" x-on:click="copyMessageText(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('copy')"></span>Copy text</button>
   <button type="button" x-on:click="copyMessageLink(message)"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('link')"></span>Copy link</button>

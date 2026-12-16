@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createPeopleCard, sharedConversations, type SharedConversationRow } from "@client/people-card.ts";
 import { SyncEngine, type AuthorizedConversation } from "@client/sync.ts";
-import type { ThreadGrant } from "@client/access.ts";
 
 const identity = <T extends object>(value: T): T => value;
 
@@ -13,7 +12,6 @@ const base = {
   conversations: [] as AuthorizedConversation[],
   directs: [] as { nick: string; channel: string }[],
   channelDetails: [] as { channel: string; topic?: string; isGroup?: boolean }[],
-  threads: [] as ThreadGrant[],
   targetNick: "bob",
 };
 
@@ -60,50 +58,6 @@ test("a group without an authorized label is omitted instead of leaking its raw 
   expect(result.dms).toEqual([]);
 });
 
-test("a thread needs both an authorized parent and a genuine membership signal", () => {
-  const thread = (overrides: Partial<ThreadGrant>): ThreadGrant => ({
-    channel: "#t-a", conversationId: "thread:a", parent: "#dev-open", parentLabel: "dev-open",
-    title: "Root", root: "msg1", rootNick: "carol", rootText: "hi", rootTime: "", lastActivity: 0, ...overrides,
-  });
-  const result = sharedConversations({
-    ...base,
-    whoisChannels: ["#t-a"],
-    conversations: [room("#dev-open"), room("#t-a"), room("#t-b"), room("#t-c"), room("#t-d")],
-    threads: [
-      thread({ channel: "#t-a", conversationId: "thread:a" }),
-      thread({ channel: "#t-b", conversationId: "thread:b", rootNick: "bob" }),
-      thread({ channel: "#t-c", conversationId: "thread:c", parent: "#gone" }),
-      thread({ channel: "#t-d", conversationId: "thread:d", rootNick: "bob" }),
-    ],
-  });
-  expect(result.threads.map((row) => row.conversationId)).toEqual(["thread:a"]);
-});
-
-test("a thread is excluded when only its parent is authorized", () => {
-  const result = sharedConversations({
-    ...base,
-    whoisChannels: ["#t-a"],
-    conversations: [room("#dev-open")],
-    threads: [{ channel: "#t-a", conversationId: "thread:a", parent: "#dev-open", parentLabel: "dev-open",
-      title: "Root", root: "msg1", rootNick: "bob", rootText: "hi", rootTime: "", lastActivity: 0 }],
-  });
-  expect(result.threads).toEqual([]);
-});
-
-test("a group-parented thread uses the authorized group label, not the raw id", () => {
-  const result = sharedConversations({
-    ...base,
-    whoisChannels: ["#t-a"],
-    conversations: [room("#g-1234", "room:g"), room("#t-a", "thread:a")],
-    channelDetails: [{ channel: "#g-1234", topic: "Launch crew", isGroup: true }],
-    threads: [{
-      channel: "#t-a", conversationId: "thread:a", parent: "#g-1234", parentLabel: "g-1234",
-      title: "Root", root: "msg1", rootNick: "carol", rootText: "hi", rootTime: "", lastActivity: 0,
-    }],
-  });
-  expect(result.threads[0]!.parentLabel).toBe("Launch crew");
-});
-
 test("clicking a shared row opens the existing authorized conversation and closes the card", () => {
   const openedRooms: string[] = [];
   const openedDms: string[] = [];
@@ -117,7 +71,6 @@ test("clicking a shared row opens the existing authorized conversation and close
     conversations: () => [room("#dev-open"), dm("#dm-bob", "dm:bob")],
     directs: () => [{ nick: "bob", channel: "#dm-bob" }],
     channelDetails: () => [],
-    threads: () => [],
   });
   people.whoisNick = "bob";
   const channelRow: SharedConversationRow = { kind: "channel", conversationId: "c", wireTarget: "#dev-open", label: "dev-open" };
@@ -140,7 +93,6 @@ const card = (overrides: Partial<Parameters<typeof createPeopleCard>[1]> = {}) =
   conversations: () => [],
   directs: () => [],
   channelDetails: () => [],
-  threads: () => [],
   whoisTimeoutMs: 500,
   ...overrides,
 } as any);

@@ -34,11 +34,10 @@ import { canCompressVideo, compressVideo, loadVideoEncoder } from "@client/video
 import { DEFAULT_REACTIONS, animatePhoneScreen, avatarUrl, canAdminEditBotMessage, canDeleteMessage, canEditMessage, draftNavigationItems, excludeStarred, fenceHtml, formatThreadTime, formatTime, historyAvailability, isGiphyUrl, lucideIcon, mountUrl, phoneScreenDirection, reactionChips, reactionTooltip, rememberAvatarVersions, routeFromMount, signInNext, starredIdsFromStorage, visibleDraftNavigationItems } from "@client/presentation.ts";
 import { commandPaletteStyle, createPopupOpener, giphyPanelStyle, placeMenuUnder, placePlusMenu } from "@client/popups.ts";
 import { hideActiveTooltip } from "@client/tooltips.ts";
-import { SIGN_IN_REASON, cachedDirectIsAuthorized, clientAccess, contactsWithoutDirects, defaultConversationIdFor, recoveryTargets, requiresLogoutConfirmation, type AccessGrant, type ThreadGrant, wireTargetForOperation } from "@client/access.ts";
+import { SIGN_IN_REASON, cachedDirectIsAuthorized, clientAccess, contactsWithoutDirects, defaultConversationIdFor, recoveryTargets, requiresLogoutConfirmation, type AccessGrant, wireTargetForOperation } from "@client/access.ts";
 import { DEV_CHANNEL, RelayBridge, bytesToBase64, randomId, reactionTagMessage, saslToken, serializeOperation, validateMultiline, validateText } from "@client/protocol.ts";
 import { formatPairCode, normalizePairCode, pairRequestSummary, validSignInEmail } from "@client/pairing.ts";
-import { threadAnnouncementDisplayText, threadForRoot, threadRootTextDiffers } from "@client/threads.ts";
-import { broadcastParent, buildReplyIndex, replyThreadReplies, replyThreadRoot, replyThreadSummary, type ReplyThreadSummary } from "@client/reply-threads.ts";
+import { broadcastParent, buildReplyIndex, replyThreadReplies, replyThreadRoot, replyThreadSummary, threadAnnouncementDisplayText, type ReplyThreadSummary } from "@client/reply-threads.ts";
 import { Composer, queuedTextFor } from "@client/drafts.ts";
 import { createProfilePage } from "@client/profile-page.ts";
 import { createFounderWelcome, drainFounderWelcome, type WelcomeFeed, type WelcomeJob, type WelcomeOperation, type WelcomeOutcome } from "@client/founder-welcome.ts";
@@ -216,7 +215,7 @@ export function createClient(Alpine: any) {
   void fetch("/api/version", { cache: "no-store" }).then((response) => response.json())
     .then((body) => { ui.aboutLabel = aboutLabel(String(body?.version ?? ""), shellVersion(window as never)); })
     .catch(() => {});
-  const { unreadCount, unreadSum, homeDot, threadsUnread, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker } = createUnread({ state: rs, ui, isGroupRoom: (...args) => isGroupRoom(...args), wireSend: (...args) => wireSend(...args), transcript: () => transcript });
+  const { unreadCount, unreadSum, homeDot, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker } = createUnread({ state: rs, ui, isGroupRoom: (...args) => isGroupRoom(...args), wireSend: (...args) => wireSend(...args), transcript: () => transcript });
   const { dmPeerIds, provisioning, peerAccountIdFor, pendingIdForNick, pendingDirectRows, contactList, isLocallyEnqueueable, ensurePendingDirect, restorePendingDirects, retryPendingDirect, provisionDirect, openDirect } = createDirectMessages({ state: rs, ui, nav, connect: (...args) => connect(...args), openProfile: (...args) => openProfile(...args), refreshDrafts: (...args) => refreshDrafts(...args) });
   const { dmPeerNick, conversationIdForDm, isGroupRoom, groupList, roomLabelFor, groupChannel, groupSections, groupIconUrl, toggleGroup, channelHeading, channelList, saveChannelOrder, directList, agentList, headerTitle, headerSubtitle, activeChannelArchived, headerTooltip, starredItems, toggleStar, toggleMute, isOpenRoom } = createSidebarLists({ state: rs, ui, pendingDirectRows, applyUnreadChrome, menus: () => menus });
   const { refreshDrafts, updateDraftNavigation, draftWriter, draftsList, clearDraftFocus, focusLoadedDraft, openDraft, deleteDraft } = createDrafts({ state: rs, ui, nextTick: (...args) => nextTick(...args), editor: () => editor, openRoom: (...args) => openRoom(...args), openDirect: (...args) => openDirect(...args) });
@@ -227,14 +226,14 @@ export function createClient(Alpine: any) {
   const { mediaSender, uploadMedia, probeVideoDims, revokeMedia, pickMedia, removeMedia, cancelCompress, pasteMedia, onDragOver, onDragLeave, onDrop, restoreMediaDraft, sendMedia } = createMediaUpload({ state: rs, ui, emoji: () => emoji, editor: () => editor, transcript: () => transcript, refreshDrafts: (...args) => refreshDrafts(...args) });
   const { openJump, canSearchChannel, canSearchGlobal, canSearch, openChannelSearch, recallSent } = createSearch({ state: rs, ui, openPopup: (...args) => openPopup(...args), polls: () => polls, isGroupRoom: (...args) => isGroupRoom(...args), isOpenRoom: (...args) => isOpenRoom(...args), unreadCount: (...args) => unreadCount(...args), roomLabelFor: (...args) => roomLabelFor(...args), conversationIdForDm: (...args) => conversationIdForDm(...args), contactList: (...args) => contactList(...args), activeChannelArchived: (...args) => activeChannelArchived(...args), offlineFolded: (...args) => offlineFolded(...args), blockedNicks: () => ui.safety.blocked, replaceComposerText: (...args) => replaceComposerText(...args) });
   const { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, pickReplyThreadMedia, pasteReplyThreadMedia, removeReplyThreadMedia, onReplyThreadDragOver, onReplyThreadDragLeave, onReplyThreadDrop, canSendReplyThread } = createReplyThreadActions({ state: rs, ui, nextTick: (...args) => nextTick(...args), actions: () => actions, members: () => members, replyThreads: () => replyThreads, transcript: () => transcript, emoji: () => emoji, editor: () => editor, threadEditor: () => threadEditor, uploadMedia, probeVideoDims, openDirect: (...args) => openDirect(...args), openRoom: (...args) => openRoom(...args), queueConversationText: (...args) => queueConversationText(...args) });
-  const { redactFor, redactLabel, confirmDelete, retryRedact, forgetThread, canEdit, canDelete, quoteMessage, startEdit, cancelEdit, saveEdit, editingMedia, removeEditingMedia } = createMessageEdit({ state: rs, ui, instance, nav, hint: (...args) => hint(...args), mediaView: () => mediaView, actions: () => actions, transcript: () => transcript, emoji: () => emoji, editor: () => editor });
+  const { redactFor, redactLabel, confirmDelete, retryRedact, canEdit, canDelete, quoteMessage, startEdit, cancelEdit, saveEdit, editingMedia, removeEditingMedia } = createMessageEdit({ state: rs, ui, instance, nav, hint: (...args) => hint(...args), mediaView: () => mediaView, actions: () => actions, transcript: () => transcript, emoji: () => emoji, editor: () => editor });
   const { replaceComposerText, chooseCommand, chooseCommandByName, hint, runSlash, canStartCall, startCall, queueConversationText, runRemind, runPollVote, messageLink, copyMessageText, copyMessageLink } = createSlashCommands({ state: rs, ui, nav, transcript: () => transcript, editor: () => editor, giphy: () => giphy, addPrompts: () => addPrompts, polls: () => polls, emoji: () => emoji, actions: () => actions, people: () => people, openHelpDialog: (...args) => openHelpDialog(...args), reconnect: (...args) => reconnect(...args), logout: (...args) => logout(...args), activeConversation: (...args) => activeConversation(...args), isGroupRoom: (...args) => isGroupRoom(...args), openRoom: (...args) => openRoom(...args), send: (...args) => send(...args), loadRoomMembers: (...args) => loadRoomMembers(...args), connect: (...args) => connect(...args), openDirect: (...args) => openDirect(...args), callPanel: () => callPanel, replyThreadSummaryFor: (...args) => replyThreadSummaryFor(...args), currentParentWire: (...args) => currentParentWire(...args), openThreadForMessage: (...args) => openThreadForMessage(...args) });
   const { drainWelcome, stopWelcomeDrain } = createWelcomeDrain({ state: rs, ui, connect: (...args) => connect(...args) });
-  const { hooks, wireSend, startSender } = createOutboxSync({ state: rs, ui, instance, connectionNotice: () => connectionNotice, autoRefresh: () => autoRefresh, welcome: () => welcome, people: () => people, typing: () => typing, reminderNotice: () => reminderNotice, seedReadMarker: (...args) => seedReadMarker(...args), scheduleMarkRead: (...args) => scheduleMarkRead(...args), applyServerMarker: (...args) => applyServerMarker(...args), drainWelcome: (...args) => drainWelcome(...args), forgetThread: (...args) => forgetThread(...args), resetReconnectBackoff: (...args) => resetReconnectBackoff(...args) });
+  const { hooks, wireSend, startSender } = createOutboxSync({ state: rs, ui, instance, connectionNotice: () => connectionNotice, autoRefresh: () => autoRefresh, welcome: () => welcome, people: () => people, typing: () => typing, reminderNotice: () => reminderNotice, seedReadMarker: (...args) => seedReadMarker(...args), scheduleMarkRead: (...args) => scheduleMarkRead(...args), applyServerMarker: (...args) => applyServerMarker(...args), drainWelcome: (...args) => drainWelcome(...args), resetReconnectBackoff: (...args) => resetReconnectBackoff(...args) });
   const { canSend, send, resend, cancel } = createComposerSend({ state: rs, ui, mediaSender, editor: () => editor, transcript: () => transcript, typing: () => typing, polls: () => polls, emoji: () => emoji, addPrompts: () => addPrompts, runSlash: (...args) => runSlash(...args), saveEdit: (...args) => saveEdit(...args), hint: (...args) => hint(...args), runRemind: (...args) => runRemind(...args), activeConversation: (...args) => activeConversation(...args), runPollVote: (...args) => runPollVote(...args), updateDraftNavigation: (...args) => updateDraftNavigation(...args), sendMedia: (...args) => sendMedia(...args), isLocallyEnqueueable: (...args) => isLocallyEnqueueable(...args), refreshDrafts: (...args) => refreshDrafts(...args), isGroupRoom: (...args) => isGroupRoom(...args) });
   const { signedInHint, preopenSocket, dropEarlySocket, reconnect, pullRefresh, resetReconnectBackoff, scheduleReconnect, openSocket, closeSocket } = createConnection({ state: rs, ui, url, presence: () => presence, typing: () => typing, connectionNotice: () => connectionNotice, connect: (...args) => connect(...args), wireSend: (...args) => wireSend(...args), refreshPresence: (...args) => refreshPresence(...args), clearRoomMembers: (...args) => clearRoomMembers(...args) });
   const { clearRoomMembers, loadRoomMembers, refreshPresence } = createRoomMembers({ state: rs, ui, members: () => members, presence: () => presence });
-  const { cancelPhoneAnimation, applyNav, ownDm, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, toggleThreads, openThreadParent, activeConversation, currentParentWire, threadNest, isExpanded, pickChannel, openHelpDialog, toggleRooms } = createRouting({ state: rs, ui, nav, transcript: () => transcript, mediaView: () => mediaView, typing: () => typing, actions: () => actions, menus: () => menus, links: () => links, reminderNotice: () => reminderNotice, giphy: () => giphy, editor: () => editor, openPopup: () => openPopup, welcome: () => welcome, pages: () => ({ settings, irc, agents, adminStatus, invitationsPage, admissionFounder, invitationAccept, admission }), nextTick: (...args) => nextTick(...args), hint: (...args) => hint(...args), dmPeerNick: (...args) => dmPeerNick(...args), pendingIdForNick: (...args) => pendingIdForNick(...args), openReplyThread: (...args) => openReplyThread(...args), clearDraftFocus: (...args) => clearDraftFocus(...args), closeReplyThread: (...args) => closeReplyThread(...args), cancelEdit: (...args) => cancelEdit(...args), focusLoadedDraft: (...args) => focusLoadedDraft(...args), draftWriter: (...args) => draftWriter(...args), loadRoomMembers: (...args) => loadRoomMembers(...args), restoreMediaDraft: (...args) => restoreMediaDraft(...args), revokeMedia: (...args) => revokeMedia(...args), maybeFocusComposer: (...args) => maybeFocusComposer(...args), scheduleMarkRead: (...args) => scheduleMarkRead(...args), connect: (...args) => connect(...args), applyChrome: (...args) => applyChrome(...args) });
+  const { cancelPhoneAnimation, applyNav, ownDm, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, activeConversation, currentParentWire, pickChannel, openHelpDialog, toggleRooms } = createRouting({ state: rs, ui, nav, transcript: () => transcript, mediaView: () => mediaView, typing: () => typing, actions: () => actions, menus: () => menus, links: () => links, reminderNotice: () => reminderNotice, giphy: () => giphy, editor: () => editor, openPopup: () => openPopup, welcome: () => welcome, pages: () => ({ settings, irc, agents, adminStatus, invitationsPage, admissionFounder, invitationAccept, admission }), nextTick: (...args) => nextTick(...args), hint: (...args) => hint(...args), dmPeerNick: (...args) => dmPeerNick(...args), pendingIdForNick: (...args) => pendingIdForNick(...args), openReplyThread: (...args) => openReplyThread(...args), clearDraftFocus: (...args) => clearDraftFocus(...args), closeReplyThread: (...args) => closeReplyThread(...args), cancelEdit: (...args) => cancelEdit(...args), focusLoadedDraft: (...args) => focusLoadedDraft(...args), draftWriter: (...args) => draftWriter(...args), loadRoomMembers: (...args) => loadRoomMembers(...args), restoreMediaDraft: (...args) => restoreMediaDraft(...args), revokeMedia: (...args) => revokeMedia(...args), maybeFocusComposer: (...args) => maybeFocusComposer(...args), scheduleMarkRead: (...args) => scheduleMarkRead(...args), connect: (...args) => connect(...args), applyChrome: (...args) => applyChrome(...args) });
   const { agentRequestLabel, agentRefreshes, refreshForAgent, offlineView, offlineFolded, copyAgentCommand } = createAgentNotices({ state: rs, ui, presence: () => presence, connect: (...args) => connect(...args) });
   const { showIrcResetNotes, ircResetOpen, ircResetDismiss } = createIrcResetNotes({ ui, openIrc: (...args) => openIrc(...args), openAdmin: (...args) => openAdmin(...args) });
   const { reactionsReady, chooseReaction } = createReactions({ state: rs, ui, actions: () => actions, activeConversation: (...args) => activeConversation(...args), hint: (...args) => hint(...args) });
@@ -296,10 +295,6 @@ export function createClient(Alpine: any) {
     openRoom, openHome, openProfile, openPreferences, exitSettings, openSettings,
     openChannels, openInvitations, openIrc, openAgents, openAdmin,
     isOpenRoom,
-    openThreadParent,
-    toggleThreads,
-    threadNest,
-    isExpanded,
     pickChannel,
     openJump,
     jumpShortcut: isApplePlatform() ? "⌘K" : "Ctrl K",
@@ -318,9 +313,7 @@ export function createClient(Alpine: any) {
     callCard: (text: string) => parseCallMessage(text),
     callCardStale: (message: Message) => isCallStale(transcript.displayedMessages(), message),
     activeChannelArchived,
-    threadForMessage,
     openThreadForMessage,
-    threadRootTextDiffers,
     replyThreadSummaryFor,
     replyThreadBroadcastParent,
     openReplyThread,
@@ -397,8 +390,6 @@ export function createClient(Alpine: any) {
     isMuted: (target: string) => ui.mutedRooms.includes(target),
     unreadCount,
     badgeText: (id: string) => badgeText(unreadCount(id)),
-    threadsUnread,
-    threadsBadge: () => badgeText(threadsUnread()),
     homeDot,
     dmsDot,
 
@@ -490,7 +481,7 @@ export function createClient(Alpine: any) {
     enabled: () => ui.helpers.includes("poll") || (!ui.authenticated && !!ui.peekRoom),
     me: () => ui.account,
     wireFor: (conversationId) => roomWire(rs.authorized.find((item) => item.conversationId === conversationId)) ?? (!ui.authenticated && ui.peekRoom && conversationId === ui.currentConversationId ? ui.peekRoom : null),
-    composerChannel: () => ui.activeThread ? null : roomWire(activeConversation()),
+    composerChannel: () => roomWire(activeConversation()),
     nextTick,
   });
 
@@ -590,13 +581,13 @@ export function createClient(Alpine: any) {
   const directDelete = createDirectDelete(Alpine.reactive, { core: ui, nextTick, session, authorized: () => rs.authorized, nav, connect, closeMenu: openPopup });
   const presence = createPresence(Alpine.reactive, wireSend);
   const safety = createSafety(Alpine.reactive, { core: ui, channelFor: (message) => rs.authorized.find((item) => item.conversationId === message.conversationId)?.wireTarget ?? "" });
-  const people = createPeopleCard(Alpine.reactive, { core: ui, openPopup, sendWhois: (nick) => { if (rs.socket?.readyState !== WebSocket.OPEN) return false; rs.socket.send(`WHOIS ${nick}\r\n`); return true; }, activeChannel: () => activeConversation()?.wireTarget ?? "", openRoom, openDirect: (nick) => openDirect(nick, true), focusComposer: () => { void Alpine.nextTick(() => maybeFocusComposer(true)); }, conversations: () => rs.authorized, directs: () => ui.directs, channelDetails: () => ui.channelDetails, threads: () => ui.threads });
+  const people = createPeopleCard(Alpine.reactive, { core: ui, openPopup, sendWhois: (nick) => { if (rs.socket?.readyState !== WebSocket.OPEN) return false; rs.socket.send(`WHOIS ${nick}\r\n`); return true; }, activeChannel: () => activeConversation()?.wireTarget ?? "", openRoom, openDirect: (nick) => openDirect(nick, true), focusComposer: () => { void Alpine.nextTick(() => maybeFocusComposer(true)); }, conversations: () => rs.authorized, directs: () => ui.directs, channelDetails: () => ui.channelDetails });
 
   const members = createMembersPanel(Alpine.reactive, {
     core: ui,
     canShow: () => membersPanelVisible({
       authenticated: ui.authenticated, stopped: rs.stopped,
-      direct: ui.direct, threaded: !!ui.activeThread, channel: String(ui.channel ?? ""),
+      direct: ui.direct, threaded: false, channel: String(ui.channel ?? ""),
       route: ui.view.routed,
       authorized: !!rs.roomId && rs.directories.has(rs.roomId),
       publicRoom: ui.openRooms[String(ui.channel ?? "")] === true,
@@ -619,7 +610,7 @@ export function createClient(Alpine: any) {
     focusConfirm: () => document.querySelector<HTMLElement>(".call-confirm [data-confirm]")?.focus(),
   });
   const mediaView = createMediaView(Alpine.reactive, { core: ui, nextTick, openPopup, session, origin: instance,
-    autoCollapsed: (message) => collapsesOlderGiphy({ channel: String(ui.channel ?? ""), coarse: COARSE, open: isOpenRoom(String(ui.channel ?? "")), direct: !!ui.direct, thread: !!ui.activeThread }) && isOlderGiphy(transcript.displayedMessages(), message) });
+    autoCollapsed: (message) => collapsesOlderGiphy({ channel: String(ui.channel ?? ""), coarse: COARSE, open: isOpenRoom(String(ui.channel ?? "")), direct: !!ui.direct, thread: false }) && isOlderGiphy(transcript.displayedMessages(), message) });
   const transcript = createTranscript({ core: ui, nextTick, authorized: () => rs.authorized, stopped: () => rs.stopped, menuOpenId: () => actions.actionMessageId, linkOpen: () => !!links.linkPopup, closeLink: () => links.closeLinkPopup(false), onPinChange: (pinned) => { if (pinned) scheduleMarkRead(); }, hidden: (message) => polls.hidesTally(message) || offlineFolded(message) || githubCardSuperseded(message, ui.messages as Message[]), rememberEmbed: (url, meta) => { if (rs.scope) rememberEmbed(rs.scope.accountId, url, meta); } });
   const peek = createPeekView({ ui, polls, scrollToBottom: (force) => transcript.scrollToBottom(force), nextTick: (callback) => { void nextTick(callback); }, signedInBefore: () => signedInHint(), openRoom: (room) => nav.open({ kind: "room", room }, { replace: true }) });
   peek.start();
@@ -671,15 +662,6 @@ export function createClient(Alpine: any) {
       case "failed": return `failed${message.error ? `: ${message.error}` : ""}`;
       default: return "";
     }
-  }
-
-  function threadForMessage(message: Message): ThreadGrant | undefined {
-    const parent = currentParentWire();
-    for (const id of [message.serverId, ...(message.chain ?? []).slice().reverse()]) {
-      const thread = threadForRoot(ui.threads, parent, id);
-      if (thread) return thread;
-    }
-    return undefined;
   }
 
   async function openThreadForMessage(message: Message): Promise<void> {

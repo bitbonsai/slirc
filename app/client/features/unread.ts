@@ -2,14 +2,13 @@ import { conversationId, foldIdentifier } from "@client/model.ts";
 import { buildMarkReadCommand, type AuthorizedConversation } from "@client/sync.ts";
 import { badgeText, sidebarUnreadTotal, firstReadMarker, newestServerTime, shouldMarkRead } from "@client/store.ts";
 import { reportUnread } from "@client/native-shell.ts";
-import { type ThreadGrant } from "@client/access.ts";
 import { type RuntimeState } from "@client/core/runtime-state.ts";
 import { type ClientState } from "@client/client-state.ts";
 import { type createView } from "@client/view.ts";
 
 export interface UnreadDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "db" | "directories" | "roomId" | "serverMarkers" | "signingOut" | "stopped" | "sync">;
-  ui: Pick<ClientState, "directs" | "isDesktop" | "mobileNav" | "mutedRooms" | "threads" | "unread"> & { view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "directs" | "isDesktop" | "mobileNav" | "mutedRooms" | "unread"> & { view: ReturnType<typeof createView> };
   isGroupRoom: (wireTarget: string) => boolean;
   wireSend: (line: string) => boolean;
   transcript: () => { isPinned(): boolean };
@@ -28,12 +27,6 @@ export function createUnread(deps: UnreadDeps) {
     const item = rs.directories.get(id);
     if (!item) return false;
     if (item.kind === "dm") return ui.mutedRooms.includes(`dm:${id}`);
-    if (item.kind === "thread") {
-
-      const parent = ui.threads.find((entry: ThreadGrant) => entry.conversationId === id)?.parent;
-      const owner = parent ? rs.authorized.find((entry) => entry.kind !== "thread" && foldIdentifier(entry.wireTarget) === foldIdentifier(parent)) : undefined;
-      return owner ? mutedConversation(owner.conversationId) : false;
-    }
     return ui.mutedRooms.includes(item.wireTarget);
   }
 
@@ -50,11 +43,7 @@ export function createUnread(deps: UnreadDeps) {
   }
 
   function homeDot(): boolean {
-    return unreadWhere((item) => item.kind === "thread" || (item.kind === "room" && !isGroupRoom(item.wireTarget)));
-  }
-
-  function threadsUnread(): number {
-    return (ui.threads as ThreadGrant[]).reduce((sum, thread) => sum + unreadCount(thread.conversationId), 0);
+    return unreadWhere((item) => item.kind === "room" && !isGroupRoom(item.wireTarget));
   }
 
   function unreadSum(rows: readonly { conversationId: string }[]): number {
@@ -137,5 +126,5 @@ export function createUnread(deps: UnreadDeps) {
     } catch { }
   }
 
-  return { unreadCount, unreadSum, homeDot, threadsUnread, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker };
+  return { unreadCount, unreadSum, homeDot, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker };
 }

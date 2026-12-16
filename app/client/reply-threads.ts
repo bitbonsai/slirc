@@ -1,4 +1,6 @@
 import { type Message } from "@client/model.ts";
+import { messageLinkLabel, routeUrl, type Screen } from "@client/navigation.ts";
+import { mountUrl } from "@client/presentation.ts";
 
 const LEGACY_ANNOUNCEMENT_TEXT = /^↳ thread #t-[a-z0-9]{6}\b/i;
 
@@ -136,4 +138,19 @@ export function broadcastParent(index: ReplyIndex, message: Message): Message | 
   const rootId = index.rootByMessageId.get(message.id);
   if (!rootId) return null;
   return index.byServerId.get(rootId) ?? null;
+}
+
+export function threadSourceUrl(kind: "room" | "dm", parentWire: string, nick: string, messageServerId: string, replyThread = false): string {
+  const thread = replyThread ? { thread: true as const } : {};
+  const screen: Screen = kind === "dm" && !/^#dm-/i.test(parentWire)
+    ? { kind: "dm", nick, focusMessageId: messageServerId, ...thread }
+    : { kind: "room", room: parentWire, focusMessageId: messageServerId, ...thread };
+  return mountUrl(routeUrl(screen));
+}
+
+const PATH_ANNOUNCEMENT = /^(↳ thread #t-\S+ — )(\/\S*)$/;
+export function threadAnnouncementDisplayText(text: string, origin: string): string {
+  const match = PATH_ANNOUNCEMENT.exec(text);
+  if (!match || !messageLinkLabel(match[2]!, origin)) return text;
+  return match[1]! + new URL(match[2]!, origin).href;
 }

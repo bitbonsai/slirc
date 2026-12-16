@@ -3,7 +3,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 
 const { SLASH_COMMANDS } = await import("@client/commands.ts");
 const { validateText, missingRequiredCaps, RelayBridge, LineFramer, DATA_CAPS, MAX_TEXT_BYTES, serializeOperation } = await import("@client/protocol.ts");
-const { clientAccess, authorizedThreads, contactsWithoutDirects, wireTargetForOperation, requiresLogoutConfirmation, recoveryTargets, defaultConversationIdFor } = await import("@client/access.ts");
+const { clientAccess, contactsWithoutDirects, wireTargetForOperation, requiresLogoutConfirmation, recoveryTargets, defaultConversationIdFor } = await import("@client/access.ts");
 const { profileFields, sameProfileFields, reconcileProfileFields, prepareProfilePhoto } = await import("@client/profile.ts");
 const { Composer, queuedTextFor } = await import("@client/drafts.ts");
 const { formatTime, avatarUrl, rememberAvatarVersions, messageDateLabel, dateDividerLabel, groupsWithPrevious, enterSends, nearBottom, nextMessageIndex, composerArrowUpTarget, mountUrl, routeFromMount, signInNext, isGiphyUrl, historyAvailability, giphyResultsFrom, hasMoreRight, giphyPickerIntent, collapsedMediaFromStorage, starredIdsFromStorage, excludeStarred, draftNavigationItems, visibleDraftNavigationItems, fenceHtml } = await import("@client/presentation.ts");
@@ -108,52 +108,6 @@ test("recovery adopts grants only for the captured account scope", () => {
 test("a stored DM without its real account mapping is not authorized locally", () => {
   const result = clientAccess({ authenticated: true, accountId: "self", nick: "eve", channels: ["#dev-test"], directs: [{ nick: "ada", channel: "#dm-ada-eve" }] }, "https://slirc.test");
   expect(result.ok && result.conversations.some((item) => item.kind === "dm")).toBe(false);
-});
-
-test("authorized threads map to canonical ids, parent context, and server metadata", () => {
-  const access = clientAccess({
-    authenticated: true,
-    accountId: "self",
-    nick: "eve",
-    channels: ["#dev-test"],
-    directs: [{ nick: "ada", channel: "#dm-ada-eve" }],
-    accountDetails: [{ id: "peer-ada", nick: "ada" }],
-    threads: [
-      { channel: "#t-290868", parent: "#dev-test", title: "Phone layout review", root: "r1", rootNick: "eve", rootText: "root text", rootTime: "2026-09-28T07:00:00.000Z", lastActivity: 2, createdBy: "eve" },
-      { channel: "#t-2ef0e4", parent: "#dm-ada-eve", title: "Private draft check", root: "r2", rootNick: "ada", rootText: "secret", rootTime: "", lastActivity: 1 },
-      { channel: "#t-bad", parent: "#not-a-member", title: "orphan", root: "r3", rootNick: "x", rootText: "", rootTime: "", lastActivity: 0 },
-      { channel: "not-a-thread", parent: "#dev-test", title: "junk", root: "r4", rootNick: "x", rootText: "", rootTime: "", lastActivity: 0 },
-    ],
-  }, "https://slirc.test");
-  expect(access.ok).toBe(true);
-  if (!access.ok) return;
-  expect(access.threads.map((thread) => thread.channel)).toEqual(["#t-290868", "#t-2ef0e4"]);
-  expect(access.threads[0]).toEqual({
-    channel: "#t-290868",
-    conversationId: conversationId("thread", "#t-290868"),
-    parent: "#dev-test",
-    parentLabel: "dev-test",
-    title: "Phone layout review",
-    root: "r1",
-    rootNick: "eve",
-    rootText: "root text",
-    rootTime: "2026-09-28T07:00:00.000Z",
-    lastActivity: 2,
-    createdBy: "eve",
-  });
-  expect(access.threads[1].parentLabel).toBe("ada");
-});
-
-test("threads whose parent is not an authorized conversation fail closed", () => {
-  const conversations = [{ conversationId: conversationId("room", "#dev-test"), wireTarget: "#dev-test", kind: "room" as const }];
-  expect(authorizedThreads({ threads: [{ channel: "#t-abc123", parent: "#elsewhere", root: "r", title: "t" }] }, conversations)).toEqual([]);
-  expect(authorizedThreads({}, conversations)).toEqual([]);
-});
-
-test("null and non-object thread rows are ignored, not thrown on", () => {
-  const conversations = [{ conversationId: conversationId("room", "#dev-test"), wireTarget: "#dev-test", kind: "room" as const }];
-  const me = { directs: [null, "junk"], threads: [null, 3, { channel: "#t-abc123", parent: "#dev-test", title: "ok" }] };
-  expect(authorizedThreads(me, conversations).map((thread) => thread.channel)).toEqual(["#t-abc123"]);
 });
 
 test("profile reconciliation adopts a clean server reply but keeps in-flight edits", () => {
@@ -455,19 +409,14 @@ test("collapsed media storage ignores malformed ids and recovers from invalid JS
 test("draft navigation shows only saved drafts for authorized rooms with current labels", () => {
   const room = { conversationId: "room", wireTarget: "#general", kind: "room" as const };
   const direct = { conversationId: "dm", wireTarget: "#dm-ada", kind: "dm" as const };
-  const thread = { conversationId: "thread", wireTarget: "#t-abc123", kind: "thread" as const };
   const items = draftNavigationItems([
     { conversationId: "room", revision: "r1", text: "older", updatedAt: 1 },
     { conversationId: "dm", revision: "r2", text: "direct draft", updatedAt: 3 },
-    { conversationId: "thread", revision: "r3", text: "thread draft", updatedAt: 2 },
     { conversationId: "revoked", revision: "r4", text: "hidden", updatedAt: 4 },
     { conversationId: "room", revision: "r5", text: "  ", updatedAt: 5 },
-  ], [room, direct, thread], [{ channel: "#DM-ADA", nick: "Ada" }], [
-    { channel: "#t-abc123", conversationId: "thread", parent: "#general", parentLabel: "general", title: "Thread title", root: "root", rootNick: "Ada", rootText: "", rootTime: "", lastActivity: 2 },
-  ]);
+  ], [room, direct], [{ channel: "#DM-ADA", nick: "Ada" }]);
   expect(items.map(({ label, text }) => [label, text])).toEqual([
     ["Ada", "direct draft"],
-    ["Thread title", "thread draft"],
     ["#general", "older"],
   ]);
 });

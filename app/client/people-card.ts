@@ -4,16 +4,14 @@ import { avatarUrl, rememberAvatarVersions } from "@client/presentation.ts";
 import { agentFor, type AgentProfiles } from "@client/agent-roster.ts";
 import { type OpenPopup } from "@client/popups.ts";
 import { type AuthorizedConversation } from "@client/sync.ts";
-import { type ThreadGrant } from "@client/access.ts";
 import { type ClientState } from "@client/client-state.ts";
 
 export interface SharedConversationRow {
-  kind: "channel" | "dm" | "thread";
+  kind: "channel" | "dm";
   conversationId: string;
   wireTarget: string;
   label: string;
   nick?: string;
-  parentLabel?: string;
   people?: string[];
   extra?: number;
 }
@@ -24,18 +22,15 @@ export interface SharedConversationInput {
   directs: readonly { nick: string; channel: string }[];
   channelDetails: readonly { channel: string; topic?: string; isGroup?: boolean }[];
   groupMembers?: Readonly<Record<string, readonly string[]>>;
-  threads: readonly ThreadGrant[];
   targetNick: string;
 }
 
 export function sharedConversations(input: SharedConversationInput): {
   channels: SharedConversationRow[];
   dms: SharedConversationRow[];
-  threads: SharedConversationRow[];
 } {
   const whois = new Set(input.whoisChannels.map((name) => foldIdentifier(name)));
   const target = foldIdentifier(input.targetNick);
-  const authorizedTargets = new Set(input.conversations.map((item) => foldIdentifier(item.wireTarget)));
   const groupFor = (wire: string) => input.channelDetails.find((detail) => detail.isGroup === true && foldIdentifier(detail.channel) === foldIdentifier(wire));
 
   const channels = input.conversations
@@ -66,25 +61,10 @@ export function sharedConversations(input: SharedConversationInput): {
       people: names.slice(0, 3), extra: Math.max(0, names.length - 3) });
   }
 
-  const threads = input.threads
-    .filter((thread) => authorizedTargets.has(foldIdentifier(thread.parent))
-      && authorizedTargets.has(foldIdentifier(thread.channel))
-      && whois.has(foldIdentifier(thread.channel)))
-    .map((thread): SharedConversationRow => {
-      const group = groupFor(thread.parent);
-      return {
-        kind: "thread",
-        conversationId: thread.conversationId,
-        wireTarget: thread.channel,
-        label: thread.title,
-        parentLabel: group?.topic || thread.parentLabel,
-      };
-    });
-
-  return { channels, dms, threads };
+  return { channels, dms };
 }
 
-export function createPeopleCard(reactive: <T extends object>(value: T) => T, { core, openPopup, sendWhois, activeChannel, openRoom, openDirect, conversations, directs, channelDetails, threads, focusComposer = () => {}, whoisTimeoutMs = 15_000 }: {
+export function createPeopleCard(reactive: <T extends object>(value: T) => T, { core, openPopup, sendWhois, activeChannel, openRoom, openDirect, conversations, directs, channelDetails, focusComposer = () => {}, whoisTimeoutMs = 15_000 }: {
   core: Pick<ClientState, 'channel' | 'me' | 'account' | 'isAdmin'> & { avatarVersions?: Record<string, number>; agentProfiles?: AgentProfiles };
   openPopup: OpenPopup;
   sendWhois: (nick: string) => void | boolean;
@@ -94,7 +74,6 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
   conversations: () => readonly AuthorizedConversation[];
   directs: () => readonly { nick: string; channel: string }[];
   channelDetails: () => readonly { channel: string; topic?: string; isGroup?: boolean }[];
-  threads: () => readonly ThreadGrant[];
 
   focusComposer?: () => void;
   whoisTimeoutMs?: number;
@@ -197,15 +176,14 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
     return [...new Set(String(raw).split(/\s+/).map((name) => name.replace(/^[@+]+/, "")).filter(Boolean))];
   }
 
-  function whoisShared(): { channels: SharedConversationRow[]; dms: SharedConversationRow[]; threads: SharedConversationRow[] } {
-    if (whoisInfo()?.loading || whoisInfo()?.error) return { channels: [], dms: [], threads: [] };
+  function whoisShared(): { channels: SharedConversationRow[]; dms: SharedConversationRow[] } {
+    if (whoisInfo()?.loading || whoisInfo()?.error) return { channels: [], dms: [] };
     return sharedConversations({
       whoisChannels: whoisChannelList(),
       conversations: conversations(),
       directs: directs(),
       channelDetails: channelDetails(),
       groupMembers: local.groupMembers,
-      threads: threads(),
       targetNick: local.whoisNick,
     });
   }

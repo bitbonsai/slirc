@@ -17,7 +17,6 @@ const {
   searchMessages,
   shortenUrls,
 } = await import("../client/search.ts");
-const { threadOperationId } = await import("../client/threads.ts");
 
 const dbs: InstanceType<typeof ClientDatabase>[] = [];
 
@@ -85,9 +84,8 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
     id: "m-ann",
     conversationId: room,
     serverId: "s-ann",
-    clientId: threadOperationId("announce", "#t-1"),
     replyTo: "s-root",
-    text: "Started a thread: deploy root",
+    text: "↳ thread #t-1 — https://chat.example/?room=%23general&msg=s-root",
     time: ts(11),
   });
   const deleted = makeMessage({ id: "m-del", conversationId: room, serverId: "s-del", text: "deploy deleted", time: ts(12), deleted: true });
@@ -104,15 +102,14 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
     replaces: "s-orig",
   });
 
-  const threads = [{ conversationId: conversationId("thread", "#t-1"), channel: "#t-1", parent: "#general", parentLabel: "#general", root: "s-root", title: "deploy root" }];
   const conversations = [{ conversationId: room, wireTarget: "#general", kind: "room" as const }];
   const rows = [root, announce, deleted, edited];
 
-  const visible = searchMessages(rows, "deploy", { threads, conversations });
+  const visible = searchMessages(rows, "deploy", { conversations });
   expect(visible.total).toBe(2);
   expect(visible.hits.map((h) => h.focusId)).toEqual(["s-root", "s-edit"]);
 
-  const fromBob = searchMessages(rows, "from:@bob deploy", { threads, conversations });
+  const fromBob = searchMessages(rows, "from:@bob deploy", { conversations });
   expect(fromBob.total).toBe(1);
   expect(fromBob.hits[0]!.focusId).toBe("s-edit");
 

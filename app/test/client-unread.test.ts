@@ -107,13 +107,12 @@ test("muted channels, DMs and their threads show no count, dot or title count", 
   shims(origin);
   const originalFetch = globalThis.fetch;
   const DM = { nick: "ada", channel: "#dm-ada-eve" };
-  const thread = { channel: "#t-dev-1", parent: "#dev-test", parentLabel: "dev-test", title: "Plan", root: "r1", rootNick: "ada", rootText: "plan", rootTime: "", lastActivity: 0 };
   globalThis.fetch = (async (input: string | URL | Request) => {
     if (String(input) === "/auth/me") return Response.json({
       authenticated: true, account: "eve", accountId: "eve-unread-id", nick: "eve",
       channels: ["#dev-test", "#open-chat"], directs: [DM], contacts: [],
       accountDetails: [{ nick: "eve", id: "eve-unread-id" }, { nick: "ada", id: "ada-id" }],
-      profile: {}, role: "member", threads: [thread], channelDetails: [], openChannels: ["#open-chat"],
+      profile: {}, role: "member", threads: [], channelDetails: [], openChannels: ["#open-chat"],
     });
     return Response.json({});
   }) as typeof fetch;
@@ -124,15 +123,14 @@ test("muted channels, DMs and their threads show no count, dot or title count", 
     const dev = conversationId("room", "#dev-test");
     const open = conversationId("room", "#open-chat");
     const dm = conversationId("dm", "ada-id");
-    const threadId = client.ui.threads[0].conversationId;
-    client.ui.unread = { [open]: 120, [dm]: 1, [threadId]: 2 };
+    client.ui.unread = { [open]: 120, [dm]: 1, [dev]: 2 };
 
     expect(client.ui.unreadCount(open)).toBe(0);
-    expect(client.ui.badgeText(threadId)).toBe("2");
+    expect(client.ui.badgeText(dev)).toBe("2");
     expect(client.ui.homeDot()).toBe(true);
     expect(client.ui.dmsDot()).toBe(true);
     client.ui.toggleMute("#dev-test");
-    expect(client.ui.unreadCount(threadId)).toBe(0);
+    expect(client.ui.unreadCount(dev)).toBe(0);
     expect(client.ui.homeDot()).toBe(false);
     expect(document.title).toBe("(1) Slirc");
     client.ui.toggleMute(`dm:${dm}`);

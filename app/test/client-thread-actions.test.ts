@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, reactionEventWins } from "@client/model.ts";
 
-const { adminDeletesOverIrc, toggleCollapsedParent, threadAnnouncementDisplayText, threadForRoot, threadsUnderParent, nestedThreads, expandedThreadParent, threadRootTextDiffers, threadSourceUrl, threadOperationId, isHiddenThreadAnnouncement } = await import("@client/threads.ts");
+const { threadAnnouncementDisplayText, threadSourceUrl } = await import("@client/reply-threads.ts");
 const { queuedTextFor } = await import("@client/drafts.ts");
 const { displaySegments, textSegments } = await import("@client/render.ts");
 const { messageLinkLabel } = await import("@client/navigation.ts");
@@ -75,37 +75,6 @@ test("reaction chips read committed summaries with the reader's own selection", 
   expect(reactionChips(reactions, undefined)).toEqual([]);
 });
 
-test("threads group under a parent by activity, and the active parent is the only expander", () => {
-  const threads = [grant({ channel: "#t-aaa111", lastActivity: 5 }), grant({ channel: "#t-ccc333", lastActivity: 9 }), grant({ channel: "#t-bbb222", lastActivity: 1 })];
-  expect(threadsUnderParent(threads, "#DEV-TEST").map((thread) => thread.channel)).toEqual(["#t-ccc333", "#t-aaa111", "#t-bbb222"]);
-  expect(threadsUnderParent(threads, "#other")).toEqual([]);
-
-  expect(nestedThreads(threads, "#dev-test").shown.map((thread) => thread.channel)).toEqual(["#t-ccc333", "#t-aaa111"]);
-  expect(nestedThreads(threads, "#dev-test").overflow).toBe(1);
-
-  expect(expandedThreadParent("#dev-test", "#dev-test")).toBe("#dev-test");
-  expect(expandedThreadParent("#dev-test", "#t-ccc333")).toBe("#dev-test");
-  expect(expandedThreadParent(undefined, "#dev-test")).toBe("#dev-test");
-  expect(expandedThreadParent(undefined, undefined)).toBe("");
-});
-
-test("opening a message with an existing thread targets that thread", () => {
-  const threads = [grant()];
-  expect(threadForRoot(threads, "#dev-test", "root-1")?.channel).toBe("#t-abc123");
-  expect(threadForRoot(threads, "#dev-test", "root-2")).toBeUndefined();
-  expect(threadForRoot(threads, "#other", "root-1")).toBeUndefined();
-  expect(threadForRoot(threads, "#dev-test", undefined)).toBeUndefined();
-});
-
-test("the intro root copy is hidden only when it duplicates the title after normalization", () => {
-  expect(threadRootTextDiffers("hello world", "  hello\n  world ")).toBe(false);
-  expect(threadRootTextDiffers("hello", "hello world")).toBe(true);
-  expect(threadRootTextDiffers(undefined, "anything")).toBe(true);
-  expect(threadRootTextDiffers("title", "")).toBe(true);
-
-  expect(threadRootTextDiffers("x".repeat(60), "x".repeat(200))).toBe(true);
-});
-
 test("the projection renders committed reaction counts and only the reader's own selection", async () => {
   const db = open("acct-reaction-projection");
   const room = conversationId("room", "#reactions");
@@ -172,23 +141,6 @@ test("the thread source link is same-origin, keeps the msgid, and leaks no auth 
   expect(dm).not.toContain("token");
 });
 
-test("an admin deletes over IRC in channels and their threads, and through the server elsewhere", () => {
-  const threads = [
-    { conversationId: "t-chan", parent: "#ai-guild" },
-    { conversationId: "t-dm", parent: "#dm-ada-ben" },
-    { conversationId: "t-group", parent: "#g-0123abcd" },
-  ];
-  expect(adminDeletesOverIrc({ conversationId: "r", wireTarget: "#ai-guild", kind: "room" }, threads)).toBe(true);
-  expect(adminDeletesOverIrc({ conversationId: "t-chan", wireTarget: "#t-8b5084", kind: "thread" }, threads)).toBe(true);
-  expect(adminDeletesOverIrc({ conversationId: "d", wireTarget: "#dm-ada-ben", kind: "dm" }, threads)).toBe(false);
-  expect(adminDeletesOverIrc({ conversationId: "g", wireTarget: "#g-0123abcd", kind: "room" }, threads)).toBe(false);
-  expect(adminDeletesOverIrc({ conversationId: "t-dm", wireTarget: "#t-aaaaaa", kind: "thread" }, threads)).toBe(false);
-  expect(adminDeletesOverIrc({ conversationId: "t-group", wireTarget: "#t-bbbbbb", kind: "thread" }, threads)).toBe(false);
-
-  expect(adminDeletesOverIrc({ conversationId: "t-unknown", wireTarget: "#t-cccccc", kind: "thread" }, threads)).toBe(false);
-  expect(adminDeletesOverIrc(undefined, threads)).toBe(false);
-});
-
 test("an announcement posted with a bare path shows as a link to the root message", () => {
   const origin = "https://chat.example";
   expect(threadAnnouncementDisplayText("↳ thread #t-abc123 — /?room=%23ai-guild&msg=zkc7n55mjx43iss4e6ss4umfas", origin)).toBe("↳ thread #t-abc123 — https://chat.example/?room=%23ai-guild&msg=zkc7n55mjx43iss4e6ss4umfas");
@@ -230,20 +182,6 @@ test("reply target survives outbox queue and own-message echo reconciliation", a
   dbs.push(reopened);
   expect((await reopened.messages.get(send.message.id))?.replyTo).toBe("root-1");
   expect((await reopened.operations.get(send.operation.id))?.replyTo).toBe("root-1");
-});
-
-test("hide only a matching authorized thread announcement with its loaded root", () => {
-  const thread = grant({ root: "root-1" });
-  const parent = { conversationId: "room-conv", wireTarget: "#dev-test", kind: "room" as const };
-  const root = { id: "root-row", conversationId: "room-conv", serverId: "root-1", authorAccount: "alice", authorNick: "alice", text: "root", time: "2026-09-28T00:00:00.000Z", state: "confirmed" as const };
-  const announcement = { ...root, id: "announcement", serverId: "announcement-1", clientId: threadOperationId("announce", thread.channel), text: "↳ thread", replyTo: "root-1" };
-  expect(isHiddenThreadAnnouncement(announcement, [thread], [parent], [root, announcement])).toBe(true);
-  expect(isHiddenThreadAnnouncement({ ...announcement, replyTo: "other" }, [thread], [parent], [root, announcement])).toBe(false);
-  expect(isHiddenThreadAnnouncement({ ...announcement, clientId: undefined }, [thread], [parent], [root, announcement])).toBe(false);
-  expect(isHiddenThreadAnnouncement(announcement, [], [parent], [root, announcement])).toBe(false);
-  expect(isHiddenThreadAnnouncement(announcement, [thread], [parent], [announcement])).toBe(false);
-  expect(isHiddenThreadAnnouncement({ ...announcement, state: "uncertain" }, [thread], [parent], [root, announcement])).toBe(false);
-  expect(isHiddenThreadAnnouncement({ ...announcement, authorAccount: "bob" }, [thread], [parent], [root, announcement])).toBe(true);
 });
 
 test("multiline context lines are bounded and control-free", () => {
@@ -294,13 +232,6 @@ test("applyBatch applies equal-time add then remove in batch order and rejects a
   await db.applyBatch({ conversationId: room, events: [event("e3", false, 0, "2026-09-28T00:00:01.000Z")], complete: true });
   rows = await db.reactions.toArray();
   expect(rows[0]!.active).toBe(true);
-});
-
-test("clicking the open channel again folds its threads, and again unfolds them", () => {
-  const once = toggleCollapsedParent([], "#Dev-Test");
-  expect(once).toEqual(["#dev-test"]);
-  expect(toggleCollapsedParent(once, "#dev-test")).toEqual([]);
-  expect(toggleCollapsedParent(["#other"], "#dev-test")).toEqual(["#other", "#dev-test"]);
 });
 
 test("a linked message older than the newest window loads with history before and after it", async () => {

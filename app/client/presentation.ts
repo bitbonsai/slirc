@@ -4,7 +4,6 @@ import { type ReactionMap } from "@client/store.ts";
 import { parseRoute, routeUrl, type Screen, type Tab } from "@client/navigation.ts";
 import { glow } from "../public/vendor/nueglow.js";
 import { giphySide, isGiphyHost } from "@client/media.ts";
-import { type ThreadGrant } from "@client/access.ts";
 import { HELPER_NICKS as HELPERS, HOOK_NICK, SERVICE_NICK, UPDATES_NICK } from "../shared/service-bots.ts";
 
 const spriteVersion = typeof document === "undefined" ? "" : document.querySelector<HTMLMetaElement>('meta[name="slirc-sprite"]')?.content || "";
@@ -292,14 +291,12 @@ export function draftNavigationItems(
   drafts: readonly Draft[],
   conversations: readonly AuthorizedConversation[],
   directs: readonly { channel: string; nick: string }[],
-  threads: readonly ThreadGrant[],
   pendingDms: readonly { conversationId: string; nick: string }[] = [],
 ): (Draft & { label: string })[] {
   const labels = new Map<string, string>();
   for (const conversation of conversations) {
     const direct = conversation.kind === "dm" ? directs.find((item) => foldIdentifier(item.channel) === foldIdentifier(conversation.wireTarget)) : undefined;
-    const thread = conversation.kind === "thread" ? threads.find((item) => item.conversationId === conversation.conversationId) : undefined;
-    labels.set(conversation.conversationId, direct?.nick ?? thread?.title ?? conversation.wireTarget);
+    labels.set(conversation.conversationId, direct?.nick ?? conversation.wireTarget);
   }
   for (const pending of pendingDms) if (!labels.has(pending.conversationId)) labels.set(pending.conversationId, pending.nick);
   return drafts

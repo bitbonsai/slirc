@@ -2,9 +2,8 @@ import { conversationId, foldIdentifier, type Message } from "@client/model.ts";
 import type { AuthorizedConversation } from "@client/sync.ts";
 import { sharedDmScreen, type Screen, type createNavigation } from "@client/navigation.ts";
 import { animatePhoneScreen, historyAvailability, phoneScreenDirection } from "@client/presentation.ts";
-import { defaultConversationIdFor, type ThreadGrant } from "@client/access.ts";
+import { defaultConversationIdFor } from "@client/access.ts";
 import { DEV_CHANNEL } from "@client/protocol.ts";
-import { expandedThreadParent, nestedThreads, toggleCollapsedParent, type NestedThreads } from "@client/threads.ts";
 import { buildReplyIndex } from "@client/reply-threads.ts";
 import { Composer } from "@client/drafts.ts";
 import { noteUserActivity } from "@client/search-index.ts";
@@ -37,7 +36,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export interface RoutingDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "connecting" | "db" | "navIntent" | "pendingDms" | "projection" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen" | "transcriptLoading">;
+  ui: Pick<ClientState, "account" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "transcriptLoading">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   mediaView: () => ReturnType<typeof createMediaView>;
@@ -192,16 +191,13 @@ export function createRouting(deps: RoutingDeps) {
     links().closeLinkPopup(false);
     const item = rs.authorized.find((entry) => entry.conversationId === id);
     const pending = id ? rs.pendingDms.get(id) : undefined;
-    const thread = id ? ui.threads.find((entry: ThreadGrant) => entry.conversationId === id) : null;
-    ui.threadParentOpen = thread?.parent ?? (item && item.kind !== "thread" ? item.wireTarget : "");
 
     if (ui.editingMessageId && rs.roomId !== id) cancelEdit();
     ui.threadError = "";
 
     const direct = item?.kind === "dm" ? ui.directs.find((entry: any) => entry.channel === item.wireTarget) : null;
     ui.channel = pending?.nick ?? direct?.nick ?? item?.wireTarget ?? DEV_CHANNEL;
-    ui.roomLabel = pending?.nick ?? thread?.title ?? ui.channel;
-    ui.activeThread = pending ? null : thread ?? null;
+    ui.roomLabel = pending?.nick ?? ui.channel;
     ui.direct = pending ? true : item?.kind === "dm";
     ui.pendingDm = !!pending;
     ui.pendingDmState = pending?.state ?? "";
@@ -268,11 +264,9 @@ export function createRouting(deps: RoutingDeps) {
   }
 
   function leaveRemovedAgent(nick: string): void {
-    const direct = ui.directs.find((item: { nick: string }) => foldIdentifier(item.nick) === foldIdentifier(nick));
     ui.directs = ui.directs.filter((item: { nick: string }) => foldIdentifier(item.nick) !== foldIdentifier(nick));
     const screen = nav.$state.get().screen;
-    const inThread = screen.kind === "room" && !!direct && ui.threads.some((thread: ThreadGrant) => foldIdentifier(thread.channel) === foldIdentifier(screen.room) && foldIdentifier(thread.parent) === foldIdentifier(direct.channel));
-    if (!(screen.kind === "dm" && foldIdentifier(screen.nick) === foldIdentifier(nick)) && !inThread) return;
+    if (!(screen.kind === "dm" && foldIdentifier(screen.nick) === foldIdentifier(nick))) return;
     const rooms = rs.authorized.filter((item) => item.kind === "room" && !item.wireTarget.startsWith("#t-"));
     const landing = rooms.find((item) => foldIdentifier(item.wireTarget) === foldIdentifier(ui.defaultChannel)) ?? rooms[0];
     rs.navIntent += 1;
@@ -361,50 +355,16 @@ export function createRouting(deps: RoutingDeps) {
     nav.open({ kind: "admin" });
   }
 
-  function toggleThreads(): void { ui.threadsOpen = !ui.threadsOpen; }
-
-  function openThreadParent(): void {
-    const parent = ui.activeThread?.parent;
-    if (!parent) return;
-    const root = ui.activeThread?.root;
-    rs.navIntent += 1;
-    if (/^#dm-/i.test(parent)) {
-      const direct = ui.directs.find((item: any) => foldIdentifier(item.channel) === foldIdentifier(parent));
-      if (direct) { nav.open({ kind: "dm", nick: direct.nick, ...(root ? { focusMessageId: root } : {}) }); return; }
-    }
-    nav.open({ kind: "room", room: parent, ...(root ? { focusMessageId: root } : {}) });
-  }
-
   function activeConversation(): AuthorizedConversation | undefined {
     return rs.authorized.find((item) => item.conversationId === rs.roomId);
   }
 
   function currentParentWire(): string {
-    if (ui.activeThread?.parent) return ui.activeThread.parent;
     const item = activeConversation();
-    return item && item.kind !== "thread" ? item.wireTarget : "";
-  }
-
-  function expandedParent(): string {
-    return ui.threadParentOpen || expandedThreadParent(ui.activeThread?.parent, currentParentWire());
-  }
-
-  function threadNest(parent: string): NestedThreads {
-    return nestedThreads(ui.threads, parent);
-  }
-
-  function isExpanded(parent: string): boolean {
-    const open = expandedParent();
-    if (!open || foldIdentifier(parent) !== foldIdentifier(open)) return false;
-    return !(ui.isDesktop && !ui.activeThread && ui.collapsedThreadParents.includes(foldIdentifier(parent)));
+    return item ? item.wireTarget : "";
   }
 
   function pickChannel(room: string): void {
-    const item = activeConversation();
-    if (item?.kind === "room" && foldIdentifier(item.wireTarget) === foldIdentifier(room) && threadNest(room).shown.length) {
-      ui.collapsedThreadParents = toggleCollapsedParent(ui.collapsedThreadParents, room);
-      return;
-    }
     openRoom(room);
   }
 
@@ -422,5 +382,5 @@ export function createRouting(deps: RoutingDeps) {
     }
   }
 
-  return { cancelPhoneAnimation, applyNav, ownDm, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, toggleThreads, openThreadParent, activeConversation, currentParentWire, threadNest, isExpanded, pickChannel, openHelpDialog, toggleRooms };
+  return { cancelPhoneAnimation, applyNav, ownDm, linkThread, selectConversation, channelDeleted, leaveRemovedAgent, openRoom, openHome, goBack, canGoBack, canGoForward, goForward, openDms, openMore, openProfile, openPreferences, exitSettings, openSettings, openChannels, openInvitations, openIrc, openAgents, openAdmin, activeConversation, currentParentWire, pickChannel, openHelpDialog, toggleRooms };
 }

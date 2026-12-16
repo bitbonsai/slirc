@@ -9,7 +9,7 @@ import type { ChannelGroupInfo, ClientState } from "@client/client-state.ts";
 
 export interface SidebarListsDeps {
   state: Pick<RuntimeState, "authorized" | "scope">;
-  ui: Pick<ClientState, "account" | "activeThread" | "agentProfiles" | "channel" | "channelDetails" | "channelGroups" | "channelOrder" | "collapsedGroups" | "channels" | "direct" | "directs" | "mutedRooms" | "openRooms" | "pendingDmVersion" | "roomLabel" | "starred"> & { avatarStatusLabel: (nick: string) => string };
+  ui: Pick<ClientState, "account" | "agentProfiles" | "channel" | "channelDetails" | "channelGroups" | "channelOrder" | "collapsedGroups" | "channels" | "direct" | "directs" | "mutedRooms" | "openRooms" | "pendingDmVersion" | "roomLabel" | "starred"> & { avatarStatusLabel: (nick: string) => string };
   pendingDirectRows: () => { nick: string; channel: string; conversationId: string; pending: true }[];
   applyUnreadChrome: () => void;
   menus: () => ReturnType<typeof createConversationMenu>;
@@ -70,7 +70,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   }
 
   function channelHeading(): { heading: string; link: string; label: string; mark: "github" | "group" | "external"; iconUrl: string } {
-    const found = ui.direct || ui.activeThread ? null : groupChannel(String(ui.channel ?? ""));
+    const found = ui.direct ? null : groupChannel(String(ui.channel ?? ""));
     const link = found?.link ?? "";
     const iconUrl = found ? groupIconUrl(found.group) : "";
     const mark = /^https:\/\/github\.com(\/|$)/i.test(link) ? "github" : iconUrl ? "group" : "external";
@@ -102,7 +102,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   }
 
   function agentDirectHeader(): { title: string; subtitle: string } | null {
-    if (!ui.direct || ui.activeThread) return null;
+    if (!ui.direct) return null;
     const nick = String(ui.channel ?? "");
     return isAgentNick(ui.agentProfiles, nick) ? agentHeader(ui.agentProfiles, nick) : null;
   }
@@ -110,7 +110,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   function headerTitle(): string {
     const label = agentDirectHeader()?.title || ui.roomLabel || String(ui.channel ?? "").replace(/^#/, "");
 
-    const channelRoom = !ui.direct && !ui.activeThread && label === ui.channel;
+    const channelRoom = !ui.direct && label === ui.channel;
     return channelRoom ? label.replace(/^#/, "") : label;
   }
 
@@ -119,7 +119,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   }
 
   function activeChannelArchived(): boolean {
-    if (ui.direct || ui.activeThread) return false;
+    if (ui.direct) return false;
     const channel = foldIdentifier(String(ui.channel ?? ""));
     return ui.channelDetails.some((detail: { channel: string; archived?: boolean }) => detail.archived === true && foldIdentifier(detail.channel) === channel);
   }

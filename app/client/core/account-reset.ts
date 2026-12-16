@@ -36,7 +36,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface AccountResetDeps {
   state: Pick<RuntimeState, "pendingDms">;
-  ui: Pick<ClientState, "account" | "accountIds" | "activeThread" | "adminRoute" | "agentProfiles" | "agentRequests" | "agentsRoute" | "authenticated" | "capsNote" | "channelDetails" | "channelGroups" | "channelOrder" | "channels" | "channelsRoute" | "composer" | "consent" | "contacts" | "currentConversationId" | "directs" | "draftNote" | "drafts" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "invitationsRoute" | "ircConnection" | "ircRoute" | "isAdmin" | "isFounder" | "me" | "media" | "mediaBusy" | "mediaError" | "messages" | "mutedRooms" | "openRooms" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "reactions" | "redactions" | "sendEnabled" | "sendError" | "sendOwner" | "sendReason" | "settingsRoute" | "starred" | "threadBusy" | "threadError" | "threads" | "unread" | "workspaceChoices">;
+  ui: Pick<ClientState, "account" | "accountIds" | "adminRoute" | "agentProfiles" | "agentRequests" | "agentsRoute" | "authenticated" | "capsNote" | "channelDetails" | "channelGroups" | "channelOrder" | "channels" | "channelsRoute" | "composer" | "consent" | "contacts" | "currentConversationId" | "directs" | "draftNote" | "drafts" | "editConversationId" | "editSavedRevision" | "editSavedText" | "editServerId" | "editingMessageId" | "embeds" | "error" | "hasPhone" | "invitationsRoute" | "ircConnection" | "ircRoute" | "isAdmin" | "isFounder" | "me" | "media" | "mediaBusy" | "mediaError" | "messages" | "mutedRooms" | "openRooms" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "reactions" | "redactions" | "sendEnabled" | "sendError" | "sendOwner" | "sendReason" | "settingsRoute" | "starred" | "threadError" | "unread" | "workspaceChoices">;
   provisioning: Map<string, Promise<void>>;
   agentRefreshes: Set<string>;
   stopWelcomeDrain: () => void;
@@ -109,8 +109,6 @@ export function createAccountReset(deps: AccountResetDeps) {
     ui.isAdmin = false;
     ui.isFounder = false;
     ui.hasPhone = false;
-    ui.threads = [];
-    ui.activeThread = null;
     c.mediaView.reset(); c.menus.close(); c.channelDrag.reset(); c.directDelete.reset(); c.people.reset(); c.presence.reset();
     c.channelPrefs.closeChannelSettings();
     c.pairing.pairLookupDraft = "";
@@ -123,7 +121,6 @@ export function createAccountReset(deps: AccountResetDeps) {
     ui.redactions = {};
     ui.unread = {}; applyUnreadChrome();
     c.actions.reset();
-    ui.threadBusy = "";
     ui.threadError = "";
     closeReplyThread();
     ui.sendEnabled = false;

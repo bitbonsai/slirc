@@ -2,7 +2,7 @@ import { conversationId, foldIdentifier, type Operation } from "@client/model.ts
 import type { IrcMessage } from "@client/irc.ts";
 import type { AuthorizedConversation } from "@client/sync.ts";
 import { SendRefusedError, createOutbox, type OutboxTransport } from "@client/outbox.ts";
-import { clientAccess, recoveryTargets, type ThreadGrant, wireTargetForOperation } from "@client/access.ts";
+import { clientAccess, recoveryTargets, wireTargetForOperation } from "@client/access.ts";
 import { randomId, serializeOperation, validateMultiline, validateText } from "@client/protocol.ts";
 import { queuedTextFor } from "@client/drafts.ts";
 import { peekSavedDraft, clearPeekDraft } from "@client/peek.ts";
@@ -17,7 +17,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface OutboxSyncDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "composer" | "currentScope" | "db" | "directories" | "outbox" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync">;
-  ui: Pick<ClientState, "composer" | "error" | "note" | "phase" | "readyVersion" | "sendEnabled" | "sendOwner" | "sendReason" | "threads">;
+  ui: Pick<ClientState, "composer" | "error" | "note" | "phase" | "readyVersion" | "sendEnabled" | "sendOwner" | "sendReason">;
   instance: string;
   connectionNotice: () => ReturnType<typeof createConnectionNotice>;
   autoRefresh: () => ReturnType<typeof createAutoRefresh>;
@@ -29,12 +29,11 @@ export interface OutboxSyncDeps {
   scheduleMarkRead: () => void;
   applyServerMarker: (conversation: AuthorizedConversation, time: string) => Promise<void>;
   drainWelcome: () => Promise<void>;
-  forgetThread: (thread: ThreadGrant) => void;
   resetReconnectBackoff: () => void;
 }
 
 export function createOutboxSync(deps: OutboxSyncDeps) {
-  const { state: rs, ui, instance, connectionNotice, autoRefresh, welcome, people, typing, reminderNotice, seedReadMarker, scheduleMarkRead, applyServerMarker, drainWelcome, forgetThread, resetReconnectBackoff } = deps;
+  const { state: rs, ui, instance, connectionNotice, autoRefresh, welcome, people, typing, reminderNotice, seedReadMarker, scheduleMarkRead, applyServerMarker, drainWelcome, resetReconnectBackoff } = deps;
 
   const transport: OutboxTransport = {
     sendText(operation: Operation): void {
@@ -145,11 +144,6 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       },
       onSendRefused: (cid: string, reason: string) => {
         void rs.outbox?.rejectText(cid, reason).catch(() => {});
-      },
-      onKicked: (conversation: AuthorizedConversation) => {
-        if (rs.stopped || conversation.kind !== "thread") return;
-        const thread = ui.threads.find((item: ThreadGrant) => item.conversationId === conversation.conversationId);
-        if (thread) forgetThread(thread);
       },
       onUnready: () => {
         if (rs.stopped) return;

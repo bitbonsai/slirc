@@ -149,22 +149,8 @@
   ></span
   ><span
     class="message-footer"
-    x-show="!activeThread && (threadForMessage(message) || replyThreadSummaryFor(message))"
-    ><button
-      x-show="!activeThread && threadForMessage(message)"
-      type="button"
-      class="thread-link"
-      x-on:click.stop="openThreadForMessage(message)"
-      ><svg viewBox="0 0 24 24" aria-hidden="true"
-        ><path d="M20 4v7a4 4 0 0 1-4 4H4"
-        ></path
-        ><path d="m9 10-5 5 5 5"
-        ></path
-      ></svg
-      ><span
-      >Open thread</span
-    ></button
-    ><template x-if="!activeThread && !threadForMessage(message) && replyThreadSummaryFor(message)"
+    x-show="replyThreadSummaryFor(message)"
+    ><template x-if="replyThreadSummaryFor(message)"
       ><button
         type="button"
         class="reply-thread-bar"

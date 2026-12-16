@@ -14,7 +14,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SearchDeps {
   state: Pick<RuntimeState, "authorized" | "db" | "directories" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "pendingDm" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "pendingDm" | "roomLabel" | "searchIndexMore"> & { nick?: string; view: ReturnType<typeof createView> };
   openPopup: ReturnType<typeof createPopupOpener>;
   polls: () => ReturnType<typeof createPolls>;
   isGroupRoom: (wireTarget: string) => boolean;
@@ -107,7 +107,6 @@ export function createSearch(deps: SearchDeps) {
           return searchConversation(targetDb, targetId, query, {
             kind,
             embeds: ui.embeds,
-            threads: ui.threads,
             conversations: rs.authorized,
             hidden: (message) => polls().hidesTally(message) || offlineFolded(message),
           });

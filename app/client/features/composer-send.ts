@@ -21,7 +21,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ComposerSendDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "composer" | "composerTextByConversation" | "currentScope" | "db" | "outbox" | "roomId" | "scope" | "signingOut" | "stopped">;
-  ui: Pick<ClientState, "channelDetails" | "composer" | "consent" | "directs" | "draftNote" | "editingMessageId" | "error" | "helpers" | "media" | "mediaBusy" | "mediaCompress" | "sendEnabled" | "sendError" | "threadCommandBusy">;
+  ui: Pick<ClientState, "channelDetails" | "composer" | "consent" | "directs" | "draftNote" | "editingMessageId" | "error" | "helpers" | "media" | "mediaBusy" | "mediaCompress" | "sendEnabled" | "sendError">;
   mediaSender: ReturnType<typeof createMediaSender>;
   editor: () => ReturnType<typeof createComposerEditor>;
   transcript: () => ReturnType<typeof createTranscript>;
@@ -53,7 +53,6 @@ export function createComposerSend(deps: ComposerSendDeps) {
   async function send(): Promise<void> {
 
     noteUserActivity();
-    if (ui.threadCommandBusy) return;
     typing().stopTyping();
 
     if (ui.editingMessageId) { await saveEdit(); return; }

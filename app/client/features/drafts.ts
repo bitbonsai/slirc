@@ -7,7 +7,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface DraftsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "db" | "directories" | "pendingDms" | "roomId" | "stopped">;
-  ui: Pick<ClientState, "composer" | "currentConversationId" | "directs" | "drafts" | "error" | "isDesktop" | "mobileNav" | "threads">;
+  ui: Pick<ClientState, "composer" | "currentConversationId" | "directs" | "drafts" | "error" | "isDesktop" | "mobileNav">;
   nextTick: (callback?: () => void) => unknown;
   editor: () => ReturnType<typeof createComposerEditor>;
   openRoom: (room?: string) => void;
@@ -23,7 +23,7 @@ export function createDrafts(deps: DraftsDeps) {
     if (!expectedDb) { ui.drafts = []; return; }
     try {
       const drafts = await expectedDb.drafts.toArray();
-      if (rs.db === expectedDb && !rs.stopped) ui.drafts = draftNavigationItems(drafts, rs.authorized, ui.directs, ui.threads,
+      if (rs.db === expectedDb && !rs.stopped) ui.drafts = draftNavigationItems(drafts, rs.authorized, ui.directs,
         [...rs.pendingDms].map(([conversationId, entry]) => ({ conversationId, nick: entry.nick })));
     } catch { }
   }
@@ -31,7 +31,7 @@ export function createDrafts(deps: DraftsDeps) {
   function updateDraftNavigation(draft: Draft): void {
     const drafts: Draft[] = ui.drafts.filter((item: Draft) => item.conversationId !== draft.conversationId);
     if (draft.text.trim()) drafts.push(draft);
-    ui.drafts = draftNavigationItems(drafts, rs.authorized, ui.directs, ui.threads,
+    ui.drafts = draftNavigationItems(drafts, rs.authorized, ui.directs,
       [...rs.pendingDms].map(([conversationId, entry]) => ({ conversationId, nick: entry.nick })));
   }
 

@@ -183,7 +183,7 @@ export function needsAccount(target: EventTarget | null): boolean {
 }
 
 export function createPeekView(deps: {
-  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "peekDraft" | "peekError" | "peekCancel" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "activeThread" | "sendReason">;
+  ui: Pick<ClientState, "peekGroup" | "channelGroups" | "peekRoom" | "peekSignIn" | "peekPending" | "peekDraft" | "peekError" | "peekCancel" | "authenticated" | "booting" | "messages" | "reactions" | "embeds" | "avatarVersions" | "channel" | "direct" | "roomLabel" | "currentConversationId" | "openRooms" | "sendReason">;
   polls: { prime(views: Record<number, PollView | "missing">): void };
   scrollToBottom(force?: boolean): void;
   nextTick(callback: () => void): void;
@@ -242,7 +242,6 @@ export function createPeekView(deps: {
     ui.channel = body.channel;
     ui.direct = false;
     ui.roomLabel = "";
-    ui.activeThread = null;
     ui.openRooms = { [body.channel]: true };
 
     if (ui.peekGroup) ui.channelGroups = [{ ...ui.peekGroup, memberCount: 0 }];
