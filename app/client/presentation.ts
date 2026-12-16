@@ -310,9 +310,18 @@ export function draftNavigationItems(
 
 export interface ReactionChip { emoji: string; count: number; mine: boolean }
 
+const EMPTY_CHIPS: ReactionChip[] = [];
+const chipCache = new WeakMap<object, ReactionChip[]>();
+
 export function reactionChips(reactions: ReactionMap, messageServerId: string | undefined): ReactionChip[] {
-  if (!messageServerId) return [];
-  return (reactions[messageServerId] ?? []).map(({ emoji, count, mine }) => ({ emoji, count, mine }));
+  if (!messageServerId) return EMPTY_CHIPS;
+  const rows = reactions[messageServerId];
+  if (!rows || rows.length === 0) return EMPTY_CHIPS;
+  const cached = chipCache.get(rows);
+  if (cached && cached.length === rows.length) return cached;
+  const chips = rows.map(({ emoji, count, mine }) => ({ emoji, count, mine }));
+  chipCache.set(rows, chips);
+  return chips;
 }
 
 export function reactionTooltip(reactions: ReactionMap, messageServerId: string | undefined, emoji: string, account: string): string {
@@ -324,6 +333,20 @@ export function reactionTooltip(reactions: ReactionMap, messageServerId: string 
 
 export const DEFAULT_REACTIONS = ["👍", "❤️", "😂", "🔥", "👀", "👏", "🙌", "🦄", "💩"] as const;
 
+const FENCE_CACHE_MAX = 256;
+const fenceCache = new Map<string, string>();
+
 export function fenceHtml(segment: { code?: string; lang?: string }): string {
-  return glow((segment.code ?? "").split("\n"), segment.lang || undefined);
+  const code = segment.code ?? "";
+  const lang = segment.lang || "";
+  const key = `${lang}\0${code}`;
+  const cached = fenceCache.get(key);
+  if (cached !== undefined) return cached;
+  const html = glow(code.split("\n"), lang || undefined);
+  if (fenceCache.size >= FENCE_CACHE_MAX) {
+    const oldest = fenceCache.keys().next().value;
+    if (oldest !== undefined) fenceCache.delete(oldest);
+  }
+  fenceCache.set(key, html);
+  return html;
 }

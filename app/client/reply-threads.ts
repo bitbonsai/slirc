@@ -21,7 +21,22 @@ export function isLegacyThreadAnnouncement(message: Message): boolean {
   return LEGACY_ANNOUNCEMENT_TEXT.test(message.text);
 }
 
+let tickCache: WeakMap<readonly Message[], { key: string; index: ReplyIndex }> | null = null;
+const summaryCache = new WeakMap<ReplyIndex, Map<string, ReplyThreadSummary | null>>();
+
+function arrayKey(messages: readonly Message[]): string {
+  const len = messages.length;
+  if (len === 0) return "0";
+  const first = messages[0]!;
+  const last = messages[len - 1]!;
+  return `${len}|${first.id}|${first.serverId ?? ""}|${first.deleted ? 1 : 0}|${last.id}|${last.serverId ?? ""}|${last.replyTo ?? ""}|${last.broadcast ? 1 : 0}|${last.deleted ? 1 : 0}|${last.editedAt ?? ""}`;
+}
+
 export function buildReplyIndex(messages: readonly Message[]): ReplyIndex {
+  const key = arrayKey(messages);
+  const cached = tickCache?.get(messages);
+  if (cached && cached.key === key) return cached.index;
+
   const byServerId = new Map<string, Message>();
   for (const message of messages) {
     if (message.deleted) continue;
@@ -64,14 +79,26 @@ export function buildReplyIndex(messages: readonly Message[]): ReplyIndex {
     if (!message.broadcast) hiddenMessageIds.add(message.id);
   }
 
-  return { byServerId, rootByMessageId, repliesByRootId, hiddenMessageIds };
+  const index: ReplyIndex = { byServerId, rootByMessageId, repliesByRootId, hiddenMessageIds };
+  if (!tickCache) {
+    tickCache = new WeakMap();
+    queueMicrotask(() => { tickCache = null; });
+  }
+  tickCache.set(messages, { key, index });
+  return index;
 }
 
 export function replyThreadSummary(index: ReplyIndex, rootMessage: Message): ReplyThreadSummary | null {
   const rootId = rootMessage.serverId;
   if (!rootId) return null;
+  let perIndex = summaryCache.get(index);
+  if (perIndex?.has(rootId)) return perIndex.get(rootId)!;
   const replies = index.repliesByRootId.get(rootId);
-  if (!replies || replies.length === 0) return null;
+  if (!replies || replies.length === 0) {
+    if (!perIndex) { perIndex = new Map(); summaryCache.set(index, perIndex); }
+    perIndex.set(rootId, null);
+    return null;
+  }
   const participants: string[] = [];
   const seen = new Set<string>();
   for (const reply of replies) {
@@ -81,12 +108,15 @@ export function replyThreadSummary(index: ReplyIndex, rootMessage: Message): Rep
     participants.push(reply.authorNick || reply.authorAccount);
     if (participants.length >= 4) break;
   }
-  return {
+  const summary: ReplyThreadSummary = {
     rootId,
     count: replies.length,
     participants,
     lastTime: replies[replies.length - 1]!.time,
   };
+  if (!perIndex) { perIndex = new Map(); summaryCache.set(index, perIndex); }
+  perIndex.set(rootId, summary);
+  return summary;
 }
 
 export function replyThreadReplies(index: ReplyIndex, rootId: string): Message[] {

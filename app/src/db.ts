@@ -6,6 +6,9 @@ export const db = new Database(process.env.DB_PATH || "/data/chat.sqlite", { cre
 db.exec("PRAGMA busy_timeout = 5000");
 db.exec(`
   PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  PRAGMA temp_store = MEMORY;
+  PRAGMA cache_size = -16000;
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS accounts (
     nick TEXT PRIMARY KEY COLLATE NOCASE,
@@ -77,6 +80,11 @@ db.exec(`
     owner_only INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (channel, nick)
   );
+  CREATE INDEX IF NOT EXISTS channel_members_nick ON channel_members(nick COLLATE NOCASE);
+  CREATE INDEX IF NOT EXISTS sessions_nick ON sessions(nick COLLATE NOCASE);
+  CREATE INDEX IF NOT EXISTS magic_links_nick ON magic_links(nick COLLATE NOCASE);
+  CREATE INDEX IF NOT EXISTS magic_links_expires ON magic_links(expires_at);
+  CREATE INDEX IF NOT EXISTS subscriptions_nick ON subscriptions(nick COLLATE NOCASE);
   CREATE TABLE IF NOT EXISTS public_author_evidence (
     account_id TEXT NOT NULL,
     channel TEXT NOT NULL,
@@ -91,6 +99,7 @@ db.exec(`
     provision_ready INTEGER,
     UNIQUE(first_nick, second_nick)
   );
+  CREATE INDEX IF NOT EXISTS direct_conversations_second ON direct_conversations(second_nick COLLATE NOCASE);
   CREATE TABLE IF NOT EXISTS closed_direct_conversations (
     account_id TEXT NOT NULL,
     channel TEXT NOT NULL,
@@ -102,6 +111,7 @@ db.exec(`
     created_by TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+  CREATE INDEX IF NOT EXISTS invites_channel ON invites(channel);
   CREATE TABLE IF NOT EXISTS admissions (
     id TEXT PRIMARY KEY,
     application_id TEXT NOT NULL,
@@ -134,6 +144,7 @@ db.exec(`
     width INTEGER,
     height INTEGER
   );
+  CREATE INDEX IF NOT EXISTS uploads_channel ON uploads(channel);
   CREATE TABLE IF NOT EXISTS native_devices (
     token TEXT PRIMARY KEY,
     nick TEXT NOT NULL,

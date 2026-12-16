@@ -72,7 +72,12 @@ export function listEnter(text: string, caret: number): { start: number; end: nu
   return { start: caret, end: caret, insert: `\n${marker} ` };
 }
 
+const SEGMENT_CACHE_MAX = 1000;
+const segmentCache = new Map<string, TextSegment[]>();
+
 export function textSegments(text: string): TextSegment[] {
+  const cached = segmentCache.get(text);
+  if (cached !== undefined) return cached;
   const result: TextSegment[] = [];
   let end = 0;
   for (const match of text.matchAll(INLINE_TOKEN)) {
@@ -148,7 +153,13 @@ export function textSegments(text: string): TextSegment[] {
     end = start + token.length;
   }
   if (end < text.length) result.push({ text: text.slice(end) });
-  return result.length ? result : [{ text }];
+  const final = result.length ? result : [{ text }];
+  if (segmentCache.size >= SEGMENT_CACHE_MAX) {
+    const oldest = segmentCache.keys().next().value;
+    if (oldest !== undefined) segmentCache.delete(oldest);
+  }
+  segmentCache.set(text, final);
+  return final;
 }
 
 export function channelLinkTarget(href: string, origin: string): string {
