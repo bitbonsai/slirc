@@ -10,8 +10,8 @@
     "assemble": "bun run scripts/assemble-html.ts",
     "version": "bun run assemble && bun run scripts/version-assets.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
-    "typecheck:ci": "tsc --noEmit"
+    "typecheck": "bun check",
+    "typecheck:ci": "bun check"
   },
   "dependencies": {
     "dexie": "^4.4.6",
