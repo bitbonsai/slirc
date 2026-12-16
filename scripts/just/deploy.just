@@ -46,16 +46,7 @@ deploy-ergo:
   if [ -f "$quadlet_unit" ]; then
     ergo_image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*//p' "$CHECKOUT/deploy/ergo.compose.yaml" | head -n1 | tr -d '[:space:]')"
     podman pull "$ergo_image"
-    python3 - "$quadlet_unit" "$ergo_image" <<'PY'
-from pathlib import Path
-import os, sys
-p, img = Path(sys.argv[1]), sys.argv[2]
-lines = [f"Image={img}\n" if l.startswith("Image=") else l for l in p.read_text().splitlines(keepends=True)]
-tmp = p.with_name(f".{p.name}.tmp")
-tmp.write_text("".join(lines))
-os.chmod(tmp, 0o644)
-tmp.replace(p)
-PY
+    python3 -c 'from pathlib import Path; import os, sys; p, img = Path(sys.argv[1]), sys.argv[2]; lines = [f"Image={img}\n" if l.startswith("Image=") else l for l in p.read_text().splitlines(keepends=True)]; tmp = p.with_name(f".{p.name}.tmp"); tmp.write_text("".join(lines)); os.chmod(tmp, 0o644); tmp.replace(p)' "$quadlet_unit" "$ergo_image"
     systemctl --user daemon-reload
     systemctl --user restart "$ERGO.service"
   else
