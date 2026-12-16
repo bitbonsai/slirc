@@ -1,34 +1,38 @@
 title: Notifications
 crumb: Guides / Notifications
-description: Turn Slirc notifications on or off from your profile.
-lead: Slirc can notify you about messages in your channels and DMs, in the browser, the Mac app and the iPhone app.
+description: Turn Slirc notifications on or off from Preferences, and manage unread counts and per-device mutes.
+lead: Slirc notifies you about messages in your channels and DMs in the browser, the Mac app, and the iPhone app.
 
-## Turning them on
+## Turn notifications on
 
-Open **More → Profile** on a phone. On desktop, open your profile from the rooms panel. Choose **Change** beside Notifications to turn them on, then allow notifications when your browser asks. Opening your profile does not request permission.
+- **Desktop:** Click your profile card at the bottom of the sidebar, select **Preferences**, and choose **Change** beside **Notifications**.
+- **Phone:** Open **More → Profile → Preferences**, then choose **Change** beside **Notifications**.
 
-If notifications are blocked, allow them in this site's browser settings, then reopen your profile. On iPhone, add Slirc to your Home Screen and open it there. Web push needs HTTPS and a browser that supports it.
+Opening **Preferences** does not trigger a browser prompt; Slirc requests permission only when you toggle **Notifications** on.
 
-In the Mac app and the iPhone app, the same switch asks macOS or iOS for permission the first time. If you said no then, turn notifications on for Slirc in System Settings → Notifications on a Mac, or in Settings → Notifications on iPhone, then reopen your profile. The iPhone app notifies you even when it's closed. The Mac app notifies you while it's open, including when its window is behind others. Choosing a notification opens its conversation, in the right workspace.
+### Platform requirements
 
-iPhone notifications need the workspace to be set up for them. When it isn't, your profile says so.
+- **Browsers:** Requires HTTPS and web push support. If notifications were previously blocked, re-enable them in your browser's site settings, then reopen **Preferences**. On Windows and Linux, keeping notifications active with the window closed requires the browser to allow background apps (see [Download](/docs/download#start-at-login-and-desktop-notifications)).
+- **iPhone web app:** Add Slirc to your Home Screen from Safari and open it from the Home Screen icon before turning notifications on. Safari sends web push only to Home Screen apps.
+- **iPhone native app:** Uses Apple Push Notification service (APNs) and delivers alerts even when the app is closed, provided the workspace is configured for iPhone push (`Preferences` tells you if it isn't). If you denied permission initially, enable Slirc under **Settings → Notifications** on iPhone.
+- **Mac app:** Delivers notifications via macOS Notification Center while the app is open, including when behind other windows. If denied initially, enable Slirc under **System Settings → Notifications**. Clicking a notification switches directly to that conversation and workspace.
 
-## Turning them off
+## Turn notifications off
 
-Choose **Change** beside Notifications on your profile to turn them off. Off applies to every browser subscribed to your account. Turning notifications on enables this device and restores all-message notifications for your account.
+Choose **Change** beside **Notifications** in **Preferences** to disable push notifications. Turning notifications off disables push across every browser subscribed to your account. Turning them back on subscribes the current device and restores message alerts for your account.
 
-If you previously selected mentions-only in the legacy client, that preference stays in place until you use this switch.
+Notifications are sent only for channels and DMs you belong to, never for your own messages. Multiline messages collapse into a single notification.
 
-Notifications only arrive for channels you're a member of, and you won't be notified about your own messages. Multiline messages are bundled into one notification.
-
-Reminders from `@remind` arrive in your DM with remind, never in a channel. While Slirc is open on another conversation, a reminder also shows a toast that stays until you choose **Open** or **Dismiss**. For a **Remind me** reminder the button is the message link, such as **View in #general**.
+Reminders from `@remind` or **Remind me** always arrive in your DM with `remind`. When Slirc is open on another conversation, a fired reminder also pins a sticky toast with **Open** (or the message link, such as **View in #general**) and **Dismiss**.
 
 ## Unread counts
 
-Channels, DMs and threads show how many new messages you haven't read. Reading one on a device clears its count on your other devices when the server keeps your read position. Otherwise each device keeps its own count.
+Channels, DMs, and threads display unread badges until you view them. Read positions sync across your devices when supported by the server; otherwise each device tracks its own read state.
 
-## Muting a conversation
+## Mute a conversation
 
-**Mute** in a channel or DM menu dims its mark in navigation on this device and hides its unread count, including its threads. It does not change push notifications. Use your profile to turn push notifications off.
+Open a channel or DM menu (<kbd>⋮</kbd>) and choose **Mute** to dim its row and hide its unread counts (including its threads) on the current device.
 
-Mute and unmute are per device. Muting on your phone does not mute your laptop. The public channels, `#open-chat` and `#help`, start muted.
+- **Per-device:** Muting on your phone does not mute your laptop.
+- **Visual only:** Muting hides unread indicators in navigation; use **Preferences → Notifications** to disable push alerts.
+- **Defaults:** On public instances, `#open-chat` and `#help` start muted.

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Turn Slirc notifications on or off from your profile." />
+  <meta name="description" content="Turn Slirc notifications on or off from Preferences, and manage unread counts and per-device mutes." />
   <title>Notifications · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,25 +67,36 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Guides / Notifications</p>
       <h1>Notifications</h1>
-      <p class="lead">Slirc can notify you about messages in your channels and DMs, in the browser, the Mac app and the iPhone app.</p>
-<h2 id="turning-them-on">Turning them on</h2>
-<p>Open <strong>More → Profile</strong> on a phone. On desktop, open your profile from the rooms panel. Choose <strong>Change</strong> beside Notifications to turn them on, then allow notifications when your browser asks. Opening your profile does not request permission.</p>
-<p>If notifications are blocked, allow them in this site's browser settings, then reopen your profile. On iPhone, add Slirc to your Home Screen and open it there. Web push needs HTTPS and a browser that supports it.</p>
-<p>In the Mac app and the iPhone app, the same switch asks macOS or iOS for permission the first time. If you said no then, turn notifications on for Slirc in System Settings → Notifications on a Mac, or in Settings → Notifications on iPhone, then reopen your profile. The iPhone app notifies you even when it's closed. The Mac app notifies you while it's open, including when its window is behind others. Choosing a notification opens its conversation, in the right workspace.</p>
-<p>iPhone notifications need the workspace to be set up for them. When it isn't, your profile says so.</p>
-<h2 id="turning-them-off">Turning them off</h2>
-<p>Choose <strong>Change</strong> beside Notifications on your profile to turn them off. Off applies to every browser subscribed to your account. Turning notifications on enables this device and restores all-message notifications for your account.</p>
-<p>If you previously selected mentions-only in the legacy client, that preference stays in place until you use this switch.</p>
-<p>Notifications only arrive for channels you're a member of, and you won't be notified about your own messages. Multiline messages are bundled into one notification.</p>
-<p>Reminders from <code>@remind</code> arrive in your DM with remind, never in a channel. While Slirc is open on another conversation, a reminder also shows a toast that stays until you choose <strong>Open</strong> or <strong>Dismiss</strong>. For a <strong>Remind me</strong> reminder the button is the message link, such as <strong>View in #general</strong>.</p>
+      <p class="lead">Slirc notifies you about messages in your channels and DMs in the browser, the Mac app, and the iPhone app.</p>
+<h2 id="turn-notifications-on">Turn notifications on</h2>
+<ul>
+<li><strong>Desktop:</strong> Click your profile card at the bottom of the sidebar, select <strong>Preferences</strong>, and choose <strong>Change</strong> beside <strong>Notifications</strong>.</li>
+<li><strong>Phone:</strong> Open <strong>More → Profile → Preferences</strong>, then choose <strong>Change</strong> beside <strong>Notifications</strong>.</li>
+</ul>
+<p>Opening <strong>Preferences</strong> does not trigger a browser prompt; Slirc requests permission only when you toggle <strong>Notifications</strong> on.</p>
+<h3 id="platform-requirements">Platform requirements</h3>
+<ul>
+<li><strong>Browsers:</strong> Requires HTTPS and web push support. If notifications were previously blocked, re-enable them in your browser's site settings, then reopen <strong>Preferences</strong>. On Windows and Linux, keeping notifications active with the window closed requires the browser to allow background apps (see <a href="/docs/download#start-at-login-and-desktop-notifications">Download</a>).</li>
+<li><strong>iPhone web app:</strong> Add Slirc to your Home Screen from Safari and open it from the Home Screen icon before turning notifications on. Safari sends web push only to Home Screen apps.</li>
+<li><strong>iPhone native app:</strong> Uses Apple Push Notification service (APNs) and delivers alerts even when the app is closed, provided the workspace is configured for iPhone push (<code>Preferences</code> tells you if it isn't). If you denied permission initially, enable Slirc under <strong>Settings → Notifications</strong> on iPhone.</li>
+<li><strong>Mac app:</strong> Delivers notifications via macOS Notification Center while the app is open, including when behind other windows. If denied initially, enable Slirc under <strong>System Settings → Notifications</strong>. Clicking a notification switches directly to that conversation and workspace.</li>
+</ul>
+<h2 id="turn-notifications-off">Turn notifications off</h2>
+<p>Choose <strong>Change</strong> beside <strong>Notifications</strong> in <strong>Preferences</strong> to disable push notifications. Turning notifications off disables push across every browser subscribed to your account. Turning them back on subscribes the current device and restores message alerts for your account.</p>
+<p>Notifications are sent only for channels and DMs you belong to, never for your own messages. Multiline messages collapse into a single notification.</p>
+<p>Reminders from <code>@remind</code> or <strong>Remind me</strong> always arrive in your DM with <code>remind</code>. When Slirc is open on another conversation, a fired reminder also pins a sticky toast with <strong>Open</strong> (or the message link, such as <strong>View in #general</strong>) and <strong>Dismiss</strong>.</p>
 <h2 id="unread-counts">Unread counts</h2>
-<p>Channels, DMs and threads show how many new messages you haven't read. Reading one on a device clears its count on your other devices when the server keeps your read position. Otherwise each device keeps its own count.</p>
-<h2 id="muting-a-conversation">Muting a conversation</h2>
-<p><strong>Mute</strong> in a channel or DM menu dims its mark in navigation on this device and hides its unread count, including its threads. It does not change push notifications. Use your profile to turn push notifications off.</p>
-<p>Mute and unmute are per device. Muting on your phone does not mute your laptop. The public channels, <code>#open-chat</code> and <code>#help</code>, start muted.</p>
+<p>Channels, DMs, and threads display unread badges until you view them. Read positions sync across your devices when supported by the server; otherwise each device tracks its own read state.</p>
+<h2 id="mute-a-conversation">Mute a conversation</h2>
+<p>Open a channel or DM menu (<kbd>⋮</kbd>) and choose <strong>Mute</strong> to dim its row and hide its unread counts (including its threads) on the current device.</p>
+<ul>
+<li><strong>Per-device:</strong> Muting on your phone does not mute your laptop.</li>
+<li><strong>Visual only:</strong> Muting hides unread indicators in navigation; use <strong>Preferences → Notifications</strong> to disable push alerts.</li>
+<li><strong>Defaults:</strong> On public instances, <code>#open-chat</code> and <code>#help</code> start muted.</li>
+</ul>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/notifications.md">markdown</a></p>
@@ -101,6 +112,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

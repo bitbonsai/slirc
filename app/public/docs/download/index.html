@@ -67,37 +67,41 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Guides / Download and install</p>
       <h1>Download and install</h1>
-      <p class="lead">Install the Slirc app on your Mac, iPhone, or any browser, or connect an IRC client. The same channels everywhere.</p>
+      <p class="lead">Install the Slirc app on Mac, iPhone, Windows, Android, or Linux, or connect an IRC client. Your channels and history stay in sync across all of them.</p>
 <h2 id="mac">Mac</h2>
-<p>The Mac app is built from the <code>desktop/</code> directory in the repository for macOS 14 or later. If your operator distributes a signed DMG, open it and drag Slirc to Applications. On first launch, enter any verified HTTPS Slirc instance address (hosted or self-hosted). Up to six workspaces stay live in one window, and <strong>Switch Workspace…</strong> in the Slirc menu (Option-Cmd-O) or the left workspace rail switches between them.</p>
-<p>The Mac app shows notifications while it's open. Turn them on in your profile, as on the <a href="/docs/notifications">notifications page</a>.</p>
+<p>The Mac app lives in <code>desktop/</code> in the repository and supports macOS 14 or later. If your operator distributes a signed DMG, open it and drag Slirc to Applications.</p>
+<ol>
+<li>Launch Slirc and enter any HTTPS Slirc instance address (<code>app.slirc.org</code> or your self-hosted domain).</li>
+<li>Sign in to add the workspace. Up to six workspaces stay live in one window.</li>
+<li>Switch workspaces from the left workspace rail or with <strong>Switch Workspace…</strong> (<kbd>Option</kbd> + <kbd>Cmd</kbd> + <kbd>O</kbd>).</li>
+</ol>
+<p>The Mac app shows notifications via macOS Notification Center while it is open. Turn them on under <strong>Preferences → Notifications</strong> (see <a href="/docs/notifications">Notifications</a>).</p>
 <h2 id="iphone">iPhone</h2>
-<p>The iPhone app is built from the <code>native/</code> directory and can be distributed through TestFlight, Apple's app for test builds. When your instance configures <code>TESTFLIGHT_URL</code>, signed-in members find the install link under <strong>More → Get the iPhone app</strong> on a phone.</p>
+<p>The iPhone app lives in <code>native/</code> and can be distributed through TestFlight. When your instance configures <code>TESTFLIGHT_URL</code>, signed-in members find the link under <strong>More → Get the iPhone app</strong> on a phone (or under <strong>Devices</strong> on desktop).</p>
 <ol>
 <li>Install TestFlight from the App Store.</li>
-<li>Open the TestFlight link your instance provides.</li>
+<li>Open the TestFlight link from your instance.</li>
 <li>Tap <strong>Install</strong>.</li>
-<li>Open Slirc and enter any verified HTTPS Slirc instance address (hosted or self-hosted).</li>
+<li>Open Slirc and enter your instance address (<code>app.slirc.org</code> or your self-hosted domain).</li>
 </ol>
-<p>The iPhone app shows notifications even when it's closed, once your workspace is set up for them. Turn them on in your profile. On a workspace without them, add Slirc to the Home Screen from Safari instead. Open your instance, tap the share button, then <strong>Add to Home Screen</strong>. <a href="/docs/getting-started#save-slirc-to-your-home-screen">Getting started</a> has a video.</p>
-<h2 id="windows-android-and-linux">Windows, Android and Linux</h2>
-<p>Open your instance in the browser, sign in, and install it as an app. Each instance gets its own window and icon.</p>
+<p>The iPhone app delivers push notifications even when closed if your server is configured for iPhone push. Otherwise, open your instance in Safari, tap Share, and choose <strong>Add to Home Screen</strong> (see <a href="/docs/getting-started#save-slirc-to-your-home-screen">Getting started</a> for a video).</p>
+<h2 id="windows-android-and-linux">Windows, Android, and Linux</h2>
+<p>Open your instance in a supported browser, sign in, and install Slirc as a standalone web app. Each workspace gets its own window and icon.</p>
 <ul>
-<li>In <strong>Edge</strong>, open the ⋯ menu, then <strong>More tools</strong>, <strong>Apps</strong> and <strong>Install this site as an app</strong>.</li>
-<li>In <strong>Chrome</strong>, open the ⋮ menu, then <strong>Cast, save and share</strong> and <strong>Install page as app</strong>.</li>
-<li>In <strong>Chrome on Android</strong>, open the ⋮ menu, tap <strong>Add to home screen</strong>, then <strong>Install</strong>. An Android app is planned.</li>
+<li><strong>Web Install button (<code>/welcome</code>):</strong> In browsers that support the Web Install API (<code>navigator.install</code>), opening <code>/welcome</code> (linked from <code>help</code>'s welcome DM) shows an <strong>Install app</strong> button on desktop and Android.</li>
+<li><strong>Edge (Windows/Linux/macOS):</strong> Open the <strong>⋯</strong> menu, then <strong>More tools → Apps → Install this site as an app</strong>.</li>
+<li><strong>Chrome (Windows/Linux/macOS):</strong> Open the <strong>⋮</strong> menu, then <strong>Cast, save, and share → Install page as app</strong>.</li>
+<li><strong>Chrome on Android:</strong> Open the <strong>⋮</strong> menu, tap <strong>Add to home screen</strong>, then <strong>Install</strong>. (A Capacitor Android project also lives under <code>native/android/</code> in the repository for custom builds.)</li>
 </ul>
-<p>Firefox on Linux can't install web apps, so there Slirc stays a browser tab.</p>
+<p>Firefox on Linux does not support installing web apps, so Slirc runs there in a browser tab.</p>
+<h2 id="start-at-login-and-desktop-notifications">Start at login and desktop notifications</h2>
+<p>To launch the installed web app when you sign in to your computer, open <code>chrome://apps</code> or <code>edge://apps</code>, right-click Slirc, and turn on start at login.</p>
+<p>To enable notifications on Windows or Linux, open the installed Slirc window, open your profile card, go to <strong>Preferences</strong>, and choose <strong>Change</strong> beside <strong>Notifications</strong>. In Edge, browser tabs receive notifications only while open, whereas the installed app receives them while Edge runs in the background. In Chrome, turn on <strong>Continue running background apps when Google Chrome is closed</strong> under <strong>Settings → System</strong>.</p>
 <h2 id="irc-clients">IRC clients</h2>
-<p>IRC clients like Halloy connect to any Slirc instance over TLS. <a href="/docs/clients">Set one up</a>.</p>
-<h2 id="install-details">Install details</h2>
-<h3 id="start-at-login">Start at login</h3>
-<p>To open Slirc when you sign in to your computer, find it in <code>chrome://apps</code> or <code>edge://apps</code> and turn on start at login.</p>
-<h3 id="notifications-on-windows-and-linux">Notifications on Windows and Linux</h3>
-<p>Open the installed Slirc window and turn notifications on in your profile there, as on the <a href="/docs/notifications">notifications page</a>. In a browser tab, Edge only allows them while the tab is open. In the installed app they arrive while the browser runs, even with the Slirc window closed. Edge keeps running in the background on Windows. In Chrome, turn on <strong>Continue running background apps when Google Chrome is closed</strong> under Settings, System.</p>
+<p>Any IRC client with TLS and SASL support can connect directly to Slirc on port <code>6697</code>. See <a href="/docs/clients">IRC clients</a> for Halloy, Senpai, WeeChat, Textual, and Revolution IRC instructions.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/download.md">markdown</a></p>
@@ -113,6 +117,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

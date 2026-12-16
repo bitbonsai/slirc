@@ -1,47 +1,46 @@
----
 title: Download and install
 crumb: Guides / Download and install
 description: Install Slirc on Mac, iPhone, Windows, Android, or Linux, or connect an IRC client.
-lead: Install the Slirc app on your Mac, iPhone, or any browser, or connect an IRC client. The same channels everywhere.
----
+lead: Install the Slirc app on Mac, iPhone, Windows, Android, or Linux, or connect an IRC client. Your channels and history stay in sync across all of them.
 
 ## Mac
 
-The Mac app is built from the `desktop/` directory in the repository for macOS 14 or later. If your operator distributes a signed DMG, open it and drag Slirc to Applications. On first launch, enter any verified HTTPS Slirc instance address (hosted or self-hosted). Up to six workspaces stay live in one window, and **Switch Workspace…** in the Slirc menu (Option-Cmd-O) or the left workspace rail switches between them.
+The Mac app lives in `desktop/` in the repository and supports macOS 14 or later. If your operator distributes a signed DMG, open it and drag Slirc to Applications.
 
-The Mac app shows notifications while it's open. Turn them on in your profile, as on the [notifications page](/docs/notifications).
+1. Launch Slirc and enter any HTTPS Slirc instance address (`app.slirc.org` or your self-hosted domain).
+2. Sign in to add the workspace. Up to six workspaces stay live in one window.
+3. Switch workspaces from the left workspace rail or with **Switch Workspace…** (<kbd>Option</kbd> + <kbd>Cmd</kbd> + <kbd>O</kbd>).
+
+The Mac app shows notifications via macOS Notification Center while it is open. Turn them on under **Preferences → Notifications** (see [Notifications](/docs/notifications)).
 
 ## iPhone
 
-The iPhone app is built from the `native/` directory and can be distributed through TestFlight, Apple's app for test builds. When your instance configures `TESTFLIGHT_URL`, signed-in members find the install link under **More → Get the iPhone app** on a phone.
+The iPhone app lives in `native/` and can be distributed through TestFlight. When your instance configures `TESTFLIGHT_URL`, signed-in members find the link under **More → Get the iPhone app** on a phone (or under **Devices** on desktop).
 
 1. Install TestFlight from the App Store.
-2. Open the TestFlight link your instance provides.
+2. Open the TestFlight link from your instance.
 3. Tap **Install**.
-4. Open Slirc and enter any verified HTTPS Slirc instance address (hosted or self-hosted).
+4. Open Slirc and enter your instance address (`app.slirc.org` or your self-hosted domain).
 
-The iPhone app shows notifications even when it's closed, once your workspace is set up for them. Turn them on in your profile. On a workspace without them, add Slirc to the Home Screen from Safari instead. Open your instance, tap the share button, then **Add to Home Screen**. [Getting started](/docs/getting-started#save-slirc-to-your-home-screen) has a video.
+The iPhone app delivers push notifications even when closed if your server is configured for iPhone push. Otherwise, open your instance in Safari, tap Share, and choose **Add to Home Screen** (see [Getting started](/docs/getting-started#save-slirc-to-your-home-screen) for a video).
 
-## Windows, Android and Linux
+## Windows, Android, and Linux
 
-Open your instance in the browser, sign in, and install it as an app. Each instance gets its own window and icon.
+Open your instance in a supported browser, sign in, and install Slirc as a standalone web app. Each workspace gets its own window and icon.
 
-- In **Edge**, open the ⋯ menu, then **More tools**, **Apps** and **Install this site as an app**.
-- In **Chrome**, open the ⋮ menu, then **Cast, save and share** and **Install page as app**.
-- In **Chrome on Android**, open the ⋮ menu, tap **Add to home screen**, then **Install**. An Android app is planned.
+- **Web Install button (`/welcome`):** In browsers that support the Web Install API (`navigator.install`), opening `/welcome` (linked from `help`'s welcome DM) shows an **Install app** button on desktop and Android.
+- **Edge (Windows/Linux/macOS):** Open the **⋯** menu, then **More tools → Apps → Install this site as an app**.
+- **Chrome (Windows/Linux/macOS):** Open the **⋮** menu, then **Cast, save, and share → Install page as app**.
+- **Chrome on Android:** Open the **⋮** menu, tap **Add to home screen**, then **Install**. (A Capacitor Android project also lives under `native/android/` in the repository for custom builds.)
 
-Firefox on Linux can't install web apps, so there Slirc stays a browser tab.
+Firefox on Linux does not support installing web apps, so Slirc runs there in a browser tab.
+
+## Start at login and desktop notifications
+
+To launch the installed web app when you sign in to your computer, open `chrome://apps` or `edge://apps`, right-click Slirc, and turn on start at login.
+
+To enable notifications on Windows or Linux, open the installed Slirc window, open your profile card, go to **Preferences**, and choose **Change** beside **Notifications**. In Edge, browser tabs receive notifications only while open, whereas the installed app receives them while Edge runs in the background. In Chrome, turn on **Continue running background apps when Google Chrome is closed** under **Settings → System**.
 
 ## IRC clients
 
-IRC clients like Halloy connect to any Slirc instance over TLS. [Set one up](/docs/clients).
-
-## Install details
-
-### Start at login
-
-To open Slirc when you sign in to your computer, find it in `chrome://apps` or `edge://apps` and turn on start at login.
-
-### Notifications on Windows and Linux
-
-Open the installed Slirc window and turn notifications on in your profile there, as on the [notifications page](/docs/notifications). In a browser tab, Edge only allows them while the tab is open. In the installed app they arrive while the browser runs, even with the Slirc window closed. Edge keeps running in the background on Windows. In Chrome, turn on **Continue running background apps when Google Chrome is closed** under Settings, System.
+Any IRC client with TLS and SASL support can connect directly to Slirc on port `6697`. See [IRC clients](/docs/clients) for Halloy, Senpai, WeeChat, Textual, and Revolution IRC instructions.

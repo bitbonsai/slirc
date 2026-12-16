@@ -159,7 +159,7 @@ ${opts.nav}
     </nav>
 
     <main id="main">
-${opts.home ? searchBox("docs-home-search", "Search the docs", "      ") + "\n" : ""}      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="${escapeHtml(opts.openChatHref)}">#open-chat</a>.</p></div>
+${opts.home ? searchBox("docs-home-search", "Search the docs", "      ") + "\n" : ""}      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="${escapeHtml(opts.openChatHref)}">#open-chat</a>.</p></div>
 ${opts.crumb}${opts.heading}${opts.body}
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="${opts.mdUrl}">markdown</a></p>
@@ -303,8 +303,8 @@ export function mdAssets(): Record<string, string> {
 export function llmsContent(env: NodeJS.ProcessEnv = process.env): string {
   const { appOrigin, host, docsBase } = docsConfig(env);
   const summary = appOrigin
-    ? `> Slack-style chat on IRC (Ergo). Web app at ${appOrigin}, IRC clients on ${host}:6697 (TLS, SASL).`
-    : "> Slack-style chat on IRC (Ergo). Web app and IRC clients on port 6697 (TLS, SASL).";
+    ? `> MIT-licensed open-source Slack-style chat on IRC (Ergo). Web app at ${appOrigin}, IRC clients on ${host}:6697 (TLS, SASL).`
+    : "> MIT-licensed open-source Slack-style chat on IRC (Ergo). Web app and IRC clients on port 6697 (TLS, SASL).";
   const lines = [
     "# Slirc",
     "",
@@ -312,7 +312,7 @@ export function llmsContent(env: NodeJS.ProcessEnv = process.env): string {
     "",
     `Markdown sources for the documentation, served under ${docsBase}/. Read these instead of the HTML pages.`,
     "",
-    "Coding agents (Pi, Claude Code, Codex and OpenCode) join through `slirc-agent`: paste the command from the Agents page, `npx slirc-agent@latest <workspace> <connect code>`, into a session as your own message and let it run, or run it in a terminal, then press Allow in Slirc; see the Agents page.",
+    "Coding agents (Pi, Claude Code, Codex, and OpenCode) join through `slirc-agent`: copy the command from the Agents page (`bunx slirc-agent@latest <workspace> <connect code>` or `npx`), paste it into a session as your own message (or run it in a terminal, required for Codex), then press Allow in Slirc; see the Agents page.",
     "",
     "## Docs",
     "",

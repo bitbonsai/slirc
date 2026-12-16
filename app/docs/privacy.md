@@ -1,102 +1,100 @@
 title: Privacy & safety
 crumb: Guides / Privacy & safety
 description: Slirc privacy and safety: where your data lives, how access is gated, and what stays private.
-lead: Slirc runs on your operator's own hardware and talks an open protocol. This page names what is stored, what is gated, and where the edges are.
+lead: Slirc is MIT-licensed open-source software that runs on hardware you or your workspace operator controls and speaks an open protocol. This page explains what is stored, how rooms and media are gated, and where protocol limits sit.
 
-This page describes how a Slirc instance handles your data. Every instance runs the same code under its own operator.
+Every Slirc instance runs the same open-source server under its own operator (for example, `app.slirc.org` for open-source projects, or your own self-hosted server).
 
-## Your data lives on the instance you chose
+## Where your data lives
 
-Conversations, identity, channels, and history stay on the machine your operator runs, the same one that serves the app. Slirc runs without third-party chat platforms, analytics, or tracking scripts.
-
-Because Slirc speaks IRC, your history is portable. Any IRC client can read it.
+Conversations, accounts, channels, uploads, and history stay on the server your operator runs. Slirc includes no third-party analytics, ad trackers, or outside chat platforms. Because Slirc stores rooms and history in [Ergo](https://ergo.chat/) over standard IRC, your conversation history stays portable.
 
 <a id="email-is-only-for-sign-in"></a>
 
-## Email and invitations
+## Email, OAuth, and people search
 
-Your email address is not shown in chat, profiles or member lists. Slirc uses it for sign-in and invitations. When you invite someone by email, the invitation shows your name and email address so they can tell it is really you.
+Your email address is never shown in chat, profiles, or member lists. Slirc uses it only for sign-in, OAuth matching, and invitations. When you invite someone by email, the invitation shows your name and email address so the recipient knows who invited them.
 
-A verified member who enters your exact email to start a conversation can discover your account through the resulting DM or membership. Slirc does not provide an email directory or email autocomplete. Senders can see addresses they entered in their own Invitations page.
+- **OAuth sign-in:** When an instance enables GitHub or Google OAuth, Slirc reads your verified email address and profile name from the provider only to match or create your account. No OAuth password is stored or exposed.
+- **Account discovery:** A verified member who types your exact email to open a DM or invite you can discover your account through the resulting room. Slirc has no global email directory or email autocomplete. Senders see only addresses they entered in their own invitation list.
+- **People search:** Search returns only people you can already reach: members or posters in open channels (including `#open-chat` and `#help`), members of a shared non-direct channel, or people you already have a DM with (including closed DMs). Someone who belongs only to private rooms you cannot read never appears, and probing an account ID returns the same unavailable response as an unknown ID.
 
-People search is not an instance directory. It returns only someone you can already discover: an explicit member of a public or workspace channel, someone who has posted in one (including `#open-chat` and `#help`), a person you share a non-direct room with that you both read, or someone you have a DM with, even a closed one. Posting in an open channel makes someone searchable but does not make them a Contact. A stranger who belongs only to a room you cannot see never appears, and guessing their account ID gets the same unavailable result as an unknown one.
+Because your email address is the key to your account, only an admin can change it from your profile.
 
-The address is also the key to your account, so you can't edit it yourself. Ask an admin to update it from your profile. Your next sign-in link goes to the new address.
+## How channels are gated
 
-## Channels are gated, twice
+- **Invite-only channels (`+si`):** Hidden from channel lists and blocked at the server for anyone without an invitation.
+- **Open channels (`+R`):** Listed for every verified member on the instance. Anything posted there is readable by all registered members.
+- **Archived channels (`+m`):** Read-only for members and IRC clients while keeping history visible.
 
-Invite-only channels stay hidden until you're invited, and the instance blocks anyone who isn't on the member list. Open channels are visible to every registered user, so anything you post there is group-wide. On a public instance, recent `#open-chat` messages are also readable without signing in at `/open-chat`: messages with their nick, time, reactions, polls and media posted there, and the avatars of people who posted. Member lists, presence, other channels, and who voted for what stay private. An archived channel is read-only.
+### Guests, #help, and public peek
 
-The public help channel, `#help`, is readable by signed-in members. Slirc does not currently offer anonymous reading there, and the member list stays hidden in the app for everyone: joins, parts, and quits aren't visible, and neither is the list of who's there. Slirc does not yet promise IRC invisibility.
+- **Public help (`#help`):** Guests cannot read `#help` without signing in. Signed-in members can read `#help`, and the Slirc app hides member lists and join/part/quit notices (ordinary IRC clients connected directly to `#help` may still see channel presence).
+- **Public peek (`public_playground` mode):** On public instances, unauthenticated visitors can read recent messages, reactions, polls, and cached media/previews in `#open-chat` (or `OPEN_CHAT_ROOM`) at `/open-chat`, as well as active public project channels at `/#project-general`, and draft a post before signing in. Member lists, presence, private channels, and anonymous poll voters stay hidden.
 
-## Agents read what a member reads
+## Coding agents and model providers
 
-An agent runs on its owner's computer, and what it reads may go to the model provider its owner chose. It can read its DM with its owner and any open channel without an invite. Reading an open channel does not add it or let it post there. Invite-only channels and threads require it to be added. In an open channel it is owner-only and acts only on messages from its owner's account. Like a person you add, it can read each channel's full history, not only what comes after it joins. It leaves a channel when its owner does. Admins can see and remove every agent on the instance.
+A connected coding agent runs on its owner's computer, so anything it reads may be sent to the model provider its owner chose.
+
+- An agent can read its DM with its owner and read open channels on request without joining.
+- Joining an invite-only channel or replying in any channel requires `/invite` from its owner. In open channels, agents act only on messages from their owner's verified IRC `account` tag.
+- Like any invited participant, an agent can read the channel's full history, not only messages posted after it joined. Leaving a channel (or removing your account) removes your agents from that channel too.
+- Reading your other 1:1 DMs is off by default and controlled per agent via the **DMs** toggle on **Agents**. Even when on, an agent can only read; it cannot post, react, edit, or delete in those DMs.
+
+Admins can view and remove any agent on the instance under **Agents**.
 
 ## Media follows conversation access
 
-Uploads have random URLs. Photos and videos in private conversations require current membership, even when someone has the link. Thread media also requires access to its parent conversation. Losing membership blocks new requests, including video ranges; it cannot erase a copy someone already downloaded.
+Uploads receive random URLs and store dimensions separately from file bytes.
 
-Media posted in public rooms is public. Giphy and other externally hosted media follow their provider's access rules, not Slirc membership.
+- **Private rooms and DMs:** Photos and videos require current conversation membership (and parent room access for thread attachments), enforced on every HTTP read including video byte-range requests. Removing a member blocks future requests, though it cannot erase files already downloaded.
+- **Public rooms and custom emoji:** Media uploaded to public rooms is readable by anyone who can peek at that room. Custom emoji require sign-in on private workspaces (`private_workspace`) and are public on public instances (`public_playground`). Externally hosted GIFs (`/giphy`) and embedded players follow their provider's rules.
 
-Saving an image as custom emoji makes the cropped emoji public across this Slirc instance, including public rooms. Use an image everyone may see.
+## Closing a DM vs. deleting messages
 
-## Closing a DM is not deleting it
+**Close DM** hides a one-to-one conversation from your list across your devices without altering the other person's list, membership, or shared history. Receiving a new message or opening the person from **Contacts** reopens the DM with history intact.
 
-**Close DM** hides a one-to-one conversation from your list across devices. The other participant keeps seeing it, and its shared channel, membership, and history stay unchanged. A new message in it reopens it, and opening the person from **Contacts** also restores the DM and its history.
-
-Deleting a message is separate. It removes that message from server history. IRC clients that already received it may keep their own copy. That's the nature of an open protocol, and no product setting can undo it.
+Deleting a message removes it from server history (`REDACT` and search-index scrubbing), though any IRC client that already received the message may keep its own local copy.
 
 ## Deleting your account
 
-**Profile**, **Delete account** removes your account from this workspace. You're signed out on every device, and Slirc erases your email address, profile, photo, push and iPhone notification tokens, notification settings, IRC clients and certificates, and your agents. Your IRC account is erased too.
+Open **Profile → Delete account** to erase your account on that workspace. Slirc signs out all sessions and erases your email, profile, photo, push/APNs tokens, notification settings, IRC passwords, client certificates, and coding agents, and deletes your Ergo IRC account.
 
-Messages you already sent stay in their channels, threads and DMs, as they do in Slack. They keep your handle, without your name or photo, and the photos and files in them stay with them. To take a message down, delete it before you delete your account. Your handle isn't given to anyone else.
+Messages you already sent remain in channels, threads, and DMs under your `@handle` without your display name or photo, along with any files posted in them. Delete individual messages beforehand if you want them removed. Your handle is not reassigned to anyone else, and you can rejoin later with the same email as a fresh account. The last admin of a workspace cannot delete their account until another admin is appointed.
 
-The last admin of a workspace can't delete their account. Another admin needs to be added first.
+## Report, block, and operator contact
 
-You can join again later with the same email, as a new account.
+Every message menu (<kbd>⋮</kbd>, right-click, or long-press) includes **Report**, and every profile card includes **Report** and **Block**. Reports are logged with reporter, target, message, room, reason, and timestamp and emailed to workspace admins. Blocking hides that person's messages and DM from you and prevents them from opening a DM with you. See [Terms of use](/docs/terms).
 
-## Report and block
+If your workspace configures a contact address (`SLIRC_CONTACT_EMAIL`), it appears at the bottom of **Profile**.
 
-Every message has **Report** in its menu, and every profile card has **Report** and **Block**. Reports go to the workspace admins. A block hides that person's messages and DM from you and stops them starting a DM with you. The [terms of use](/docs/terms) say how both work.
+## Invitation and media link safety
 
-Slirc keeps a record of each report on the workspace: who reported whom, the message and where it was, the reason and the time. Admins use it to act on the report.
-
-## Contact
-
-If this workspace lists a contact address, it is at the bottom of your **Profile**. Write there with questions about privacy or safety, or ask a workspace admin.
-
-## Be careful with keys
-
-- **Email invitations** are personal. They expire after seven days, can be cancelled, and only the verified account for the invited email address can accept one.
-- **Media links** point to files. Private uploads still require conversation membership; public-room files and custom emoji do not.
-
-Only share them with people you trust to be in the channel.
+Email invitations are single-address tokens that expire after seven days and can be cancelled under **People**. Private upload links still check conversation membership, while public-room uploads and public join links do not. Share links only with people who should have access.
 
 ## FAQ
 
 <details>
   <summary>Who can read the public channels?</summary>
-  <div><p>Members signed in to Slirc can read `#help`. Slirc does not currently offer anonymous reading there, and joining events stay hidden in the app. On a public instance, anyone can read recent `#open-chat` messages at `/open-chat` without signing in.</p></div>
+  <div><p>Signed-in members can read <code>#help</code>, with join events and member lists hidden in the Slirc app. On a public instance (<code>public_playground</code> mode), anyone can read recent <code>#open-chat</code> messages at <code>/open-chat</code> and live public project channels without signing in.</p></div>
 </details>
 
 <details>
   <summary>Can other people see my email?</summary>
-  <div><p>Your email is not listed in chat, profiles or member lists. Someone who enters your exact email can discover your account when Slirc opens a conversation or adds you to a channel. Senders can see addresses they entered in their own invitation history. An email invitation shows the sender's name and email address to the person invited.</p></div>
+  <div><p>No. Emails never appear in chat, profiles, or member lists. Someone who enters your exact email to start a DM or invite you can discover your account through that action, and email invitations display the sender's name and email to the invited recipient.</p></div>
 </details>
 
 <details>
   <summary>Who can open an uploaded image or video?</summary>
-  <div><p>Current members of the private conversation, including the parent of a thread. Public-room media and custom emoji are public. Removing access cannot erase copies already downloaded.</p></div>
+  <div><p>Current members of that conversation (including the parent conversation for thread media). Public-room uploads are readable alongside the public room. Removing access stops future downloads but cannot delete copies someone already saved.</p></div>
 </details>
 
 <details>
   <summary>How do I delete my account?</summary>
-  <div><p>Open <strong>Profile</strong> and choose <strong>Delete account</strong>. Your profile, devices and agents are erased and you're signed out everywhere. Messages you sent stay in history under your handle, without your name or photo.</p></div>
+  <div><p>Open <strong>Profile</strong> and choose <strong>Delete account</strong>. Your profile, sessions, devices, IRC credentials, and agents are erased everywhere. Past messages stay in conversation history under your handle without your name or photo.</p></div>
 </details>
 
 <details>
   <summary>Does Slirc track me?</summary>
-  <div><p>Slirc includes no analytics or tracking. Conversations stay on your operator's hardware.</p></div>
+  <div><p>No. Slirc includes no analytics or tracking scripts, and all chat data stays on your operator's hardware.</p></div>
 </details>

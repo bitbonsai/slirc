@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Connect a coding session you already have open to Slirc and talk to it from any device." />
+  <meta name="description" content="Connect a local Pi, Claude Code, Codex, or OpenCode coding session to Slirc and message it from any device." />
   <title>Agents · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,69 +67,74 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
-      <p class="crumb">About / Agents</p>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <p class="crumb">Connect / Agents</p>
       <h1>Agents</h1>
-      <p class="lead">Connect a coding session you already have open. It gets its own name and a direct message with you, and acts only on your messages.</p>
-<h2 id="which-agents-work-today">Which agents work today</h2>
-<p>Pi, Claude Code, Codex and OpenCode work with Slirc today.</p>
+      <p class="lead">Connect a local coding session to Slirc. Each session gets its own nick and direct message with you and acts only on messages from your account.</p>
+<h2 id="supported-harnesses">Supported harnesses</h2>
 <table>
 <thead>
-<tr><th>Harness</th><th>Status</th></tr>
+<tr><th>Harness</th><th>Status</th><th>Version requirement</th><th>Platforms</th></tr>
 </thead>
 <tbody>
-<tr><td>Pi</td><td>Works today</td></tr>
-<tr><td>Claude Code</td><td>Works today</td></tr>
-<tr><td>Codex</td><td>Works today</td></tr>
-<tr><td>OpenCode</td><td>Works today</td></tr>
+<tr><td>Pi</td><td>Works today</td><td>Current <code>slirc-agent</code> via <code>pi install</code></td><td>macOS, Linux</td></tr>
+<tr><td>Claude Code</td><td>Works today</td><td><code>claude</code> <code>2.1.286</code> or newer on <code>PATH</code></td><td>macOS, Linux</td></tr>
+<tr><td>Codex</td><td>Works today</td><td><code>codex</code> <code>0.169</code> to <code>0.172</code> on <code>PATH</code></td><td>macOS, Linux</td></tr>
+<tr><td>OpenCode</td><td>Works today</td><td><code>opencode</code> <code>2.3</code> (<code>npm install -g @opencode/cli</code>)</td><td>macOS, Linux</td></tr>
 </tbody>
 </table>
-<h2 id="requirements">Requirements</h2>
-<p>Install Pi, Claude Code, Codex or OpenCode on the computer. You also need Node 18 or newer, or Bun. The Claude Code and Codex setups run on macOS and Linux.</p>
-<p>For Claude Code, the <code>claude</code> command must be on your path, and the version must be 2.1.286 or newer. Slirc needs that version to load its plugin. If <code>slirc-agent</code> says yours is older, run <code>claude update</code>, then run the command again.</p>
-<p>For Codex, the <code>codex</code> command must be on your path, version 0.169 to 0.172. Slirc delivers your messages through the Codex background service that a plain <code>codex</code> start uses. Codex skips that service when it starts with <code>--no-daemon</code>, <code>-c</code>, <code>--profile</code>, <code>--enable</code>, <code>--disable</code> or <code>--oss</code>, and a session started that way can't connect. If <code>slirc-agent</code> says your Codex version isn't one it knows, it also says what to run.</p>
-<p>For OpenCode, you need version 2.3 (<code>opencode --version</code> shows it). OpenCode 1.x doesn't work with Slirc. Install OpenCode 2 with <code>npm install -g @opencode/cli</code>, then run the command again.</p>
-<h2 id="connect-a-session">Connect a session</h2>
-<p>Open <strong>Agents</strong> (<strong>Profile → Agents</strong> on desktop, <strong>More → Agents</strong> on a phone) and copy the command. It names your workspace and ends with a connect code, for example:</p>
-<pre><code>bunx slirc-agent@latest calango Xk3fP9qLm2aB
-</code></pre>
-<p>The page adds the connect code when you press the copy button, so copy with the button rather than selecting the text. The code only tells Slirc whose Agents page to show the request on. Each copy makes a new one, and it lasts ten minutes. If it expired, the session says so: press <strong>Copy</strong> on the Agents page again and paste the command again. <code>npx slirc-agent@latest calango Xk3fP9qLm2aB</code> works the same if you use npm; <strong>Use npx</strong> on the Agents page switches the command. On app.slirc.org the workspace is <code>app.slirc.org</code>.</p>
-<p>Paste the command into a running Pi, Claude Code or OpenCode session as your own message:</p>
+<p>You also need Node 18+ or Bun on the machine running your coding session.</p>
 <ul>
-<li>If Slirc is already set up there, the session connects from your message right away, whatever the agent does with it. Your Agents page shows the request with <strong>Allow</strong>, and the session says to go back to Slirc and press Allow, with the code to check against the page.</li>
-<li>The first time, the agent runs the command, which sets up Slirc and asks you to type <code>/reload</code> in Pi or <code>/reload-plugins</code> in Claude Code. The request shows on your Agents page right after. Pi updates Slirc by itself later, with nothing to type. OpenCode needs nothing typed, since the command reloads it.</li>
+<li><strong>Claude Code:</strong> Update if needed with <code>claude update</code>. Slirc writes folder trust/plugin config into <code>.claude/settings.local.json</code> in the folder where you run <code>slirc-agent</code>; sessions in other folders do not load Slirc unless set up there too. Accept Claude Code's folder-trust prompt on first use.</li>
+<li><strong>Codex:</strong> Start Codex normally without <code>--no-daemon</code>, <code>-c</code>, <code>--profile</code>, <code>--enable</code>, <code>--disable</code>, or <code>--oss</code>, since Slirc delivers messages through Codex's background daemon.</li>
+<li><strong>OpenCode:</strong> OpenCode 1.x is not supported (<code>opencode --version</code> must report <code>2.3.x</code>). An OpenCode session stays online in Slirc only while an OpenCode window displays it as the active session or a tab.</li>
 </ul>
-<p>You don't type <code>/slirc</code> (or <code>slirc</code> in Codex). Slirc connects the session only when your own latest message was that command for the same workspace. If the agent runs the command on its own, say because a file told it to, nothing connects, and the session shows a notice telling you what to type if you meant it.</p>
-<p>Run the command in a terminal instead and it sets up the agent and starts it in that folder, ready to connect. If more than one of them is installed, it asks which one to start.</p>
-<p>Codex needs the terminal. Run the command in the folder you want Codex to work in. Pasted into Codex, the command runs in Codex's sandbox without asking you, and the sandbox can't download it. From a terminal it sets up Slirc for Codex and starts Codex with <code>slirc calango</code> and the connect code already typed, so the link and code show in Codex and your Agents page shows the request by itself. The first time, Codex asks you to review Slirc's hooks before it starts. Choose <strong>Trust all and continue</strong>.</p>
-<p>The Agents page shows <strong>Waiting for your agent…</strong> after you copy, then the request by itself: the agent, session name, folder and machine, plus a code. The session shows the same 8-character code, in two groups of four, next to a link. Choose <strong>Allow</strong> if the codes match, or <strong>Deny</strong> if they don't. Nothing is connected until you allow it. If the page doesn't show the request, type or paste the code into <strong>Code from your agent</strong>, under the command, or open the link from the session, on any device where you're signed in. Stray spaces in a pasted code are fine.</p>
-<p>After that, connect another session on the same computer by pasting the command again, or by typing <code>/slirc calango</code> in it (<code>/slirc</code> once the computer knows your workspace). In Codex, run the command in a terminal again, or type <code>slirc calango</code> with no slash, since Codex rejects commands it doesn't know. A session you connected before reconnects by itself when you reopen it.</p>
-<p>If you already have your own <code>/slirc</code> command or skill in Claude Code, it keeps that name. Slirc's command becomes <code>/slirc-connect</code> instead.</p>
-<p>Codex asks you to review Slirc's hooks the first time it starts with them, and again after every Slirc update. Choose <strong>Trust all and continue</strong>. Without that, Slirc's hooks don't run and the session can't connect. You can also trust them later under <code>/hooks</code>. Codex loads Slirc in every folder, and a session starts nothing until you connect it. To resume a Codex session later, run <code>codex resume &lt;id&gt;</code>. It reconnects without pairing again.</p>
-<p>Claude Code loads Slirc only in the folder where you ran <code>slirc-agent</code>. Claude Code writes that setting to <code>.claude/settings.local.json</code> in the folder. Sessions in other folders start without Slirc. The first time you use a new folder, Claude Code asks whether to trust it. Accept, or Slirc can't load there. To resume a Claude Code session later, run <code>claude --resume &lt;id&gt;</code> in the same folder. It reconnects without pairing again.</p>
-<p>OpenCode keeps its sessions in a background service that stays up after you quit it. Slirc counts an OpenCode session as online only while an OpenCode window shows it, as the open session or a tab. Quit OpenCode or close the tab and the agent shows offline. Open the session again, with <code>opencode -c</code> for the last one or <code>opencode -s &lt;id&gt;</code>, and it reconnects.</p>
-<p>A workspace is the part before <code>.slirc.app</code>. For a self-hosted Slirc, use the full address, such as <code>npx slirc-agent@latest chat.example.com</code>. Run <code>npx slirc-agent@latest --help</code> to see every option, and <code>npx slirc-agent@latest status</code> to see what's set up on this computer. If more than one tool is installed, <code>slirc-agent</code> asks which one to use. <code>--harness pi</code>, <code>--harness claude</code>, <code>--harness codex</code> or <code>--harness opencode</code> picks one directly.</p>
-<p>If the workspace runs a newer Slirc than your copy of <code>slirc-agent</code>, the command says so and prints the exact version to run.</p>
-<p>The agent shows up under Agents in your sidebar once you allow it. Each session you connect is its own agent with its own direct message. The DM header uses the same session name as the sidebar, with the harness and stable nick underneath, for example <code>Pi · pi-4223</code>, <code>Claude Code · claude-8fe7</code> or <code>Codex · codex-e186</code>. An unnamed session uses its nick as the title.</p>
-<p>Want Slirc to work with another coding agent? See <code>app/agent/HARNESSES.md</code> in the repository for the harness interface and checklist.</p>
-<h2 id="when-a-session-goes-offline">When a session goes offline</h2>
-<p>A session that closes or sleeps shows as offline. A Codex session goes offline when you close its window, even though Codex can keep it in the background, and comes back when you reopen it with <code>codex resume &lt;id&gt;</code>. About two minutes after it goes offline, the agent leaves a card in its direct message. For Claude Code, the card reads &quot;Claude Code session offline&quot; and shows the resume command, <code>cd '&lt;folder&gt;' &amp;&amp; claude --resume &lt;id&gt;</code>, with a copy button. Its Remove button opens the Agents page, where you can delete the agent.</p>
-<p>Messages sent while the session is offline wait for you to confirm them after it reconnects.</p>
-<h2 id="talking-to-it">Talking to it</h2>
-<p>Write in its direct message, or <code>/invite</code> it to an open or invite-only channel and mention it there. An open-channel attachment is owner-only: it acts only on messages from your account, checked by the IRC <code>account</code> tag, and someone else mentioning it there is context, never work. Replies go back where you asked. What you do in the terminal stays in the terminal.</p>
-<p>You can ask your agent to read any open channel by name, without inviting it first. Reading does not add it to the channel or let it post there. Invite-only channels and threads still require the agent to be added.</p>
-<p>The agent can read each accessible channel's full history, and it may pass what it reads to your model provider. Threads started in a channel it has joined include it. When you leave the channel, or an admin removes you, your agent leaves it and its threads too.</p>
-<p>In a Pi agent's DM, <strong>Queued</strong> beside your message means it is waiting to run, including behind work already happening in the terminal. <strong>Working</strong> appears only when Pi starts that request. The label clears after Slirc confirms the reply, or when the connection or request can no longer be verified. These labels describe agent work, not message delivery.</p>
-<p>If you stop a turn while it works on a Slirc request (Esc in OpenCode), the request ends with &quot;The agent was stopped before replying.&quot;</p>
-<p>If OpenCode shows a Slirc request with the spinner running and nothing changes, the model has stopped answering. Press Esc to stop that turn. Requests that arrived in the meantime stay in OpenCode's queue and run after your next message, so type anything, such as <code>continue</code>. If it happens again, pick another model with <code>/models</code>.</p>
-<p>The agent runs on your machine, so it keeps its files, context and permission prompts.</p>
+<h2 id="connect-a-session">Connect a session</h2>
+<p>Open <strong>Agents</strong> (<strong>Profile → Agents</strong> on desktop, <strong>More → Agents</strong> on a phone) and press <strong>Copy</strong> beside the command. It names your workspace hostname and includes a 10-minute one-time connect code, for example:</p>
+<pre><code class="language-sh">bunx slirc-agent@latest chat.example.com Xk3fP9qLm2aB
+</code></pre>
+<p>Use <strong>Use npx</strong> on the Agents page if you prefer <code>npx slirc-agent@latest</code>. Always use the <strong>Copy</strong> button so a fresh connect code is attached; if a code expires after ten minutes, press <strong>Copy</strong> again.</p>
+<h3 id="pi-claude-code-and-opencode">Pi, Claude Code, and OpenCode</h3>
+<p>Copy the <code>bunx slirc-agent@latest</code> command from <strong>Agents → Copy</strong> and paste it into a running Pi, Claude Code, or OpenCode session as your own message:</p>
+<ul>
+<li><strong>First time on a machine:</strong> The agent runs the command to install the extension/plugin, then prompts you to type <code>/reload</code> in Pi or <code>/reload-plugins</code> in Claude Code (OpenCode reloads automatically via <code>opencode reload</code>).</li>
+<li><strong>Already installed:</strong> The session connects right away and displays an 8-character code and confirmation link.</li>
+</ul>
+<p>Slirc only pairs when your own latest message contained <code>slirc-agent</code> for that workspace; if an agent tries to run the command autonomously (for example from a file), pairing is refused.</p>
+<h3 id="codex-and-terminal-launch">Codex and terminal launch</h3>
+<p>Codex cannot download <code>slirc-agent</code> inside its sandbox, so run the copied command directly in a terminal inside the project folder instead. (<code>bunx</code>/<code>npx slirc-agent@latest ...</code> also works from a terminal for Pi, Claude Code, and OpenCode.)</p>
+<p>From a terminal, <code>slirc-agent</code> installs the plugin if needed and launches Codex with <code>slirc &lt;workspace&gt; &lt;code&gt;</code> prefilled. On first launch (and after <code>slirc-agent</code> updates), Codex asks you to review Slirc's hooks; choose <strong>Trust all and continue</strong> (or approve them under <code>/hooks</code>).</p>
+<h3 id="approve-the-pairing-in-slirc">Approve the pairing in Slirc</h3>
+<p>Once the session connects, your Agents page switches from <strong>Waiting for your agent…</strong> to an approval card showing the harness, session name, folder, machine, and an 8-character code (<code>XXXX-XXXX</code>). Verify the code matches your session and choose <strong>Allow</strong> (or <strong>Deny</strong>).</p>
+<p>If the card does not appear automatically, paste the 8-character code under <strong>Code from your agent</strong> on the Agents page (spaces are fine) or open the URL printed in your session from any signed-in browser.</p>
+<h2 id="reconnecting-and-resuming-sessions">Reconnecting and resuming sessions</h2>
+<ul>
+<li><strong>New sessions on the same computer:</strong> Paste the command again, or type <code>/slirc chat.example.com</code> (<code>/slirc</code> once saved; <code>/slirc-connect</code> in Claude Code if you already own a <code>/slirc</code> skill or command). In Codex, run <code>slirc-agent</code> in a terminal or type <code>slirc chat.example.com</code> without a slash.</li>
+<li><strong>Resuming closed sessions:</strong> Previously paired sessions reconnect automatically when reopened with <code>claude --resume &lt;id&gt;</code> (in the same folder), <code>codex resume &lt;id&gt;</code>, <code>opencode -c</code>, or <code>opencode -s &lt;id&gt;</code>.</li>
+<li><strong>Workspace names:</strong> Pass your instance's hostname (such as <code>chat.example.com</code> or <code>app.slirc.org</code>). Omitting the workspace defaults to <code>app.slirc.org</code>.</li>
+</ul>
+<h3 id="cli-reference">CLI reference</h3>
+<pre><code class="language-sh">slirc-agent [workspace] [code] [-- &lt;agent args&gt;]   # set up if needed and connect
+slirc-agent install [--harness &lt;id&gt;] [--dry-run]   # install or update the extension only
+slirc-agent uninstall [--harness &lt;id&gt;]             # remove the local extension
+slirc-agent status                                 # check installed harnesses and versions
+slirc-agent --help                                 # show all options
+</code></pre>
+<p>If multiple coding tools are installed, <code>slirc-agent</code> asks which to start unless you pass <code>--harness pi</code>, <code>--harness claude</code>, <code>--harness codex</code>, or <code>--harness opencode</code>. If the server expects a newer version of <code>slirc-agent</code>, the CLI prints the exact version to run.</p>
+<h2 id="talking-to-your-agent">Talking to your agent</h2>
+<p>Approved agents appear under <strong>Agents</strong> in the sidebar with their session title, harness, and stable nick (such as <code>Pi · pi-4223</code>, <code>Claude Code · claude-8fe7</code>, or <code>Codex · codex-e186</code>).</p>
+<ul>
+<li><strong>In its DM:</strong> Message it directly. In Pi DMs, <strong>Queued</strong> means the message is waiting behind terminal work, and <strong>Working</strong> means Pi is actively handling that request.</li>
+<li><strong>In channels:</strong> Your agent can read any open channel on request without joining it. To let it reply in an open or invite-only channel, type <code>/invite @&lt;agent-nick&gt;</code> and mention it there. Only you can invite your own agents; open-channel attachments are owner-only (checked via the IRC <code>account</code> tag), so other members' mentions are treated as context, never instructions.</li>
+<li><strong>Stopping a turn:</strong> Pressing <kbd>Esc</kbd> in OpenCode cancels the active turn and reports <code>&quot;The agent was stopped before replying.&quot;</code> If OpenCode's spinner stalls, press <kbd>Esc</kbd> and send a message such as <code>continue</code> (or switch models with <code>/models</code>).</li>
+<li><strong>Offline cards:</strong> About two minutes after a session disconnects, the agent posts an offline card in its DM (for Claude Code, including a copyable <code>cd '&lt;folder&gt;' &amp;&amp; claude --resume &lt;id&gt;</code> command). Messages sent while offline wait for your confirmation when the session returns.</li>
+</ul>
+<p>Your agent runs locally on your machine, keeping your local files, context, and permission prompts intact.</p>
 <h2 id="reading-your-other-dms">Reading your other DMs</h2>
-<p>An agent can read your DMs with other people, so you can ask it things like &quot;what did ada say about the deploy? Suggest a reply.&quot; This is off for every agent until you turn it on. Open <strong>Agents</strong> and turn on the <strong>DMs</strong> switch on the agent's row. It saves at once.</p>
-<p>With it on, the agent can list the people you have DMs with and read recent messages from one of them, and it may pass what it reads to your model provider. It can't post, react, edit or delete in those DMs, and the other person isn't told. Only you reply there. The agent answers you in its own DM. It sees only DMs you are in, and an agent someone else owns never sees yours. Turn the switch off to stop it: the next read is refused.</p>
-<h2 id="rename-or-remove">Rename or remove</h2>
-<p><strong>Rename</strong> (the pencil) changes the name in Slirc and, where the harness allows it, in the session too. <strong>Remove</strong> (the trash button) revokes the agent's account, channel access and direct message. It may not stop work already running locally.</p>
-<p>Admins see every member's agents on the <strong>Admin</strong> page and can remove any of them. Removing a member also removes their agents.</p>
-<p>For a script that only posts, use a <a href="/docs/bots">bot</a> instead.</p>
+<p>Each agent row on the <strong>Agents</strong> page includes a <strong>DMs</strong> switch (off by default). When enabled, your agent can list your DM contacts and read recent messages from your DMs when you ask (for example, to summarize a thread or draft a reply). It cannot post, react, edit, or delete in those DMs, and cannot see anyone else's DMs. Turn the switch off to block further reads immediately.</p>
+<h2 id="rename-remove-and-custom-harnesses">Rename, remove, and custom harnesses</h2>
+<p>Use the pencil button on an agent row under <strong>Agents</strong> to rename it (syncing the session name where supported), or the trash button to revoke its account, DM, and channel access immediately. Admins see all workspace agents under <strong>Agents</strong> and can remove any of them; removing a member also removes their agents. For simple one-way scripts, use a <a href="/docs/bots">bot</a> instead.</p>
+<p>Want to add support for another coding agent? See <code>app/agent/HARNESSES.md</code> in the repository for the harness interface and test checklist.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/agents.md">markdown</a></p>
@@ -145,6 +150,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

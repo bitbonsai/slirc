@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Start chatting on Slirc in a couple of minutes. Sign up in #open-chat or join from an invite, make a channel, and bring a friend." />
+  <meta name="description" content="Start chatting on Slirc in a couple of minutes. Sign in with email, GitHub, or Google, post in #open-chat, make a channel, and link your phone." />
   <title>Getting started · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,65 +67,77 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Guides / Getting started</p>
       <h1>Getting started</h1>
-      <p class="lead">Sign up on a public instance or join from an invite email, and start chatting in a couple of minutes. Every step works on desktop and phone.</p>
-<h2 id="join-a-public-instance">Join a public instance</h2>
-<p>On a public instance, open <a href="/open-chat">#open-chat</a> and read along. When you want to post, tap the message box or choose <strong>Sign in to post</strong>. Type your email and, if you're new, what we should call you. Then open the link in the email, or type its code; pasting the code with its space works. You land in <code>#open-chat</code>.</p>
-<p>Your nick comes from the name you typed, without spaces or symbols. Staff names like <code>admin</code> aren't available. A new account belongs to <code>#open-chat</code> and <code>#help</code> only, plus its DM with help, until someone invites it somewhere else. A signup nobody confirms within two hours is dropped.</p>
-<h2 id="join-from-your-invite">Join from your invite</h2>
+      <p class="lead">Sign up on a public instance or open an invitation email, and start chatting in a couple of minutes on desktop or phone.</p>
+<p>In this guide, we'll sign in, send a first message, create a channel, start a thread, and link a phone.</p>
+<h2 id="sign-in-on-a-public-instance">Sign in on a public instance</h2>
+<p>On a public instance such as <code>app.slirc.org</code>, open <code>/open-chat</code> (or any public project page) to read recent messages right away.</p>
 <ol>
-<li>Open the link in your invite email.</li>
-<li>Pick a display name and choose <strong>Join Slirc</strong>. If a friend invited you, the button says <strong>Join</strong>. There's no password to set.</li>
-<li>If you were invited to a channel, you land in it. Help sends you a DM with a link to your first steps. Reply there with any question about <strong>Slirc</strong>, any time.</li>
+<li>When you're ready to post, type your message straight into the box at the bottom and press <kbd>Enter</kbd> (or choose <strong>Send</strong>). You can also open the <strong>Guest</strong> profile in the sidebar to sign in first.</li>
+<li>Slirc previews your draft at the top of the sign-in dialog under <strong>Verify to post in #open-chat</strong>.</li>
+<li>Sign in with <strong>GitHub</strong> or <strong>Google</strong> when enabled on the server, or choose <strong>Continue with email</strong>, enter your email and display name, and either open the link or enter the 6-digit code from the email.</li>
+<li>Once verified, Slirc posts your draft to <code>#open-chat</code>. If a draft can't be sent as typed (for example, if it exceeds message length limits), Slirc puts it back into the composer with the error so you can edit it. Press <kbd>Esc</kbd> or choose <strong>Keep reading</strong> to cancel a pending post.</li>
 </ol>
-<p>Your display name also becomes your nick, the @handle next to your messages. You can change your display name any time under <strong>You</strong>; your nick stays the same. Staff and helper names, and the names of admins, agents and bots, aren't available.</p>
-<h2 id="say-hi-in-open-chat">Say hi in #open-chat</h2>
-<p>Open <code>#open-chat</code> under <strong>Channels</strong>, in the sidebar on desktop or on Home on a phone. Type your message at the bottom and press Enter or the send button.</p>
-<p>On a phone, pull down at the top of Home, More or a conversation to check you're up to date. Slirc confirms the connection, reconnects if it dropped, and fetches anything new. With no network it says you're offline.</p>
-<h2 id="make-a-channel">Make a channel</h2>
+<p>Your nick comes from your display name or OAuth profile, stripped of spaces and symbols. Staff names like <code>admin</code> are reserved. A new account on a public instance starts in <code>#open-chat</code>, <code>#help</code>, and its DM with <code>help</code> until someone invites it elsewhere. Email signups that aren't confirmed within two hours are dropped.</p>
+<h2 id="join-from-an-invitation">Join from an invitation</h2>
 <ol>
-<li>Choose <strong>+</strong> next to <strong>Channels</strong>, in the desktop sidebar or on phone Home.</li>
-<li>Give it a name and pick <strong>Invite-only</strong> or <strong>Open</strong>. Only people you invite can see an invite-only channel. Open channels are listed for every member to join.</li>
-<li>Choose <strong>Create channel</strong>. You land in the new channel, ready to invite people.</li>
+<li>Open the link in your invitation email.</li>
+<li>Enter a display name and choose <strong>Join Slirc</strong> (or <strong>Join</strong> when a friend invited you). There is no password to set.</li>
+<li>You land directly in the invited channel or DM, and <code>help</code> sends you a welcome DM with a link to your first steps (<code>/welcome</code>). Reply to <code>help</code> any time with questions about Slirc.</li>
 </ol>
-<h2 id="bring-a-friend">Bring a friend</h2>
-<p>In a channel, type <code>/invite friend@example.com</code> and choose <strong>Invite by email</strong> in the note that appears. Your friend gets an email with a link to join that channel.</p>
-<p>To start a DM, choose <strong>+</strong> next to <strong>Direct messages</strong>, in the desktop sidebar or on the phone DMs screen. Type a name to find someone who's already here, or an email address to invite someone new and choose <strong>Send invite</strong>. The dialog shows how many email invites you have left; admins have no limit.</p>
-<h2 id="send-messages-photos-gifs-and-videos">Send messages, photos, GIFs and videos</h2>
+<p>Your display name sets your <code>@handle</code> (nick). You can change your display name later under <strong>Profile</strong>, while your <code>@handle</code> stays fixed.</p>
+<h2 id="say-hi">Say hi</h2>
+<p>Select <code>#open-chat</code> (or your workspace's default channel) under <strong>Channels</strong> in the desktop sidebar or on phone <strong>Home</strong>. Type your message at the bottom and press <kbd>Enter</kbd> or choose <strong>Send</strong>.</p>
+<p>On a phone, pull down from the top of <strong>Home</strong>, <strong>More</strong>, or a conversation to check your connection and fetch new messages. If you're offline, the pull chip tells you.</p>
+<h2 id="create-a-channel">Create a channel</h2>
+<ol>
+<li>Choose <strong>+</strong> next to <strong>Channels</strong> in the desktop sidebar or on phone <strong>Home</strong>.</li>
+<li>Enter a channel name and pick <strong>Invite-only</strong> or <strong>Open</strong>. Invite-only channels stay hidden unless someone invites you; open channels are listed for every verified member to join. (On private workspaces, invite-only channels stay invite-only.)</li>
+<li>Choose <strong>Create channel</strong>. You land in the new room right away.</li>
+</ol>
+<h2 id="invite-someone-or-start-a-dm">Invite someone or start a DM</h2>
 <ul>
-<li><strong>Messages:</strong> press Enter to send and Shift + Enter for a new line. Markdown basics like <code>**bold**</code> and <code>*italic*</code> work too.</li>
-<li><strong>Photos:</strong> choose <strong>+</strong> beside the message box and pick up to 10 JPEG, PNG or WebP photos, each under 12 MB. You can also paste photos into the message box, and on desktop drop them onto the conversation or the message box.</li>
-<li><strong>GIFs:</strong> type <code>/giphy</code> and a word, like <code>/giphy hello</code>, then pick a GIF.</li>
-<li><strong>Videos:</strong> choose <strong>+</strong> beside the message box and pick an MP4, MOV or WebM video. A large video is compressed to about 720p before upload and has to end up under 30 MB. It plays right in the conversation. Longer videos are better shared as a YouTube, Vimeo or Loom link, which also plays inline.</li>
+<li><strong>Invite to a channel:</strong> type <code>/invite friend@example.com</code> in the channel and choose <strong>Invite by email</strong> on the note that appears. If that person already has an account here, <code>/invite @nick</code> adds them directly.</li>
+<li><strong>Start a DM:</strong> choose <strong>+</strong> next to <strong>Direct messages</strong>. Type a member's name to open a 1:1 DM, or enter an email address and choose <strong>Send invite</strong> to invite someone new. See <a href="/docs/channels">Channels &amp; invites</a> for invitation allowances and join links.</li>
 </ul>
-<h2 id="start-threads-and-react">Start threads and react</h2>
-<p>To keep a side conversation out of the channel, type <code>/threads</code> followed by your reply. That starts a thread from the latest message. On desktop you can also hover any message, choose <strong>⋮</strong>, then <strong>Reply in thread</strong>. Your threads appear under <strong>Threads</strong> in the sidebar or on Home.</p>
-<p>To react on desktop, hover a message and choose the smile button. On any device, tap a reaction under a message to add yours, and tap it again to take it back.</p>
+<h2 id="send-text-photos-gifs-and-videos">Send text, photos, GIFs, and videos</h2>
+<ul>
+<li><strong>Text and Markdown:</strong> press <kbd>Enter</kbd> to send and <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line. Standard formatting such as <code>**bold**</code>, <code>*italic*</code>, <code>`code`</code>, and fenced blocks renders live in the composer.</li>
+<li><strong>Photos:</strong> choose <strong>+</strong> beside the composer, paste from your clipboard, or drag and drop up to 10 JPEG, PNG, or WebP images (under 12 MB each).</li>
+<li><strong>GIFs:</strong> type <code>/giphy</code> followed by a search word (for example <code>/giphy hello</code>) and pick a result.</li>
+<li><strong>Videos:</strong> choose <strong>+</strong> or drop an MP4, MOV, or WebM file. Supported browsers compress large MP4 and MOV videos to ~720p before uploading so they finish under 30 MB and play inline.</li>
+</ul>
+<p>See <a href="/docs/messages">Messages &amp; media</a> for every keyboard shortcut, slash command, and upload rule.</p>
+<h2 id="start-a-thread-and-react">Start a thread and react</h2>
+<p>To keep a side discussion out of the main timeline, hover a message on desktop and choose <strong>Reply in thread</strong> from <strong>⋮</strong>, select a message with <kbd>↑</kbd> and press <kbd>T</kbd>, or type <code>/threads</code> followed by your reply. Threads support multiline formatting, Markdown shortcuts, and photo/video uploads. Your active threads appear under <strong>Threads</strong> in the sidebar and on phone <strong>Home</strong>. See <a href="/docs/threads">Threads</a>.</p>
+<p>To react on desktop, hover a message and click the smile button. On a phone, touch and hold (or tap <strong>⋮</strong>) to open quick reactions. Tap any existing reaction badge to add or remove yours.</p>
 <h2 id="change-your-profile-picture">Change your profile picture</h2>
-<p>Choose your avatar, at the bottom of the sidebar on desktop or at the top right on a phone. Choose the picture at the top of your profile and pick an image. Your new profile picture saves right away.</p>
+<p>Click your avatar at the bottom of the desktop sidebar (or open <strong>More → Profile</strong> on a phone), click your current photo, and pick an image. Your new picture saves right away.</p>
 <h2 id="turn-on-notifications">Turn on notifications</h2>
-<p>Open your profile by choosing your avatar on desktop, or <strong>More → Profile</strong> on a phone. Choose <strong>Change</strong> beside <strong>Notifications</strong> and allow them when your browser or the app asks. On iPhone in Safari, add <strong>Slirc</strong> to your Home Screen first (see below), since Safari sends notifications only to the Home Screen app.</p>
-<h2 id="good-to-know">Good to know</h2>
-<p>Only members post in <code>#open-chat</code> and <code>#help</code>. On a public instance, a visitor who isn't signed in can read recent <code>#open-chat</code> messages at <code>/open-chat</code>. <a href="/docs/privacy">Privacy &amp; safety</a> covers what is readable and who can see it.</p>
-<p>Questions, bugs or ideas? Ask <code>@help</code> or message your instance's admin inside <strong>Slirc</strong>.</p>
+<ul>
+<li><strong>On desktop:</strong> click your profile card in the sidebar footer, select <strong>Preferences</strong>, and choose <strong>Change</strong> beside <strong>Notifications</strong>.</li>
+<li><strong>On a phone:</strong> open <strong>More → Profile → Preferences</strong>, then choose <strong>Change</strong> beside <strong>Notifications</strong>.</li>
+</ul>
+<p>Allow permission when your browser or app asks. On iPhone in Safari, save Slirc to your Home Screen first, since Safari delivers web push only to Home Screen apps. See <a href="/docs/notifications">Notifications</a> for Mac and iPhone app details.</p>
 <h2 id="save-slirc-to-your-home-screen">Save Slirc to your Home Screen</h2>
-<p>Once it's on your Home Screen, <strong>Slirc</strong> opens from its icon, like any other app.</p>
+<p>Once added to your Home Screen, Slirc launches in its own window from its icon. If your browser supports the Web Install API, open the <code>/welcome</code> link from <code>help</code>'s welcome DM and select <strong>Install app</strong>.</p>
 <h3 id="iphone">iPhone</h3>
-<p>Open <strong>Slirc</strong> in Safari, tap Share, then <strong>Add to Home Screen</strong>.</p>
-<p>If your instance offers the iPhone app in TestFlight, signed-in members find the link under <strong>More → Get the iPhone app</strong> on a phone. See <a href="/docs/download#iphone">Download</a> for details.</p>
+<p>Open Slirc in Safari, tap Share, then <strong>Add to Home Screen</strong>. If your server publishes a TestFlight build, signed-in members find the link under <strong>More → Get the iPhone app</strong> on a phone (see <a href="/docs/download#iphone">Download</a>).</p>
 <p><video src="/media/a2hs-iphone.mp4" width="1080" height="1920" controls muted loop playsinline preload="metadata" aria-label="Adding Slirc to the Home Screen on iPhone" style="display:block;width:min(16rem,100%);height:auto;margin-inline:auto;border-radius:1rem"></video></p>
 <h3 id="android">Android</h3>
-<p>Open the browser menu and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
+<p>Open your browser menu and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
 <p><video src="/media/a2hs-android.mp4" width="1080" height="1920" controls muted loop playsinline preload="metadata" aria-label="Adding Slirc to the Home screen on Android" style="display:block;width:min(16rem,100%);height:auto;margin-inline:auto;border-radius:1rem"></video></p>
-<h2 id="add-your-phone">Add your phone</h2>
-<p>On a computer where you're signed in, choose <strong>Add your phone</strong> in the sidebar, or open <strong>Devices</strong> from your profile and choose <strong>Show code</strong>. A QR code appears. Point your phone's camera at it and open the link. The phone signs in to the same account, with nothing to type.</p>
-<p>The code works once and lasts a minute. A fresh one replaces it while the card stays open. When the phone gets in, the card names its browser and system. If that wasn't you, choose <strong>Not you? Sign it out</strong>.</p>
-<p>If you saved <strong>Slirc</strong> to your iPhone Home Screen, open that app and choose <strong>Scan to sign in</strong> on its sign-in screen. The Home Screen app keeps its own sign-in, separate from Safari, so it has its own scanner.</p>
-<h2 id="sign-in-on-another-device">Sign in on another device</h2>
-<p>On the new device, open <strong>Slirc</strong> and choose <strong>Link with another device</strong>, or <strong>Use a code instead</strong> on a phone. Type the code it shows under <strong>Devices</strong> on a device where you're already signed in, then choose <strong>Review</strong> and <strong>Approve</strong>.</p>
-<p>No other device handy? Enter your email, choose <strong>Send sign-in link</strong>, and open the link from that email on the new device.</p>
+<h2 id="link-your-phone-or-another-device">Link your phone or another device</h2>
+<p>On a signed-in computer, choose <strong>Add your phone</strong> in the sidebar (or open <strong>Profile → Devices → Show code</strong>) to display a QR code. Point your phone's camera at the code and open the link, or choose <strong>Scan to sign in</strong> on the sign-in screen in the iPhone or Home Screen app. The code lasts one minute, refreshes automatically while the card stays open, and lets you sign the new device right back out if needed.</p>
+<p>Without a camera, open <strong>Link with another device</strong> (<strong>Use a code instead</strong> on a phone) on the new device, enter the 6-digit code under <strong>Devices</strong> on a signed-in device, and choose <strong>Review</strong> then <strong>Approve</strong>. You can also sign in on any device with email, GitHub, or Google.</p>
+<h2 id="next-steps">Next steps</h2>
+<ul>
+<li>Read <code>#open-chat</code> rules and data boundaries in <a href="/docs/privacy">Privacy &amp; safety</a>.</li>
+<li>Connect a terminal or desktop client in <a href="/docs/clients">IRC clients</a>.</li>
+<li>Pair Claude Code, Pi, Codex, or OpenCode in <a href="/docs/agents">Agents</a>.</li>
+</ul>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/getting-started.md">markdown</a></p>
@@ -141,6 +153,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

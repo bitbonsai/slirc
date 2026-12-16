@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Slirc threads: start a focused conversation from one message. Replies travel with standard IRCv3 +reply tags inside the channel or DM." />
+  <meta name="description" content="Slirc threads: start a focused conversation from any message with rich formatting and media, while keeping replies in the channel as IRCv3 +reply messages." />
   <title>Threads · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,21 +67,32 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Guides / Threads</p>
       <h1>Threads</h1>
-      <p class="lead">Reply to any message in a side panel without cluttering the channel. Replies use standard IRCv3 `+reply` tags, so IRC clients see them in the same channel or DM.</p>
-<h2 id="start-a-thread-in-the-app">Start a thread in the app</h2>
-<p>Use a message's <strong>Reply in thread</strong> action (or press <kbd>T</kbd> on a selected message, or right-click a message on desktop).</p>
+      <p class="lead">Reply to any message in a side panel without cluttering the channel. Replies travel as standard IRCv3 +reply messages, so ordinary IRC clients still read them in place.</p>
+<h2 id="start-and-reply-in-a-thread">Start and reply in a thread</h2>
 <ol>
-<li>A thread panel opens beside the channel on desktop, or full-screen on a phone, showing the opening message and its replies.</li>
-<li>Replies stay inside the thread panel by default. Check <strong>Also send to #channel</strong> (or the DM name) before sending to post a copy to the main timeline as well.</li>
-<li>Press <kbd>Esc</kbd> or close the panel to return to the conversation.</li>
+<li>Hover a message on desktop and choose <strong>Reply in thread</strong> from <strong>⋮</strong> (or right-click the message), touch and hold on a phone, select a message with <kbd>↑</kbd> and press <kbd>T</kbd>, or type <code>/threads [reply]</code> in the composer to branch from the latest message.</li>
+<li>A thread panel opens beside the conversation on desktop, or full-screen on a phone, showing the opening message and its replies.</li>
+<li>Type your reply and press <kbd>Enter</kbd> on desktop (or the send button). By default, replies stay inside the thread panel. Check <strong>Also send to #channel</strong> (or the DM name) before sending to post a copy to the main conversation too.</li>
+<li>Press <kbd>Esc</kbd> or close the panel to return to the main view.</li>
 </ol>
-<p>Messages with replies show a reply count under the message; select it to open the thread. On IRC, each reply is an ordinary message in the same channel or DM, carrying a <code>+reply=&lt;msgid&gt;</code> tag naming the opening message. A client that supports IRCv3 <code>+reply</code> links it back to that message; one that doesn't still shows it in the timeline.</p>
-<p>The <strong>Threads</strong> group in the sidebar lists the threads you started or replied to, newest activity first, each with its opening text and channel. A count shows replies you haven't read. It lists the first three and a &quot;more&quot; row for the rest. Select a row to open the thread. Threads in a channel you leave drop off your list, and the group is hidden while you have none. A thread appears once one of its replies has reached the app.</p>
-<h2 id="use-threads-from-irc">Use threads from IRC</h2>
-<p>A reply is a normal message in the channel or DM with a <code>+reply=&lt;msgid&gt;</code> tag naming the opening message. Any client can reply by sending a message; clients that read the tag group it under the opening message.</p>
+<p>Messages with replies show a reply count underneath; select it to reopen the thread.</p>
+<h2 id="thread-composer-and-message-actions">Thread composer and message actions</h2>
+<p>The thread composer shares the same rich editor as the main composer:</p>
+<ul>
+<li><strong>Multiline auto-grow and formatting:</strong> Press <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line (and automatic list continuation). Markdown previews live as you type, and <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>B</kbd> (bold), <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>I</kbd> (italic), <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>C</kbd> (inline code), and pasting URLs over selected text all work inside threads. Inside an open code fence, <kbd>Enter</kbd> adds a line and <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> sends.</li>
+<li><strong>Mentions:</strong> Type <code>@</code> to mention members in the conversation.</li>
+<li><strong>Relative timestamps:</strong> Thread messages show <code>HH:MM</code> for today, <code>Yesterday HH:MM</code> for yesterday, and <code>Mon D HH:MM</code> (with the year when earlier) for older replies.</li>
+<li><strong>Message actions:</strong> Every reply and the opening message support reactions, <strong>Edit</strong>, <strong>Remind me</strong>, <strong>Copy text</strong>, <strong>Copy link</strong>, <strong>Report</strong>, and <strong>Delete</strong> via <strong>⋮</strong>, right-click, or long-press. On desktop, the thread panel header also includes <strong>⋮</strong> for the opening message.</li>
+</ul>
+<h3 id="upload-images-and-videos-in-threads">Upload images and videos in threads</h3>
+<p>Choose <strong>+</strong> in the thread composer, paste an image, or drag and drop up to 10 JPEG/PNG/WebP photos (under 12 MB each) or MP4/MOV/WebM videos (under 30 MB each) into the thread composer.</p>
+<h2 id="sidebar-threads-list">Sidebar threads list</h2>
+<p>The <strong>Threads</strong> section in the sidebar and on phone <strong>Home</strong> lists threads you started or replied to, ordered by newest activity, with unread reply counts. It shows the three most recent threads with a toggle to expand the rest. Leaving a channel removes its threads from your list.</p>
+<h2 id="how-threads-map-to-irc">How threads map to IRC</h2>
+<p>A thread reply is an ordinary message in the parent channel or DM carrying a <code>+reply=&lt;msgid&gt;</code> IRCv3 tag that references the opening message's <code>msgid</code>. There is no separate channel to join or sync. IRC clients that implement <code>+reply</code> group replies under the opening message; clients that do not still display them in the channel timeline.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/threads.md">markdown</a></p>
@@ -97,6 +108,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

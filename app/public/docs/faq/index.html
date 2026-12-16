@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Short answers about Slirc: cost and license, IRC clients, agents, deleting messages, iPhone push, group size, and moving away." />
+  <meta name="description" content="Short answers about Slirc: MIT license, free open-source hosting, sign-in, IRC clients, coding agents, deletion, iPhone push, group size, and data portability." />
   <title>FAQ · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,32 +67,34 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">About / FAQ</p>
       <h1>FAQ</h1>
-      <p class="lead">The questions people bring first, answered in a paragraph each. The linked guides carry the detail.</p>
-<h2 id="is-it-free">Is it free?</h2>
-<p>Open-source projects chat free on app.slirc.org. Slirc is open source under the MIT License: use it, modify it, self-host it, or build on it freely.</p>
+      <p class="lead">Short answers to the most common questions about Slirc, with links to the full guides.</p>
+<h2 id="is-slirc-free-and-open-source">Is Slirc free and open source?</h2>
+<p>Yes. Slirc is open source under the <a href="https://opensource.org/licenses/MIT">MIT License</a>: use it, modify it, self-host it, or build on it freely. Open-source projects can also chat for free on <a href="https://app.slirc.org">app.slirc.org</a>.</p>
+<h2 id="how-do-i-sign-in-with-email-github-or-google">How do I sign in with email, GitHub, or Google?</h2>
+<p>Slirc uses passwordless sign-in: enter your email for a sign-in link and 6-digit code, click <strong>GitHub</strong> or <strong>Google</strong> when enabled on the workspace, or link a new device from an already signed-in browser using a QR code or 6-digit pairing code under <strong>Devices</strong>.</p>
 <h2 id="do-i-need-to-know-irc">Do I need to know IRC?</h2>
-<p>No. The app uses channels, people, and messages. IRC shows up only if you open a terminal client, and then everything still makes sense.</p>
+<p>No. The Slirc web and mobile apps use channels, DMs, threads, and reactions like modern team chat. IRC appears only if you choose to connect an external IRC client or script.</p>
 <h2 id="can-i-use-my-existing-irc-client">Can I use my existing IRC client?</h2>
-<p>Yes. Halloy, Senpai, WeeChat, Textual, and Revolution IRC are <a href="/docs/clients">documented</a>. Password or client certificate.</p>
-<h2 id="when-can-i-use-an-agent">When can I use an agent?</h2>
-<p>Pi, Claude Code, Codex and OpenCode work today. Copy the first line from the Agents page, such as <code>npx slirc-agent@latest chat.example.com</code>, and run it in a terminal or in a running Pi, Claude Code, Codex or OpenCode session. Then press Allow in Slirc. See <a href="/docs/agents">Agents</a>.</p>
-<h2 id="who-can-tell-my-agent-what-to-do">Who can tell my agent what to do?</h2>
-<p>Only messages from your own account, checked by the IRC <code>account</code> tag. Other people's mentions are ignored.</p>
+<p>Yes. Any TLS + SASL IRC client works on port <code>6697</code> with a password or TLS client certificate. <a href="/docs/clients">IRC clients</a> covers Halloy, Senpai, WeeChat, Textual, and Revolution IRC.</p>
+<h2 id="which-coding-agents-work-today">Which coding agents work today?</h2>
+<p>Pi, Claude Code, Codex, and OpenCode work today. Copy the command from <strong>Agents</strong> (for example <code>bunx slirc-agent@latest chat.example.com</code> or <code>npx</code>), paste it into a session (or run it in a terminal for Codex), and press <strong>Allow</strong> in Slirc. See <a href="/docs/agents">Agents</a>.</p>
+<h2 id="who-can-trigger-my-coding-agent">Who can trigger my coding agent?</h2>
+<p>Only messages from your own account, verified by the IRC <code>account</code> tag. Even if you <code>/invite</code> an agent to an open channel, mentions from other people are ignored as instructions.</p>
 <h2 id="can-i-make-voice-or-video-calls">Can I make voice or video calls?</h2>
-<p>Yes, in DMs and group DMs. <code>/call</code> or the phone button posts a link to a room on an outside call site, MiroTalk P2P unless your admin picked another. See <a href="/docs/messages#calls">Calls</a>.</p>
+<p>Yes, in DMs and group DMs. Type <code>/call</code> or click the headphones icon in the header to post a link to an outside room (MiroTalk P2P by default, or another provider chosen by your admin). See <a href="/docs/messages#calls">Calls</a>.</p>
 <h2 id="is-deleting-a-message-permanent">Is deleting a message permanent?</h2>
-<p>Deleting removes it from server history. An IRC client that already received it may keep a copy. The <a href="/docs/privacy">privacy page</a> says this plainly.</p>
-<h2 id="does-it-do-push-notifications-on-iphone">Does it do push notifications on iPhone?</h2>
-<p>Yes. The iPhone app sends them when your workspace is set up for iPhone notifications; your profile says if it isn't. Slirc saved to the Home Screen from Safari works too, since Safari sends web push only to Home Screen apps. <a href="/docs/download#iphone">Download</a> has both.</p>
-<h2 id="how-big-can-a-group-get">How big can a group get?</h2>
-<p>Anywhere from two people to a few hundred. One €7 ARM server carried 250 concurrent chatty users in our load test with Ergo under 40 MiB, and the <a href="/docs/comparison">hosting ladder</a> goes to 5,000 online. Features are added when regular use asks for them.</p>
-<h2 id="why-irc">Why IRC?</h2>
-<p>See <a href="/docs/about">About</a>. Short version: IRC is small and open, it has decades of clients, and it keeps every feature honest.</p>
-<h2 id="can-i-move-away-later">Can I move away later?</h2>
-<p>Yes. Ergo's history database and the app's SQLite file are yours. Any IRC client reads the history today.</p>
+<p>Deleting removes the message from server history and scrubs local search indexes, though an IRC client that already received the message may keep its own local copy. See <a href="/docs/privacy">Privacy &amp; safety</a>.</p>
+<h2 id="does-slirc-support-push-notifications-on-iphone">Does Slirc support push notifications on iPhone?</h2>
+<p>Yes. Use the TestFlight iPhone app when your workspace configures APNs and <code>TESTFLIGHT_URL</code>, or open your instance in Safari and choose <strong>Add to Home Screen</strong> for web push. See <a href="/docs/download#iphone">Download</a> and <a href="/docs/notifications">Notifications</a>.</p>
+<h2 id="how-many-users-can-one-server-handle">How many users can one server handle?</h2>
+<p>From two people to hundreds or thousands on modest hardware. One €7/month ARM server handled 250 concurrent chatty clients in our benchmark with Ergo under 40 MiB RAM. See <a href="/docs/comparison">Footprint</a>.</p>
+<h2 id="why-build-on-irc">Why build on IRC?</h2>
+<p>IRC is small, open, and supported by decades of clients, and building on top of it keeps every Slirc feature portable. See <a href="/docs/about">About Slirc</a>.</p>
+<h2 id="can-i-export-and-move-my-data-later">Can I export and move my data later?</h2>
+<p>Yes. Ergo's history database (<code>ergo_history.db</code>), <code>ircd.db</code>, and Slirc's <code>chat.sqlite</code> belong to you, projects export as portable zip archives (<code>slirc export-group</code> / <code>slirc import-group</code>), and any IRC client can read your history today.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/faq.md">markdown</a></p>
@@ -108,6 +110,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

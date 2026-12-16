@@ -111,7 +111,7 @@ Toasts are `glass-toast` pills above the composer, in two kinds. Connection and 
 | `app/public/logo-light.webp` | Light mark: `logo.webp` at 84% lightness and 75% saturation |
 | `app/public/wordmark.svg`, `wordmark@2x.png` | White wordmark for dark surfaces |
 | `app/public/brand-org-dark.svg`, `brand-org-light.svg` | slirc.org lockup with the gradient mark, for the public playground, slirc.org and the docs. Dark has white lettering, light has #11111B. 1x and @2x PNGs beside each |
-| `app/public/brand-app-dark.svg`, `brand-app-light.svg` | slirc.app lockup with the solid blue mark, used when `SLIRC_BRAND=slirc.app` is set (hosted workspaces); self-hosted private workspaces use the neutral Slirc mark by default. The server sets `data-brand` on the shell; style.css swaps by brand and theme |
+| `app/public/brand-app-dark.svg`, `brand-app-light.svg` | Blue-mark lockup used when `SLIRC_BRAND=app` is set; default workspaces use the gradient Slirc mark. The server sets `data-brand` on the shell; style.css swaps by brand and theme |
 | `app/public/icons/slirc-light.svg` | Light service bot mark |
 | `app/public/icons/bots/*-light.svg` | Pastel Latte helper bot marks: help `#5fd27c`, remind `#fb9a62`, poll `#b48af4` |
 | `app/public/icons/ui/nav-{home,dms}-light.svg` | Light mobile nav icons with the deeper stops (`#2ED882`, `#4172DD`) |

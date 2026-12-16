@@ -1,7 +1,7 @@
 title: About Slirc
 crumb: About / Origin
-description: Why Slirc exists, why it runs on IRC, and how it became calm chat for developers, their teams and their local coding agents.
-lead: Keep the parts of Slack that help conversation, lose the weight, and put IRC underneath it.
+description: Why Slirc exists, why it runs on Ergo IRC, and why the core platform is MIT-licensed open source.
+lead: Keep the parts of Slack that help conversation, lose the weight, and put standard IRC underneath.
 
 > Slack's interaction model on top of IRC. That was the whole idea.
 
@@ -9,64 +9,48 @@ lead: Keep the parts of Slack that help conversation, lose the weight, and put I
 
 I met three friends at Lokaalhost:22. We spent a few hours comparing agentic workflows and swapping tools, and left with more energy than we arrived with.
 
-I wanted that conversation to continue. Signal did not work because one person was not there. WhatsApp was full of unrelated groups, tied to Meta, and easy to ignore. Slack had reactions, GIFs, and threads, but also a large Electron client, a short free-history window, and another subscription waiting down the road.
+I wanted that conversation to continue. Signal did not fit because one person wasn't on it. WhatsApp was buried in unrelated groups, tied to Meta, and easy to miss. Slack had reactions, GIFs, and threads, along with an Electron client, a short free-history window, and a per-seat subscription waiting down the road.
 
 We all use terminals. Why not IRC?
 
-My earliest memories of talking to people online are BBSs and IRC. IRC has survived for decades because it is simple, open, and good at moving messages between people. Servers once ran on machines far weaker than a cheap VPS today.
+My earliest memories of talking to people online are BBSs and IRC. IRC has survived for decades because it is simple, open, and reliable at moving messages between people. Servers once ran on hardware far weaker than a cheap VPS today.
 
-I also tried [Campfire](https://once.com/campfire). It was closer in spirit, but still larger than what I wanted. I wanted the useful parts of Slack with IRC doing the actual work.
+I also tried [Campfire](https://once.com/campfire). It was closer in spirit, yet still heavier than what I wanted. I wanted the useful parts of Slack with IRC doing the real work underneath.
 
 ## Slack where useful, IRC everywhere else
 
-The web app handles images, videos, link previews, reactions, notifications, direct messages, and threads. Underneath, the conversation remains IRC.
+The web and mobile apps handle photos, videos, link previews, reactions, notifications, direct messages, and threads. Underneath, every conversation stays standard IRC.
 
-Open Slirc in [Halloy](https://halloy.chat), [Senpai](https://sr.ht/~taiite/senpai/), mIRC, or another IRC client and the channel still makes sense. An image becomes a URL. A thread reply carries an IRCv3 `+reply` tag, so any client can follow it. Nothing depends on one interface understanding a private format.
+Open Slirc in [Halloy](https://halloy.chat), [Senpai](https://sr.ht/~taiite/senpai/), WeeChat, or another IRC client and every room still makes sense. Uploads are URLs. Thread replies carry an IRCv3 `+reply` tag, so any client can read or participate in them. Nothing depends on a private wire format.
 
-The main client is a PWA. Save it to a phone and it behaves like an installed app without an app store or a large native download. I built it for the phone first.
+The web app is an installable PWA built mobile-first, so saving it to a phone behaves like a native app without requiring an app store or large downloads, alongside dedicated Mac and iPhone wrappers in the repo.
 
-**The stack.**
+### The stack
 
-Slirc uses Bun, Hono, Alpine.js, SQLite, and [Ergo](https://ergo.chat/). Ergo owns IRC accounts, channels, permissions, chat history, and reactions. The app keeps the metadata needed for profiles, invites, uploads, notifications, reminders, and polls.
+Slirc runs on Bun, Hono, Alpine.js, SQLite, and [Ergo](https://ergo.chat/). Ergo owns IRC accounts, channels, permissions, chat history, and reactions. The Bun app bridges HTTP and WebSockets (`/irc`), builds a minified browser bundle in production, and stores app metadata for profiles, invitations, uploads, push notifications, reminders, and polls.
 
-I chose tools I can understand and operate myself. Fewer moving pieces means lower memory use and less work when something breaks.
+Fewer moving pieces mean lower memory use (see [Footprint](/docs/comparison)) and less to debug when something breaks.
 
-Slirc is open source under the MIT License, free to run on your own server, and open-source projects chat free on app.slirc.org. The [FAQ](/docs/faq) has the details.
+Slirc is open source under the [MIT License](https://opensource.org/licenses/MIT), free to self-host and modify on your own hardware, while [app.slirc.org](https://app.slirc.org) hosts open-source projects for free.
 
-[Campfire vs Slirc](/docs/comparison) has the current resource numbers.
+### Threads without extra channels
 
-## Channels and access
+Threads posed the cleanest design constraint: how to separate a side discussion without inventing rooms ordinary IRC clients cannot follow.
 
-Only members post in `#open-chat` and `#help`. On the public instance, a visitor who isn't signed in can read recent `#open-chat` messages at `/open-chat`, and nothing else.
+Instead of splitting replies into hidden rooms, a Slirc thread reply stays in the same channel or DM with an IRCv3 `+reply` tag pointing to the parent message. The Slirc UI collects those replies into a side panel; IRC clients that read `+reply` group them under the parent, and older clients still display them inline in the channel timeline.
 
-Open channels are listed for every member to join. Invite-only channels stay hidden until someone invites you. Email is the front door: new members join from an invite link and pick a name, and returning members sign in with a magic link. On the public instance, a new email address can also sign up from the sign-in form; the account starts once the emailed link or code proves the address, and it belongs only to `#open-chat` and `#help` until someone invites it.
+### Formatting and media
 
-IRC still enforces the channel boundaries.
+Messages support bold, italic, inline code, fenced code blocks with syntax highlighting, blockquotes, and lists. Photos upload from the composer and threads (converted to WebP), videos compress on-device in supported browsers, `/giphy` posts inline GIFs, and links get server-fetched previews or sandboxed oEmbed players. Outside Slirc, everything renders cleanly as plain text and URLs.
 
-**Threads that remain IRC.**
+## Channels, access, and honest deletion
 
-Threads were the interesting constraint. How do you isolate one discussion without inventing something ordinary IRC clients cannot read?
+In `private_workspace` mode, members join only by invitation. On public instances (`public_playground` mode), anyone can read `#open-chat` at `/open-chat` or public project rooms, draft a message right away, and sign in with email, GitHub, or Google to post it. Invite-only channels (`+si`) stay hidden until someone invites you, enforced by Ergo.
 
-A reply does not move. It stays in the channel or DM it was written in and carries an IRCv3 `+reply` tag naming the message it answers. The app reads that tag and draws a side panel; an IRC client that supports the tag links the reply to its opening message, and one that doesn't still shows it in the timeline. Nothing new to join, nothing to sync.
+Messages can be edited and deleted in Slirc. Deleting removes a message from server history (`REDACT`) and scrubs the local search index, though IRC clients that already received it may keep their own copy. Slirc states that trade-off plainly instead of pretending distributed chat can erase someone else's logs.
 
-That pattern guides the rest of the product: improve the interface and keep the protocol.
+## Why `slirc.org`
 
-**Formatting and media.**
+I chose `slirc.org` because Slirc belongs in the open-source commons under the MIT License. Host it on your own hardware, own your data, inspect the code, and contribute fixes back. Open-source projects can chat on `app.slirc.org` for free without setting up a server first, and move their exported history to their own box whenever they choose.
 
-Messages support the formatting I use: bold, emphasis, inline code, and fenced code blocks with syntax highlighting. Photos upload from the composer and GIFs come from `/giphy`. Links get previews, and YouTube, Vimeo, and other oEmbed links get a player.
-
-Outside the PWA, all of that reads as plain text and URLs.
-
-## Editing without pretending
-
-Messages can be edited and deleted in the app. Deleting removes a message from server history, but an IRC client that already received it may keep a copy. Slirc says so up front.
-
-Modern controls are useful, but IRC remains the source of truth.
-
-## Why the `.org`
-
-I bought `slirc.org` because I want this to become something other people can run. Host it yourself, keep your data, and contribute fixes back. A hosted version makes sense too, because convenience is worth paying for even when the underlying software is available.
-
-The first useful version took a couple of days and a few dollars in model credits. Producing code was the easy part. The hard part is deciding what belongs, what stays understandable in IRC, and what should be removed.
-
-That is still the work.
+The first working prototype took a couple of days. Writing code was the fast part. The real work is deciding what belongs in the product, what keeps making sense over plain IRC, and what to leave out.

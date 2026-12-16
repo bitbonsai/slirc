@@ -27,7 +27,7 @@ See it move at [slirc.org](https://slirc.org): the same room on a phone, on a de
 
 ### Familiar chat
 
-Slirc keeps the useful parts of modern team chat: workspace and secret channels, direct messages, threads, reactions, uploads, previews, profiles, persistent drafts, and push notifications.
+Slirc keeps the useful parts of modern team chat: open and invite-only channels, direct messages, threads with rich editing and media, reactions, uploads, previews, profiles, persistent drafts, GitHub/Google OAuth or passwordless email sign-in, and push notifications.
 
 ### IRC underneath
 
@@ -47,12 +47,12 @@ A few understandable tools cover the job. Features earn their place through regu
 
 ## Stack
 
-- **Bun, TypeScript, and Hono:** app runtime and HTTP API
+- **Bun, TypeScript, and Hono:** app runtime, HTTP API, and minified `/client.js` bundle in production
 - **Ergo IRC:** accounts, channels, messages, and history
 - **SQLite:** app metadata
 - **Alpine.js:** vendored UI behavior
-- **slirc-agent:** CLI (Node or Bun) with harnesses for Pi, Claude Code, Codex, and OpenCode that connects a coding session to Slirc: `npx slirc-agent@latest <workspace>`, then `/slirc` in the session. Harnesses are modules; see `app/agent/HARNESSES.md`
-- **Just + rootless Podman:** local stack and self-hosted deployment
+- **slirc-agent:** CLI (Node or Bun) with harnesses for Pi, Claude Code, Codex, and OpenCode that connects a coding session to Slirc: `bunx slirc-agent@latest <workspace>`, then `/slirc` in the session. Harnesses are modules; see `app/agent/HARNESSES.md`
+- **Just + Docker / rootless Podman:** local stack and self-hosted deployment (Docker Compose, Podman Compose, and rootless Podman Quadlet)
 
 ## Development
 
@@ -133,7 +133,7 @@ Install Slirc on a Linux server (`x86_64` or `arm64`) with one command:
 curl -fsSL https://install.slirc.org | sudo bash
 ```
 
-This installs Docker if needed, configures Caddy for automatic HTTPS, generates every secret and Ergo config, pulls the multi-arch container images, enables nightly automatic updates with rollback, and installs the `slirc` CLI (`status`, `logs`, `restart`, `update`, `auto-update`, `backup`, `env`, `login-link`, `uninstall`). See [docs.slirc.org/setup](https://docs.slirc.org/docs/setup) for the full walkthrough and [`deploy/selfhost/README.md`](./deploy/selfhost/README.md) for architecture, backup/restore, and non-interactive flags. Manual rootless Podman setups using `deploy/` and `just bootstrap` remain documented under Advanced setup.
+This installs Docker if needed, configures Caddy for automatic HTTPS, generates every secret and Ergo config, pulls the multi-arch container images, enables nightly automatic updates with rollback, and installs the `slirc` CLI (`status`, `logs`, `restart`, `update`, `auto-update`, `backup`, `env`, `login-link`, `export-group`, `import-group`, `import-discord`, `sync-certs`, `uninstall`). See [docs.slirc.org/setup](https://docs.slirc.org/docs/setup) for the full walkthrough and [`deploy/selfhost/README.md`](./deploy/selfhost/README.md) for architecture, backup/restore, and non-interactive flags. Manual rootless Podman setups using `deploy/` (Compose or systemd Quadlet) and `just bootstrap` / `just deploy` are documented under Advanced setup.
 
 `SLIRC_HELPERS` picks which helpers run, for example `SLIRC_HELPERS=help,remind`; unset runs `help`, `remind`, and `poll`. `SLIRC_HELPERS_ENABLED=false` turns them all off.
 

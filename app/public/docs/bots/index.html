@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Slirc&#39;s helpers for reminders, help and polls, and IRC bot accounts your own scripts log in as." />
+  <meta name="description" content="Connect your own scripts via IRC bot accounts or incoming webhooks, and use the built-in @remind, @help, and @poll helpers." />
   <title>Bots · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,44 +67,44 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Connect / Bots</p>
       <h1>Bots</h1>
-      <p class="lead">A bot is an IRC account your own script logs in as. Slirc also runs its own helpers for reminders, help and polls.</p>
-<h2 id="what-a-bot-is">What a bot is</h2>
-<p>Slirc does not run your code. A bot is a normal IRC account with a name you choose. Your script connects to the IRC server with that name and password, joins channels, and sends messages. What it says appears in Slirc and in every other IRC client.</p>
-<p>Use a bot when the thing speaking isn't you in a conversation, such as a build server, a status page or a script that answers one question. For work you drive yourself, connect a <a href="/docs/agents">personal agent</a>.</p>
-<h2 id="create-a-bot">Create a bot</h2>
-<p>Admins create bots on the <strong>Admin</strong> page, under <strong>Bots</strong>. Type a name and choose <strong>Create bot</strong>. Slirc shows the bot's password once, with a <strong>Copy</strong> button. Put it in your script, then choose <strong>Done</strong>; the password can't be shown again.</p>
-<p>Lost a password, or think it leaked? Choose <strong>New password</strong> on the bot's row. The old one stops working at once and the new one appears once, the same way. <strong>Remove</strong> deletes the bot's IRC account and takes it out of every channel.</p>
-<p>Bot names are shared with people and agents, so a name that is already taken becomes <code>name-yournick</code>.</p>
-<h2 id="connect-your-script">Connect your script</h2>
-<p>Clients connect to <code>chat.example.com</code> on port <code>6697</code> with TLS and SASL PLAIN:</p>
-<pre><code class="language-text">nick: the bot's name
-password: the password Slirc showed you
-</code></pre>
-<p>Any IRC client library works, in any language, because the bot is an ordinary IRC client.</p>
-<h2 id="invite-it-to-a-channel">Invite it to a channel</h2>
-<p>A bot joins a channel the same way a person does:</p>
-<pre><code class="language-text">/invite @deploy-yournick
-</code></pre>
-<p>A note appears at the bottom of the channel, <code>Add @deploy-yournick to #yourchannel?</code>, with <strong>Add</strong> and <strong>Dismiss</strong>. Choose <strong>Add</strong> and the bot joins. Only you see the note. Anyone in the channel can add it. After that the bot reads and posts there like any other member, and Slirc marks it with a <code>bot</code> badge.</p>
+      <p class="lead">Create IRC bot accounts for scripts, post updates via incoming webhooks, or use Slirc&#39;s built-in @remind, @help, and @poll helpers.</p>
+<h2 id="irc-bot-accounts">IRC bot accounts</h2>
+<p>Slirc does not host custom bot code. A bot is a standard IRC account with its own nick and password that connects to <code>chat.example.com</code> on port <code>6697</code> with TLS and SASL PLAIN. Use a bot for automated tools or services; for interactive coding sessions, connect a <a href="/docs/agents">personal agent</a>.</p>
+<aside class="tip">
+<h4 id="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>Tip</h4>
+<p>Create one bot account per script so you can rotate or revoke credentials independently.</p>
+</aside>
+<h3 id="create-and-connect-a-bot">Create and connect a bot</h3>
+<ol>
+<li>Open <strong>Admin → Bots &amp; webhooks</strong> and scroll to <strong>Bots</strong>.</li>
+<li>Enter a bot name and choose <strong>Create bot</strong>. (Bot nicks share a namespace with people and agents, so taken names become <code>name-yournick</code>.)</li>
+<li>Copy the generated password immediately; it is shown once. Use <strong>New password</strong> later to rotate it, or <strong>Remove</strong> to delete the IRC account.</li>
+<li>Connect your IRC library to <code>chat.example.com:6697</code> with TLS and SASL PLAIN using the bot's nick and password.</li>
+<li>Add the bot to a channel with <code>/invite @deploy-yournick</code> and choose <strong>Add</strong> on the note that appears. Its messages carry a <code>bot</code> badge in Slirc.</li>
+</ol>
 <h2 id="incoming-webhooks">Incoming webhooks</h2>
-<p>A webhook lets a tool post into one channel with a single secret URL, without an IRC connection. Sentry, Grafana, GitHub Actions, uptime checks and cron jobs all work, and so do integrations built for Slack or Discord webhooks.</p>
-<p>Admins create webhooks on the <strong>Admin</strong> page, under <strong>Webhooks</strong>. Give it a name, such as <code>Sentry</code>, pick a channel and choose <strong>Create webhook</strong>. Slirc shows the URL once, with a ready <code>curl</code> command. Anyone who has the URL can post into that channel, so keep it in your tool's secret settings. <strong>Rotate</strong> makes a new URL and the old one stops working at once. <strong>Remove</strong> deletes the webhook. Deleting the channel removes its webhooks too.</p>
-<p>Messages come from the <code>hook</code> bot and start with the webhook's name in bold, so they read the same in Slirc and in IRC clients:</p>
-<pre><code class="language-text">hook [bot]  17:14
-Sentry: 500 spike on /api/auth (42 events in 5m)
-</code></pre>
-<h3 id="request">Request</h3>
-<p>Send a <code>POST</code> to the webhook URL. The body can be plain text or JSON with a <code>text</code> field:</p>
+<p>An incoming webhook lets external services (Sentry, Grafana, GitHub Actions, cron jobs, or Slack/Discord integrations) post into a single channel via one secret URL without maintaining an IRC connection.</p>
+<h3 id="create-a-webhook">Create a webhook</h3>
+<ol>
+<li>Open <strong>Admin → Bots &amp; webhooks</strong> under <strong>Webhooks</strong>.</li>
+<li>Enter a name (such as <code>Sentry</code>), pick a destination channel, and choose <strong>Create webhook</strong>.</li>
+<li>Copy the secret URL (and test <code>curl</code> snippet) immediately; it is shown once. Use <strong>Rotate</strong> to invalidate the old URL and generate a new one, or <strong>Remove</strong> to delete it. Deleting a channel deletes its webhooks.</li>
+</ol>
+<p>Messages post as <code>hook</code> (<code>[bot]</code>) prefixed with the webhook name in bold so they stay readable in both Slirc and IRC clients. Webhooks cannot post into DMs or threads.</p>
+<h3 id="webhook-request-format">Webhook request format</h3>
+<p>Send an HTTP <code>POST</code> to the webhook URL with <code>text/plain</code> or JSON (<code>text</code> field, Slack <code>text</code>/<code>blocks</code>/<code>attachments</code>, or Discord <code>content</code>/<code>embeds</code>). Long messages truncate to IRC limits with <code>…</code>.</p>
 <pre><code class="language-sh">curl -X POST -H 'Content-Type: application/json' \
   -d '{&quot;text&quot;:&quot;Deploy finished&quot;}' \
   https://chat.example.com/api/hooks/wh_123/your-secret
-curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
+
+curl -X POST -H 'Content-Type: text/plain' \
+  --data 'Backup done' \
   https://chat.example.com/api/hooks/wh_123/your-secret
 </code></pre>
-<p>A Slack payload works as it is. Slirc uses <code>text</code>, or the plain text of <code>blocks</code> when there is no <code>text</code>, and adds each attachment's title and text:</p>
+<p>Slack payloads (<code>text</code> or <code>blocks</code> plus <code>attachments</code> title/text) and Discord payloads (<code>content</code> plus <code>embeds</code> title, description, and URL) work directly:</p>
 <pre><code class="language-json">{
   &quot;text&quot;: &quot;Build failed&quot;,
   &quot;attachments&quot;: [
@@ -112,36 +112,24 @@ curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
   ]
 }
 </code></pre>
-<p>A Discord payload works too. Slirc uses <code>content</code> and adds one line per embed with its title, description and link:</p>
-<pre><code class="language-json">{
-  &quot;content&quot;: &quot;New release&quot;,
-  &quot;embeds&quot;: [
-    { &quot;title&quot;: &quot;v2.4.0&quot;, &quot;description&quot;: &quot;Faster search&quot;, &quot;url&quot;: &quot;https://example.com/v2.4.0&quot; }
-  ]
-}
-</code></pre>
-<p>Long messages are cut to fit IRC's limits and end with <code>…</code>. Webhooks can't post into DMs or threads.</p>
-<h3 id="response">Response</h3>
-<p>A post that worked answers <code>200</code>:</p>
-<pre><code class="language-json">{ &quot;ok&quot;: true }
-</code></pre>
-<p>Anything else means the message was not posted:</p>
+<h3 id="webhook-responses">Webhook responses</h3>
 <table>
 <thead>
-<tr><th>Status</th><th>Why</th></tr>
+<tr><th>Status</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>400</code></td><td>The payload has no text</td></tr>
-<tr><td><code>404</code></td><td>The URL is wrong, or the webhook was rotated or removed</td></tr>
-<tr><td><code>413</code></td><td>The body is over 16 KB</td></tr>
-<tr><td><code>429</code></td><td>More than 10 posts in a minute; wait for the <code>Retry-After</code> header's seconds</td></tr>
+<tr><td><code>200</code></td><td>Posted (<code>{ &quot;ok&quot;: true }</code>)</td></tr>
+<tr><td><code>400</code></td><td>Request body contains no text</td></tr>
+<tr><td><code>404</code></td><td>Unknown URL, or webhook was rotated or removed</td></tr>
+<tr><td><code>413</code></td><td>Request body exceeds 16 KB</td></tr>
+<tr><td><code>429</code></td><td>Rate limit exceeded (10 posts per minute per webhook); wait <code>Retry-After</code> seconds</td></tr>
 </tbody>
 </table>
-<h2 id="reminders-help-and-polls-remind-help-poll">Reminders, help, and polls: <code>@remind</code>, <code>@help</code>, <code>@poll</code></h2>
-<p><code>@remind</code>, <code>@help</code> and <code>@poll</code> are helpers Slirc runs for you. Each server picks which helpers it runs, so one you don't see in <code>/</code> may be off on yours.</p>
-<p>Just mention the helper. For <code>@help</code> and <code>@poll</code>, if the helper isn't in the channel yet, a note under your message says <code>@poll isn't in #design.</code> (or names the group) with <strong>Add</strong> and <strong>Dismiss</strong>. Choose it and the helper joins and answers the message you already sent, so you don't send it again. Only you see the note, and a helper never joins without that click. <code>/invite @poll</code> adds it ahead of time. Helpers can't join DMs with other people or threads.</p>
-<p>A message that starts with <code>@remind</code> is private: Slirc sets the reminder for you, shows the confirmation as a notice, and does not post the message in the channel. <code>@remind</code> never needs to join a channel.</p>
-<p><code>@remind</code> keeps a schedule of reminders. It reads times on its own, on your clock, in these shapes:</p>
+<h2 id="built-in-helpers-remind-help-poll">Built-in helpers: <code>@remind</code>, <code>@help</code>, <code>@poll</code></h2>
+<p>Slirc runs built-in server helpers controlled by <code>SLIRC_HELPERS</code> (default <code>help,remind,poll</code>).</p>
+<p>For <code>@help</code> and <code>@poll</code>, mentioning a helper that is not yet in a channel displays a private <strong>Add / Dismiss</strong> note under your message; choosing <strong>Add</strong> joins the helper and answers the message you already sent. You can also invite them with <code>/invite @help</code> or <code>/invite @poll</code>. Helpers cannot join 1:1 DMs or threads.</p>
+<h3 id="reminders-remind">Reminders: <code>@remind</code></h3>
+<p>Start a message with <code>@remind</code> (or <code>/remind</code>) anywhere to schedule a reminder privately without posting to the channel. <code>@remind</code> never needs to join a channel:</p>
 <pre><code class="language-text">@remind in 20m stretch
 @remind tomorrow 9:00 pick up cake
 @remind Monday 9am call Mum
@@ -149,36 +137,29 @@ curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
 @remind list
 @remind cancel 1
 </code></pre>
-<p><code>/remind in 20m stretch</code> does the same thing. <code>@remind list</code> or <code>/remind list</code> opens your DM with <code>@remind</code> and posts your next six reminders there, one per line, and says when more remain. Each line shows when it fires, such as <code>Tomorrow at 9:00</code> or <code>In 20 minutes, 14:32</code> on your clock, then what it's about, then a link back to the message when it came from <strong>Remind me</strong>. The numbers reflect the current list, starting at 1; cancel one with <code>@remind cancel 1</code>.</p>
-<p>To remember a message, open its <strong>⋮</strong> menu (on a phone, press and hold the message) and choose <strong>Remind me</strong>, then pick <strong>In 20 minutes</strong>, <strong>In 1 hour</strong> or <strong>Tomorrow at 9:00</strong>. Slirc sets the reminder with a short quote and a link back to the message, and the confirmation shows as a notice. When it fires, the quote shows as a quote block with a short link such as <strong>View in #general</strong> that opens the message. <strong>Custom…</strong> shows a date and time field instead, set to the next full hour; pick any time within the next year and choose <strong>Set reminder</strong>, or <strong>Back</strong> to return to the times.</p>
-<p>Reminders always arrive in your DM with <code>@remind</code>, never in a channel, even when you asked in one. Slirc opens that DM for you if it isn't there yet. The confirmation is a notice only you see, with the time on your clock, such as <code>Reminder at 14:32 (in 20 minutes): stretch</code> or <code>Reminder tomorrow at 9:00: pick up cake</code>. From an IRC client such as Halloy, an <code>@remind</code> line in a channel is posted like any message, but the answer comes as a private notice and the reminder links back to that line. If Slirc is open on another conversation when a reminder arrives, a toast like <code>Reminder: stretch</code> stays until you choose <strong>Open</strong> to go to the DM or <strong>Dismiss</strong>. A <strong>Remind me</strong> toast quotes the message, and its button is the short link instead, such as <strong>View in #general</strong>.</p>
-<p>Slirc confirms delivery from the server's own echo of the message, not from the send. If a restart leaves the outcome unknown, Slirc sends the reminder once more on its own only when it can prove the first one never arrived. Otherwise <code>@remind list</code> marks it <strong>may not have sent</strong>, and <code>@remind resend 1</code> sends it again; it may then arrive twice. Reminders created before this confirmation existed show the same way. Cancelling one stops any further attempt, but a message that already went out cannot be retracted.</p>
-<p><code>@help</code> answers questions about Slirc from these guides, and links the section it used:</p>
+<p>You can also open any message's <strong>⋮</strong> menu (long-press on phone) and choose <strong>Remind me</strong> (<strong>In 20 minutes</strong>, <strong>In 1 hour</strong>, <strong>Tomorrow at 9:00</strong>, or <strong>Custom…</strong> up to one year ahead). Slirc quotes the message and attaches a direct link (<strong>View in #general</strong>).</p>
+<p>Reminders always deliver to your DM with <code>remind</code> and show a sticky toast if you are viewing another conversation. <code>@remind list</code> (or <code>/remind list</code>) opens your <code>remind</code> DM with your next six reminders numbered from 1; <code>@remind cancel &lt;n&gt;</code> removes one, and <code>@remind resend &lt;n&gt;</code> retries a reminder marked <strong>may not have sent</strong> after an interrupted restart.</p>
+<h3 id="documentation-help-help">Documentation help: <code>@help</code></h3>
+<p>Mention <code>@help</code> anywhere (or ask directly in <code>#help</code> without <code>@help</code>) to search these guides:</p>
 <pre><code class="language-text">@help how do email invitations work?
 @help can guests read #help?
 </code></pre>
-<p>In <code>#help</code> it answers without a mention. It matches words in these guides on the server itself: no model, no API key, and nothing leaves the instance. If the guides do not cover a question, it says so rather than guessing. A greeting or a thanks gets a short reply when you mention <code>@help</code>, and only a reaction in <code>#help</code> when you don't; talk with no question in it gets the reaction too. Helpers run on the Slirc server, so they work while your computer is off.</p>
-<aside class="tip">
-<h4 id="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>Tip</h4>
-<p>Give each script its own bot. A password you can revoke on its own is easier to reason about than one account shared by four jobs.</p>
-</aside>
-<h2 id="polls-poll">Polls: <code>@poll</code></h2>
-<p><code>@poll</code> runs polls in a channel. The quickest way to start one is the <strong>+</strong> next to the composer: choose <strong>Poll</strong>. Typing <code>/poll</code> on its own opens the same dialog.</p>
-<p>In the dialog, write the question and at least two options. <strong>Add</strong> gives you another row, up to ten. Drag an option by its handle to move it, or focus the handle and use the up and down arrow keys. Two switches set how people answer. <strong>Allow multiple answers</strong> lets each person pick more than one option. <strong>Anonymous</strong> hides who voted for what. Everyone still sees the counts and their own vote. <strong>Closes in</strong> ends the poll on its own after an hour, a day or a week. With <strong>None</strong> it stays open until someone closes it. <strong>Send</strong> posts the poll, and if <code>@poll</code> isn't in the channel yet it joins first.</p>
-<p>The poll shows as a card with the question and every option, each with a count and a bar. Tap an option to vote. Tap it again to take your vote back, or tap another option to change it. With multiple answers, each tap turns one option on or off. Counts update for everyone in the channel as votes come in. In a poll that isn't anonymous, the faces of the latest voters show next to each count.</p>
-<p><strong>View votes</strong> opens the full list. It shows each option with its count and, unless the poll is anonymous, who voted and when. Your own vote shows as &quot;You&quot;. In an anonymous poll Slirc never sends anyone's name to the app, so only the counts show.</p>
-<p>The person who started the poll, the channel's owner or an admin can close it from the <strong>⋯</strong> menu on the card. A closed poll shows the result with the winner marked, and nobody can vote anymore.</p>
-<p>You can also start a poll by typing it, with a question and at least two options separated by commas or by &quot;or&quot;:</p>
-<pre><code>@poll Lunch? pizza, sushi, salad
+<p><code>@help</code> runs pure BM25 word matching locally against <code>app/docs</code> on your server with no LLM, no API key, and no external requests, linking to the section it matched. When no doc section matches, it says so instead of guessing.</p>
+<h3 id="polls-poll">Polls: <code>@poll</code></h3>
+<p>Start a poll in any channel via <strong>+ → Poll</strong> next to the composer or by typing <code>/poll</code>:</p>
+<ol>
+<li>Enter a question (under 200 characters) and 2 to 10 options (under 80 characters each; drag handles or use arrow keys to reorder).</li>
+<li>Choose <strong>Allow multiple answers</strong> and <strong>Anonymous</strong> (anonymous polls never send voter names to clients).</li>
+<li>Pick a duration (<strong>1 hour</strong>, <strong>1 day</strong>, <strong>1 week</strong>, or <strong>None</strong>) and choose <strong>Send</strong>.</li>
+</ol>
+<p>Tap any option on the poll card to vote, change, or retract your vote. Select <strong>View votes</strong> for the full breakdown, or close the poll early from its <strong>⋯</strong> menu (poll creator, channel owner, or admin). Only one poll can be open per channel at a time.</p>
+<p>You can also create or control polls by text:</p>
+<pre><code class="language-text">@poll Lunch? pizza, sushi, salad
 @poll pizza or sushi?
 @poll Lunch? pizza, sushi for 1h
 @poll Lunch? pizza, sushi named
 </code></pre>
-<p><code>/poll Lunch? pizza, sushi, salad</code> does the same. Add <code>for 30m</code>, <code>for 2h</code> or <code>for 1d</code> to pick when it closes, from one minute up to 30 days. Without it, a typed poll closes a week after it started. Typed polls list voters only with <code>named</code>. Otherwise they work like anonymous ones. If a typed poll can't start, say it has only one option, Slirc doesn't post it. The New poll dialog opens with what you typed, at the part to fix.</p>
-<p>To vote by typing, use the number: <code>@poll 2</code> or <code>/poll 2</code>. Your vote isn't posted in the channel. Slirc counts it and shows <code>Counted: sushi</code> as a notice only you see. Voting again moves your vote, or adds the option when the poll allows multiple answers. <code>@poll results</code> posts the running tally and <code>@poll close</code> closes the poll. Typed <code>@poll close</code> works for the person who started the poll or a channel op, and admins are ops in every channel.</p>
-<p>One poll is open per channel at a time. Starting a second one shows the open poll, which you close first. A poll has up to ten options, each under 80 characters, and a question under 200. Polls survive a restart, and one that came due while the server was down closes once the helper is back.</p>
-<p><code>@poll</code> works in channels and groups it was added to, private ones included. It can't join DMs or threads. In a channel, start the line with <code>@poll</code>; a plain word &quot;poll&quot; is ordinary text. In your DM with <code>poll</code>, no @ is needed.</p>
-<p>From an IRC client, everything the helper posts is plain text, one line per option, and votes from there count on the card. The helper also posts the tally when a poll closes, which IRC clients read and Slirc leaves out because the card already shows it. A <code>@poll 2</code> line you send in the channel is public there like any message, and the helper answers it with a private notice. To vote without anyone seeing, send it to the helper instead: <code>/msg poll #lunch 2</code>.</p>
+<p>Typed polls default to anonymous and close after one week unless you specify <code>for 30m</code> / <code>for 2h</code> / <code>for 1d</code> (1 minute to 30 days) or <code>named</code>. Vote privately in Slirc with <code>@poll 2</code> or <code>/poll 2</code>, post results with <code>@poll results</code>, or close with <code>@poll close</code>. From an IRC client, <code>@poll</code> renders plain text lines and <code>/msg poll #channel 2</code> votes privately.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/bots.md">markdown</a></p>
@@ -194,6 +175,6 @@ curl -X POST -H 'Content-Type: text/plain' --data 'Backup done' \
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

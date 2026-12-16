@@ -1,32 +1,30 @@
 title: IRC clients
 crumb: Connect / IRC clients
-description: IRC clients that can connect to Slirc and how PWA features appear outside the web app.
-lead: Slirc remains IRC underneath, so the conversation does not depend on one client.
+description: Supported IRC clients for Slirc, how app features map to IRC, and how to connect with a password or TLS client certificate.
+lead: Slirc runs on standard IRC underneath, so you can connect any TLS + SASL IRC client alongside or instead of the web and mobile apps.
 
-Everything Slirc shows in the app is also on the IRC server. This page shows how to put a terminal or desktop client next to the PWA, or in place of it.
-
-## Client shortlist
+## Supported clients
 
 | Client | Platforms | Interface | Source | Good fit for |
 | --- | --- | --- | --- | --- |
-| [Senpai](https://sr.ht/~taiite/senpai/) | Linux, macOS | terminal | open | a focused keyboard-driven client |
-| [Halloy](https://halloy.chat/) | Linux, macOS, Windows | desktop | open | a modern cross-platform GUI |
-| [Textual](https://www.codeux.com/textual/) | macOS, iOS | native | commercial | a polished Apple client |
-| [Revolution IRC](https://github.com/MCMrARM/revolution-irc) | Android | native | open | lightweight mobile IRC |
-| [WeeChat](https://weechat.org/) | Linux, macOS, BSD | terminal | open | scripting and deep customization |
+| [Senpai](https://sr.ht/~taiite/senpai/) | Linux, macOS | terminal | open | Focused keyboard-driven IRC |
+| [Halloy](https://halloy.chat/) | Linux, macOS, Windows | desktop | open | Modern cross-platform GUI |
+| [Textual](https://www.codeux.com/textual/) | macOS, iOS | native | commercial | Native Apple desktop and mobile IRC |
+| [Revolution IRC](https://github.com/MCMrARM/revolution-irc) | Android | native | open | Lightweight Android IRC |
+| [WeeChat](https://weechat.org/) | Linux, macOS, BSD | terminal | open | Scripting and customization |
 
-These clients support registered IRC accounts through SASL. Exact history and media presentation varies by client.
+All listed clients authenticate over SASL. History replay and inline media support vary by client.
 
-## How Slirc features appear
+## How Slirc features appear in IRC
 
-- Channels remain ordinary IRC conversations. PWA direct messages appear as private `#dm-*` channels in terminal clients, so offline messages persist without fake presence.
-- Email invitations only deliver the link. Whoever accepts is a normal account with normal channel access, so `/list`, auto-join and history behave as in any other room.
-- Thread replies are ordinary messages in the same channel or DM, carrying an IRCv3 `+reply` tag. There is no separate room to join.
-- Images, videos, GIFs, and previews remain readable URLs.
-- Topics use the standard IRC topic.
-- Edits and reactions use IRCv3 metadata. Halloy renders reactions under their message; clients without reaction support ignore them.
+- **Channels and DMs:** Slirc channels are standard IRC rooms. Direct messages appear as private `#dm-*` channels so offline messages persist reliably.
+- **Threads:** Thread replies stay in the same channel or DM with an IRCv3 `+reply=<msgid>` tag; no extra channel is created.
+- **Media and previews:** Uploaded photos, videos, and `/giphy` results appear as readable URLs (with `[Giphy: …]` labels for GIFs).
+- **Edits and reactions:** Delivered with IRCv3 metadata (`+draft/edit`, `+draft/react`, `+draft/unreact`). Clients such as Halloy render reaction badges inline.
+- **Invitations:** Accepted invites grant standard channel membership, so `/list`, auto-join, and `CHATHISTORY` work normally.
+- **Topics:** Channel topics sync bidirectionally with IRC topics.
 
-## How to connect
+## Connect an IRC client
 
 <div class="config-builder" data-irc-config>
   <label><span>Nick</span><input type="text" value="yournick" maxlength="32" autocomplete="nickname" data-irc-nick /></label>
@@ -34,18 +32,18 @@ These clients support registered IRC accounts through SASL. Exact history and me
   <small>Server name is the local label in your IRC client. The connection still goes to {{host}}.</small>
 </div>
 
-The commands and config below update as you type. Values stay in this browser. The in-app **IRC clients** tab fills in a workspace-specific server name (such as `slirc-yourteam`) for Halloy and WeeChat so multiple workspaces do not collide.
+The configuration blocks below update live as you type (values stay in your browser). Inside the app, **IRC clients** generates workspace-specific server names (such as `slirc-yourteam`) for Halloy and WeeChat so multiple workspaces do not collide.
 
 ### Connect with a password
 
-1. Open **More → Profile → IRC clients** on a phone, or **Profile → IRC** on desktop.
-2. Choose **Use a password** and name the device, for example `Halloy on MacBook`.
-3. Save the password when it appears. Slirc shows it once.
-4. Copy the setup block for your client.
+1. Open **Profile → IRC clients** on desktop (**Account → IRC clients** in the settings sidebar) or **More → Profile → IRC clients** on phone.
+2. Choose **Use a password** and enter a client label (for example, `Halloy on MacBook`).
+3. Save the generated password immediately; it is shown once.
+4. Copy the generated block for your client.
 
-Clients connect to `{{host}}` on port `6697` with TLS and SASL PLAIN. Adding or removing a password device rotates the account password, and so does **New password**, which makes one without adding a device. Older password clients must use the newest password before they can reconnect.
+Clients connect to `{{host}}` on port `6697` with TLS and SASL PLAIN. Adding or removing a password device, or choosing **New password**, rotates your account's shared IRC password, so existing password clients must update to the newest password before reconnecting.
 
-For Halloy, add this to `config.toml`:
+#### Halloy (`config.toml`)
 
 ```toml
 [servers.{{server}}]
@@ -62,13 +60,11 @@ password = "the password Slirc showed you"
 
 #### Local development endpoint
 
-A local development instance advertises its own IRC endpoint instead of `{{host}}`, such as `127.0.0.1:6797`, and the generated blocks use that host and port. A loopback address only works on the machine running the stack; another computer cannot reach it.
-
-That local Ergo uses a self-signed certificate, so the generated Halloy block adds `dangerously_accept_invalid_certs = true` with a warning comment. It accepts only this local certificate and must not be copied into a production config. Other clients get the same host and port but no certificate bypass; they need their own way to trust the local certificate, or the TLS handshake fails.
+A local development stack (`just dev`) advertises its own loopback endpoint (such as `127.0.0.1:6797`) with a self-signed certificate. Loopback addresses work only on the machine running the stack. For local dev only, the in-app Halloy snippet includes `dangerously_accept_invalid_certs = true` with a warning comment; never copy that option into production configs. Other clients need their own certificate trust setup to connect to a local dev stack.
 
 #### Quiet server events in Halloy
 
-Halloy shows IRC joins, leaves, mode changes, and kicks in channel history. To keep Slirc conversations focused, add this optional block. It only hides these events for the server name above; ordinary messages remain visible.
+To hide join, part, quit, mode, and kick noise in Halloy for this server only:
 
 ```toml
 [buffer.server_messages.change_mode]
@@ -89,7 +85,7 @@ exclude = { servers = ["{{server}}"] }
 
 ### Connect with a certificate
 
-A certificate gives each client its own credential. Revoking one certificate does not interrupt other clients.
+Client certificates use SASL EXTERNAL and give each device its own independent credential: revoking one certificate never disconnects other clients.
 
 Generate an ECDSA P-256 key and self-signed certificate:
 
@@ -97,11 +93,9 @@ Generate an ECDSA P-256 key and self-signed certificate:
 nick={{nick}}; server={{server}}; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=$nick" -keyout "$server-$nick.key" -out "$server-$nick.crt" && cat "$server-$nick.key" "$server-$nick.crt" > "$server-$nick.pem" && chmod 600 "$server-$nick.key" "$server-$nick.pem" && openssl x509 -in "$server-$nick.crt" -noout -fingerprint -sha256
 ```
 
-Keep `.key` and `.pem` private. Anyone with either file can sign in as you. Open **Profile → IRC → Use a certificate**, name the device, and paste the SHA-256 fingerprint printed by OpenSSL.
+Keep `.key` and `.pem` private. Open **IRC clients → Use a certificate**, enter a label, and paste the SHA-256 fingerprint printed by OpenSSL.
 
-#### Halloy
-
-Add this to Halloy's `config.toml`, using absolute paths:
+#### Halloy (`config.toml`)
 
 ```toml
 [servers.{{server}}]
@@ -118,7 +112,7 @@ key = "/path/to/{{server}}-{{nick}}.key"
 
 #### WeeChat
 
-Copy the combined PEM to WeeChat's private certificate directory, then configure server:
+Copy the `.pem` file to WeeChat's `tls` directory, then run:
 
 ```text
 /server add {{server}} {{host}}/6697 -tls
@@ -128,20 +122,20 @@ Copy the combined PEM to WeeChat's private certificate directory, then configure
 /connect {{server}}
 ```
 
-Older WeeChat releases call `tls_cert` `ssl_cert` and use `-ssl` instead of `-tls`.
+Older WeeChat versions use `-ssl` and `ssl_cert` instead of `-tls` and `tls_cert`.
 
 #### Textual
 
-Convert certificate to PKCS #12, import it into macOS Keychain, then select identity certificate in Textual's server settings and choose SASL EXTERNAL:
+Export a PKCS #12 bundle, import it into macOS Keychain (or iOS profile management), select the identity certificate in Textual's server settings, and choose **SASL EXTERNAL**:
 
 ```sh
 openssl pkcs12 -export -inkey {{server}}-{{nick}}.key -in {{server}}-{{nick}}.crt -out {{server}}-{{nick}}.p12
 ```
 
-Textual on iOS must receive identity through iOS certificate/profile management before it appears in server settings. Textual versions without SASL EXTERNAL must use password setup above.
+Older Textual versions without SASL EXTERNAL should use password authentication.
 
 #### Senpai
 
-Senpai currently supports SASL PLAIN only and has no client-certificate setting. Use **Use a password** in Slirc for Senpai. Do not add PEM paths to Senpai config; current releases ignore them.
+Senpai supports SASL PLAIN only and ignores client-certificate paths. Use **Use a password** in Slirc for Senpai.
 
-Never enter your magic-link URL into an IRC client. Magic links sign in to web app. IRC clients use password or certificate from device setup.
+<div class="callout info"><h4><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Web credentials vs. IRC credentials</h4><p>Never paste a magic-link URL or OAuth credential into an IRC client. Magic links and OAuth sign you in to the web app; IRC clients authenticate with a password or client certificate from <strong>IRC clients</strong>.</p></div>

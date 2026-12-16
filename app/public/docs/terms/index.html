@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="The rules for using a Slirc workspace: no abusive content, and how reports and blocks work." />
+  <meta name="description" content="Workspace rules for Slirc instances: prohibited content, reporting messages or accounts, and blocking users." />
   <title>Terms of use · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,27 +67,30 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Guides / Terms of use</p>
       <h1>Terms of use</h1>
-      <p class="lead">Short version: be decent. Abuse gets you removed.</p>
-<p>These terms cover every workspace that runs Slirc. The people who run a workspace can add their own rules on top.</p>
-<h2 id="no-abusive-content">No abusive content</h2>
-<p>There is zero tolerance for abusive content or abusive people. That includes harassment, threats, hate speech and slurs, sexual content involving minors, spam, and anything illegal where the workspace runs. Admins delete messages like that and remove the person who posted them, without warning.</p>
-<p>Slirc also refuses messages that contain words on the workspace's blocked list. You see an error and the message is not sent.</p>
-<h2 id="report-a-message-or-a-person">Report a message or a person</h2>
-<p>Long-press a message on a phone, or open its <strong>More</strong> menu on a computer, and choose <strong>Report</strong>. To report a person, tap their name or photo and choose <strong>Report</strong> on their profile card. You can add a reason.</p>
-<p>A report goes to the workspace's admins by email, with your name, the person you reported, the message and where it was. Admins aim to act on a report within 24 hours, for example by deleting the message or removing the person. The person you reported is not told who reported them.</p>
-<h2 id="block-someone">Block someone</h2>
-<p>Tap a person's name or photo and choose <strong>Block</strong>. After that:</p>
+      <p class="lead">Zero tolerance for abuse. Workspace operators enforce these baseline rules and may add workspace-specific policies.</p>
+<p>These rules apply across Slirc workspaces. Operators running a self-hosted instance can add their own rules alongside them.</p>
+<h2 id="prohibited-content">Prohibited content</h2>
+<p>Abusive content and abusive behavior are prohibited. This includes harassment, threats, hate speech and slurs, sexual content involving minors, spam, and content illegal where the workspace operates. Workspace admins remove offending messages and ban offending accounts without warning.</p>
+<p>Slirc also rejects messages matching the workspace's blocked-word list (<code>SLIRC_BLOCKED_WORDS</code>), returning an error without sending the message.</p>
+<h2 id="reporting-a-message-or-person">Reporting a message or person</h2>
 <ul>
-<li>Their messages in channels and threads fold into a &quot;Message from a blocked person&quot; row. Tap <strong>Show</strong> to read one.</li>
-<li>Their DM leaves your list, and you get no notifications from them.</li>
-<li>They can't start a DM or a group DM with you.</li>
+<li><strong>Message:</strong> Open a message's menu (<kbd>⋮</kbd> or right-click on desktop; long-press or tap <kbd>⋮</kbd> on phone) and choose <strong>Report</strong>.</li>
+<li><strong>Person:</strong> Open their profile card by selecting their name or avatar and choose <strong>Report</strong>.</li>
 </ul>
-<p>Nothing changes for anyone else, and the IRC history stays as it is. Unblock from the same card, or from <strong>Blocked people</strong> on your <strong>Profile</strong>.</p>
+<p>You can attach an optional reason. Reports are sent to workspace admins by email with your name, the reported person, the message content, and the location. Admins aim to review reports within 24 hours by removing content or removing accounts. The reported person is not told who filed the report.</p>
+<h2 id="blocking-a-person">Blocking a person</h2>
+<p>Open a person's profile card and choose <strong>Block</strong>:</p>
+<ul>
+<li>Their messages in channels and threads collapse into a hidden <em>Message from a blocked person</em> row (select <strong>Show</strong> to reveal an individual message).</li>
+<li>Their DM disappears from your list and generates no notifications.</li>
+<li>They cannot start a DM or group DM with you.</li>
+</ul>
+<p>Blocking affects only your own account and leaves shared IRC history unchanged. Unblock from the same profile card or under <strong>Preferences → Blocked people</strong> (<strong>More → Profile → Preferences → Blocked people</strong> on a phone).</p>
 <h2 id="contact">Contact</h2>
-<p>Questions about these terms, or something a report can't cover? Write to the contact address on your <strong>Profile</strong>, when this workspace lists one, or to a workspace admin.</p>
+<p>For questions about these rules or issues a message report cannot cover, write to the workspace contact address shown at the bottom of your <strong>Profile</strong> (when configured) or contact a workspace admin directly.</p>
 
       <footer class="doc-footer">
         <p class="doc-footer-meta"><a href="/docs">All guides</a> · <a href="/docs/terms.md">markdown</a></p>
@@ -103,6 +106,6 @@
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>

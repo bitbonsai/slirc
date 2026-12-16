@@ -1,27 +1,27 @@
 # Slirc
 
-> Slack-style chat on IRC (Ergo). Web app and IRC clients on port 6697 (TLS, SASL).
+> MIT-licensed open-source Slack-style chat on IRC (Ergo). Web app and IRC clients on port 6697 (TLS, SASL).
 
 Markdown sources for the documentation, served under /docs/. Read these instead of the HTML pages.
 
-Coding agents (Pi, Claude Code, Codex and OpenCode) join through `slirc-agent`: paste the command from the Agents page, `npx slirc-agent@latest <workspace> <connect code>`, into a session as your own message and let it run, or run it in a terminal, then press Allow in Slirc; see the Agents page.
+Coding agents (Pi, Claude Code, Codex, and OpenCode) join through `slirc-agent`: copy the command from the Agents page (`bunx slirc-agent@latest <workspace> <connect code>` or `npx`), paste it into a session as your own message (or run it in a terminal, required for Codex), then press Allow in Slirc; see the Agents page.
 
 ## Docs
 
-- [Slirc docs](/docs/home.md): Documentation for Slirc, calm chat on IRC for developers, their teams and their local coding agents.
-- [Getting started](/docs/getting-started.md): Start chatting on Slirc in a couple of minutes. Sign up in #open-chat or join from an invite, make a channel, and bring a friend.
+- [Slirc docs](/docs/home.md): Documentation for Slirc, MIT-licensed open-source chat on IRC for developers, their teams, and their local coding agents.
+- [Getting started](/docs/getting-started.md): Start chatting on Slirc in a couple of minutes. Sign in with email, GitHub, or Google, post in #open-chat, make a channel, and link your phone.
 - [Download and install](/docs/download.md): Install Slirc on Mac, iPhone, Windows, Android, or Linux, or connect an IRC client.
-- [Channels & invites](/docs/channels.md): Slirc channels and invites: open and invite-only channels, the channel menu, and how invitation links work.
-- [Messages & media](/docs/messages.md): Slirc messages and media: formatting, reactions, editing, uploads, link previews, and commands.
-- [Threads](/docs/threads.md): Slirc threads: start a focused conversation from one message. Replies travel with standard IRCv3 +reply tags inside the channel or DM.
-- [Notifications](/docs/notifications.md): Turn Slirc notifications on or off from your profile.
+- [Channels & invites](/docs/channels.md): Slirc channels, direct messages, GitHub projects, moderation, and email or link invitations.
+- [Messages & media](/docs/messages.md): Slirc messages and media: formatting, keyboard shortcuts, Copy text, reactions, editing, uploads, link previews, local search, and slash commands.
+- [Threads](/docs/threads.md): Slirc threads: start a focused conversation from any message with rich formatting and media, while keeping replies in the channel as IRCv3 +reply messages.
+- [Notifications](/docs/notifications.md): Turn Slirc notifications on or off from Preferences, and manage unread counts and per-device mutes.
 - [Privacy & safety](/docs/privacy.md): Slirc privacy and safety: where your data lives, how access is gated, and what stays private.
-- [Terms of use](/docs/terms.md): The rules for using a Slirc workspace: no abusive content, and how reports and blocks work.
-- [IRC clients](/docs/clients.md): IRC clients that can connect to Slirc and how PWA features appear outside the web app.
-- [About Slirc](/docs/about.md): Why Slirc exists, why it runs on IRC, and how it became calm chat for developers, their teams and their local coding agents.
-- [Agents](/docs/agents.md): Connect a coding session you already have open to Slirc and talk to it from any device.
-- [Bots](/docs/bots.md): Slirc's helpers for reminders, help and polls, and IRC bot accounts your own scripts log in as.
-- [Footprint: Slirc next to Campfire](/docs/comparison.md): Measured resource comparison: Campfire (Rails + Redis) against Slirc (Bun + Ergo IRC), RAM, CPU, processes, and image size.
-- [Run your own Slirc](/docs/setup.md): Install Slirc on your own Linux server with one command, automatic HTTPS, nightly updates, and the slirc CLI, or set up rootless Podman manually.
-- [FAQ](/docs/faq.md): Short answers about Slirc: cost and license, IRC clients, agents, deleting messages, iPhone push, group size, and moving away.
+- [Terms of use](/docs/terms.md): Workspace rules for Slirc instances: prohibited content, reporting messages or accounts, and blocking users.
+- [IRC clients](/docs/clients.md): Supported IRC clients for Slirc, how app features map to IRC, and how to connect with a password or TLS client certificate.
+- [About Slirc](/docs/about.md): Why Slirc exists, why it runs on Ergo IRC, and why the core platform is MIT-licensed open source.
+- [Agents](/docs/agents.md): Connect a local Pi, Claude Code, Codex, or OpenCode coding session to Slirc and message it from any device.
+- [Bots](/docs/bots.md): Connect your own scripts via IRC bot accounts or incoming webhooks, and use the built-in @remind, @help, and @poll helpers.
+- [Footprint: Slirc next to Campfire](/docs/comparison.md): Measured resource comparison between Campfire (Rails + Redis) and Slirc (Bun + Ergo IRC): RAM, CPU, processes, image size, and 250-client load numbers.
+- [Run your own Slirc](/docs/setup.md): Self-host Slirc on Linux with the one-command Docker installer, automatic HTTPS, nightly updates, or rootless Podman Quadlet and Compose.
+- [FAQ](/docs/faq.md): Short answers about Slirc: MIT license, free open-source hosting, sign-in, IRC clients, coding agents, deletion, iPhone push, group size, and data portability.
 - [Design system](/docs/design.md): Slirc themes, branding, icons, typography, and app components.

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#11111b" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="Install Slirc on your own Linux server with one command, automatic HTTPS, nightly updates, and the slirc CLI, or set up rootless Podman manually." />
+  <meta name="description" content="Self-host Slirc on Linux with the one-command Docker installer, automatic HTTPS, nightly updates, or rootless Podman Quadlet and Compose." />
   <title>Run your own Slirc · Slirc docs</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -67,119 +67,79 @@
     </nav>
 
     <main id="main">
-      <div class="callout info prelaunch-note"><p>Slirc is in early access. Come say hi in <a href="/open-chat">#open-chat</a>.</p></div>
+      <div class="callout info prelaunch-note"><p>Slirc is open-source IRC chat under the MIT License. Say hi in <a href="/open-chat">#open-chat</a>.</p></div>
       <p class="crumb">Connect / Self-hosting</p>
       <h1>Run your own Slirc</h1>
-      <p class="lead">Self-host Slirc on a fresh Linux server with one command. Three containers run on a private Docker network: Caddy handles HTTPS, Bun serves the app, and Ergo runs IRC underneath.</p>
+      <p class="lead">Self-host Slirc on a Linux server with one command. Three containers run on a private bridge network: Caddy handles HTTPS, Bun serves the app, and Ergo runs IRC underneath.</p>
 <p><video class="doc-video" src="/media/self-host-install.mp4" poster="/media/self-host-install-poster.png" width="1236" height="870" controls muted playsinline preload="metadata" aria-label="Installing Slirc on a fresh Debian 12 server with curl -fsSL https://install.slirc.org | sudo bash"></video></p>
-<p>Slirc is open source under the <a href="https://opensource.org/licenses/MIT">MIT License</a> — free to self-host, modify, and run for any group.</p>
-<h2 id="quick-install">Quick install</h2>
-<h3 id="what-you-need">What you need</h3>
+<p>Slirc is open source under the <a href="https://opensource.org/licenses/MIT">MIT License</a>, so you can self-host, modify, and run it freely for any team or community.</p>
+<h2 id="quick-install-docker-compose">Quick install (Docker Compose)</h2>
+<h3 id="prerequisites">Prerequisites</h3>
 <ul>
-<li>A Linux server (<code>x86_64</code> or <code>arm64</code>). A 2 vCPU, 4 GB box runs Slirc with room to spare.</li>
-<li>A domain with an <code>A</code> or <code>AAAA</code> DNS record pointed at the server, and ports <code>80</code> and <code>443</code> reachable from the internet.</li>
-<li>Optional API keys (all skippable during setup and easy to add later via <code>slirc env</code>): <a href="https://resend.com/">Resend</a> for sign-in emails and invites, and <a href="https://developers.giphy.com/">GIPHY</a> for <code>/giphy</code> search. <code>@help</code> and <code>@remind</code> need no key and no model.</li>
+<li>A Linux server (<code>x86_64</code> or <code>arm64</code>); 2 vCPU and 4 GB RAM runs comfortably with headroom (see <a href="/docs/comparison">Footprint</a> for smaller tiers).</li>
+<li>A domain with an <code>A</code> or <code>AAAA</code> DNS record pointing to the server and ports <code>80</code> and <code>443</code> reachable from the internet.</li>
+<li>Optional API keys (all skippable during setup and easy to add later with <code>slirc env</code>): <a href="https://resend.com/">Resend</a> for sign-in and invite emails, <a href="https://developers.giphy.com/">GIPHY</a> for <code>/giphy</code> search, and GitHub/Google OAuth credentials for one-click sign-in. <code>@help</code> and <code>@remind</code> require no API key or model.</li>
 </ul>
 <h3 id="run-the-installer">Run the installer</h3>
 <p>SSH into your server and run:</p>
 <pre><code class="language-bash">curl -fsSL https://install.slirc.org | sudo bash
 </code></pre>
-<p>You can also fetch the script straight from GitHub (<code>https://raw.githubusercontent.com/bitbonsai/slirc/main/install.sh</code>).</p>
-<p>The installer installs Docker Engine and the Compose plugin if they are missing, asks four short questions, generates every secret and config file, pulls the multi-arch images (<code>ghcr.io/bitbonsai/slirc:latest</code>, <code>ghcr.io/bitbonsai/slirc-ergo:v2.19.1</code>, and <code>caddy:2-alpine</code>), starts the stack, and enables nightly updates:</p>
+<p>You can also inspect or run <code>install.sh</code> straight from GitHub (<code>https://raw.githubusercontent.com/bitbonsai/slirc/main/install.sh</code>).</p>
+<p>The installer installs Docker Engine and the Compose plugin if missing, asks four prompts, generates secrets and configuration, pulls <code>ghcr.io/bitbonsai/slirc:latest</code>, <code>ghcr.io/bitbonsai/slirc-ergo:v2.19.1</code>, and <code>caddy:2-alpine</code>, starts the stack, and enables nightly updates:</p>
 <ol>
-<li><strong>Domain:</strong> checks that DNS resolves to the server (warns if not, and lets you continue anyway).</li>
-<li><strong>Owner email and nickname:</strong> creates the initial admin account.</li>
-<li><strong>Workspace mode and default channel:</strong> private workspace (invite-only <code>#general</code>, default) or public peek (visitors can read your default public channel such as <code>#general</code> or <code>#feedback</code> and sign up).</li>
-<li><strong>Optional integrations, direct IRC, and updates:</strong> press Enter to skip any of Resend (<code>RESEND_API_KEY</code> + <code>RESEND_FROM</code>) and GIPHY (<code>GIPHY_API_KEY</code>). Then pick whether to expose direct IRC TLS on port <code>6697</code> (default loopback only) and whether to keep nightly automatic updates on (default yes).</li>
+<li><strong>Domain:</strong> Verifies DNS resolution (warns if unresolved, with an option to continue).</li>
+<li><strong>Owner email and nickname:</strong> Creates the initial admin account.</li>
+<li><strong>Workspace mode and default channel:</strong> Choose <code>private_workspace</code> (invite-only <code>#general</code>, default) or <code>public_playground</code> (visitors can read your default public channel such as <code>#general</code> or <code>#feedback</code> and sign up).</li>
+<li><strong>Integrations, direct IRC, and updates:</strong> Optionally enter Resend (<code>RESEND_API_KEY</code> + <code>RESEND_FROM</code>) and GIPHY (<code>GIPHY_API_KEY</code>), decide whether to publish IRC TLS port <code>6697</code> publicly (default loopback only), and keep nightly updates enabled (default yes).</li>
 </ol>
-<h3 id="what-gets-installed">What gets installed</h3>
+<p>Re-running the installer is safe: existing keys, databases, <code>app.env</code>, and <code>ergo.yaml</code> are preserved.</p>
+<h3 id="installed-layout">Installed layout</h3>
 <ul>
 <li><code>/opt/slirc/</code>: <code>compose.yaml</code>, <code>.env</code>, <code>app.env</code> (mode <code>0600</code>), <code>Caddyfile</code>, <code>ergo.yaml</code> (mode <code>0600</code>), and <code>ergo.motd</code>.</li>
-<li><code>/var/lib/slirc/</code>: persistent app SQLite database and uploads (<code>app/</code>), Ergo account and history databases (<code>ergo/</code>), Caddy certificates (<code>caddy/</code>), and backup archives (<code>backups/</code>).</li>
-<li><code>/var/lib/slirc-keys/irc-key</code>: 32 random bytes (mode <code>0600</code>) that derive every IRC password via HMAC. It stays outside <code>/var/lib/slirc</code> so backups never hold anything that logs in to IRC. Copy it into your password manager once, separately from backups, and never replace it while people use the server.</li>
-<li><code>/usr/local/bin/slirc</code>: management CLI for status, logs, restarts, updates, backups, and env edits.</li>
-<li><code>slirc-update.timer</code> (systemd, or <code>/etc/cron.daily/slirc-auto-update</code>): checks nightly around <code>03:30</code> for new container images.</li>
+<li><code>/var/lib/slirc/</code>: SQLite database and uploads (<code>app/</code>), Ergo account and history databases (<code>ergo/</code>), Caddy certificates (<code>caddy/</code>), and backup archives (<code>backups/</code>).</li>
+<li><code>/var/lib/slirc-keys/irc-key</code>: 32 random bytes (mode <code>0600</code>) used to derive every IRC password via HMAC. Stored outside <code>/var/lib/slirc</code> so database backups never include IRC credentials. Save a copy in your password manager once, and never rotate it while users exist.</li>
+<li><code>/usr/local/bin/slirc</code>: management CLI (<code>deploy/selfhost/slirc</code>).</li>
+<li><code>slirc-update.timer</code> (systemd, or <code>/etc/cron.daily/slirc-auto-update</code>): nightly image check around <code>03:30</code>.</li>
 </ul>
-<p>Re-running the installer is safe: existing keys, databases, <code>app.env</code>, and <code>ergo.yaml</code> are preserved.</p>
 <h3 id="first-sign-in">First sign-in</h3>
 <ul>
-<li><strong>If you entered a Resend key:</strong> open <code>https://yourdomain</code>, enter your owner email, and sign in with the 6-digit code or link Resend delivers.</li>
-<li><strong>If you skipped Resend:</strong> run <code>slirc login-link</code> on the server to print a one-time 15-minute sign-in link for the owner account. When you are ready for email sign-ins and team invitations, run <code>slirc env</code>, uncomment <code>RESEND_API_KEY</code> and <code>RESEND_FROM</code>, and save.</li>
+<li><strong>With Resend configured:</strong> Open <code>https://yourdomain</code>, enter your owner email, and sign in with the 6-digit code or email link.</li>
+<li><strong>Without Resend:</strong> Run <code>slirc login-link</code> on the server to print a one-time 15-minute sign-in link for the owner account. Later, run <code>slirc env</code> to uncomment <code>RESEND_API_KEY</code> and <code>RESEND_FROM</code> and recreate the app container.</li>
 </ul>
-<p>Your owner account is an admin and can create channels and invite people. In <code>private_workspace</code> mode, other people join by invitation. In <code>public_playground</code> mode, visitors can read your default public channel (such as <code>#general</code> or <code>#feedback</code>) and sign up from the sign-in form while the day's mail count stays under <code>MAIL_DAILY_LIMIT</code> (<code>SIGNUP_DOMAIN_LIMIT</code>, default 30, caps new signups per receiving domain per hour). See <a href="/docs/getting-started">Getting started</a>.</p>
-<h3 id="automatic-updates-and-safe-restarts">Automatic updates and safe restarts</h3>
-<p>Like ONCE, a self-hosted Slirc instance checks for new images once every 24 hours via <code>slirc-update.timer</code> (<code>slirc update --auto</code>):</p>
+<p>The owner account is an admin and can create channels and invite people. In <code>private_workspace</code> mode, members join only by invitation (or OAuth if they already have an account). In <code>public_playground</code> mode, visitors can read your default public channel and sign up while daily email stays under <code>MAIL_DAILY_LIMIT</code> (default <code>100</code>, with <code>SIGNUP_DOMAIN_LIMIT</code> defaulting to <code>30</code> signups per domain per hour).</p>
+<h3 id="nightly-updates-and-rollbacks">Nightly updates and rollbacks</h3>
+<p>With nightly updates enabled, <code>slirc update --auto</code> checks once every 24 hours:</p>
 <ul>
-<li>When no image digest has changed, nothing restarts.</li>
-<li>When only the <code>slirc</code> app image has changed, <code>slirc update</code> recreates only the <code>slirc</code> container (<code>--no-deps</code>), leaving Ergo running so IRC sessions stay connected. Caddy retries in-flight HTTP requests for up to 20 seconds while the new container comes up.</li>
-<li>After swapping in the new app container, <code>slirc update</code> polls <code>/healthz</code>. If the new image fails health checks within 60 seconds, it rolls back automatically to the previous healthy image ID.</li>
-<li>Superseded untagged layers are pruned after a clean update so disk usage stays flat.</li>
+<li>Unchanged image digests restart nothing.</li>
+<li>When only <code>slirc</code> updates, <code>slirc update</code> recreates only the <code>slirc</code> container (<code>--no-deps</code>), keeping Ergo connected so IRC sessions stay live while Caddy retries in-flight HTTP requests for up to 20 seconds.</li>
+<li><code>slirc update</code> polls <code>/healthz</code> for 60 seconds and automatically rolls back to the previous healthy image ID if health checks fail, then prunes dangling layers after a clean update.</li>
 </ul>
-<p>Turn nightly updates off or check the next scheduled run at any time:</p>
+<p>Manage automatic updates anytime:</p>
 <pre><code class="language-bash">slirc auto-update status
 slirc auto-update off
 slirc auto-update on
 </code></pre>
 <h3 id="day-to-day-management">Day-to-day management</h3>
-<p><code>slirc</code> reruns itself with <code>sudo</code> when a non-root user starts it, so secrets under <code>/opt/slirc</code> stay mode <code>0600</code>.</p>
-<pre><code class="language-bash">slirc status                # containers, /healthz, version, updates, and paths
-slirc logs [service]        # follow logs (slirc, ergo, caddy, or all)
-slirc restart [service]     # restart app without dropping Ergo (or --all)
-slirc update                # pull images, recreate changed services, rollback on failure
-slirc auto-update status    # inspect or toggle nightly automatic updates
-slirc backup [dest]         # create a consistent tar.gz backup (excludes irc-key)
-slirc env [--compose]       # edit app.env (or .env with --compose) and recreate
-slirc login-link [nick]     # mint a one-time 15-minute sign-in link on the server
-slirc export-group &lt;slug&gt;   # write a project export zip (same as Admin, Projects, Export)
-slirc import-group &lt;zip&gt;    # load a project export from another Slirc (stops Ergo briefly)
-slirc sync-certs            # sync Caddy's TLS cert to Ergo (for public :6697)
-slirc uninstall             # stop and remove Slirc (asks before deleting data)
+<p><code>slirc</code> re-execs with <code>sudo</code> when run as a non-root user so <code>0600</code> files under <code>/opt/slirc</code> stay protected:</p>
+<pre><code class="language-bash">slirc status                      # containers, /healthz, version, updates, and paths
+slirc logs [service]              # follow logs (slirc, ergo, caddy, or all)
+slirc restart [service|--all]     # restart app without dropping Ergo
+slirc update                      # pull images, recreate changed services, rollback on failure
+slirc auto-update [on|off|status] # inspect or toggle nightly updates
+slirc backup [dest]               # consistent SQLite tar.gz backup (excludes irc-key)
+slirc env [--compose]             # edit app.env (or .env with --compose) and recreate
+slirc login-link [nick]           # mint a one-time 15-minute sign-in link on the server
+slirc export-group &lt;slug&gt;         # write a project export zip (same as Admin -&gt; Projects -&gt; Export)
+slirc import-group &lt;zip&gt;          # load a project export from another Slirc (stops Ergo briefly)
+slirc import-discord [file.json]  # stage and import DiscordChatExporter JSON (stops Ergo briefly)
+slirc sync-certs                  # sync Caddy's TLS cert to Ergo (for public :6697)
+slirc uninstall                   # stop and remove Slirc (prompts before deleting data)
 </code></pre>
-<p><code>slirc backup</code> takes transactionally consistent SQLite snapshots (<code>chat.sqlite</code> and <code>ergo_history.db</code>), verifies them with <code>PRAGMA integrity_check</code>, includes <code>ircd.db</code>, avatars, and config, and leaves <code>/var/lib/slirc-keys/irc-key</code> out of the archive. Copy archives off the server on a schedule.</p>
-<p>To restore a backup on a new server, place your saved <code>irc-key</code> at <code>/var/lib/slirc-keys/irc-key</code> (mode <code>0600</code>), stop the stack, extract <code>config/*</code> to <code>/opt/slirc/</code>, <code>app/*</code> to <code>/var/lib/slirc/app/</code>, and <code>ergo/*</code> to <code>/var/lib/slirc/ergo/</code>, remove any leftover <code>-wal</code>/<code>-shm</code> files, and start the stack again with <code>docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d</code>.</p>
-<p>If you enabled direct IRC TLS on port <code>6697</code>, the installer sets <code>SLIRC_IRC_HOST</code> in <code>app.env</code> so the in-app <strong>IRC clients</strong> tab fills in your server address, and adds <code>/etc/cron.daily/slirc-sync-certs</code> so renewed Let's Encrypt certificates reload into Ergo via <code>SIGHUP</code> without dropping connections. To turn <code>:6697</code> on later, set <code>ERGO_TLS_BIND=0.0.0.0</code> via <code>slirc env --compose</code>, uncomment <code>SLIRC_IRC_HOST</code> via <code>slirc env</code>, and run <code>slirc sync-certs</code>.</p>
-<h3 id="exporting-a-project-from-the-command-line">Exporting a project from the command line</h3>
-<p><code>slirc export-group &lt;slug&gt;</code> writes the same zip as <strong>Export</strong> under <strong>Admin</strong>, in <strong>Projects</strong>, without a browser. The slug is the project's short name.</p>
-<pre><code class="language-bash">slirc export-group halloy                        # into /var/lib/slirc/backups/
-slirc export-group halloy --out /root/halloy.zip
-</code></pre>
-<p>The file is readable by its owner only, and the command never replaces a file that already exists. It prints the number of messages in each channel. On the manual setup, run it in the app container, where the path is inside the container:</p>
-<pre><code class="language-bash">bun scripts/export-group.ts &lt;slug&gt; --out &lt;path&gt;
-</code></pre>
-<h3 id="importing-a-project-export">Importing a project export</h3>
-<p>A project that lived on another Slirc can move to its own server. An admin there makes the zip with <strong>Export</strong> under <strong>Admin</strong>, in <strong>Projects</strong> (see <a href="/docs/channels#projects">projects</a>). On your server, run:</p>
-<pre><code class="language-bash">slirc backup
-slirc import-group halloy-export-2026-11-29.zip
-</code></pre>
-<p>The channels, their public threads, every message with its original time, reactions, edits and polls, the files posted there and the reply threads are loaded. Messages keep the nick they were written under. Accounts are not imported, so people sign up again on your server.</p>
-<ul>
-<li>Channel names lose the project's prefix, so <code>#halloy-general</code> becomes <code>#general</code>. Add <code>--keep-names</code> to keep the full names and the project itself.</li>
-<li>The imported channels belong to the owner account. Pass <code>--owner &lt;nick&gt;</code> for someone else.</li>
-<li>A channel that already exists is used when it is open. If it is invite-only, the import stops before changing anything; rename that channel or use <code>--keep-names</code>. A fresh private workspace has an invite-only <code>#general</code>, so this applies there.</li>
-<li>Old messages can only be written into Ergo's history database while Ergo is stopped. The command stops Ergo for that step and starts it again, so people are disconnected for a moment. It keeps a copy of the history database from before as <code>ergo_history.db.before-import</code> in <code>/var/lib/slirc/ergo/</code>.</li>
-<li>Running the command again with the same zip adds nothing twice.</li>
-</ul>
-<p>On the manual setup below, run the same two steps yourself from the app image. Pass <code>--keep-names</code> to both or to neither:</p>
-<pre><code class="language-bash"># 1. With the instance running, in the app container:
-bun scripts/import-group.ts channels /data/import/group.zip --owner &lt;nick&gt;
-# 2. With Ergo stopped, from the app image with Ergo's data directory mounted at /ergo:
-bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_history.db --ergo-stopped
-</code></pre>
-<p>Never run the second step while Ergo is running, because two programs writing that file would damage history. It refuses when the file is open elsewhere, but only on the same machine as Ergo.</p>
-<h3 id="importing-discord-history">Importing Discord history</h3>
-<p>A channel moving from Discord needs no bot and no Discord login: export the channel with <a href="https://github.com/Tyrrrz/DiscordChatExporter">DiscordChatExporter</a> as JSON, then check the file before anything is written.</p>
-<pre><code class="language-bash"># In the app container, with the instance running. Changes nothing.
-bun scripts/import-discord.ts doctor /data/import/general.json --channel '#general'
-
-# Stop Ergo, then write the messages with their original times, ids and replies.
-bun scripts/import-discord.ts apply /data/import/general.json --channel '#general' \
-  --history-db /ergo/ergo_history.db --ergo-stopped
-</code></pre>
-<p>The channel has to exist first; create it in the app. Pass <code>--channel</code> when the Discord channel name is not a usable channel name here. Messages keep the nick they were written under (Discord names that IRC cannot carry are changed), newlines stay newlines, replies become replies where the message they answer is in the same export, and attachments are kept as links, not downloaded. Reactions, embeds, pins and edits are not in Discord's JSON, so they are not imported. Running it again adds nothing twice.</p>
-<p>An admin can also check and stage a file without a shell: <code>POST /api/admin/discord-import/doctor</code> reports and changes nothing, and <code>POST /api/admin/discord-import</code> stages an export that checks out, both with the export as the body, <code>X-Slirc-Admin: 1</code> and a same-origin JSON request. Staged imports wait in <code>discord-import/staged</code>, and one <code>bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped</code> with Ergo stopped writes them all, moving each file to <code>done/</code> (or to <code>failed/</code> when it cannot be read). A file staged while a drain runs is picked up in the same run.</p>
-<p>On a self-hosted server, <code>slirc import-discord [export.json] [--channel '#general']</code> does both steps for you, with a lock so two runs never stop Ergo at once and a few seconds of waiting so uploads that arrive together share one Ergo stop.</p>
-<h3 id="non-interactive-and-automated-installs">Non-interactive and automated installs</h3>
-<p>Pass flags (or matching <code>SLIRC_*</code> environment variables) for scripted or CI installs:</p>
+<p><code>slirc backup</code> takes transactionally consistent snapshots of <code>chat.sqlite</code> and <code>ergo_history.db</code>, checks them with <code>PRAGMA integrity_check</code>, includes <code>ircd.db</code>, avatars, and config, and omits <code>/var/lib/slirc-keys/irc-key</code>. Copy backup archives off the server regularly.</p>
+<p>To restore on a fresh host: place your saved <code>irc-key</code> at <code>/var/lib/slirc-keys/irc-key</code> (mode <code>0600</code>), stop any running containers, extract <code>config/*</code> to <code>/opt/slirc/</code>, <code>app/*</code> to <code>/var/lib/slirc/app/</code>, and <code>ergo/*</code> to <code>/var/lib/slirc/ergo/</code>, delete any leftover <code>-wal</code> or <code>-shm</code> files, and start the stack with <code>docker compose --project-directory /opt/slirc -f /opt/slirc/compose.yaml up -d</code>.</p>
+<p>If direct IRC TLS (<code>:6697</code>) is enabled, the installer sets <code>SLIRC_IRC_HOST</code> in <code>app.env</code> and adds <code>/etc/cron.daily/slirc-sync-certs</code> so renewed Let's Encrypt certificates reload into Ergo via <code>SIGHUP</code> without dropping connections. To enable <code>:6697</code> later, set <code>ERGO_TLS_BIND=0.0.0.0</code> via <code>slirc env --compose</code>, uncomment <code>SLIRC_IRC_HOST</code> via <code>slirc env</code>, open TCP port <code>6697</code> in your firewall, and run <code>slirc sync-certs</code>.</p>
+<h3 id="non-interactive-and-scripted-installs">Non-interactive and scripted installs</h3>
+<p>Pass flags (or matching <code>SLIRC_*</code> variables) for unattended installations:</p>
 <pre><code class="language-bash">curl -fsSL https://install.slirc.org | sudo bash -s -- \
   --non-interactive \
   --domain chat.example.com \
@@ -191,51 +151,88 @@ bun scripts/import-discord.ts apply /data/import/general.json --channel '#genera
   --resend-from 'Slirc &lt;slirc@chat.example.com&gt;' \
   --giphy-api-key ...
 </code></pre>
-<p>Add <code>--expose-irc</code> to publish port <code>6697</code> on <code>0.0.0.0</code>, <code>--no-auto-update</code> to disable nightly updates, <code>--skip-dns-check</code> to skip the DNS lookup, or <code>--dry-run</code> to render configuration into temporary directories without installing Docker or starting containers.</p>
+<p>Useful flags include <code>--expose-irc</code>, <code>--no-auto-update</code>, <code>--skip-dns-check</code>, <code>--subnet &lt;cidr&gt;</code>, and <code>--dry-run</code>. Run <code>bash install.sh --help</code> for the full flag list.</p>
+<h2 id="exporting-and-importing-history">Exporting and importing history</h2>
+<h3 id="exporting-a-project">Exporting a project</h3>
+<p><code>slirc export-group &lt;slug&gt;</code> produces the same zip archive as <strong>Admin → Projects → Export</strong> without a browser (default destination <code>/var/lib/slirc/backups/</code>, mode <code>0600</code>, never overwriting an existing file). On manual setups, run inside the app container:</p>
+<pre><code class="language-bash">bun scripts/export-group.ts &lt;slug&gt; --out &lt;path&gt;
+</code></pre>
+<h3 id="importing-a-project-export">Importing a project export</h3>
+<p>To move an exported project onto your own server, back up first and run:</p>
+<pre><code class="language-bash">slirc backup
+slirc import-group halloy-export-2026-11-29.zip
+</code></pre>
+<p>Channels, public threads, original timestamps, reactions, edits, polls, and uploads import with original author nicks (accounts are not imported, so members sign in again on the target instance):</p>
+<ul>
+<li>By default, channel names strip the project prefix (<code>#halloy-general</code> becomes <code>#general</code>). Pass <code>--keep-names</code> to keep the prefix and project grouping, and <code>--owner &lt;nick&gt;</code> to assign ownership to someone other than the server owner.</li>
+<li>Existing open channels are reused; existing invite-only channels halt the import unless renamed or imported with <code>--keep-names</code>.</li>
+<li>Writing old history directly to <code>ergo_history.db</code> stops Ergo briefly and saves <code>ergo_history.db.before-import</code> in <code>/var/lib/slirc/ergo/</code>. Re-running with the same zip is idempotent.</li>
+</ul>
+<p>On manual Podman/Compose setups, run both phases separately and never run step 2 while Ergo is running:</p>
+<pre><code class="language-bash"># 1. With the stack running, inside the app container:
+bun scripts/import-group.ts channels /data/import/group.zip --owner &lt;nick&gt;
+# 2. With Ergo stopped and Ergo's data mounted at /ergo:
+bun scripts/import-group.ts history /import/group.zip --history-db /ergo/ergo_history.db --ergo-stopped
+</code></pre>
+<h3 id="importing-discord-history">Importing Discord history</h3>
+<p>Export a channel as JSON with <a href="https://github.com/Tyrrrz/DiscordChatExporter">DiscordChatExporter</a>, create the destination channel in Slirc, and run <code>slirc import-discord</code>:</p>
+<pre><code class="language-bash">slirc import-discord general.json --channel '#general'
+</code></pre>
+<p>Messages preserve original authors (mapped to valid IRC nicks), timestamps, newlines, and replies; attachment URLs stay as links (Discord does not export reactions, embeds, pins, or edits). Re-running is idempotent.</p>
+<p>On manual setups, validate (<code>doctor</code>) while running, then <code>apply</code> while Ergo is stopped:</p>
+<pre><code class="language-bash">bun scripts/import-discord.ts doctor /data/import/general.json --channel '#general'
+bun scripts/import-discord.ts apply /data/import/general.json --channel '#general' \
+  --history-db /ergo/ergo_history.db --ergo-stopped
+</code></pre>
+<p>Admins can also validate and stage JSON files via HTTP (<code>POST /api/admin/discord-import/doctor</code> and <code>POST /api/admin/discord-import</code> with <code>X-Slirc-Admin: 1</code>) and drain queued files with <code>bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped</code> (or <code>slirc import-discord</code> with no arguments).</p>
 <h2 id="optional-environment-variables">Optional environment variables</h2>
-<p>Add or change any of these in <code>/opt/slirc/app.env</code> using <code>slirc env</code> (or <code>~/.config/slirc/env</code> in manual setups). Because Docker and Podman read env files only when a container is created, recreate the app container after any edit (<code>slirc env</code> does this automatically).</p>
+<p>Edit <code>/opt/slirc/app.env</code> with <code>slirc env</code> (or <code>~/.config/slirc/env</code> in manual setups). Recreate the app container after edits (<code>slirc env</code> handles this automatically).</p>
+<h3 id="core-and-integrations">Core and integrations</h3>
 <ul>
-<li><code>GIPHY_API_KEY</code>: enables <a href="https://developers.giphy.com/docs/api/">GIPHY search</a>.</li>
-<li><code>SLIRC_HELPERS</code>: comma list of helpers to run, such as <code>help,remind</code>. Unset runs <code>help</code>, <code>remind</code>, and <code>poll</code>; an unknown name stops the app at start. Set <code>SLIRC_HELPERS_ENABLED=false</code> to run none.</li>
-<li><code>SLIRC_AGENTS_ENABLED=false</code>: turns off coding-agent pairing on the instance.</li>
-<li><code>OPEN_CHAT_ROOM</code>: sets which public channel signed-out visitors can peek at in <code>public_playground</code> mode (default <code>#open-chat</code>, for example <code>#feedback</code>).</li>
-<li><code>SLIRC_BRAND</code>: optional brand override (<code>slirc.app</code> for the blue hosted lockup); unset uses the neutral Slirc mark.</li>
-<li><code>SLIRC_EMOJI_BUDGET_BYTES</code>: caps total custom emoji storage in bytes (default <code>104857600</code>, 100 MB); each member can add 50 custom emoji per 24 hours.</li>
-<li><code>TESTFLIGHT_URL</code>: public iPhone TestFlight link in the form <code>https://testflight.apple.com/join/&lt;code&gt;</code>. Signed-in, verified members see <strong>Get the iPhone app</strong> in More on a phone and in <strong>Devices -&gt; Add your phone</strong> on desktop. Unset, or any other URL, hides it.</li>
-<li><code>MAIL_DAILY_WARN</code> (default <code>80</code>) and <code>MAIL_DAILY_LIMIT</code> (default <code>100</code>): logs a warning and caps daily Resend volume for the instance. Bulk email invites stop at 75% of <code>MAIL_DAILY_LIMIT</code> so sign-in emails keep going through. When several instances share one Resend key, split the account's daily limit between them. Run <code>bun scripts/mail-count.ts</code> in the app container to print today, the last 7 days, and the month so far.</li>
+<li><code>GIPHY_API_KEY</code>: enables <code>/giphy</code> search.</li>
+<li><code>SLIRC_HELPERS</code>: comma-separated helpers to run (<code>help,remind,poll</code> when unset; <code>SLIRC_HELPERS_ENABLED=false</code> disables all helpers; unknown names abort startup).</li>
+<li><code>SLIRC_AGENTS_ENABLED=false</code>: disables coding-agent pairing on the instance.</li>
+<li><code>OPEN_CHAT_ROOM</code>: public channel visible to signed-out visitors in <code>public_playground</code> mode (default <code>#open-chat</code>).</li>
+<li><code>SLIRC_BRAND</code>: brand lockup override (<code>app</code> for the solid blue mark; <code>org</code> or unset for the default gradient Slirc mark).</li>
+<li><code>SLIRC_EMOJI_BUDGET_BYTES</code>: total custom emoji storage cap in bytes (default <code>104857600</code>, 100 MB; 50 emoji additions per member per 24 hours).</li>
+<li><code>TESTFLIGHT_URL</code>: public iPhone TestFlight link (<code>https://testflight.apple.com/join/&lt;code&gt;</code>) shown to verified members under <strong>More</strong> and <strong>Devices</strong>.</li>
+<li><code>MAIL_DAILY_WARN</code> (default <code>80</code>) and <code>MAIL_DAILY_LIMIT</code> (default <code>100</code>): daily Resend threshold warning and hard cap (bulk invites stop at 75% of <code>MAIL_DAILY_LIMIT</code>). Inspect counts with <code>bun scripts/mail-count.ts</code> inside the app container.</li>
 </ul>
+<h3 id="github-and-google-oauth-sign-in">GitHub and Google OAuth sign-in</h3>
+<p>Optional. When configured, the web sign-in modal shows <strong>GitHub</strong> and <strong>Google</strong> buttons alongside <strong>Continue with email</strong>. Callback URLs use <code>APP_ORIGIN</code> (<code>https://chat.example.com/auth/oauth/github/callback</code> and <code>https://chat.example.com/auth/oauth/google/callback</code>):</p>
+<ul>
+<li><code>SLIRC_GITHUB_OAUTH_CLIENT_ID</code> and <code>SLIRC_GITHUB_OAUTH_CLIENT_SECRET</code> (if unset, Slirc falls back to <code>GITHUB_APP_CLIENT_ID</code> and <code>GITHUB_APP_CLIENT_SECRET</code>).</li>
+<li><code>SLIRC_GOOGLE_OAUTH_CLIENT_ID</code> and <code>SLIRC_GOOGLE_OAUTH_CLIENT_SECRET</code>.</li>
+</ul>
+<p>In <code>private_workspace</code> mode, OAuth signs in existing or previously invited accounts only; in <code>public_playground</code> mode, OAuth also creates new accounts.</p>
 <h3 id="github-app-for-projects">GitHub app for projects</h3>
-<p>Optional. With these set, verified members see <strong>Connect a GitHub repo</strong> on the Channels page and can add a <a href="/docs/channels#connecting-a-github-repository">project</a> for a repository they administer. Unset, nothing changes and the routes answer 404.</p>
-<p>Register a GitHub App with read-only <strong>Metadata</strong>, <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Discussions</strong> and <strong>Contents</strong> repository permissions, and turn on <strong>Request user authorization (OAuth) during installation</strong>.</p>
+<p>Optional. Setting all three variables enables <strong>Connect a GitHub repo</strong> on the Channels page (see <a href="/docs/channels#connecting-a-github-repository">Connecting a GitHub repository</a>):</p>
+<p>Register a GitHub App with read-only <strong>Metadata</strong>, <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Discussions</strong>, and <strong>Contents</strong> repository permissions and <strong>Request user authorization (OAuth) during installation</strong> turned on:</p>
 <ul>
-<li>Callback URL: <code>https://&lt;your host&gt;/api/github/callback</code>. Slirc sends GitHub this address built from <code>APP_ORIGIN</code>, so several instances can share one app: list each instance's callback URL on it.</li>
-<li>Webhook URL: <code>https://&lt;your host&gt;/api/github/app-webhook</code>, with the events <code>issues</code>, <code>pull_request</code>, <code>discussion</code> and <code>release</code>. Webhooks are optional.</li>
+<li><strong>Callback URL:</strong> <code>https://chat.example.com/api/github/callback</code> (built from <code>APP_ORIGIN</code>, so one GitHub App can list multiple instances).</li>
+<li><strong>Webhook URL (optional):</strong> <code>https://chat.example.com/api/github/app-webhook</code> subscribed to <code>issues</code>, <code>pull_request</code>, <code>discussion</code>, and <code>release</code>.</li>
 </ul>
-<p>Then set:</p>
+<p>Set in <code>app.env</code>:</p>
 <ul>
-<li><code>GITHUB_APP_SLUG</code>: the app's name in its address, <code>github.com/apps/&lt;slug&gt;</code>.</li>
-<li><code>GITHUB_APP_CLIENT_ID</code> and <code>GITHUB_APP_CLIENT_SECRET</code>: used once per connection, to learn which GitHub account is connecting. Slirc does not store the user's token.</li>
-<li><code>GITHUB_APP_WEBHOOK_SECRET</code>: the app's webhook secret. Set it to have issues, pull requests, discussions and releases posted into the project's channels. Unset, the webhook URL answers 404.</li>
-<li><code>GITHUB_APP_ID</code> and <code>GITHUB_APP_PRIVATE_KEY</code>: not read yet. Slirc makes no calls as the app itself.</li>
+<li><code>GITHUB_APP_SLUG</code>: slug from <code>github.com/apps/your-slug</code>.</li>
+<li><code>GITHUB_APP_CLIENT_ID</code> and <code>GITHUB_APP_CLIENT_SECRET</code>: read once during connection to verify your GitHub user; user tokens are not stored.</li>
+<li><code>GITHUB_APP_WEBHOOK_SECRET</code>: verifies incoming GitHub App webhooks (returns <code>404</code> when unset).</li>
 </ul>
-<p>All three of the slug, client id and client secret are needed before the button appears. The secrets stay on the server: they are never sent to a browser or written to a log.</p>
 <h2 id="history-retention">History retention</h2>
-<p>The supplied Ergo config uses <code>history.restrictions.expire-time: 0s</code>: persistent messages stay stored until someone explicitly deletes them. Existing installations must update their mounted <code>ergo.yaml</code> separately; changing the example file does not alter a running server. Ergo applies this setting on <code>SIGHUP</code> without restarting. Disabling expiry does not restore messages purged under an earlier policy. Monitor disk usage and keep backups.</p>
-<h2 id="advanced-manual-setup-rootless-podman-host-caddy-and-just">Advanced / manual setup (rootless Podman, host Caddy, and just)</h2>
-<p>If you prefer rootless Podman, host-level Caddy, and source builds pushed from your own machine with <code>just</code>, the repo keeps its original two-container Compose files untouched under <code>deploy/</code>.</p>
-<h3 id="prerequisites">Prerequisites</h3>
+<p>The supplied <code>ergo.yaml</code> sets <code>history.restrictions.expire-time: 0s</code>, keeping persistent history until explicitly deleted. Existing instances must update their mounted <code>ergo.yaml</code> in place and send Ergo <code>SIGHUP</code> to reload it (disabling expiry does not restore previously purged history). Monitor disk usage and maintain regular backups.</p>
+<h2 id="advanced-setup-rootless-podman-quadlet-and-compose">Advanced setup: rootless Podman (Quadlet and Compose)</h2>
+<p>If you prefer rootless Podman, host-level Caddy, and source deployments pushed from your workstation with <code>just</code>, the repository maintains both Compose definitions (<code>deploy/</code>) and rootless Podman Quadlet support in <code>scripts/deploy-app.py</code> and <code>scripts/just/deploy.just</code>.</p>
+<h3 id="prerequisites-1">Prerequisites</h3>
 <ul>
-<li>A Linux server with <a href="https://podman.io/docs/installation">rootless Podman</a>, <a href="https://github.com/containers/podman-compose"><code>podman-compose</code></a>, <a href="https://git-scm.com/">Git</a>, and <a href="https://just.systems/">just</a>. The <a href="https://ergo.chat/">Ergo</a> image <code>ghcr.io/bitbonsai/slirc-ergo:v2.19.1</code> ships for ARM64 and x86_64 under one tag.</li>
-<li>A domain pointed at the server and <a href="https://caddyserver.com/docs/install">Caddy</a> on the host for TLS.</li>
-<li>Your own machine with Git and just for deploys. Deploys push a committed tree and reset the server checkout to that exact commit.</li>
+<li>A Linux server with <a href="https://podman.io/docs/installation">rootless Podman</a>, <a href="https://github.com/containers/podman-compose"><code>podman-compose</code></a>, <a href="https://git-scm.com/">Git</a>, <a href="https://just.systems/">just</a>, and host <a href="https://caddyserver.com/docs/install">Caddy</a>. The <a href="https://ergo.chat/">Ergo</a> image <code>ghcr.io/bitbonsai/slirc-ergo:v2.19.1</code> is multi-arch (<code>amd64</code> + <code>arm64</code>).</li>
+<li>Git and <code>just</code> on your workstation (<code>just deploy</code> pushes a clean committed tree and runs tests before deploying).</li>
 </ul>
-<h3 id="1-clone-and-set-your-host">1. Clone and set your host</h3>
-<p>On your machine:</p>
+<h3 id="1-clone-and-configure-justfile">1. Clone and configure <code>justfile</code></h3>
 <pre><code class="language-bash">git clone https://github.com/bitbonsai/slirc
 cd slirc
 </code></pre>
-<p>Open <code>justfile</code> and set the SSH host, checkout path, and config directory at the top to your own values.</p>
-<h3 id="2-config-on-the-server">2. Config on the server</h3>
+<p>Set the SSH host, remote checkout path, container/volume names, and config directory in <code>justfile</code>.</p>
+<h3 id="2-server-config-and-irc-key">2. Server config and IRC key</h3>
 <p>Keep secrets outside git in <code>~/.config/slirc</code> (mode <code>0700</code>), with <code>env</code> and <code>ergo.yaml</code> at mode <code>0600</code>:</p>
 <pre><code class="language-bash">ssh yourserver
 mkdir -p ~/.config/slirc &amp;&amp; chmod 700 ~/.config/slirc
@@ -244,7 +241,6 @@ mkdir -p ~/.config/slirc &amp;&amp; chmod 700 ~/.config/slirc
 <pre><code class="language-bash">APP_HOST=app.yourdomain
 APP_ORIGIN=https://app.yourdomain
 OWNER_NICK=yournick
-USERS_JSON={&quot;yournick&quot;:&quot;you@example.com&quot;}
 ERGO_OPER_USER=slirc-org
 ERGO_OPER_PASS=another-long-random-password
 SLIRC_MODE=private_workspace
@@ -255,18 +251,16 @@ RESEND_API_KEY=re_...
 RESEND_FROM=Slirc &lt;slirc@yourdomain&gt;
 VAPID_CONTACT=mailto:you@example.com
 </code></pre>
-<p>Create the 32-byte IRC password key outside <code>~/.config/slirc</code> and copy it to your password manager:</p>
+<p>Create the 32-byte IRC HMAC key outside <code>~/.config/slirc</code> and copy it to your password manager:</p>
 <pre><code class="language-bash">mkdir -p ~/.config/slirc-keys/org &amp;&amp; chmod 700 ~/.config/slirc-keys
 openssl rand -out ~/.config/slirc-keys/org/irc-key 32 &amp;&amp; chmod 600 ~/.config/slirc-keys/org/irc-key
 </code></pre>
-<p>Copy <code>ergo/ergo.example.yaml</code> to <code>~/.config/slirc/ergo.yaml</code>:</p>
+<p>Copy <code>ergo/ergo.example.yaml</code> to <code>~/.config/slirc/ergo.yaml</code>, set <code>network.name</code> and <code>server.name</code> to your domain, keep <code>channels.operator-only-creation: true</code> and <code>ip-limits.exempted</code> covering <code>10.0.0.0/8</code>, and generate the oper password hash:</p>
 <pre><code class="language-bash">scp ergo/ergo.example.yaml yourserver:~/.config/slirc/ergo.yaml
-</code></pre>
-<p>Edit <code>network.name</code> and <code>server.name</code> to your domain, ensure <code>channels.operator-only-creation: true</code> and <code>ip-limits.exempted</code> covers <code>10.0.0.0/8</code>, and replace the <code>slirc-org</code> oper password hash using:</p>
-<pre><code class="language-bash">podman run --rm -it ghcr.io/bitbonsai/slirc-ergo:v2.19.1 ergo genpasswd
+podman run --rm -it ghcr.io/bitbonsai/slirc-ergo:v2.19.1 ergo genpasswd
 </code></pre>
 <h3 id="3-host-caddy">3. Host Caddy</h3>
-<p>Copy <code>caddy/example.caddy</code> to your Caddy sites directory and replace the domain and paths with yours. The app block forwards each visitor's IP cleanly:</p>
+<p>Copy <code>caddy/example.caddy</code> to your Caddy config and point it at loopback port <code>9010</code> (browsers connect to IRC through <code>/irc</code>, so Ergo needs no WebSocket listener):</p>
 <pre><code class="language-caddyfile">app.yourdomain {
     handle {
         reverse_proxy 127.0.0.1:9010 {
@@ -276,31 +270,35 @@ openssl rand -out ~/.config/slirc-keys/org/irc-key 32 &amp;&amp; chmod 600 ~/.co
     }
 }
 </code></pre>
-<p>Port <code>9010</code> binds to localhost only. Browsers reach IRC through the app's <code>/irc</code> relay, so Ergo needs no WebSocket listener. Reload Caddy.</p>
-<h3 id="4-bootstrap-and-deploy">4. Bootstrap and deploy</h3>
-<p>Back on your machine, with a clean tree:</p>
+<h3 id="4-bootstrap-with-compose-or-manage-with-quadlet">4. Bootstrap with Compose or manage with Quadlet</h3>
+<p>From your workstation with a clean tree, bootstrap the two-container rootless Compose stack (<code>deploy/ergo.compose.yaml</code> + <code>deploy/app.compose.yaml</code> + <code>deploy/app.fixed-ip.compose.yaml</code>, pinning <code>SLIRC_APP_IP</code> so <code>SLIRC_TRUSTED_PROXIES</code> stays fixed):</p>
 <pre><code class="language-bash">just bootstrap
 just status
 just logs app
 </code></pre>
-<p>Day to day:</p>
-<pre><code class="language-bash">just deploy          # tests, then rebuild and recreate the app; Ergo keeps running
-just deploy-ergo     # recreate Ergo; the app keeps running
-just deploy-docs     # publish the docs site, if you serve one
+<p>If you run the containers under <strong>rootless Podman Quadlet</strong> (<code>~/.config/containers/systemd/&lt;app&gt;.container</code> and <code>&lt;ergo&gt;.container</code> managed by <code>systemctl --user</code>), <code>just deploy</code> and <code>just deploy-ergo</code> detect the systemd Quadlet unit automatically:</p>
+<ul>
+<li><code>just deploy</code> builds the local image, validates <code>direct-readiness.ts</code> migrations while the old app container is stopped, rewrites <code>Image=</code> in <code>&lt;app&gt;.container</code> (and updates <code>slirc.commit</code> when present), runs <code>systemctl --user daemon-reload</code>, and starts <code>&lt;app&gt;.service</code> without restarting Ergo.</li>
+<li><code>just deploy-ergo</code> pulls the pinned Ergo image from <code>deploy/ergo.compose.yaml</code>, updates <code>&lt;ergo&gt;.container</code> when using Quadlet, and restarts Ergo without touching the app container.</li>
+</ul>
+<p>Day-to-day commands from your workstation:</p>
+<pre><code class="language-bash">just deploy          # run tests, build image, verify migrations, upgrade app without dropping Ergo
+just deploy-ergo     # upgrade Ergo without restarting the app
+just deploy-docs     # push and verify generated docs
 just logs ergo
 </code></pre>
-<p>Before upgrading manually, rehearse app schema migrations on a consistent snapshot:</p>
+<p>Before manual upgrades, rehearse SQLite migrations against a backup snapshot:</p>
 <pre><code class="language-bash">cd app
 bun scripts/rehearse-migration.ts /private/backups/app.sqlite
 </code></pre>
-<h2 id="when-something-is-off">When something is off</h2>
+<h2 id="troubleshooting">Troubleshooting</h2>
 <ul>
-<li><strong>&quot;Reconnecting...&quot; in the browser after a burst of joins.</strong> The container network subnet is missing from <code>ip-limits.exempted</code> in <code>ergo.yaml</code>. Add it and reload Ergo with <code>SIGHUP</code>.</li>
-<li><strong><code>owner credentials are missing</code> on start.</strong> <code>OWNER_NICK</code> is missing as a key in <code>USERS_JSON</code>.</li>
-<li><strong><code>IRC key file /run/slirc-irc-key is missing</code> on start.</strong> Restore or create the 32-byte key file at <code>/var/lib/slirc-keys/irc-key</code> (or <code>SLIRC_IRC_KEY_PATH</code> in manual setups).</li>
-<li><strong>Sign-in links never arrive.</strong> Check <code>RESEND_FROM</code> is a verified sender on your Resend account, then run <code>slirc logs slirc</code> (or <code>just logs app</code>) for the send error. You can always sign in as the owner with <code>slirc login-link</code>.</li>
-<li><strong>Caddy fails to issue a certificate.</strong> Confirm your domain's <code>A</code>/<code>AAAA</code> record resolves to the server and ports <code>80</code> and <code>443</code> are open in your firewall (<code>ufw</code> or cloud security group), then check <code>slirc logs caddy</code>.</li>
-<li><strong>Ergo logs <code>read ircd.yaml: is a directory</code>.</strong> <code>ergo.yaml</code> was missing when the container started and the bind mount created a directory in its place. Remove that directory, restore <code>ergo.yaml</code>, and recreate Ergo.</li>
+<li><strong>&quot;Reconnecting...&quot; after a burst of joins:</strong> Add the container bridge subnet to <code>ip-limits.exempted</code> in <code>ergo.yaml</code> and reload Ergo with <code>SIGHUP</code>.</li>
+<li><strong><code>owner credentials are missing</code> on start:</strong> <code>OWNER_NICK</code> (and matching account config) is missing or invalid in <code>env</code>.</li>
+<li><strong><code>IRC key file /run/slirc-irc-key is missing</code> on start:</strong> Restore or create the 32-byte key at <code>/var/lib/slirc-keys/irc-key</code> (or <code>SLIRC_IRC_KEY_PATH</code>).</li>
+<li><strong>Sign-in emails never arrive:</strong> Confirm <code>RESEND_FROM</code> uses a verified Resend domain and inspect <code>slirc logs slirc</code> (or <code>just logs app</code>). Use <code>slirc login-link</code> on the host for immediate owner sign-in.</li>
+<li><strong>Caddy cannot issue TLS certificates:</strong> Confirm DNS <code>A</code>/<code>AAAA</code> records match your server and TCP ports <code>80</code> and <code>443</code> are open, then check <code>slirc logs caddy</code>.</li>
+<li><strong>Ergo logs <code>read ircd.yaml: is a directory</code>:</strong> <code>ergo.yaml</code> did not exist before container creation so the bind mount created a directory. Remove the directory, copy <code>ergo.yaml</code> into place, and recreate Ergo.</li>
 </ul>
 
       <footer class="doc-footer">
@@ -317,6 +315,6 @@ bun scripts/rehearse-migration.ts /private/backups/app.sqlite
   <script type="module" src="/docs/glow.js"></script>
   <script src="/docs/docs.js?v=17" defer></script>
   <script src="/docs/app-back.js?v=9070d434" defer></script>
-  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d12aa7ac"></script>
+  <script type="module" src="/docs/search.js?v=1f3b3dfc&amp;index=d05a1688"></script>
 </body>
 </html>
