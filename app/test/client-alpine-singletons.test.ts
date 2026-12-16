@@ -1,7 +1,3 @@
-// Components registered as `() => client.x` return one shared object. Alpine defines its magics on that
-// object at every mount, so a second mount of the same name throws "Cannot redefine property: $nextTick"
-// and the shell never loads. This mounts each x-data of the assembled shell through the real Alpine, twice
-// for the ones inside a template, since x-if and x-for remount their content on every toggle.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -29,7 +25,7 @@ async function mounts(): Promise<{ expression: string; repeated: boolean }[]> {
     .on("template", { element(el) { templates++; el.onEndTag(() => { templates--; }); } })
     .on("[x-data]", { element(el) {
       const expression = el.getAttribute("x-data")!;
-      if (/^[A-Za-z]\w*(\(.*\))?$/.test(expression)) found.push({ expression, repeated: templates > 0 }); // a registered component, not an inline object
+      if (/^[A-Za-z]\w*(\(.*\))?$/.test(expression)) found.push({ expression, repeated: templates > 0 });
     } })
     .transform(new Response(shell)).text();
   return found;

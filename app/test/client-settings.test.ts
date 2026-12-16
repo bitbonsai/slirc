@@ -84,7 +84,7 @@ test("failed writes preserve On and failed new subscriptions are cleaned up", ()
   intercept(async (path) => path === "/push/public-key" ? Response.json({ publicKey: "AA" }) : Response.json({ error: "Local fixture failure" }, { status: 503 }));
   await settings.toggleNotifications();
   expect(state.unsubscribed).toBe(1);
-  // Existing permission does not make a failed API save look successful.
+
   expect(settings.notificationsOn()).toBe(false);
   expect(settings.notificationBusy).toBe(false);
 }));

@@ -2,10 +2,6 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { db } from "./db.ts";
 import { createLimiter } from "./request-security.ts";
 
-// Browser-session pairing: a signed-out browser asks for a code, a signed-in one approves it, and the
-// first gets a login token. Agent pairing used to share this table; agents redeem connect codes now
-// (agent-connect.ts). The pair_requests columns machine and tool stay in the schema and are written empty.
-
 export type PairRequest = {
   code: string;
   kind: "session";
@@ -66,8 +62,7 @@ export function createRequest(input: CreateRequestInput) {
 
   const browser = input.browser.trim().slice(0, 40) || "Browser";
   const os = input.os.trim().slice(0, 40) || "Unknown OS";
-  // Who this signs in as, when the phone said which email it belongs to. Empty means nobody's
-  // clients will be told about it, and the code has to be typed on the other device.
+
   const owner = (input.owner || "").trim();
 
   const secret = randomBytes(32).toString("base64url");

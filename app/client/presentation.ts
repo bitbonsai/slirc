@@ -7,13 +7,9 @@ import { giphySide, isGiphyHost } from "@client/media.ts";
 import { type ThreadGrant } from "@client/access.ts";
 import { HELPER_NICKS as HELPERS, HOOK_NICK, SERVICE_NICK, UPDATES_NICK } from "../shared/service-bots.ts";
 
-// The served page names the sprite's current version, so a new icon is never looked for in an
-// old cached sprite.
 const spriteVersion = typeof document === "undefined" ? "" : document.querySelector<HTMLMetaElement>('meta[name="slirc-sprite"]')?.content || "";
 const LUCIDE_SPRITE = `/icons/lucide/sprite.svg${/^[a-f0-9]{8}$/.test(spriteVersion) ? `?v=${spriteVersion}` : ""}`;
 
-// First-party helper bots and the instance service nick get local marks, exactly as the legacy client
-// drew them: no upload, no initial letter, and the same per-helper colour.
 const SERVICE_AVATAR_NICK = SERVICE_NICK;
 const SERVICE_AVATAR = "/icons/slirc.svg";
 const HELPER_NICKS = new Set<string>(HELPERS);
@@ -36,8 +32,6 @@ export function botAvatarUrl(nick: string): string {
   return `data:image/svg+xml,${encodeURIComponent(BOT_MARK.replaceAll("__COLOR__", color))}`;
 }
 
-// A known agent draws its harness mark, else its nick prefix's (`pi-a143`), else the generic agent
-// glyph. `harness` undefined means the nick is not known to be an agent, so only the prefix counts.
 export function agentAvatarUrl(nick: string, harness?: string): string {
   const key = String(nick || "").toLowerCase();
   const known = harness === undefined ? "" : AGENT_AVATARS[harness.trim().toLowerCase()] || "";
@@ -64,7 +58,7 @@ export function animatePhoneScreen(screen: HTMLElement | null, reducedMotion: bo
     { opacity: 0, transform: `translateX(${direction * 8}px)` },
     { opacity: 1, transform: "translateX(0)" },
   ], { duration: 250, easing: "ease-out" }) ?? null;
-  // Hold before Alpine shows the screen, so no opaque frame can precede the fade.
+
   if (animation) { animation.pause(); animation.currentTime = 0; }
   return animation;
 }
@@ -165,12 +159,10 @@ export function avatarUrl(nick: string, version?: number, harness?: string): str
   if (HELPER_NICKS.has(key) || key === UPDATES_NICK || key === HOOK_NICK) return botAvatarUrl(key);
   const agent = agentAvatarUrl(key, harness);
   if (agent) return agent;
-  // A version names one photo, so the browser caches it for good; bare URLs revalidate within minutes.
+
   return `/avatars/${encodeURIComponent(account)}${version ? `?v=${version}` : ""}`;
 }
 
-// Server rows (account details, room members, profiles) carry each person's avatarVersion. Keep the
-// latest per folded nick so every avatar of that person uses the same versioned URL.
 export function rememberAvatarVersions(into: Record<string, number>, rows: unknown[]): void {
   for (const row of rows) {
     const { nick, avatarVersion } = (row ?? {}) as { nick?: unknown; avatarVersion?: unknown };
@@ -208,7 +200,7 @@ function sameAuthor(a: Message, b: Message): boolean {
 export function groupsWithPrevious(messages: readonly Message[], index: number, message: Message = messages[index]!): boolean {
   if (index <= 0 || !message) return false;
   const prev = messages[index - 1];
-  // An agent's offline card stands alone, so the line after it starts its own author row.
+
   if (!prev || prev.notice === "agent-offline" || !sameAuthor(prev, message)) return false;
   if (dateDividerLabel(messages, index) !== "") return false;
   const delta = Math.abs(Date.parse(message.time) - Date.parse(prev.time));
@@ -229,8 +221,6 @@ export function canEditMessage(message: { authorAccount?: string; authorNick?: s
   return foldIdentifier(author) === foldIdentifier(account);
 }
 
-// An admin may edit a message a bot posted (the instance helpers and managed bots), never a
-// person's or an agent's. The server checks it again against the account table and Ergo's history.
 export function canAdminEditBotMessage(message: { authorAccount?: string; authorNick?: string; state: string; serverId?: string; deleted?: boolean } | null | undefined, isAdmin: boolean, isBot: (nick: string) => boolean): boolean {
   if (!isAdmin || !message || !message.serverId || message.state !== "confirmed" || message.deleted) return false;
   const author = message.authorAccount || message.authorNick || "";
@@ -267,8 +257,6 @@ export function composerArrowUpTarget(state: {
     && !state.menuOpen && state.text === "";
 }
 
-// Alt+Up / Alt+Down with no other modifier and no open list recall sent messages. Distinct from
-// composerArrowUpTarget: plain Up selects the newest message, Alt+Up refills the composer.
 export function composerRecallDirection(state: {
   key: string; isComposing: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; menuOpen: boolean;
 }): -1 | 1 | 0 {
@@ -284,8 +272,7 @@ export function routeFromMount(pathname: string, hash: string, search = ""): str
   const path = pathname.replace(/\/+$/, "") || "/";
   const fragment = hash && hash !== "#" ? hash : "";
   const query = search && search !== "?" ? search : "";
-  // A `#/…` fragment is a root subroute alias: the server redirects it to the root before the
-  // client reads it, so it must canonicalize here.
+
   if (fragment.startsWith("#/")) return `${fragment.slice(1)}${query}`;
   return `${path}${query}${fragment}`;
 }

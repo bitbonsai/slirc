@@ -1,7 +1,3 @@
-// Profile card shared-conversation policy. The pure helper is the security boundary: WHOIS
-// membership is only ever intersected with the viewer's authorized conversations, group titles
-// come from authorized channel metadata, and a thread needs an authorized parent. The component
-// checks that a row opens the existing authorized conversation and closes the card.
 import { expect, test } from "bun:test";
 import { createPeopleCard, sharedConversations, type SharedConversationRow } from "@client/people-card.ts";
 import { SyncEngine, type AuthorizedConversation } from "@client/sync.ts";
@@ -153,13 +149,13 @@ test("a mention opens the card immediately and keeps loading until WHOIS ends", 
   const sent: string[] = [];
   const people = card({ sendWhois: (nick: string) => sent.push(nick) });
   people.openWhois("juno");
-  expect(people.whoisNick).toBe("juno"); // the click opens it; no timer or reply gate
-  expect(people.whoisInfo()?.loading).toBe(true); // IRC details show Loading… from the click
-  expect(people.whoisInfo()?.profileLoading).toBe(true); // profile fields show a skeleton until HTTP returns
+  expect(people.whoisNick).toBe("juno");
+  expect(people.whoisInfo()?.loading).toBe(true);
+  expect(people.whoisInfo()?.profileLoading).toBe(true);
   expect(sent).toEqual(["juno"]);
   people.applyWhois({ command: "311", params: ["alice", "juno", "u", "h", "Juno Real"] } as any);
   people.applyWhois({ command: "319", params: ["alice", "juno", "#dev-open"] } as any);
-  expect(people.whoisInfo()?.loading).toBe(true); // intermediate numerics keep the Loading state
+  expect(people.whoisInfo()?.loading).toBe(true);
   people.applyWhois({ command: "318", params: ["alice", "juno", "End of WHOIS"] } as any);
   expect(people.whoisInfo()?.loading).toBe(false);
 });
@@ -191,7 +187,7 @@ test("a late WHOIS reply for a switched-away nick is dropped, not mixed in", () 
   people.openWhois("other");
   people.applyWhois({ command: "318", params: ["alice", "juno", "End of WHOIS"] } as any);
   expect(people.whoisInfo()?.nick).toBe("other");
-  expect(people.whoisInfo()?.loading).toBe(true); // juno's end did not finish other
+  expect(people.whoisInfo()?.loading).toBe(true);
   people.applyWhois({ command: "318", params: ["alice", "other", "End of WHOIS"] } as any);
   expect(people.whoisInfo()?.loading).toBe(false);
 });
@@ -240,10 +236,10 @@ test("a profile response before WHOIS is kept and does not end the WHOIS loading
     people.openWhois("juno");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(people.whoisInfo()?.profile?.fullName).toBe("Juno");
-    expect(people.whoisInfo()?.loading).toBe(true); // HTTP success must not complete the WHOIS lookup
+    expect(people.whoisInfo()?.loading).toBe(true);
     people.applyWhois({ command: "311", params: ["alice", "juno", "u", "h", "Juno Real"] } as any);
-    expect(people.whoisInfo()?.profile?.fullName).toBe("Juno"); // numerics merge without clobbering the profile
-    expect(people.whoisInfo()?.user).toBeUndefined(); // partial IRC data stays unpublished
+    expect(people.whoisInfo()?.profile?.fullName).toBe("Juno");
+    expect(people.whoisInfo()?.user).toBeUndefined();
     people.applyWhois({ command: "318", params: ["alice", "juno", "End of WHOIS"] } as any);
     expect(people.whoisInfo()?.loading).toBe(false);
   } finally { globalThis.fetch = original; }
@@ -280,7 +276,6 @@ test("late WHOIS and profile replies after reset are dropped", async () => {
     expect(people.whoisInfo()).toBe(null);
   } finally { globalThis.fetch = original; }
 });
-
 
 test("WHOIS publishes details and shared rows together at 318, after more than two seconds", async () => {
   const people = card({ whoisTimeoutMs: 4000, conversations: () => [room("#dev-open")],
@@ -377,7 +372,6 @@ test("failed group-member HTTP reports unavailable, and retry completes from a r
   } finally { globalThis.fetch = original; }
 });
 
-
 test("the real sync dispatch delivers WHOIS errors to the open card", () => {
   const people = card();
   const engine = new SyncEngine({ db: {} as any, send: () => true,
@@ -388,7 +382,6 @@ test("the real sync dispatch delivers WHOIS errors to the open card", () => {
   expect(people.whoisInfo()?.error).toContain("offline or unavailable");
   people.destroy();
 });
-
 
 test("a closed socket is unavailable immediately and retry sends after reconnection", () => {
   let connected = false; let attempts = 0;
@@ -409,7 +402,7 @@ test("an admin whose display name folds to a member's account still sees Remove 
   const original = globalThis.fetch;
   globalThis.fetch = (async () => new Response(JSON.stringify({ account: "mauricio", fullName: "Mauricio", kind: "human" }))) as typeof fetch;
   try {
-    // ui.me holds the display name; the account is the identity.
+
     const people = card({ core: { channel: "#ai-guild", me: "Mauricio", account: "bitbonsai", isAdmin: true } });
     people.openWhois("mauricio");
     await new Promise((resolve) => setTimeout(resolve, 0));

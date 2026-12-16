@@ -10,10 +10,6 @@ export class AdmissionAttemptStaleError extends Error {
   constructor() { super("admission attempt is no longer current"); }
 }
 
-// Every `DELETE FROM sessions` site in this file closes the matching live relay sockets first,
-// the same way server.ts's closeSessionsForNick does, so a revoked/replaced account's browser
-// tab drops its Ergo connection in-process instead of talking to Ergo as a nick that no longer
-// belongs to it.
 function closeSessionsForNick(nick: string) {
   const rows = db.query("SELECT token_hash FROM sessions WHERE nick = ? COLLATE NOCASE").all(nick) as { token_hash: string }[];
   for (const row of rows) closeSessionSockets(row.token_hash);
@@ -39,10 +35,9 @@ export type Account = {
 const legacyUsers = JSON.parse(process.env.USERS_JSON || "{}") as Record<string, string>;
 const ownerNick = (process.env.OWNER_NICK || process.env.ADMIN_NICK || "").trim().toLowerCase();
 if (!ownerNick && process.env.NODE_ENV !== "test") throw new Error("OWNER_NICK required");
-// Explicit local mode has no email delivery; fixture accounts verify immediately.
+
 const localDev = localDevLinks();
-// A local stack marks a new account verified at once, since nobody clicks its mail. Never on the
-// public playground: there anyone can type an address, so only the mailed link verifies it.
+
 const preVerified = () => localDev && slircMode() !== "public_playground";
 const ownerEmail = ownerNick ? legacyUsers[ownerNick] : undefined;
 
@@ -113,8 +108,6 @@ export function accountNick(name: string): string {
   return base || "member";
 }
 
-// Staff and service names a person must not take, so nobody signs up as "admin" or "nickserv".
-// Bots and agents name themselves elsewhere; this guards human accounts only.
 const STAFF_NICKS = ["admin", "administrator", "support", "security", "help", "helpdesk", "slirc", "root", "owner", "mod",
   "moderator", "ops", "oper", "operator", "staff", "system", "sysop", "official", "chanserv", "nickserv", "histserv",
   "operserv", "hostserv", "memoserv", "botserv", "ergo"];
@@ -126,11 +119,7 @@ export function reservedNick(nick: string): boolean {
 function operNick(): string {
   try { return accountNick(ergoOperUser()); } catch { return ""; }
 }
-// A display name is free text shown on profile cards, in people search and in invitation mail.
-// Whitespace collapses to single spaces. Control, format (zero-width, bidi) and private-use
-// characters are refused, and so is any name that folds to a reserved nick ("Admin", "Nick Serv"),
-// starts with "Slirc", or folds to the nick of an admin, agent or bot other than the person saving
-// it. Two people may share a name like "Ben"; their @handles tell them apart.
+
 export const DISPLAY_NAME_MAX = 80;
 export function cleanDisplayName(name: string): string {
   return name.normalize("NFC").replace(/\s+/g, " ").trim();
@@ -149,15 +138,11 @@ export function displayNameError(name: string, selfNick: string): string | null 
   return null;
 }
 
-// The name a new account starts with. One that fails displayNameError falls back to the nick, which
-// is "member" or similar for a staff name; the person can pick a real one later on the You tab.
 export function signupDisplayName(name: string, nick: string): string {
   const cleaned = cleanDisplayName(name);
   return displayNameError(cleaned, nick) ? nick : cleaned;
 }
 
-// A person's starting nick: their name's base, or "member" when that base is a staff name or starts
-// with "slirc", the same names displayNameError refuses.
 function humanNickBase(name: string): string {
   const base = accountNick(name);
   return reservedNick(base) || base.startsWith("slirc") ? "member" : base;
@@ -178,7 +163,7 @@ export function provisionAccount(name: string, email: string): Promise<Account> 
   return serializeProvisioning(async () => {
     const fullName = name.trim().slice(0, 80);
     const normalizedEmail = email.trim().toLowerCase();
-    // Deliberately modest email validation: reject obvious test addresses like g@g.m, accept real-world local parts.
+
     if (!fullName || !validEmail(normalizedEmail)) throw new Error("Enter your name and a valid email address.");
     if (isRemovedEmail(normalizedEmail)) throw new Error(REMOVED_MESSAGE);
     if (db.query("SELECT 1 FROM admissions WHERE approved_email=? COLLATE NOCASE AND reserved_account_id IS NOT NULL").get(normalizedEmail)) {
@@ -188,9 +173,7 @@ export function provisionAccount(name: string, email: string): Promise<Account> 
     if (existing && rowAccount(existing)) throw new Error("Check your email for a sign-in link.");
     const now = Date.now();
     if (existing) {
-      // An expired, never-verified account for this address: start its window again under the same
-      // nick and Ergo account (its password unchanged) instead of registering a
-      // second, suffixed one and orphaning the first. Anything it held before is dropped.
+
       closeSessionsForNick(existing.nick);
       db.query("DELETE FROM sessions WHERE nick = ?").run(existing.nick);
       db.query("DELETE FROM channel_members WHERE nick = ?").run(existing.nick);
@@ -202,14 +185,13 @@ export function provisionAccount(name: string, email: string): Promise<Account> 
     }
 
     const base = humanNickBase(fullName);
-    // The id exists before the row, so Ergo gets the derived password the row will compute.
+
     const accountId = randomBytes(16).toString("hex");
     const password = ircPasswordFor(accountId, 0);
     let nick = base;
     let registered = false;
     for (let suffix = 1; suffix <= 99; suffix++) {
-      // Helper nicks stay free even on an instance that does not run them yet, so turning one on later
-      // never collides with a person.
+
       if ((SERVICE_BOT_NICKS as readonly string[]).includes(nick) || db.query("SELECT 1 FROM accounts WHERE nick = ? COLLATE NOCASE").get(nick) || db.query("SELECT 1 FROM admissions WHERE reserved_nick = ? COLLATE NOCASE AND reserved_account_id IS NOT NULL").get(nick)) {
         nick = `${base.slice(0, 18)}${suffix + 1}`;
         continue;
@@ -232,8 +214,6 @@ export function provisionAccount(name: string, email: string): Promise<Account> 
   });
 }
 
-// newAccount: the reserved identity is a new account, registered in Ergo with the password derived
-// from accountId at counter 0. False for an address that already has an account.
 export type AdmissionIdentity = { accountId: string; nick: string; email: string; newAccount: boolean; fullName: string; fence: AdmissionFence };
 
 type AdmissionAttemptRow = {
@@ -314,8 +294,6 @@ export function provisionAdmissionIdentity(identity: AdmissionIdentity, admissio
   });
 }
 
-// The app owns the owner's IRC password like everyone else's, so an existing Ergo account is set to
-// the derived value rather than trusted to match a configured one.
 export async function ensureOwnerIrcAccount(): Promise<void> {
   if (!ownerNick) throw new Error("OWNER_NICK required");
   const owner = ownerEmail ? accountByNick(ownerNick) : null;
@@ -327,9 +305,6 @@ export async function ensureOwnerIrcAccount(): Promise<void> {
   if (!updated.success) throw new Error(updated.error || "Could not set the owner IRC password.");
 }
 
-// A new IRC password for this account: bump its counter and set Ergo to the new derived value.
-// Ergo goes first, so a failure leaves the old password working. Callers that change several
-// things for one person (the Clients page) serialize around this.
 export async function rotateIrcPassword(nick: string): Promise<string> {
   const row = db.query("SELECT nick, account_id, irc_password_gen FROM accounts WHERE nick = ? COLLATE NOCASE").get(nick) as
     { nick: string; account_id: string; irc_password_gen: number | null } | null;
@@ -366,15 +341,10 @@ export function markVerified(nick: string) {
 
 const REMOVED_MESSAGE = "This address can't join here. Ask an admin.";
 
-// A removed person keeps their row (see db.ts), so every way back in checks the email first.
 export function isRemovedEmail(email: string): boolean {
   return !!db.query("SELECT 1 FROM accounts WHERE email = ? COLLATE NOCASE AND removed_at IS NOT NULL").get(email.trim());
 }
 
-// The app half of removing a person. Clearing verified_at drops them from every verified-human
-// query (people search, contacts, discovery, invitations); removed_at keeps them out for good.
-// Sessions, sign-in links, pairing offers and push subscriptions go, and each live relay socket
-// closes. Returns the channels they were in, for the IRC half to kick them from.
 export function markRemoved(nick: string): string[] {
   const channels = (db.query("SELECT channel FROM channel_members WHERE nick = ? COLLATE NOCASE").all(nick) as { channel: string }[]).map((row) => row.channel);
   closeSessionsForNick(nick);
@@ -387,8 +357,7 @@ export function markRemoved(nick: string): string[] {
     db.query("DELETE FROM subscriptions WHERE nick = ? COLLATE NOCASE").run(nick);
     db.query("DELETE FROM native_devices WHERE nick = ? COLLATE NOCASE").run(nick);
     db.query("DELETE FROM channel_members WHERE nick = ? COLLATE NOCASE").run(nick);
-    // The notes table is retired but not dropped, so an upgraded database still holds a person's
-    // scratchpad rows and erasing the account must take them. A fresh database has no such table.
+
     try { db.query("DELETE FROM notes WHERE account_id IN (SELECT account_id FROM accounts WHERE nick = ? COLLATE NOCASE)").run(nick); } catch {}
     db.query("DELETE FROM uploads WHERE channel IN (SELECT 'notes:' || account_id FROM accounts WHERE nick = ? COLLATE NOCASE)").run(nick);
   })();

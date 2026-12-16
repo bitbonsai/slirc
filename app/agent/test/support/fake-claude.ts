@@ -5,9 +5,6 @@ import type { Ran } from "../../src/harnesses/run.ts";
 import type { Env } from "../../src/harnesses/types.ts";
 import { failed, fakeBin, ok } from "./fake-bin.ts";
 
-// A stand-in `claude` on PATH for harness module tests. It answers the plugin commands the Claude
-// Code module runs, keeps marketplaces and plugins in a file, reads the version from the added
-// marketplace folder, and logs every call. Nothing here touches the real Claude Code.
 export type FakeClaude = {
   root: string; env: Record<string, string>; calls(): string[];
   plugins(): { id: string; version: string; enabled: boolean; scope: string; projectPath?: string }[]; marketplaces(): { name: string; path: string }[];

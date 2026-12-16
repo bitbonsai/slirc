@@ -11,7 +11,7 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const minter = sha("minting-session");
 const device = { browser: "Safari", os: "iOS" };
 let started: string[] = [];
-// Stands in for server.ts startSession: inserts the row and returns its hash.
+
 const start = (nick: string) => {
   const sessionHash = sha(`phone-${started.length}`);
   db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, ?, ?)").run(sessionHash, nick, Date.now());

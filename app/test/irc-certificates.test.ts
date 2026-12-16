@@ -60,7 +60,6 @@ class FakeCertificateClient {
   }
 }
 
-// The owner's derived password at counter 0.
 const ownerPass = () => accountIrcPassword(db.query("SELECT account_id, irc_password_gen FROM accounts WHERE nick = 'bitbonsai'").get() as { account_id: string; irc_password_gen: number });
 
 beforeEach(() => {
@@ -124,7 +123,7 @@ describe("IRC certificates", () => {
   });
 
   test("manages a suspended account's certificates through the oper when its own login is dropped", async () => {
-    // A removed person is suspended before their certificates go; Ergo then closes their SASL login.
+
     const serverFingerprints = new Set([normalized]);
     const account = new FakeCertificateClient({ host: "", port: 0, nick: "account" }, serverFingerprints);
     account.connect = async () => { throw new Error("IRC connection closed"); };

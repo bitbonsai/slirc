@@ -1,6 +1,3 @@
-// A fake Ergo for the helper and script tests. It answers the capability and SASL handshake, OPER,
-// the MODE probe, JOIN, SAJOIN (refused without OPER, and always for #gone), one CHATHISTORY page
-// from `history`, HistServ DELETE and REDACT. `lines` records every line a client sent.
 const CAPS = "sasl message-tags batch draft/multiline account-tag server-time echo-message draft/chathistory draft/message-redaction draft/event-playback";
 export function startFakeIrc(history: string[] = []) {
   const lines: string[] = [];
@@ -27,7 +24,7 @@ export function startFakeIrc(history: string[] = []) {
           else if (line === "CAP END") socket.write(`:test 001 ${nick} :Welcome\r\n`);
           else if (line.startsWith("OPER ")) socket.data.oper = true, socket.write(`:test 381 ${nick} :You are now an IRC operator\r\n`);
           else if (line.startsWith("MODE #")) socket.write(`:test 324 ${nick} ${line.split(" ")[1]} +nt\r\n`);
-          // Like Ergo: SAJOIN from a connection that never sent OPER is refused.
+
           else if (line.startsWith("SAJOIN ") && line.endsWith(" #gone")) socket.write(`:test 403 ${nick} #gone :No such channel\r\n`);
           else if (line.startsWith("SAJOIN ")) socket.write(socket.data.oper ? `:${nick}!u@h JOIN ${line.split(" ")[2]}\r\n` : `:test 481 ${nick} :Permission Denied - You're not an IRC operator\r\n`);
           else if (line.startsWith("JOIN ")) socket.write(`:${nick}!u@h JOIN ${line.split(" ")[1]}\r\n`);

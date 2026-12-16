@@ -1,13 +1,3 @@
-// Build a group export from the command line, without a browser session:
-//
-//   bun scripts/export-group.ts <slug> --out <path>
-//
-// The zip is the one Admin > Groups > Export downloads (src/group-export.ts). It is written to
-// <path> readable by its owner only, and never over an existing file. Run it in the app container:
-// it needs DB_PATH and the oper connection (ERGO_HOST, ERGO_PORT, ERGO_OPER_USER, ERGO_OPER_PASS),
-// the same environment the app uses. On a self-hosted install, `slirc export-group <slug>` runs it.
-// Exits 0 when the file is written, 2 for a wrong command line, 1 for anything else.
-
 import { exportGroupToFile, parseExportArgs } from "../src/group-export-file.ts";
 
 const args = parseExportArgs(process.argv.slice(2));

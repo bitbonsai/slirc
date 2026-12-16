@@ -43,7 +43,7 @@ export function createDirectDelete(reactive: <T extends object>(value: T) => T, 
     const direct = core.directs.find((item: any) => foldIdentifier(item.nick) === foldIdentifier(nick));
     const removedDirect = direct ? { ...direct } : null;
     local.directDeleteBusy = true; local.directDeleteError = "";
-    // Hide optimistically; server stores this account-scoped preference for other devices.
+
     if (removedDirect) core.directs = core.directs.filter((item: any) => foldIdentifier(item.nick) !== foldIdentifier(nick));
     const screen = nav.$state.get().screen;
     const activeThread = screen.kind === "room" && direct && core.threads.some((thread: ThreadGrant) => foldIdentifier(thread.channel) === foldIdentifier(screen.room) && foldIdentifier(thread.parent) === foldIdentifier(direct.channel));

@@ -1,10 +1,6 @@
-// Cmd+K (Ctrl+K off Apple) jump palette: one list over channels, groups, DMs and people.
-// Pure parts live here so they can be tested without a browser; palettes.ts holds the dialog.
-
 export type JumpKind = "channel" | "group" | "dm" | "person";
 import { matchRank } from "./match.ts";
 
-// `alias` is a second name the row answers to, such as an agent's display name when the label is its nick.
 export interface JumpRow { id: string; kind: JumpKind; label: string; alias?: string; hint: string; target: string; unread: number }
 
 const APPLE = /Mac|iPhone|iPad|iPod/;
@@ -13,23 +9,17 @@ export function isApplePlatform(nav: { platform?: string; userAgent?: string } =
   return APPLE.test(nav.platform || "") || APPLE.test(nav.userAgent || "");
 }
 
-// Cmd+K on Apple keyboards, Ctrl+K elsewhere. Ctrl+K on a Mac stays the text field's own shortcut.
 export function isJumpShortcut(event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean }, apple: boolean): boolean {
   if (event.isComposing || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return false;
   return apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
-// Cmd+Option+O on Apple keyboards, Ctrl+Alt+O elsewhere: the Workspaces dialog, also the Mac app's
-// Switch Workspace… key. Option changes the typed character (ø on a Mac), so the physical O key is
-// the test. AltGr on Windows reports Ctrl+Alt; it stays a typing key (ó on a Polish keyboard).
 export function isWorkspacesShortcut(event: { code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean; getModifierState?: (key: string) => boolean }, apple: boolean): boolean {
   if (event.isComposing || !event.altKey || event.shiftKey || event.code !== "KeyO") return false;
   if (event.getModifierState?.("AltGraph")) return false;
   return apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
-// Higher is better, 0 is no match. Exact, then the shared matcher (start of the label or alias, then
-// start of a word in either), then the letters in order ("dvt" finds "dev-test"). Shorter labels win ties.
 export function fuzzyScore(label: string, query: string, alias = ""): number {
   const text = label.toLowerCase(), needle = query.trim().toLowerCase().replace(/^[#@]/, "");
   if (!needle) return 1;
@@ -48,8 +38,6 @@ export function fuzzyScore(label: string, query: string, alias = ""): number {
 
 export const JUMP_LIMIT = 12;
 
-// No query: unread conversations first, then the sidebar order. A query ranks by fuzzyScore;
-// equal scores keep the sidebar order.
 export function rankJump(rows: readonly JumpRow[], query: string, limit = JUMP_LIMIT): JumpRow[] {
   if (!query.trim()) return [...rows].sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0)).slice(0, limit);
   return rows.map((row, order) => ({ row, order, score: fuzzyScore(row.label, query, row.alias) }))
@@ -59,7 +47,6 @@ export function rankJump(rows: readonly JumpRow[], query: string, limit = JUMP_L
     .map((item) => item.row);
 }
 
-// One row per place. A person with a DM is listed once, as the DM.
 export function jumpRows(input: {
   channels: readonly { wireTarget: string; label: string; secret: boolean; unread: number }[];
   groups: readonly { wireTarget: string; label: string; unread: number }[];

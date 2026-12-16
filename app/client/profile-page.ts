@@ -7,10 +7,10 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
   core: Pick<ClientState, 'account' | 'authenticated'>;
   nextTick: (callback?: () => void) => Promise<void>;
   session: ClientSession;
-  // Founder-only welcome control. Rendered from its own reactive state; a non-founder never sees it.
+
   welcome: { state: { available: boolean; enabled: boolean; busy: boolean; note: string; pending: number }; load(): Promise<void>; setEnabled(enabled: boolean): Promise<void>; reset(): void };
   setName: (name: string) => void;
-  // Runs the signed-out flow once the server has deleted the account.
+
   accountDeleted: () => Promise<void>;
 }) {
   let profileRevision = 0;
@@ -79,7 +79,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
     local.badgeSaving = true;
     profileRevision += 1;
     try {
-      // Serialize rapid choices; each write touches only badge, never unsaved profile text.
+
       while (current()) {
         const submitted: ProfileBadge = local.profileForm.badge;
         try {
@@ -131,7 +131,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
   async function uploadAvatar(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    input.value = ""; // Choosing the same file again after a failure must fire change.
+    input.value = "";
     const scope = session.scope();
     if (!file || local.avatarBusy || !core.authenticated || !scope) return;
     const ownerScope = session.key();
@@ -153,7 +153,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
       if (!response.ok) throw new Error(body.error || `Could not upload photo (${response.status}).`);
       local.avatarVersion = Math.max(Date.now(), local.avatarVersion + 1);
       local.avatarNote = "Photo updated.";
-      // Do not apply the returned profile fields: an upload must not replace unsaved text edits.
+
     } catch (error) {
       if (current()) local.avatarError = error instanceof Error ? error.message : "Could not upload photo. Try again.";
     } finally {
@@ -198,7 +198,7 @@ export function createProfilePage(reactive: <T extends object>(value: T) => T, {
   async function saveProfile(): Promise<void> {
     if (local.profileSaving || local.badgeSaving || !profileDirty()) return;
     const ownerScope = session.key();
-    // Snapshot the exact values being sent; edits made while the request is in flight keep their text.
+
     const submitted = profileFields(local.profileForm);
     profileRevision += 1;
     local.profileSaving = true; local.profileNote = ""; local.profileError = "";

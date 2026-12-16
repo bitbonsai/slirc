@@ -1,8 +1,3 @@
-// Reads a ZIP from disk for imports, treating it as untrusted. The central directory is read
-// first; an entry is then read on demand, inflated as a stream and counted, so a file that
-// unpacks to more than it declared (or more than the caller allows) stops the read. Only what the
-// export writer makes is accepted: stored or deflated entries, no encryption, no ZIP64.
-
 import { open, type FileHandle } from "node:fs/promises";
 import { createInflateRaw } from "node:zlib";
 
@@ -56,8 +51,6 @@ export class ZipReader {
     return this.entries.find((item) => item.name === name);
   }
 
-  // The entry's bytes in chunks. Stops with an error when it unpacks past `limit` or past the
-  // size the zip declared, and when the finished data does not match its checksum.
   async *chunks(entry: ZipEntry, limit: number): AsyncGenerator<Uint8Array> {
     if (entry.size > limit) throw new Error(`${entry.name} is larger than the import allows.`);
     const header = Buffer.alloc(30);
@@ -82,7 +75,6 @@ export class ZipReader {
     return Buffer.concat(parts);
   }
 
-  // A JSONL entry one line at a time, without holding the file.
   async *lines(entry: ZipEntry, limit: number, maxLine = 256 * 1024): AsyncGenerator<string> {
     const decoder = new TextDecoder("utf-8", { fatal: true });
     let rest = "";

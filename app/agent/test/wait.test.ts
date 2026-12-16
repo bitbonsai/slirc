@@ -33,7 +33,7 @@ describe("wait mention filter", () => {
     expect(watcher.handle(privmsg("wolff", "second line", "#slirc", { batch: "b1" }))).toBeUndefined();
     const mention = watcher.handle({ command: "BATCH", params: ["-b1"], tags: {}, prefix: "irc.example" });
     expect(mention).toMatchObject({ room: "#slirc", from: "wolff", text: "@pi-wolff two things\nsecond line", msgid: "m-1" });
-    // The trigger itself is not repeated inside the context it carries.
+
     expect(mention?.context).toEqual([]);
   });
 });

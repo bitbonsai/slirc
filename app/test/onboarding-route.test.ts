@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-// A one-shot oper client: OPER_PERSISTENT=0 makes each grant connect, prove and quit, so the fake
-// IRC server only has to answer one connection at a time. Set before importing the server.
 process.env.OPER_PERSISTENT = "0";
 process.env.ERGO_OPER_PASS = "oper-pass";
 process.env.ERGO_HOST = "127.0.0.1";
@@ -22,8 +20,6 @@ function mint(nick: string): string {
   return token;
 }
 
-// Answers just enough of the oper grant sequence to provision one secret DM: REGISTER, TRANSFER,
-// SAMODEs and the release PING. It records REGISTER lines so a second verify is visible.
 function fakeErgo() {
   const registered: string[] = [];
   const owners = new Map<string, string>();
@@ -119,7 +115,7 @@ test("first verified sign-in with a default return lands in the help DM once it 
   expect(response.status).toBe(302);
   expect(response.headers.get("location")).toBe("/dm/help");
   expect(ergo.registered).toHaveLength(1);
-  // The account is stamped and the welcome is pending until the bot flushes; never silently lost.
+
   expect((db.query("SELECT onboarded_at FROM accounts WHERE nick = 'ana'").get() as { onboarded_at: number }).onboarded_at).toBeGreaterThan(0);
   expect(db.query("SELECT 1 FROM meta WHERE key = 'onboarding-pending:ana'").get()).not.toBeNull();
 });
@@ -161,7 +157,7 @@ test("helpers disabled keeps sign-in working and does not forge a DM", async () 
 
 test("an unavailable helper fails safe and keeps the requested destination", async () => {
   account("ana", false);
-  // No listener on this port: the oper connect is refused, and sign-in must still complete.
+
   process.env.ERGO_PORT = "1";
   const response = await verify(mint("ana"), "/");
   expect(response.status).toBe(302);

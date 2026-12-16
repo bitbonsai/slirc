@@ -1,5 +1,3 @@
-// Exercise the real runtime's denied -> first account scope -> invitation destination transition.
-// Browser APIs are shims; this is not a visible-control or real IRC acceptance test.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";

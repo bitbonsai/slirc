@@ -1,4 +1,3 @@
-// The signed-out #open-chat payload: history lines to the rows the shared transcript draws.
 import "./fixture.ts";
 import { expect, test } from "bun:test";
 import { parseLine } from "../src/irc.ts";
@@ -23,7 +22,7 @@ test("a multiline batch is one message, joined the way the client joins it", () 
 test("the updates bot's multiline note shows even when its opener lacks a sender or time", () => {
   const rows = peekMessages(lines(
     "@batch=h;msgid=u1;time=2026-11-19T15:23:46.000Z;bot;account=updates :updates!u@slirc PRIVMSG #open-chat :Admins can copy a join link again.",
-    // Opener as a server writes a nested batch: its own source, no time; the lines carry both.
+
     "@batch=h;msgid=u2;bot;account=updates :slirc.org BATCH +ml draft/multiline #open-chat",
     "@batch=ml;time=2026-11-19T17:40:00.000Z :updates!u@slirc PRIVMSG #open-chat :We fixed reminders that fired twice.",
     "@batch=ml :updates!u@slirc PRIVMSG #open-chat :Polls now show who voted.",

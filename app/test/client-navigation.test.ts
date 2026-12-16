@@ -21,8 +21,7 @@ const room = (name: string, focusMessageId?: string): Screen => ({ kind: "room",
 
 const directory: ConversationDirectory = {
   dmPeerAccountId: (nick) => (nick === "Alice" ? "acct-alice" : undefined),
-  // Thread metadata (parentId/rootServerId) resolves the child `#t-*` room in the store; the router
-  // only consumes the resulting stable id.
+
   roomConversationId: (name) => (name === THREAD_ROOM ? conversationId("thread", "dm:acct-alice:srv-1") : undefined),
 };
 
@@ -55,8 +54,8 @@ describe("route parsing matches the shipped URL format and stays inside the app"
       room("#untitled"),
       room("#help"),
       dm("Alice"),
-      room("#untitled", "srv-1"), // parent-message focus, not a thread route
-      dm("Alice", "srv-1"), // DM parent focus, not a child thread
+      room("#untitled", "srv-1"),
+      dm("Alice", "srv-1"),
       room(THREAD_ROOM),
     ];
     for (const screen of cases) {
@@ -98,15 +97,15 @@ describe("route parsing matches the shipped URL format and stays inside the app"
 
   test("unsafe, foreign, lookalike, and malformed URLs are rejected", () => {
     const rejected = [
-      "//evil.example/#untitled", // protocol-relative
+      "//evil.example/#untitled",
       "//app.slirc.org/#untitled",
       "\\\\app.slirc.org/#untitled",
       "/dm/Alice#untitled",
       "https://evil.example/#untitled",
-      "https://app.slirc.org.evil.example/#untitled", // lookalike origin
-      "https://app.slirc.org@evil.example/#untitled", // userinfo hides real host
+      "https://app.slirc.org.evil.example/#untitled",
+      "https://app.slirc.org@evil.example/#untitled",
       "https://user:pass@app.slirc.org/#untitled",
-      "http://app.slirc.org/#untitled", // scheme downgrade
+      "http://app.slirc.org/#untitled",
       "javascript:alert(1)",
       "JavaScript:alert(1)",
       "data:text/html,<script>alert(1)</script>",
@@ -119,12 +118,12 @@ describe("route parsing matches the shipped URL format and stays inside the app"
       "/#",
       "/#untitled\n",
       "/dm/Alice\nmore",
-      "/?msg=srv-1", // focus without a room to live in
+      "/?msg=srv-1",
       "/?room=%23untitled&msg=%00",
-      "/?room=Alice", // `?room=` must be a channel; a DM uses /dm/<nick>
-      "/dm/a%2Fb", // encoded slash must not smuggle a path segment
-      "/dm/Alice?room=%23x", // room param is not part of a DM route
-      "/dm/" + "a".repeat(33), // nick length
+      "/?room=Alice",
+      "/dm/a%2Fb",
+      "/dm/Alice?room=%23x",
+      "/dm/" + "a".repeat(33),
       "/unknown",
       "/settings#x",
       "/settings/extra",
@@ -155,7 +154,7 @@ describe("route parsing matches the shipped URL format and stays inside the app"
   test("conversation ids are kind-scoped, not nick-scoped", () => {
     expect(resolveConversationId(dm("Alice"), directory)).toBe(conversationId("dm", "acct-alice"));
     expect(resolveConversationId(dm("Alice"), directory)).not.toBe(conversationId("dm", "Alice"));
-    expect(resolveConversationId(dm("Alice"), {})).toBeNull(); // unknown peer account: no invented id
+    expect(resolveConversationId(dm("Alice"), {})).toBeNull();
     expect(resolveConversationId(room("#Room"), {})).toBe(conversationId("room", "#room"));
     expect(resolveConversationId(room(THREAD_ROOM), directory)).toBe(conversationId("thread", "dm:acct-alice:srv-1"));
     expect(resolveConversationId(room(THREAD_ROOM), directory)).not.toBe(resolveConversationId(dm("Alice"), directory));
@@ -215,10 +214,9 @@ describe("explicit navigation is deterministic", () => {
     expect(rec.backs()).toBe(2);
 
     expect(nav.forward()?.screen).toEqual(dm("Alice"));
-    expect(nav.pop(routeUrl(thread)).screen).toEqual(thread); // browser back into a recorded entry
+    expect(nav.pop(routeUrl(thread)).screen).toEqual(thread);
     expect(nav.$state.get().index).toBe(2);
 
-    // A pop to an unrecorded same-origin URL adopts it in place instead of appending.
     const before = rec.pushes.length;
     expect(nav.pop("/dms").screen).toEqual({ kind: "tab", tab: "dms" });
     expect(rec.pushes.length).toBe(before);
@@ -268,7 +266,6 @@ describe("explicit navigation is deterministic", () => {
     expect(seen.every((screen) => JSON.stringify(screen) === JSON.stringify(dm("Alice")))).toBe(true);
     unsubscribe();
 
-    // No JOIN/history/provisioning callback exists to select a screen.
     const api = nav as unknown as Record<string, unknown>;
     for (const method of ["onJoin", "onHistory", "onProvisioned", "onMessage", "selectRoom", "setActiveTarget"]) {
       expect(typeof api[method]).toBe("undefined");
@@ -300,7 +297,7 @@ describe("DM -> thread -> back keeps scroll anchors and draft identity per conve
     expect(nav.scrollFor(threadId)).toEqual({ messageId: "thread-msg-1", offset: 7 });
     expect(nav.$state.get().conversationId).toBe(draft.conversationId);
 
-    nav.setScroll({ messageId: "", offset: 5 }); // invalid anchor cannot overwrite
+    nav.setScroll({ messageId: "", offset: 5 });
     expect(nav.scrollFor()).toEqual({ messageId: "dm-msg-9", offset: 41 });
   });
 
@@ -317,7 +314,6 @@ describe("DM -> thread -> back keeps scroll anchors and draft identity per conve
     const persisted: ScrollAnchors = first.exportScrollAnchors();
     const deepLink = routeUrl(thread);
 
-    // Reload while offline: no network, only the persisted anchors and the URL.
     const reloaded = createNavigation({ origin: ORIGIN, directory, initialScrollAnchors: persisted });
     const parsed = parseRoute(deepLink, ORIGIN)!;
     reloaded.open(parsed, { replace: true });
@@ -338,13 +334,13 @@ describe("Profile/channel/DM transitions and direct entry", () => {
     nav.open({ kind: "tab", tab: "home" }, { replace: true });
     nav.open(room("#untitled"));
     nav.open({ kind: "profile" });
-    // Profile opens over the channel; its conversation id is null but the stack keeps the room.
+
     expect(nav.$state.get().screen).toEqual({ kind: "profile" });
     expect(nav.$state.get().conversationId).toBeNull();
     expect(nav.back()?.screen).toEqual(room("#untitled"));
     expect(nav.canGoBack()).toBe(true);
     expect(nav.forward()?.screen).toEqual({ kind: "profile" });
-    // From Profile, opening a DM is a normal push on the same stack.
+
     nav.open(dm("Alice"));
     expect(nav.back()?.screen).toEqual({ kind: "profile" });
     expect(nav.back()?.screen).toEqual(room("#untitled"));
@@ -369,7 +365,7 @@ describe("Profile/channel/DM transitions and direct entry", () => {
     expect(rec.pushes).toEqual([]);
     expect(nav.canGoBack()).toBe(false);
     expect(nav.$state.get()).toMatchObject({ index: 0, length: 1, conversationId: null });
-    // The bridge's documented fallback for a direct entry is the Home tab, not a silent no-op.
+
     expect(nav.tab("home").screen).toEqual({ kind: "tab", tab: "home" });
   });
 });
@@ -403,7 +399,7 @@ describe("shared DM links", () => {
     const peers: Record<string, Record<string, string>> = { ada: { "#dm-ada-ben": "ben" }, ben: { "#dm-ada-ben": "ada" } };
     expect(messageLinkLabel(href, ORIGIN, (channel) => peers.ada![channel])).toBe("View in DM with ben");
     expect(messageLinkLabel(href, ORIGIN, (channel) => peers.ben![channel])).toBe("View in DM with ada");
-    // Someone outside the DM gets no name from the link.
+
     expect(messageLinkLabel(href, ORIGIN, () => undefined)).toBe("View in DM");
     expect(messageLinkLabel(`${href}&thread=1`, ORIGIN)).toBe("View thread in DM");
   });
@@ -412,7 +408,7 @@ describe("shared DM links", () => {
     const shared = parseRoute(`${ORIGIN}/?room=%23dm-ada-ben&msg=srv-1&thread=1`, ORIGIN)!;
     expect(sharedDmScreen(shared, () => "ben")).toEqual({ kind: "dm", nick: "ben", focusMessageId: "srv-1", thread: true });
     expect(sharedDmScreen(shared, () => "ada")).toEqual({ kind: "dm", nick: "ada", focusMessageId: "srv-1", thread: true });
-    expect(sharedDmScreen(shared, () => undefined)).toBeNull(); // not in the DM: no access
+    expect(sharedDmScreen(shared, () => undefined)).toBeNull();
     expect(sharedDmScreen(room("#general", "srv-1"), () => "ben")).toBeNull();
   });
 });

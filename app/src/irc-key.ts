@@ -1,10 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-// IRC passwords are never stored. Each one is HMAC(key, account id + counter), so a copy of
-// chat.sqlite holds ids and counters, useless without this key. The key is 32 random bytes in a
-// file mounted read-only from outside the backed-up config folder (see deploy/README.md).
-// `bun test` runs without a key file and gets a fixed one; every other process refuses to start.
 export const IRC_KEY_FILE_DEFAULT = "/run/slirc-irc-key";
 let key: Buffer | null = null;
 
@@ -23,7 +19,6 @@ export function ircPasswordFor(accountId: string, gen: number): string {
   return createHmac("sha256", ircKey()).update(`slirc-irc-v1\0${accountId}\0${gen}`).digest("base64url");
 }
 
-// An accounts row's current password. A NULL counter is a row inserted without one: counter 0.
 export function accountIrcPassword(row: { account_id: string; irc_password_gen: number | null }): string {
   return ircPasswordFor(row.account_id, row.irc_password_gen ?? 0);
 }

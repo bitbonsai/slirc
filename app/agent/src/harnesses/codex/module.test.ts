@@ -30,7 +30,7 @@ test("install adds the plugin from a local marketplace, and a second run changes
   steps.forEach((step) => step.apply());
   const plugin = join(placed(fake.env), "slirc");
   expect(existsSync(join(plugin, "slirc-codex.js"))).toBe(true);
-  // Hooks and the MCP server run the bundled runtime by absolute path, and the tools skip approval.
+
   const hooks = JSON.parse(readFileSync(join(plugin, "hooks.json"), "utf8")).hooks;
   expect(Object.keys(hooks)).toEqual(["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"]);
   expect(hooks.UserPromptSubmit[0].hooks[0].command).toBe(`'/usr/bin/true' '${join(plugin, "slirc-codex.js")}' hook UserPromptSubmit`);
@@ -96,8 +96,7 @@ test("a folder in the marketplace's place that isn't ours is a conflict", () => 
 test("launch types the pairing command as the first prompt, after any extra arguments", () => {
   fake = fakeCodex();
   expect(codex.launch("calango.slirc.app", fake.env, ["--model", "gpt-5"])).toEqual({ bin: "codex", args: ["--model", "gpt-5", "slirc calango.slirc.app"], env: fake.env });
-  // From a terminal with the Agents page's connect code: hooks never see slirc-agent's environment,
-  // so the code rides in the typed prompt.
+
   const withCode = { ...fake.env, SLIRC_CONNECT_TICKET: "wSzGwHVg5htq" };
   expect(codex.launch("calango.slirc.app", withCode, []).args).toEqual(["slirc calango.slirc.app wSzGwHVg5htq"]);
   expect(codex.sessionCommand("calango")).toBe("slirc calango");
@@ -135,7 +134,7 @@ test("the slirc MCP server slirc-agent 2.x added is removed; one that isn't ours
 });
 
 test("the installed plugin's own slirc MCP server, which codex mcp get also lists, is no conflict", () => {
-  // Codex 0.171 lists plugin servers under codex mcp get, so a second terminal run refused here.
+
   fake = fakeCodex();
   apply(fake.env);
   fake.addServer("slirc", { type: "stdio", command: process.execPath, args: [join(placed(fake.env), "slirc", "slirc-codex.js"), "mcp"] });

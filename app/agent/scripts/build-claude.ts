@@ -1,5 +1,3 @@
-// Assembles dist/claude: a local Claude Code marketplace holding the Slirc plugin (the mod
-// and its listener), which `slirc-agent` copies to the owner's machine and installs from.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

@@ -1,6 +1,3 @@
-// Reusable membership-granting channel links are disabled end to end:
-// creation is refused, legacy tokens fail clearly, and no membership follows.
-// Bounded, email-specific invitations keep working.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";

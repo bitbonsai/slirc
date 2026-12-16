@@ -1,6 +1,3 @@
-// A live project the way connecting a repository leaves one: the group row, then the same
-// activateGroup that makes its five channels for the maintainer. Import it after any
-// mock.module calls, since it loads the routes.
 import { db } from "../src/db.ts";
 import { createPendingGroup } from "../src/channel-groups.ts";
 import { activateGroup } from "../src/routes/channel-groups.ts";

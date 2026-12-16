@@ -1,4 +1,3 @@
-// Close DM hides this account's list entry without deleting local history; failures restore it.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { createDirectDelete } from "@client/direct-delete.ts";
 import { cachedDirectIsAuthorized } from "@client/access.ts";

@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import slirc from "../src/harnesses/pi/extension.ts";
 
-// Regression: after a failed pairing attempt, a second /slirc in the same saved Pi session must
-// keep the original binding secret so a prior ambiguous attempt can still recover its binding.
 test("a retry after a failed attempt keeps the binding secret and shows the link and code", async () => {
   const root = mkdtempSync(join(tmpdir(), "slirc-connect-retry-"));
   const config = join(root, "pi-config");
@@ -58,7 +56,7 @@ test("a retry after a failed attempt keeps the binding secret and shows the link
     expect(calls).toHaveLength(2);
     expect(asked[0].body).toMatchObject({ harness: "pi", protocol: 1, sessionId: "saved-retry", sessionName: "saved-retry", repo: "work" });
     expect(notifications.at(-1)).toBe("Connected as sa-retry\nMessage it in Slirc: Agents → sa-retry");
-    // The second attempt reuses the original secret so a prior ambiguous attempt stays recoverable.
+
     expect(calls[1].secret).toBe(calls[0].secret);
     const stateDir = join(config, "slirc");
     const file = join(stateDir, readdirSync(stateDir)[0]);

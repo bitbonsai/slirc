@@ -1,7 +1,3 @@
-// Optimistic first-contact DM acceptance. Browser APIs are shims and the server is a fetch stub;
-// this is not a visible-control or real-IRC test. It proves a Contact click opens a pending,
-// locally writable conversation at once, that nothing reaches the wire before the server
-// authorizes it, and that the pending state survives failure, reload and account switch.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId } from "../client/model.ts";
@@ -14,7 +10,7 @@ const { createOutbox } = await import("../client/outbox.ts");
 
 const databases: ClientDatabase[] = [];
 afterEach(async () => {
-  for (const db of databases.splice(0)) { try { await db.delete(); } catch { /* already closed */ } }
+  for (const db of databases.splice(0)) { try { await db.delete(); } catch { } }
 });
 
 function openDatabase(accountId: string, origin: string): ClientDatabase {
@@ -87,25 +83,23 @@ test("a Contact click opens a pending DM at once, queues text locally, and stays
     expect(client.ui.directs).toHaveLength(0);
 
     const opening = client.ui.openDirect("clara");
-    // Immediate pending view: no wait for the slow createDirectChannel.
+
     expect(client.ui.direct).toBe(true);
     expect(client.ui.channel).toBe("clara");
     expect(client.ui.pendingDm).toBe(true);
     expect(client.ui.pendingDmState).toBe("provisioning");
-    // The row moves out of Contacts into Direct messages right away.
+
     expect(client.ui.contactList()).not.toContain("clara");
     expect(client.ui.directList().some((row: { pending?: boolean; nick: string }) => row.pending === true && row.nick === "clara")).toBe(true);
 
-    // The durable draft is restored, and sending enqueues locally while the server has not authorized.
     await waitFor(() => client.ui.composer === "hi clara");
     expect(client.ui.composer).toBe("hi clara");
     await client.ui.send();
     const op = await seed.operations.where("conversationId").equals(dmId).first();
     expect(op?.state).toBe("queued");
-    expect(await seed.drafts.get(dmId)).toBeUndefined(); // the send consumed its revision
+    expect(await seed.drafts.get(dmId)).toBeUndefined();
     expect(sent.filter((line) => line.includes("PRIVMSG"))).toHaveLength(0);
 
-    // A newer navigation wins; the finished DM still lands in the list.
     client.ui.openRoom("#dev-test");
     expect(client.ui.direct).toBe(false);
     releasePost!();
@@ -115,7 +109,7 @@ test("a Contact click opens a pending DM at once, queues text locally, and stays
     expect(client.ui.pendingDm).toBe(false);
     expect(client.ui.directs.map((item: { nick: string }) => item.nick)).toContain("clara");
     expect(client.ui.contacts).not.toContain("clara");
-    // The optimistic local row and operation survive the hand-off.
+
     expect((await seed.operations.where("conversationId").equals(dmId).first())?.state).toBe("queued");
   } finally {
     client.ui.destroy();
@@ -154,7 +148,7 @@ test("a failed first-contact creation keeps the draft and queued message, and re
     expect(client.ui.pendingDm).toBe(true);
     expect(client.ui.pendingDmState).toBe("failed");
     expect(client.ui.pendingDmError).toContain("could not start direct message");
-    expect(await seed.drafts.get(dmId)).toBeTruthy(); // the draft is never dropped on failure
+    expect(await seed.drafts.get(dmId)).toBeTruthy();
     await tick();
     await client.ui.send();
     expect((await seed.operations.where("conversationId").equals(dmId).first())?.state).toBe("queued");
@@ -162,7 +156,7 @@ test("a failed first-contact creation keeps the draft and queued message, and re
     fail = false;
     client.ui.retryPendingDirect();
     await waitFor(() => client.ui.pendingDm === false);
-    expect(posts).toBe(2); // idempotent retry of the same pair, no second conversation
+    expect(posts).toBe(2);
     expect(client.ui.directs.map((item: { nick: string }) => item.nick)).toContain("clara");
     expect((await seed.operations.where("conversationId").equals(dmId).first())?.state).toBe("queued");
   } finally {
@@ -195,7 +189,7 @@ test("a reload on a pending DM route restores the durable draft and queued messa
   const client = createClient({ reactive: (value: object) => value, nextTick: (callback?: () => void) => Promise.resolve().then(callback) });
   try {
     await client.connect();
-    // The route alone recreates the optimistic conversation and resumes provisioning.
+
     expect(client.ui.pendingDm).toBe(true);
     expect(client.ui.direct).toBe(true);
     await waitFor(() => client.ui.composer === "reload draft");
@@ -228,7 +222,7 @@ test("a reload on another route restores a pending DM row and its draft label", 
     await waitFor(() => client.ui.directList().some((row: { conversationId: string; pending?: boolean }) => row.conversationId === dmId && row.pending));
     expect(client.ui.contactList()).not.toContain("clara");
     expect(client.ui.drafts.some((draft: { conversationId: string; label: string }) => draft.conversationId === dmId && draft.label === "clara")).toBe(true);
-    expect(client.ui.pendingDm).toBe(false); // the list row is local state, not an authorized open conversation
+    expect(client.ui.pendingDm).toBe(false);
   } finally {
     client.ui.destroy();
     globalThis.fetch = originalFetch;
@@ -257,7 +251,7 @@ test("an account switch drops pending DM state without leaking the previous acco
   const client = createClient({ reactive: (value: object) => value, nextTick: (callback?: () => void) => Promise.resolve().then(callback) });
   try {
     await client.connect();
-    const first = client.ui.openDirect("clara"); // held open: pending while we switch accounts
+    const first = client.ui.openDirect("clara");
     expect(client.ui.pendingDm).toBe(true);
 
     accountId = "eve-b";
@@ -269,7 +263,7 @@ test("an account switch drops pending DM state without leaking the previous acco
     expect(client.ui.contactList()).toContain("dana");
 
     releasePost!();
-    await first; // the superseded request must not reopen or authorize the old scope's DM
+    await first;
     expect(client.ui.directs).toHaveLength(0);
     expect(client.ui.pendingDm).toBe(false);
   } finally {
@@ -278,7 +272,6 @@ test("an account switch drops pending DM state without leaking the previous acco
   }
 }, 5000);
 
-// Minimal exclusive Web Locks: one holder, FIFO waiters.
 function fakeLocks(): OutboxLockManager {
   let held = false;
   const waiters: Array<() => void> = [];
@@ -316,7 +309,7 @@ test("a queued message for an unauthorized DM is transmitted exactly once when r
     const dmId = conversationId("dm", "clara-id");
     await box.enqueueText(queuedTextFor(dmId, "eve", { text: "hello", revision: "rev-1" }, "op-1", Date.now()));
     await tick();
-    // No server authorization yet: the local queue holds, the wire stays silent.
+
     expect(sent).toHaveLength(0);
     ready = true;
     await box.notifyReady();
@@ -324,7 +317,7 @@ test("a queued message for an unauthorized DM is transmitted exactly once when r
     expect(sent).toEqual(["op-1"]);
     await box.notifyReady();
     await tick();
-    expect(sent).toEqual(["op-1"]); // an in-flight op is never re-sent
+    expect(sent).toEqual(["op-1"]);
   } finally {
     box.stop();
   }

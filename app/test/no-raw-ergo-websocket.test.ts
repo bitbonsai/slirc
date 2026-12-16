@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// Browsers reach IRC through the app's /irc relay, which sends WEBIRC with the client IP.
-// A direct proxy to Ergo's WebSocket listener hides that IP and shares per-IP limits.
 const root = new URL("../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(root + path, "utf8");
 const uncommented = (text: string) => text.split("\n").filter((line) => !line.trim().startsWith("#")).join("\n");

@@ -1,5 +1,4 @@
-/* boot:start - the tokens and boot screen the shell paints before anything else loads. assemble-html.ts
-   fails the build if this block goes missing, so keep it whole and in the first file. */
+/* boot:start */
 :root {
   color-scheme: dark;
   --bg: #11111b;
@@ -7,20 +6,19 @@
   --blur-light: blur(3px);
   --blur-medium: blur(9px);
   --blur-heavy: blur(18px);
-  /* Dark glass darkens what it blurs so panels sit below the content they cover; light only blurs. */
+
   --glass-filter: var(--blur-medium) saturate(1.2) brightness(.75);
-  /* One tint for every floating glass surface: menus, popovers, tooltips, toasts, banners, pickers, sheets. */
+
   --glass-tint: color-mix(in srgb, var(--panel) 74%, transparent);
-  /* One tint for the fixed chrome: header, docked rooms rail, members panel and composer. */
+
   --glass-chrome: color-mix(in srgb, var(--panel) 60%, transparent);
-  /* Tab bar: one step up from the glass chrome so it reads as its own surface. */
-  /* Phone chrome glass. Heads blur only: any saturate or brightness tints the page glow behind them into a band. The tab bar floats, so it keeps a little saturation. */
+
   --head-glass: var(--blur-medium);
-  /* Floating glass for the phone tab bar and composer: see-through gray, a lit rim, a soft drop. */
+
   --nav-glass: var(--blur-medium) saturate(1.6);
   --nav-surface: rgb(49 50 68 / .28);
   --nav-edge: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 0 0 1px rgb(255 255 255 / .04), 0 .5rem 1.5rem -.6rem rgb(0 0 0 / .45);
-  /* Composer sits a clear step lighter than the canvas and chrome so the main input stands out. */
+
   --composer-surface: color-mix(in srgb, var(--panel-hi) 62%, transparent);
   --composer-border: color-mix(in srgb, var(--text) 14%, transparent);
   --composer-focus-border: color-mix(in srgb, var(--brand) 50%, transparent);
@@ -31,11 +29,9 @@
   --nav-icon: brightness(0) invert(1) opacity(.6);
   --nav-icon-active: brightness(0) invert(1);
   --panel: #181825;
-  /* The fixed header's height, in one place: the chat, the members panel, the pull chip and the banner
-     sticky offset all have to clear it, and while they each wrote it out the phone banners ended up
-     hidden behind the header. */
+
   --header-h: calc(3.625rem + env(safe-area-inset-top, 0px));
-  /* Left edge taken by the instance rail; the desktop layout adds it to every 15rem sidebar offset. */
+
   --rail-w: 0px;
   --rail-half: 0px;
   --boot-mark: 7rem;
@@ -43,7 +39,7 @@
   --panel-hi: #313244;
   --text: #cdd6f4;
   --muted: #7f849c;
-  --line: var(--panel-hi); /* same tone as panel-hi today; change here to separate borders from surfaces */
+  --line: var(--panel-hi);
   --brand: #a6e3a1;
   --accent: var(--brand);
   --mine: #94e2d5;
@@ -78,26 +74,22 @@
   --radius-xl: 1rem;
   --radius-pill: 999px;
   --radius-round: 50%;
-  /* Six type steps. Off-scale on purpose: glyphs under .65rem sized to their fixed container (avatar
-     initials, badge digits, agent marks), the 1.75rem and 2rem display sizes, em sizes that follow their
-     parent, and px sizes. */
+
   --text-2xs: .6875rem;
   --text-xs: .75rem;
   --text-sm: .875rem;
   --text-base: 1rem;
   --text-lg: 1.25rem;
   --text-xl: 1.5rem;
-  /* Named fonts come first: on Windows with a Chinese, Japanese or Korean locale, system-ui picks a
-     CJK UI font that sets Latin text badly. Android and Linux fall through to system-ui. */
+
   --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, monospace;
-  /* Message and composer text. Settings → Message font switches it to --mono on this device. */
+
   --msg: var(--ui);
   --ease-standard: cubic-bezier(.2,.7,.2,1);
   --dur-boot-exit: .15s;
   --dur-reaction: .38s;
-  /* Five motion steps. Loops (spinners, pulses, the focus flash), stagger delays and the .06s press snap
-     stay literal. */
+
   --dur-micro: .1s;
   --dur-fast: .15s;
   --dur-base: .2s;
@@ -124,14 +116,11 @@ body {
   color: var(--text);
   font: var(--text-base)/1.45 var(--ui);
 }
-/* Lives outside Alpine (x-ignore) and pinned to the compositor: boot classes sit on <html>, so the
-   spinner keeps its layer while Alpine walks the body and the shell paints beneath it. */
+
 .boot-screen {
   position: fixed;
   z-index: var(--z-boot-screen);
-  /* The small viewport rather than inset: 0. The layout viewport grows and shrinks with the iOS URL bar,
-     and the two documents commit at different moments in that dance, which moves a centred mark. svh is
-     stable across it, so the mark lands in the same place in both documents. */
+
   top: 0;
   left: 0;
   right: 0;
@@ -146,11 +135,9 @@ body {
   pointer-events: none;
   transition: opacity var(--dur-reveal) ease-in-out, visibility 0s linear var(--dur-reveal);
 }
-/* The mark never moves, resizes or fades while the app starts. The iOS launch screen and the shell's
-   Opening view draw the same mark at the same size on the same background, so a handover between
-   the three is invisible. Only the whole screen leaves, once the shell is ready. */
+
 .boot-screen img { width: var(--boot-mark); height: var(--boot-mark); }
-/* Pull-to-refresh on the way out: the boot screen fades in over the faded list, and the reload continues it. */
+
 html.leaving .boot-screen { opacity: 1; visibility: visible; transition-delay: 0s; }
 .auth-card .login-logo {
   filter: none;

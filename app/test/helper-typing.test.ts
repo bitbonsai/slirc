@@ -1,5 +1,3 @@
-// Helper typing spans: delayed first active, refresh while working, done on success, error and the
-// backstop cap, one shared span per target, and the per-target active window across spans.
 import { expect, test } from "bun:test";
 import { createHelperTyping } from "../src/helper-typing.ts";
 
@@ -62,7 +60,7 @@ test("a span right after another waits out the refresh window before its active"
   const started = Date.now();
   await withTyping("#room", () => wait(80));
   expect(Date.now() - started).toBeGreaterThanOrEqual(80);
-  // The second span ended before 200ms had passed since the first active, so it never showed.
+
   expect(sent).toEqual(["@+typing=active TAGMSG #room", "@+typing=done TAGMSG #room"]);
 });
 

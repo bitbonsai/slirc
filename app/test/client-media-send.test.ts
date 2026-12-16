@@ -1,6 +1,3 @@
-// Executable regressions for the media staging/sending races: delayed pick across a room/account
-// change, a duplicate send invocation, a caption edited during upload, conditional upload-URL
-// persistence, the atomic media+caption consume inside db.queueText, and photo sets.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import type { AccountScope, QueueText } from "@client/model.ts";
@@ -151,10 +148,10 @@ test("an Enter while a photo stages is held and sends once the photo is ready", 
   const sender = createMediaSender(h.deps);
   const staging = sender.stage(photo);
   let enters = 0;
-  // The composer's Enter: held while staging, then the real send.
+
   const enter = () => sender.holdSend(() => { enters += 1; void sender.send(); });
   expect(enter()).toBe(true);
-  expect(enter()).toBe(true); // a repeat keeps one pending send
+  expect(enter()).toBe(true);
   expect(h.sent).toHaveLength(0);
   read.resolve(new Uint8Array([1, 2, 3]));
   await staging;
@@ -162,7 +159,7 @@ test("an Enter while a photo stages is held and sends once the photo is ready", 
   expect(enters).toBe(1);
   expect(h.sent[0]!.message.text).toContain("/uploads/u1");
   expect(h.media()).toBeNull();
-  expect(enter()).toBe(false); // idle again: Enter sends directly
+  expect(enter()).toBe(false);
 });
 
 test("a completed send reports onSent for the recipient even after navigation", async () => {
@@ -170,7 +167,7 @@ test("a completed send reports onSent for the recipient even after navigation", 
   const sender = createMediaSender(h.deps);
   await sender.stage(photo);
   const sending = sender.send();
-  h.setRoom("room-2"); // user navigates away mid-upload; the recipient stays authorized
+  h.setRoom("room-2");
   h.resolveUpload("/uploads/nav?type=image");
   await sending;
   expect(h.sent).toHaveLength(1);
@@ -218,7 +215,7 @@ test("a superseded send does not clear the newer send's busy state", async () =>
   await sender.stage(photo);
   const first = sender.send();
   expect(h.deps.busy()).toBe(true);
-  h.deps.setBusy(false); // simulate the scope-switch reset that lets a new send start
+  h.deps.setBusy(false);
   const second = sender.send();
   expect(h.deps.busy()).toBe(true);
   uploads.resolve("/uploads/one?type=image");
@@ -247,7 +244,7 @@ test("a repeated send while one is in flight uploads and enqueues once", async (
   await sender.stage(photo);
   expect(h.media()).not.toBeNull();
   const first = sender.send();
-  const second = sender.send(); // duplicate Enter before the disabled attribute paints
+  const second = sender.send();
   h.resolveUpload("/uploads/abc123?type=image");
   await Promise.all([first, second]);
   expect(h.uploads).toBe(1);
@@ -264,7 +261,7 @@ test("a caption edited during upload keeps the frozen text and preserves the new
   h.setCaption("original", "rev-original");
   await db.drafts.put({ conversationId: "room-conv", revision: "rev-original", text: "original", updatedAt: 1 });
   const sending = sender.send();
-  // User edits while the upload is in flight.
+
   h.setCaption("newer", "rev-newer");
   await db.drafts.put({ conversationId: "room-conv", revision: "rev-newer", text: "newer", updatedAt: 2 });
   h.resolveUpload("/uploads/xyz?type=image");
@@ -272,9 +269,9 @@ test("a caption edited during upload keeps the frozen text and preserves the new
   expect(h.sent).toHaveLength(1);
   expect(h.sent[0]!.message.text.startsWith("original\n")).toBe(true);
   expect(h.sent[0]!.message.text).not.toContain("newer");
-  // The frozen text draft is consumed; the newer one survives.
+
   expect(await db.drafts.get("room-conv")).toMatchObject({ revision: "rev-newer" });
-  // The matching media draft is consumed in the same transaction.
+
   expect(await db.mediaDrafts.get("room-conv")).toBeUndefined();
   expect(stagedRevision).toBeTruthy();
 });
@@ -290,7 +287,7 @@ test("an account change during upload refuses to enqueue and keeps the staged ph
   await sending;
   expect(h.sent).toHaveLength(0);
   expect(h.errors.at(-1)).toContain("Account changed");
-  expect(h.media()).toBe(staged); // still staged (the old scope's copy is untouched by the refusal)
+  expect(h.media()).toBe(staged);
 });
 
 test("a newer photo staged during upload survives the older send's atomic consume", async () => {
@@ -300,13 +297,13 @@ test("a newer photo staged during upload survives the older send's atomic consum
   await sender.stage(photo);
   const older = h.media()!;
   const sending = sender.send();
-  // A second photo is staged while the first upload is in flight.
+
   await sender.stage(new File([new Uint8Array([4, 5, 6])], "newer.png", { type: "image/png" }));
   const newer = h.media()!;
   expect(newer.revision).not.toBe(older.revision);
   h.resolveUpload("/uploads/keep?type=image");
   await sending;
-  // The older send's mediaRevision must not consume the newer draft or clear the newer preview.
+
   expect((await db.mediaDrafts.get("room-conv"))?.revision).toBe(newer.revision);
   expect(h.media()?.revision).toBe(newer.revision);
 });
@@ -316,18 +313,16 @@ test("db.queueText consumes only a matching media revision and rolls back on a f
   await db.mediaDrafts.put({ conversationId: "room-conv", revision: "r1", name: "p", mime: "image/png", bytes: new Uint8Array([1]), updatedAt: 1 });
   await db.queueText(queuedTextFor("room-conv", "alice", { text: "cap", revision: "tr" }, "op-1", 1, "r1"));
   expect(await db.mediaDrafts.get("room-conv")).toBeUndefined();
-  // A mismatched mediaRevision (newer photo) is preserved.
+
   await db.mediaDrafts.put({ conversationId: "room-conv", revision: "r2", name: "p", mime: "image/png", bytes: new Uint8Array([2]), updatedAt: 2 });
   await db.queueText(queuedTextFor("room-conv", "alice", { text: "cap2", revision: "tr2" }, "op-2", 2, "r1"));
   expect((await db.mediaDrafts.get("room-conv"))?.revision).toBe("r2");
-  // A failed enqueue (duplicate message/operation id) aborts the whole transaction: the media
-  // draft delete rolls back too, so the photo is still usable for a retry.
+
   await db.mediaDrafts.put({ conversationId: "room-conv", revision: "r3", name: "p", mime: "image/png", bytes: new Uint8Array([3]), updatedAt: 3 });
   await expect(db.queueText(queuedTextFor("room-conv", "alice", { text: "cap3", revision: "tr3" }, "op-1", 3, "r3"))).rejects.toThrow();
   expect((await db.mediaDrafts.get("room-conv"))?.revision).toBe("r3");
 });
 
-// Pasting into the composer stages an image through the same path as a picked file.
 test("a paste stages every image it carries and leaves text-only pastes alone", async () => {
   const file = (name: string, type: string) => new File([new Uint8Array([1])], name, { type });
   const item = (value: File | null, kind = "file") => ({ kind, type: value?.type ?? "text/plain", getAsFile: () => value }) as unknown as DataTransferItem;
@@ -337,9 +332,9 @@ test("a paste stages every image it carries and leaves text-only pastes alone", 
   expect(pastedImages(null)).toEqual([]);
   expect(pastedImages(clip([], [item(null, "string")]))).toEqual([]);
   expect(pastedImages(clip([shot]))).toEqual([shot]);
-  // Some browsers expose a pasted screenshot only as a clipboard item.
+
   expect(pastedImages(clip([], [item(null, "string"), item(shot)]))).toEqual([shot]);
-  // Several images: all of them, once each, in clipboard order.
+
   expect(pastedImages(clip([shot, second], [item(shot), item(second)]))).toEqual([shot, second]);
   expect(pastedImages(clip([file("notes.pdf", "application/pdf"), second]))).toEqual([second]);
   expect(pastedImages(clip([file("notes.pdf", "application/pdf")]))).toEqual([]);
@@ -365,7 +360,7 @@ test("several picked photos stage as one set and send in one message under the c
 test("a set that does not fit one message goes out one photo per message, in order, in one commit", async () => {
   const h = harness({ uploadUrl: (n) => `/uploads/photo${n}?type=image` });
   const db = h.deps.database() as ClientDatabase;
-  // No draft/multiline here: only a single line fits.
+
   h.deps.validateMessage = (text) => { if (text.includes("\n")) throw new Error("This server cannot send several lines in one message."); };
   h.setCaption("", "rev-empty");
   const sender = createMediaSender(h.deps);
@@ -393,7 +388,7 @@ test("a failed enqueue of a split set queues none of it and keeps every photo st
   const db = h.deps.database() as ClientDatabase;
   h.deps.validateMessage = (text) => { if (text.includes("\n")) throw new Error("one line"); };
   h.setCaption("", "rev-empty");
-  // The second message collides with an existing operation id, so the shared transaction aborts.
+
   h.deps.buildQueueText = ({ conversationId, author, text, draftRevision, mediaRevision, createdAt }) =>
     queuedTextFor(conversationId, author, { text, revision: draftRevision }, "op-x", createdAt, mediaRevision);
   const sender = createMediaSender(h.deps);
@@ -462,8 +457,7 @@ test("a single-photo draft stored before photo sets still restores", () => {
 });
 
 test("a sent photo clears caption, photo and busy state before the next render", async () => {
-  // Alpine renders on a microtask. Any await between clearing the caption, dropping the photo and
-  // ending the busy state would paint a half-cleared composer that jumps before it settles.
+
   const h = harness({ upload: Promise.resolve("/uploads/one") });
   let atNextRender: { caption: string; media: StagedMedia | null; busy: boolean } | null = null;
   const clear = h.deps.clearCaption;
@@ -553,7 +547,7 @@ test("cancel drops the compressing video, keeps the rest of the pick, and a pick
   await staging;
   expect(signal.aborted).toBe(true);
   expect(h.media()?.photos.map((item) => item.name)).toEqual(["p.png"]);
-  // Nothing is left compressing: the next pick stages.
+
   await sender.stage(photo);
   expect(h.media()?.photos).toHaveLength(2);
 });
@@ -568,7 +562,7 @@ test("a video over the upload limit is taken at pick only where it can be compre
   h.deps.compressVideo = async () => new File([new Uint8Array(2)], "IMG_4.mp4", { type: "video/mp4" });
   await createMediaSender(h.deps).stage(big);
   expect(h.media()?.photos.map((item) => item.mime)).toEqual(["video/mp4"]);
-  // A compression that fails leaves the original, which is still refused at the upload limit.
+
   const failed = harness();
   failed.deps.compressVideo = async () => null;
   failed.deps.readBytes = async () => new Uint8Array(MAX_VIDEO_BYTES + 1);

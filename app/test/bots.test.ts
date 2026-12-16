@@ -3,7 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, test } from "bun:test";
 
-// serveStatic resolves "./public" from the cwd; `bun test app` from the repo root would otherwise 404.
 process.chdir(new URL("..", import.meta.url).pathname);
 const ORIGIN = "https://slirc.test";
 process.env.APP_ORIGIN = ORIGIN;
@@ -17,7 +16,7 @@ const { ircPasswordFor } = await import("../src/irc-key.ts");
 const ownerToken = "owner-session";
 const otherToken = "other-session";
 const sessionHash = (token: string) => createHash("sha256").update(token).digest("hex");
-// Writes carry what the Admin page sends: same Origin, JSON and the X-Slirc-Bots header.
+
 const auth = (token = ownerToken) => ({ Cookie: `slirc_session=${token}`, Origin: ORIGIN, "Content-Type": "application/json", "X-Slirc-Bots": "1" });
 
 class FakeIrcClient {
@@ -89,7 +88,7 @@ describe("user bots", () => {
     expect(body.nick).toBe("deploy");
     expect(body.password).toHaveLength(43);
     expect(db.query("SELECT kind, owner FROM accounts WHERE nick = 'deploy'").get()).toEqual({ kind: "bot", owner: "bitbonsai" });
-    // Derived from the row's id at counter 0, never stored.
+
     const row = db.query("SELECT account_id, irc_password_gen FROM accounts WHERE nick = 'deploy'").get() as { account_id: string; irc_password_gen: number };
     expect(body.password).toBe(ircPasswordFor(row.account_id, 0));
 
@@ -140,7 +139,7 @@ describe("user bots", () => {
 
   test("only an admin can remove a bot; previous owners lose access", async () => {
     expect((await createBot("deploy")).status).toBe(201);
-    // Nonadmin (even a former owner) is denied with 403 before any Ergo/DB lookup.
+
     expect((await app.request("/api/bots/deploy", { method: "DELETE", headers: auth(otherToken) })).status).toBe(403);
     expect((await app.request("/api/bots/deploy/rotate", { method: "POST", headers: auth(otherToken) })).status).toBe(403);
 
@@ -153,9 +152,6 @@ describe("user bots", () => {
 });
 
 describe("admin-only bot management", () => {
-  // The mock Ergo helper from fixture is the only Ergo surface; a leak through the gate would
-  // show up as a new row in `accounts` (saregister path) or as the password changing. We assert
-  // the row stays untouched after each non-admin denial.
 
   test("POST /api/bots refuses nonadmin before saregister or DB write", async () => {
     const botsBefore = (db.query("SELECT COUNT(*) AS count FROM accounts WHERE kind = 'bot'").get() as { count: number }).count;
@@ -199,7 +195,7 @@ describe("admin-only bot management", () => {
     expect(rotate.status).toBe(403);
     const remove = await app.request("/api/bots/deploy", { method: "DELETE", headers: auth(otherToken) });
     expect(remove.status).toBe(403);
-    // Bot row and password unchanged: the deny path never touched Ergo or the DB.
+
     expect(db.query("SELECT nick, irc_password_gen FROM accounts WHERE nick = 'deploy'").get()).toEqual({ nick: "deploy", irc_password_gen: passwordBefore });
   });
 
@@ -239,7 +235,7 @@ describe("admin-only bot management", () => {
   });
 
   test("GET /api/bots used is per-admin, so other admins' bots do not block quota", async () => {
-    // A second admin fills their own quota without affecting bitbonsai's.
+
     db.query(`INSERT INTO accounts (nick, email, role, kind, owner, verified_at, created_at)
               VALUES ('second-admin', 'second@example.com', 'admin', 'human', 'second-admin', ?, ?)`)
       .run(Date.now(), Date.now());
@@ -250,13 +246,11 @@ describe("admin-only bot management", () => {
               VALUES ('bot-bob', 'bot-bob@bots.invalid', 'member', 'bot', 'second-admin', ?, ?)`)
       .run(Date.now(), Date.now());
 
-    // bitbonsai's view: list shows every bot, used counts only their own (zero).
     const listed = await listBots();
     expect(listed.limit).toBe(3);
     expect(listed.used).toBe(0);
     expect(listed.bots.map((bot) => bot.nick).sort()).toEqual(["bot-alice", "bot-bob"]);
 
-    // bitbonsai now creates one — used becomes 1, even though the list still has three rows.
     expect((await createBot("deploy")).status).toBe(201);
     const after = await listBots();
     expect(after.used).toBe(1);

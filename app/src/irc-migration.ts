@@ -6,16 +6,9 @@ import { ircPasswordFor } from "./irc-key.ts";
 type ErgoCall = (path: string, body: Record<string, unknown>) => Promise<{ success: boolean; errorCode?: string; error?: string }>;
 export type IrcMigrationResult = { accounts: number; failed: number; bindings: number; admissions: number };
 
-// One-time move from stored IRC passwords to derived ones (deploy A). migrate-founder.ts runs it
-// before the app listens, only while the stored-password columns exist (a database that skipped
-// deploy A); db.ts then drops them. Each account row whose counter is still NULL gets its derived password in
-// Ergo, checked with check_auth, then counter 0 and the stored copy cleared in one write. A row that
-// fails stays NULL and keeps working on its stored password, so a crash or an Ergo refusal halfway
-// is safe and the next boot finishes the job. An unreachable Ergo throws, and the boot loop retries.
-// A second run finds nothing to do. Never logs a password.
 export async function migrateIrcPasswords(call: ErgoCall = ergo): Promise<IrcMigrationResult> {
   const result: IrcMigrationResult = { accounts: 0, failed: 0, bindings: 0, admissions: 0 };
-  // Each table moves only while its stored column is there; a table created after deploy B never had one.
+
   const has = (table: string, column: string) => (db.query(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((item) => item.name === column);
   const rows = !has("accounts", "irc_password") ? [] : db.query(`SELECT nick, account_id, kind, owner, removed_at FROM accounts WHERE irc_password_gen IS NULL`).all() as
     { nick: string; account_id: string; kind: string; owner: string | null; removed_at: number | null }[];
@@ -23,14 +16,13 @@ export async function migrateIrcPasswords(call: ErgoCall = ergo): Promise<IrcMig
     const password = ircPasswordFor(row.account_id, 0);
     const updated = await call("/v1/ns/passwd", { accountName: row.nick, passphrase: password });
     const checked = updated.success ? await call("/v1/check_auth", { accountName: row.nick, passphrase: password }) : updated;
-    // A removed person's Ergo account is suspended, so the new password may not check out. Nobody
-    // signs in to it either way, and the stored copy must still go.
+
     if (!checked.success && !row.removed_at) {
       result.failed++;
       console.error(`irc passwords: ${row.nick} kept its stored password (${checked.errorCode || checked.error || "check failed"})`);
       continue;
     }
-    // Plain IRC clients and managed bots were given the old password; their people get a note.
+
     const clients = row.kind === "human" && !row.removed_at && !!db.query("SELECT 1 FROM irc_devices WHERE account = ? COLLATE NOCASE").get(row.nick);
     db.transaction(() => {
       db.query("UPDATE accounts SET irc_password_gen = 0, irc_password = '', irc_reset_notice = irc_reset_notice | ? WHERE nick = ? AND irc_password_gen IS NULL")
@@ -40,9 +32,6 @@ export async function migrateIrcPasswords(call: ErgoCall = ergo): Promise<IrcMig
     result.accounts++;
   }
 
-  // Bindings: the agent's accounts row decides its password once it exists (bindingIrcPassword), so
-  // the stored copy only matters for a binding still provisioning. That one gets a fixed account id,
-  // and an Ergo account a crashed attempt already made is moved to the derived password.
   const bindings = !has("agent_session_bindings", "irc_password") ? [] : db.query("SELECT id, nick, irc_password, agent_account_id, status FROM agent_session_bindings WHERE irc_password <> ''").all() as
     { id: string; nick: string; irc_password: string; agent_account_id: string | null; status: string }[];
   for (const binding of bindings) {
@@ -56,8 +45,6 @@ export async function migrateIrcPasswords(call: ErgoCall = ergo): Promise<IrcMig
     result.bindings++;
   }
 
-  // Admissions: reserved_password becomes the reserved_new_account flag. A redemption that was
-  // halfway (Ergo account made, row not yet) is moved like a provisioning binding.
   const admissions = !has("admissions", "reserved_password") ? [] : db.query(`SELECT id, state, reserved_account_id, reserved_nick, reserved_password FROM admissions
     WHERE reserved_password IS NOT NULL OR (reserved_account_id IS NOT NULL AND reserved_new_account IS NULL)`).all() as
     { id: string; state: string; reserved_account_id: string | null; reserved_nick: string | null; reserved_password: string | null }[];
@@ -77,9 +64,6 @@ export async function migrateIrcPasswords(call: ErgoCall = ergo): Promise<IrcMig
   return result;
 }
 
-// An Ergo account registered with a reserved password before its row existed. If the stored
-// password still signs in, Ergo gets the derived one; if it does not, there is no such account
-// yet and the later registration uses the derived password anyway.
 async function moveReservedErgoAccount(call: ErgoCall, nick: string, stored: string, accountId: string): Promise<boolean> {
   const current = await call("/v1/check_auth", { accountName: nick, passphrase: stored });
   if (!current.success) return true;

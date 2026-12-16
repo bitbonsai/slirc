@@ -49,7 +49,6 @@ export interface AccountResetDeps {
 export function createAccountReset(deps: AccountResetDeps) {
   const { state: rs, ui, provisioning, agentRefreshes, stopWelcomeDrain, clearRoomMembers, applyUnreadChrome, closeReplyThread, controllers } = deps;
 
-  // A different account signed in on this page: everything one account owned starts empty.
   function resetForAccountChange(): void {
     const c = controllers();
     c.people.reset();
@@ -89,7 +88,7 @@ export function createAccountReset(deps: AccountResetDeps) {
     const c = controllers();
     document.dispatchEvent(new CustomEvent("slirc:theme-account", { detail: { accountId: "" } }));
     c.transcript.cancelConversationTransition();
-    // A pending first-contact DM belongs to the account that opened it; never carry it across.
+
     rs.pendingDms.clear(); provisioning.clear(); ui.pendingDm = false; ui.pendingDmState = ""; ui.pendingDmError = "";
     ui.authenticated = false;
     ui.workspaceChoices = [];
@@ -141,7 +140,7 @@ export function createAccountReset(deps: AccountResetDeps) {
     ui.editConversationId = "";
     ui.editSavedText = "";
     ui.editSavedRevision = null;
-    // A scope switch/teardown must not leave the media or Giphy UI stuck busy.
+
     ui.mediaBusy = false;
     c.mediaSender.cancelCompress();
     c.giphy.resetSearch();

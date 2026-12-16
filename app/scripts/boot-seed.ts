@@ -1,16 +1,3 @@
-// Local fixtures for the isolated slirc2 profile. The guarded client seed invokes this
-// after normal local channel bootstrap; it can also be run manually with the opt-in:
-//   podman exec -e SLIRC_BOOT_SEED=true slirc2-app bun scripts/boot-seed.ts
-// Never run from default or production app startup.
-//
-// Creates/reuses eve/ben/ada (@example.test), keeps #dev-test private for those fixtures
-// and the owner, and creates public #dev-open. Fixture status is labelled once in each room
-// topic; the messages read like ordinary chat, and Pexels and the one Giphy GIF are verified
-// real provider assets. Two fixture DMs use existing accounts.
-// Two-phase stamps skip confirmed sends and warn on uncertain ones. No bots or autonomous
-// chatter. This is not exactly-once: inspect the room before clearing an uncertain stamp.
-
-// The guard below runs before anything that opens the database or dials IRC/Ergo.
 import type { Account } from "../src/accounts.ts";
 import type { ParsedMessage } from "../src/irc.ts";
 import {
@@ -63,13 +50,11 @@ const readStamp = (key: string): StampState | null => {
 const writeMeta = (key: string, value: string) =>
   db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
 const writeStamp = (key: string, status: StampState["status"]) => writeMeta(key, JSON.stringify({ status, at: Date.now() }));
-// Visible, actionable skip: an operator must look at the room before replaying anything.
+
 const warnUncertain = (key: string, state: StampState) =>
   console.warn(`boot-seed: ${key} is ${state.status} (${new Date(state.at).toISOString()}); not replaying. ` +
     `Check the room, then delete the row to resend: DELETE FROM meta WHERE key = '${key}';`);
 
-// Decide before opening any connection: confirmed lines are done, uncertain ones only warn.
-// Never replays, so an uncertain line needs an explicit operator decision.
 function alreadyHandled(key: string): boolean {
   const state = readStamp(key);
   const action = resumeAction(state);
@@ -84,9 +69,7 @@ const joined = new WeakMap<IrcClient, Set<string>>();
 async function session(account: Account, realName: string): Promise<IrcClient> {
   const existing = clients.get(account.nick);
   if (existing) return existing;
-  // The membership set is wired in before connect(): Ergo's always-on setting reattaches
-  // already-joined rooms during registration, and those JOIN echoes land before any
-  // post-connect waiter exists. onMessage captures them so ensureJoin sees the channel.
+
   const channels = new Set<string>();
   const client = new IrcClient({
     host: HOST,
@@ -109,7 +92,7 @@ async function ensureJoin(client: IrcClient, channel: string): Promise<void> {
   joined.set(client, set);
   if (set.has(channel)) return;
   const nick = client.nick.toLowerCase();
-  // Register the waiter before sending, or a fast JOIN echo can arrive first and be missed.
+
   const waiter = client.waitFor((message) =>
     message.command === "JOIN" &&
     (message.prefix || "").split("!")[0].toLowerCase() === nick &&
@@ -119,8 +102,6 @@ async function ensureJoin(client: IrcClient, channel: string): Promise<void> {
   set.add(channel);
 }
 
-// Echo is matched by our own nick and captured inside the predicate, then confirmed after
-// waitFor settles.
 async function say(client: IrcClient, channel: string, text: string): Promise<void> {
   const nick = client.nick.toLowerCase();
   let echoed: ParsedMessage | null = null;
@@ -135,8 +116,6 @@ async function say(client: IrcClient, channel: string, text: string): Promise<vo
   if (!echoed) throw new Error(`message not confirmed in ${channel}`);
 }
 
-// Mark `sending` just before the wire write, confirm after the echo. A crash in between
-// leaves the uncertain state that alreadyHandled() warns about on the next run.
 async function transmit(client: IrcClient, channel: string, key: string, text: string): Promise<void> {
   writeStamp(key, "sending");
   await say(client, channel, text);
@@ -144,7 +123,7 @@ async function transmit(client: IrcClient, channel: string, key: string, text: s
 }
 
 try {
-  // ── accounts ───────────────────────────────────────────────────────────────
+
   const owner: Account | null = accountByNick(OWNER);
   if (!owner?.ircPassword) throw new Error(`owner account ${OWNER} has no IRC credentials; run migrate-founder first`);
 
@@ -158,7 +137,6 @@ try {
   }
   const fixtureAccounts = [...fixtures.values()].map((entry) => entry.account);
 
-  // ── #dev-test: secret, shared with the owner ───────────────────────────────
   const members = [...new Set([owner.nick, ...fixtureAccounts.map((a) => a.nick)])];
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, ?, 'secret', ?) ON CONFLICT(channel) DO UPDATE SET visibility = 'secret'")
     .run(BOOT_CHANNEL, owner.nick, Date.now());
@@ -177,8 +155,6 @@ try {
     console.log(`provisioned ${BOOT_CHANNEL}: ${members.join(", ")}`);
   }
 
-  // ── public test room ───────────────────────────────────────────────────────
-  // OPEN_CHANNELS in the isolated profile grants PWA access; this provisions its IRC half.
   const openStamp = `boot-seed:${BOOT_SEED_VERSION}:channel:${BOOT_OPEN_CHANNEL}`;
   const openTopic = BOOT_OPEN_CHANNEL_TOPIC;
   const openConfig = JSON.stringify({ channel: BOOT_OPEN_CHANNEL, owner: owner.nick, modes: BOOT_OPEN_CHANNEL_MODES, topic: openTopic, v: BOOT_SEED_VERSION });
@@ -190,7 +166,6 @@ try {
     console.log(`provisioned public ${BOOT_OPEN_CHANNEL}`);
   }
 
-  // ── channel messages ───────────────────────────────────────────────────────
   for (const { channel, messages } of [
     { channel: BOOT_CHANNEL, messages: bootChannelMessages },
     { channel: BOOT_OPEN_CHANNEL, messages: bootOpenMessages },
@@ -206,9 +181,6 @@ try {
     }
   }
 
-  // ── direct messages ────────────────────────────────────────────────────────
-  // The existing server helper creates both the SQLite peer row and the registered,
-  // locked Ergo channel, with access granted to exactly these two fixture accounts.
   for (const dm of bootDirectMessages) {
     const first = dm.a === "owner" ? { account: owner, realName: owner.nick } : fixtures.get(dm.a);
     const second = dm.b === "owner" ? { account: owner, realName: owner.nick } : fixtures.get(dm.b);
@@ -226,8 +198,7 @@ try {
     }
   }
 } finally {
-  // Quit every fixture session even when a step throws; the persistent oper session from
-  // grants.ts is torn down by process exit.
+
   for (const client of clients.values()) client.quit();
 }
 console.log("boot fixtures ready");

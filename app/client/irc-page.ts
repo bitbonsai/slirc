@@ -4,7 +4,7 @@ import { workspaceName } from "@client/workspace-mark.ts";
 type IrcDevice = { id: string; label: string; createdAt: number };
 type IrcCertificate = IrcDevice & { fingerprint: string };
 type RemoveTarget = { ids: { kind: "device" | "certificate"; id: string }[]; label: string };
-// One line per value: a CR/LF in an account or password would break the pasted config syntax.
+
 const cleanLine = (value: string): string => value.replace(/[\r\n]+/g, " ");
 
 function ircServerName(host: string): string {
@@ -15,8 +15,6 @@ function ircServerName(host: string): string {
 
 export type IrcConnection = NonNullable<ClientState["ircConnection"]>;
 
-// Server metadata only; never inferred from the page protocol or hostname. Missing or malformed
-// fields fail closed to verified public TLS with no self-signed exception.
 export function normalizeIrcConnection(value: unknown): IrcConnection | null {
   const raw = value as Record<string, unknown> | null;
   if (!raw || typeof raw !== "object" || typeof raw.host !== "string") return null;
@@ -30,8 +28,6 @@ export function normalizeIrcConnection(value: unknown): IrcConnection | null {
   };
 }
 
-// IRC clients page. Credentials live on the server (`/api/irc/*`); this page only lists them and
-// relays create/remove. A generated password is shown once and never persisted.
 export function createIrcPage(reactive: <T extends object>(value: T) => T, { core, session, nextTick }: {
   core: Pick<ClientState, "authenticated" | "account" | "ircConnection" | "ircReset">;
   session: ClientSession;
@@ -107,7 +103,6 @@ export function createIrcPage(reactive: <T extends object>(value: T) => T, { cor
     } finally { if (scope.current()) local.busy = false; }
   }
 
-  // A new shared password without adding a client: the one to paste into every password client.
   async function newPassword(): Promise<void> {
     const scope = owner();
     if (!scope || local.busy) return;
@@ -210,7 +205,7 @@ export function createIrcPage(reactive: <T extends object>(value: T) => T, { cor
       await navigator.clipboard.writeText(text);
       local.copied = key;
       setTimeout(() => { if (local.copied === key) local.copied = ""; }, 2_200);
-    } catch { /* clipboard unavailable; the text stays selectable */ }
+    } catch { }
   }
 
   function configs(): { name: string; text: string }[] {
@@ -224,8 +219,7 @@ export function createIrcPage(reactive: <T extends object>(value: T) => T, { cor
     const password = cleanLine(local.password);
     const endpoint = `${host}:${port}`;
     const server = ircServerName(host);
-    // A TOML string needs backslashes and quotes escaped; the local-only warning is part of the
-    // pasted config so it cannot be mistaken for a production endpoint.
+
     const toml = (value: string) => cleanLine(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     const halloySelfSigned = selfSigned
       ? `# x1 / this machine only: ${host} is not reachable from another computer.\n# Accepts this instance's self-signed local IRC certificate. Do not use this config for production.\ndangerously_accept_invalid_certs = true\n`

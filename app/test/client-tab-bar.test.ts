@@ -1,4 +1,3 @@
-// The phone tab bar lights one tab per screen; the More tab stays lit on every page it opens.
 import { expect, test } from "bun:test";
 import { tabBarComponent, tabIsActive, type Tab, type TabBarState } from "@client/tab-bar.ts";
 

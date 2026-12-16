@@ -4,8 +4,6 @@ import { reactionLine } from "../../shared/reactions.ts";
 import type { Credentials } from "./credentials.ts";
 import { isPrivateHost } from "./host.ts";
 
-// Shared between the one-shot commands and the resident session: how to reach Slirc over IRC and HTTP.
-
 export const capabilities = ["server-time", "message-tags", "account-tag", "batch", "draft/chathistory", "draft/multiline"];
 
 export class CliError extends Error {
@@ -39,8 +37,7 @@ function authHeader(credentials: Credentials): string {
 }
 
 export async function connected(credentials: Credentials, onMessage?: (message: ParsedMessage) => void, onClose?: () => void): Promise<IrcClient> {
-  // Loopback dev stacks expose plaintext 6667; a dev stack on a private IP has TLS on 6697 with a
-  // self-signed certificate; real hosts get TLS on 6697 and a proper certificate.
+
   const loopback = /^(localhost|127\.0\.0\.1)(:|$)/.test(credentials.host);
   const client = new IrcClient({
     host: ircHost(credentials.host),
@@ -66,7 +63,7 @@ export async function connected(credentials: Credentials, onMessage?: (message: 
 }
 
 export async function join(client: IrcClient, room: string, nick: string): Promise<void> {
-  if (!/^[#&]/.test(room)) return; // direct message target: nothing to join
+  if (!/^[#&]/.test(room)) return;
   let failure = "";
   const joined = client.waitFor((message) => {
     if (message.command === "JOIN" && nickOf(message.prefix).toLowerCase() === nick.toLowerCase() && message.params.at(-1)?.toLowerCase() === room.toLowerCase()) return true;
@@ -81,7 +78,6 @@ export async function join(client: IrcClient, room: string, nick: string): Promi
   if (failure) throw new CliError(`Could not join ${room}: ${failure}`);
 }
 
-// One PRIVMSG, or a draft/multiline batch when the text has line breaks.
 export function sendText(client: IrcClient, room: string, text: string): boolean {
   const lines = text.split("\n");
   if (lines.length === 1) return client.send(`PRIVMSG ${room} :${text}`);
@@ -91,12 +87,10 @@ export function sendText(client: IrcClient, room: string, text: string): boolean
   return client.send(`BATCH -${batch}`);
 }
 
-// Eyes on the message the moment it arrives, so every IRCv3 client sees the acknowledgement.
 export function acknowledge(client: IrcClient, room: string, msgid: string): boolean {
   return client.send(reactionLine(room, msgid, "\u{1F440}"));
 }
 
-// Rooms the server granted us (DM pair channels, invites) that never produced a live INVITE.
 export async function grantedRooms(credentials: Credentials): Promise<string[]> {
   try {
     const response = await fetch(`${webOrigin(credentials.host)}/api/agent/rooms`, { headers: { Authorization: authHeader(credentials) }, signal: AbortSignal.timeout(10_000) });

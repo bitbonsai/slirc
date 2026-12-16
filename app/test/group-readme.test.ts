@@ -3,10 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// The README intro card: the server fetches the README, renders it to safe HTML with Bun's
-// Markdown parser and its own callbacks, and stores that; the client inserts only that HTML.
-// GitHub is a fake; nothing here loads a page. The point of most of this file is what a README
-// is NOT allowed to do.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({ ...grants, createChannel: async () => {}, setChannelTopic: async () => {}, unregisterChannel: async () => {}, purgeChannelHistory: async (channel: string) => ({ channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: false }), }));
 const adminOps = await import("../src/admin-ops.ts");
@@ -74,11 +70,10 @@ describe("fetching and storing", () => {
     const response = await app.request("/api/groups/halloy/readme?v=4321", { headers: ada });
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toContain("application/json");
-    // What is sent is the server's HTML. The README's own text is kept in the database only.
+
     expect(await response.json()).toEqual({ slug: "halloy", repo: REPO, version: 4321, html: "<h3>Halloy</h3>", preview: "<h3>Halloy</h3>", more: false });
     expect((db.query("SELECT markdown FROM group_readmes").get() as any).markdown).toContain("<script>");
 
-    // Gone on GitHub, or the group now names another repository: the stored text is not shown.
     db.query("UPDATE channel_groups SET repo_full_name = 'other/repo' WHERE slug = 'halloy'").run();
     expect((await mine()).readmeVersion).toBe(0);
     expect((await app.request("/api/groups/halloy/readme", { headers: ada })).status).toBe(404);
@@ -117,9 +112,9 @@ describe("rendering on the server", () => {
   const tags = (rendered: string) => [...new Set([...rendered.matchAll(/<\/?([a-z0-9]+)/g)].map((match) => match[1]!))].sort();
 
   test("Bun's parser alone is not safe, which is why every callback is ours", () => {
-    // With no callbacks raw HTML comes straight through. This is the default being guarded against.
+
     expect(Bun.markdown.render("<script>alert(1)</script>\n\nx <img src=x onerror=alert(1)>")).toContain("<script>alert(1)</script>");
-    // Text reaches callbacks unescaped, so one that only wraps would pass markup on.
+
     expect(Bun.markdown.render("a <b>", { text: (text) => text, paragraph: (children) => children })).toContain("<b>");
   });
 
@@ -135,7 +130,7 @@ describe("rendering on the server", () => {
     for (const forbidden of ["<script", "</script", "<style", "<iframe", "<img", "<svg", "<div", "<span", "onerror", "onclick", "onload", "onmouseover", "alert(", "pwned", "steal", "hidden()", "display:none", "position:fixed", "javascript:", "evil.example", "never closed", "class=", "style=", "id=", "align="]) {
       expect(out.toLowerCase()).not.toContain(forbidden.toLowerCase());
     }
-    // The words between tags stay, as text, and only our own tags are in the result.
+
     for (const kept of ["click me", "hover", "Bold", "words", "More", "inside", "span"]) expect(out).toContain(kept);
     expect(tags(out)).toEqual(["p"]);
     expect(hrefs(hostile)).toEqual([]);
@@ -143,16 +138,16 @@ describe("rendering on the server", () => {
   });
 
   test("even with the tidy-up pass skipped, HTML only ever comes out escaped", () => {
-    // Entities decode to real angle brackets inside the parser, after the tidy-up pass has run.
+
     const out = html("&lt;script&gt;alert(1)&lt;/script&gt; &#60;img src=x onerror=alert(1)&#62; &lt;a href=&quot;javascript:x&quot;&gt;");
     expect(out).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
     expect(out).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(out).toContain("&quot;javascript:x&quot;");
     expect(tags(out)).toEqual(["p"]);
-    // A tag that never closes is not a tag to the tidy-up pass. It still only comes out as words.
+
     const open = html("text <img src=1 onerror=alert(2)//");
     expect(open).toBe("<p>text &lt;img src=1 onerror=alert(2)//</p>");
-    // Quotes in a link's address cannot close the attribute and start another.
+
     const link = html('[x](https://ok.example/a"onmouseover="alert(1))');
     expect(link).not.toMatch(/onmouseover="/);
     expect(onlyAllowedHtml(link)).toBe(true);
@@ -173,7 +168,7 @@ describe("rendering on the server", () => {
     const out = html(markdown);
     expect(out).not.toMatch(/javascript:|data:text|mailto:/);
     expect(out).toContain("a b c d ");
-    // Every link opens in a new tab and tells the other site nothing.
+
     expect(out.match(/<a /g)!.length).toBe(out.match(/ target="_blank" rel="noopener noreferrer nofollow ugc">/g)!.length);
   });
 
@@ -230,7 +225,7 @@ describe("rendering on the server", () => {
     expect(long.more).toBe(true);
     expect(long.preview.split("\n").map((block) => block.slice(0, 4))).toEqual(["<h3>", "<p>A", "<ul>"]);
     expect(long.html).toContain('href="https://d.example/"');
-    // The list runs past the sixth line and is clipped by the card: its link is plain words there.
+
     expect(long.preview).not.toContain("<a ");
     expect(long.preview).toContain("<li>d</li>");
     expect(long.preview).not.toContain("Later");
@@ -242,9 +237,9 @@ describe("rendering on the server", () => {
   test("nothing to show, a wrong repository name, or a Bun without the parser gives no README", () => {
     for (const empty of ["", "   \n", "<script>only()</script>", "<!-- comment -->", "[![badge](https://b.example/x.svg)](https://b.example)"]) expect(renderReadme(empty, REPO)).toBeNull();
     expect(renderReadme("# x", "../evil")).toBeNull();
-    // What an older Bun gives: no Bun.markdown, or one without render.
+
     for (const missing of [null, "not a function", {}]) expect(renderReadme("# x", REPO, missing)).toBeNull();
-    // A parser that throws, or that slips a tag of its own in, also ends in no card.
+
     expect(renderReadme("# x", REPO, () => { throw new Error("parser bug"); })).toBeNull();
     expect(renderReadme("# x", REPO, () => "<p>fine</p><script>alert(1)</script>")).toBeNull();
     expect(renderReadme("# x", REPO)).not.toBeNull();
@@ -258,7 +253,7 @@ describe("rendering on the server", () => {
     expect(start).toBeGreaterThan(0);
     expect(card.match(/x-html=/g)).toEqual(["x-html="]);
     expect(card).toContain('x-html="readmeCard.shownHtml()"');
-    // The client holds no Markdown reader of its own for READMEs.
+
     const client = await Bun.file(new URL("../client/readme-card.ts", import.meta.url)).text();
     expect(client).not.toMatch(/markdown|innerHTML|DOMParser/);
   });
@@ -323,7 +318,7 @@ describe("the header's link button", () => {
     expect(heading("https://github.com/squidowl/halloy/issues", icon)).toMatchObject({ mark: "github", iconUrl: "", label: "github.com/squidowl/halloy/issues" });
     expect(heading("https://mcpvault.org", icon)).toMatchObject({ mark: "group", iconUrl: icon, label: "mcpvault.org" });
     expect(heading("https://mcpvault.org", "")).toMatchObject({ mark: "external", iconUrl: "" });
-    // An icon address that is not this instance's own is never drawn.
+
     expect(heading("https://mcpvault.org", "https://mcpvault.org/favicon.ico")).toMatchObject({ mark: "external", iconUrl: "" });
     expect(heading("https://github.com.evil.example/x", "")).toMatchObject({ mark: "external" });
     expect(heading("", icon)).toMatchObject({ link: "", iconUrl: icon, mark: "group" });

@@ -91,21 +91,18 @@ function peekView() {
 test("only an explicit submit keeps a peek draft; cancelling or signing in directly posts nothing", () => {
   const { ui, view } = peekView();
 
-  // 351 bytes on one line: caught here, before the sign-in round trip.
   ui.peekDraft = "x".repeat(351);
   view.submitDraft();
   expect(ui.peekError).toContain("Max 350 bytes");
   expect(ui.peekSignIn).toBe(false);
   expect(peekSavedDraft()).toBeNull();
 
-  // A submitted draft waits for the verified session.
   ui.peekDraft = "Found a bug in Dia import";
   view.submitDraft();
   expect(ui.peekError).toBe("");
   expect(ui.peekSignIn).toBe(true);
   expect(peekSavedDraft()?.text).toBe("Found a bug in Dia import");
 
-  // Keep reading and Escape cancel it, and the text stays theirs to edit.
   view.keepReading();
   expect(peekSavedDraft()).toBeNull();
   expect(ui.peekDraft).toBe("Found a bug in Dia import");
@@ -115,13 +112,11 @@ test("only an explicit submit keeps a peek draft; cancelling or signing in direc
   expect(peekSavedDraft()).toBeNull();
   expect(ui.peekSignIn).toBe(false);
 
-  // The Guest row, a control, a keystroke: sign-in without a submit is not a pending post.
   view.submitDraft();
   view.signIn();
   expect(peekSavedDraft()).toBeNull();
   expect(ui.peekDraft).toBe("Found a bug in Dia import");
 
-  // Clearing the composer cancels it too.
   view.submitDraft();
   view.cancelDraft();
   expect(peekSavedDraft()).toBeNull();
@@ -159,7 +154,6 @@ test("a peek draft the room refuses, or that fails to save, goes back to the com
   expect(ui.error).toContain("Max 350 bytes");
   expect(peekSavedDraft()).toBeNull();
 
-  // A rejected durable write keeps the text too, and never retries on its own.
   enqueueFails = true;
   savePeekDraft("#myarc-feedback", "hello");
   sync.hooks().onReady(conversation);
@@ -168,7 +162,6 @@ test("a peek draft the room refuses, or that fails to save, goes back to the com
   expect(enqueued).toEqual([]);
   expect(peekSavedDraft()).toBeNull();
 
-  // An accepted draft queues once and leaves the composer alone.
   enqueueFails = false;
   savePeekDraft("#myarc-feedback", "shipped");
   sync.hooks().onReady(conversation);
@@ -189,7 +182,7 @@ test("overlapping readiness events enqueue a peek draft once, and a failing draf
     authorized: [conversation], bridge: { enabled: new Set(["draft/multiline"]) }, capsOk: true,
     composer: null, currentScope: "scope",
     db: { drafts: { put: async () => { throw new Error("quota"); } } }, directories: new Map(),
-    // A slow durable write: both readiness events race while it is in flight.
+
     outbox: { notifyReady: async () => {}, enqueueText: async (queued: { operation: { text: string } }) => { enqueued.push(queued.operation.text); await gate; } },
     roomId: "room:#other", scope: { instance: "https://slirc.test", accountId: "a", account: "alice" },
     serverMarkers: new Map(), signingOut: false, socket: null, stopped: false, suspended: false, sync: null,
@@ -205,13 +198,12 @@ test("overlapping readiness events enqueue a peek draft once, and a failing draf
 
   savePeekDraft("#myarc-feedback", "shipped once");
   sync.hooks().onReady(conversation);
-  sync.hooks().onReady(conversation); // second flush must find the first already in flight
+  sync.hooks().onReady(conversation);
   await until(() => enqueued.length === 1);
   release();
   await until(() => peekSavedDraft() === null);
   expect(enqueued).toEqual(["shipped once"]);
 
-  // A device write that fails while the enqueue failed keeps the peek copy: nothing is lost.
   state.outbox.enqueueText = async () => { throw new Error("db down"); };
   state.composer = { edit: () => {} };
   savePeekDraft("#myarc-feedback", "keep me");

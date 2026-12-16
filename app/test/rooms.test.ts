@@ -38,7 +38,7 @@ describe("direct conversations", () => {
     db.query("INSERT INTO channel_members (channel, nick) VALUES ('#test-shared', 'testuser-alpha'), ('#test-shared', 'testuser-beta')").run();
     expect(rooms.sharedContacts("testuser-alpha")).toEqual(["testuser-beta"]);
     const direct = rooms.createDirectConversation("testuser-alpha", "testuser-beta", "testuser-alpha");
-    // Both nicks carry the delimiter, so the pair goes to the hashed namespace.
+
     expect(direct.channel).toMatch(/^#dm-[0-9a-f]{56}$/);
     expect(rooms.directConversation("testuser-beta", "testuser-alpha")).toEqual({ channel: direct.channel, nick: "testuser-alpha" });
     expect(rooms.directConversations("testuser-alpha")).toEqual([{ channel: direct.channel, nick: "testuser-beta" }]);
@@ -49,7 +49,7 @@ describe("direct conversations", () => {
 
   test("short pairs stay readable; long pairs hash instead of truncating, so they never collide", () => {
     expect(rooms.directChannelName("Bob", "alice")).toBe("#dm-alice-bob");
-    // Truncating `#dm-<first>-<second>` to 63 characters would give these two pairs one channel.
+
     const base = "a".repeat(30);
     const one = rooms.directChannelName(`${base}x1`, `${base}y1`);
     const two = rooms.directChannelName(`${base}x1`, `${base}y2`);
@@ -70,7 +70,7 @@ describe("direct conversations", () => {
 
     expect(rooms.closeDirectConversation(alpha.account_id, "close-alpha", "close-beta")).toBe(true);
     expect(rooms.directConversations("close-alpha")).toEqual([]);
-    // A fresh auth/list read on another device uses same server-persisted account state.
+
     expect(rooms.directConversations("close-beta")).toEqual([{ channel: direct.channel, nick: "close-alpha" }]);
     expect(db.query("SELECT channel FROM direct_conversations WHERE channel = ?").get(direct.channel)).toBeTruthy();
     expect(db.query("SELECT channel FROM channels WHERE channel = ?").get(direct.channel)).toBeTruthy();
@@ -99,7 +99,7 @@ describe("direct conversations", () => {
     expect(rooms.reopenDirectOnMessage(direct.channel.toUpperCase()).sort()).toEqual(["reopen-alpha", "reopen-beta"]);
     expect(rooms.directConversations("reopen-alpha")).toEqual([{ channel: direct.channel, nick: "reopen-beta" }]);
     expect(rooms.directConversations("reopen-beta")).toEqual([{ channel: direct.channel, nick: "reopen-alpha" }]);
-    // Rooms and unknown DM names are not pairs and change nothing.
+
     expect(rooms.reopenDirectOnMessage("#help")).toEqual([]);
     expect(rooms.reopenDirectOnMessage("#dm-nobody")).toEqual([]);
   });

@@ -1,5 +1,3 @@
-// The sidebar's workspace mark: a name from the host, the Slirc mark on app.slirc.org, and a
-// monogram whose colour comes from the name alone.
 import { expect, test } from "bun:test";
 import { OPEN_WORKSPACE, WORKSPACE_PALETTE, animateListHeight, filterWorkspaces, railWorkspaces, workspaceActivity, workspaceChoices, workspaceMark, workspaceName, workspaceOrigin, workspaceRows } from "../client/workspace-mark.ts";
 
@@ -78,12 +76,12 @@ test("the dialog lists this workspace first, then the app's saved ones, then app
   expect(rows[0]).toMatchObject({ name: "ai-guild", letter: "A", host: "ai-guild.slirc.app" });
   expect(rows[2]).toMatchObject({ name: "Slirc", note: "Slirc's own workspace" });
   expect(workspaceChoices(OPEN_WORKSPACE, []).map((row) => row.origin)).toEqual([OPEN_WORKSPACE]);
-  // Self-hosted instances do not inject app.slirc.org into their workspace switcher.
+
   expect(workspaceChoices("https://chat.example.com", ["https://other.example.com"]).map((row) => row.origin)).toEqual([
     "https://chat.example.com",
     "https://other.example.com",
   ]);
-  // Custom-port self-hosted instances also stay neutral and do not inject app.slirc.org.
+
   expect(workspaceChoices("https://dev.example.test:8443", []).map((row) => row.origin)).toEqual([
     "https://dev.example.test:8443",
   ]);
@@ -104,7 +102,7 @@ test("typing in the dialog's field narrows the rows by name and host", () => {
   expect(origins("  ")).toEqual(rows.map((row) => row.origin));
   expect(origins("XM")).toEqual(["https://xmiro.slirc.app"]);
   expect(origins("example.com")).toEqual(["https://chat.example.com"]);
-  // This workspace stays first; then the name that starts with the text, then the host that has it as a word.
+
   expect(origins("slirc")).toEqual(["https://ai-guild.slirc.app", OPEN_WORKSPACE, "https://xmiro.slirc.app"]);
   expect(origins("guild")).toEqual(["https://ai-guild.slirc.app"]);
   expect(origins("https://xmiro")).toEqual(["https://xmiro.slirc.app"]);
@@ -143,7 +141,6 @@ test("the list animates its height between filter results, not on first render o
   expect(runs).toHaveLength(1);
 });
 
-// The instance rail folds to this workspace, with the next one peeking out under it.
 const rail = (names: string[], current = 0) => names.map((name, i) => ({ origin: "https://" + name + ".example.test", current: i === current }));
 const letters = (rows: { origin: string }[]) => rows.map((row) => row.origin.slice(8, 9));
 

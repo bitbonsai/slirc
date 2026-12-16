@@ -1,5 +1,3 @@
-// Every app icon is rendered from scripts/icons/app-icon.svg by scripts/build-icons.ts. The manifest
-// once listed one tile as both "any" and "maskable", so Android cropped its rounded corners.
 import { expect, test } from "bun:test";
 import { icons } from "../../scripts/build-icons.ts";
 
@@ -7,7 +5,7 @@ const root = new URL("../../", import.meta.url).pathname;
 const png = async (path: string) => {
   const bytes = new Uint8Array(await Bun.file(root + path).arrayBuffer());
   const view = new DataView(bytes.buffer);
-  // IHDR: width, height, then colour type at byte 25 (2 = RGB, 6 = RGBA).
+
   return { width: view.getUint32(16), height: view.getUint32(20), alpha: bytes[25] === 6 };
 };
 

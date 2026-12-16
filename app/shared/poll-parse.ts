@@ -1,35 +1,28 @@
 import { parseDuration } from "./duration.ts";
 
-// The rules for a typed poll ("@poll Lunch? pizza, sushi"), shared by the poll helper and the app's
-// composer so both agree on what makes a poll. Pure: no database, no Node APIs.
-
 export type ParsedPoll = { question: string; options: string[]; closesAt: number | null; named: boolean; multi?: boolean };
-// What a refused poll still said, so the app can open its dialog with it. `field` is where to fix it;
-// `index` is the option at fault, when one is.
+
 export type PollDraft = { question: string; options: string[]; closesIn: number | null; named: boolean };
 export type PollRefusal = { error: string; draft: PollDraft; field: "question" | "options" | "closes"; index?: number };
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 10;
-// Short enough that the announcement and each tally line stay well inside IRC's 512-byte line.
+
 export const MAX_QUESTION = 200;
 export const MAX_OPTION = 80;
-// Ergo refuses a whole multiline batch with 417 when one relayed line, source and target
-// included, passes 512 bytes. A long nick, host and channel take up to about 170 of them, so each
-// line of text the helper posts stays within LINE_BYTES. Questions and options are capped in
-// bytes too, because emoji and accents take several bytes a character.
+
 export const LINE_BYTES = 340;
 export const MAX_QUESTION_BYTES = 280;
 export const MAX_OPTION_BYTES = 200;
-// A poll nobody closes would block the next one forever, so every poll has an end.
+
 export const DEFAULT_SPAN_MS = 7 * 86_400_000;
 export const MAX_SPAN_MS = 30 * 86_400_000;
-// The one example the helper offers after a refused poll.
+
 export const POLL_EXAMPLE = "Lunch? pizza, sushi, tacos";
 
 const encoder = new TextEncoder();
 export const bytes = (text: string) => encoder.encode(text).length;
-// Line breaks or other control characters would add lines of their own to the announcement.
+
 export const CONTROL = /[\u0000-\u001f\u007f]/;
 
 const longQuestion = (question: string) => question.length > MAX_QUESTION || bytes(question) > MAX_QUESTION_BYTES;
@@ -41,7 +34,6 @@ export function sizeError(question: string, options: string[]): string | null {
   return null;
 }
 
-// What an "@poll …" request asks for. Anything that is not help, results, close or a vote is a new poll.
 export type PollIntent = { kind: "help" | "results" | "close" } | { kind: "vote"; option: number } | { kind: "create"; text: string };
 export function pollIntent(request: string): PollIntent {
   const command = request.trim();
@@ -53,7 +45,6 @@ export function pollIntent(request: string): PollIntent {
   return { kind: "create", text: command };
 }
 
-// Trailing flags: "... for 1h", "... named", in either order. Everything before them is the poll.
 function stripFlags(input: string): { body: string; closesIn: number | null; named: boolean; badDuration: boolean } {
   let body = input.trim();
   let closesIn: number | null = null;
@@ -77,14 +68,11 @@ function stripFlags(input: string): { body: string; closesIn: number | null; nam
   return { body, closesIn, named, badDuration };
 }
 
-// Options split on commas; without a comma they split on " or ".
 function splitOptions(text: string): string[] {
   const parts = text.includes(",") ? text.split(",") : text.split(/\s+or\s+/i);
   return parts.map((part) => part.trim().replace(/[?.!]+$/, "").trim()).filter(Boolean);
 }
 
-// "Lunch? pizza, sushi, salad" and "pizza or sushi?" are both polls. The question ends at the
-// first question mark; when nothing follows it, the options come from the question itself.
 export function parsePoll(input: string, now = Date.now()): ParsedPoll | PollRefusal {
   const { body, closesIn, named, badDuration } = stripFlags(input);
   const mark = body.indexOf("?");
@@ -95,8 +83,7 @@ export function parsePoll(input: string, now = Date.now()): ParsedPoll | PollRef
     optionText = body.slice(mark + 1).trim();
   }
   const options = body ? splitOptions(optionText) : [];
-  // Without a question mark the options came from the question; when they don't make a poll, the
-  // text is only a question.
+
   const split = optionText !== question;
   const draft: PollDraft = { question, options: split || options.length >= MIN_OPTIONS ? options : [], closesIn, named };
   const refuse = (error: string, field: PollRefusal["field"], index?: number): PollRefusal => ({ error, draft, field, ...(index === undefined ? {} : { index }) });

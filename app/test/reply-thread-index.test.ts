@@ -22,7 +22,7 @@ describe("reply thread index", () => {
     const root = "r1";
     observeReplyLine(line("bob", "#garden", "m1", "2026-11-24T10:01:00.000Z", "first", root));
     observeReplyLine(line("carol", "#garden", "m2", "2026-11-24T10:02:00.000Z", "nested", "m1"));
-    observeReplyLine(line("carol", "#garden", "m2", "2026-11-24T10:02:00.000Z", "nested", "m1")); // history replay
+    observeReplyLine(line("carol", "#garden", "m2", "2026-11-24T10:02:00.000Z", "nested", "m1"));
     const [thread] = replyThreadsFor("bob");
     expect(thread).toMatchObject({ rootId: root, channel: "#garden", replies: 2, lastBy: "carol", lastAt: "2026-11-24T10:02:00.000Z" });
     expect(thread!.others).toEqual(["2026-11-24T10:02:00.000Z"]);
@@ -53,7 +53,7 @@ describe("reply thread index", () => {
     expect(replyThreadsFor("bob").map((row) => row.rootId)).toContain("vr");
     expect(replyThreadsFor("carol").map((row) => row.rootId)).not.toContain("vr");
     db.query("INSERT OR IGNORE INTO reply_thread_people (root_msgid, nick) VALUES ('vr', 'carol')").run();
-    expect(replyThreadsFor("carol").map((row) => row.rootId)).not.toContain("vr"); // not a member
+    expect(replyThreadsFor("carol").map((row) => row.rootId)).not.toContain("vr");
     expect(rooms.leaveChannel("bob", "#vault")).toBe(true);
     expect(replyThreadsFor("bob").map((row) => row.rootId)).not.toContain("vr");
     expect(replyThreadsFor("bob").map((row) => row.rootId)).toContain("r1");

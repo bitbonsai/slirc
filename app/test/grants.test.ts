@@ -61,7 +61,7 @@ async function commandsForOutcome(run: () => Promise<void>): Promise<{ lines: st
           } else if (/^WHO #\S+ %tna,152$/.test(line)) {
             commands.push(line);
             const channel = line.split(" ")[1];
-            // [nick, account] inside each channel; "0" is a connection with no account.
+
             if (channel === "#sneak") sneakWho += 1;
             const inside: Record<string, [string, string][]> = {
               "#squat": [["squatter", "0"]],
@@ -84,7 +84,7 @@ async function commandsForOutcome(run: () => Promise<void>): Promise<{ lines: st
             commands.push(line);
             socket.write(`:ChanServ!service@test NOTICE slirc-org :Successfully transferred channel ${line.split(" ").at(-3)} to account alice\r\n`);
           } else if (line === "QUIT :bye") resolveQuit();
-          // operClient's always-on housekeeping is asserted on its own below, not in every command list.
+
           else if (/^NS (SET|SASET \S+) ALWAYS-ON false$/.test(line)) housekeeping.push(line);
           else if (!line.startsWith("USER ")) commands.push(line);
         }
@@ -114,7 +114,7 @@ const login = "OPER slirc-org oper-pass";
 const housekeeping: string[] = [];
 
 describe("oper channel grants", () => {
-  // The service-account opt-out runs once per process; another file may have used it up.
+
   beforeAll(() => grants.resetServiceAccountsOptOutForTests());
 
   test("creates and transfers a channel, locked before the transfer", async () => {
@@ -132,7 +132,6 @@ describe("oper channel grants", () => {
     ]);
   });
 
-  // C1: anyone could JOIN a predictable #dm- name before the DM existed and stay through provisioning.
   for (const channel of ["#squat", "#squat-account"]) {
     test(`refuses to create over someone already inside (${channel})`, async () => {
       const { lines, error } = await commandsForOutcome(() => grants.createChannel(channel, "alice", "secret"));

@@ -1,5 +1,3 @@
-// The Home strip that sends a phone browser to /welcome. It shows only in a phone browser, stays
-// off after a dismissal on this device, and goes away for good once the client ran installed.
 import { expect, test } from "bun:test";
 import { dismissInstallBanner, installBannerVisible, installEnv, type InstallEnv } from "../client/install-banner.ts";
 
@@ -17,7 +15,7 @@ test("shows in an iPhone or Android browser, not on a computer", () => {
   expect(installBannerVisible(env({}), memory())).toBe(true);
   expect(installBannerVisible(env({ userAgent: ANDROID }), memory())).toBe(true);
   expect(installBannerVisible(env({ userAgent: MAC, maxTouchPoints: 0 }), memory())).toBe(false);
-  // iPadOS reports a Mac user agent, with touch.
+
   expect(installBannerVisible(env({ userAgent: MAC, maxTouchPoints: 5 }), memory())).toBe(true);
 });
 
@@ -40,12 +38,12 @@ test("the iOS shell, standalone display mode and navigator.standalone count as i
   expect(installEnv({ navigator: nav, matchMedia }).native).toBe(false);
   expect(installEnv({ navigator: nav, matchMedia, __slircNative: {} }).native).toBe(true);
   expect(installEnv({ navigator: nav, matchMedia, Capacitor: { isNativePlatform: () => true } }).native).toBe(true);
-  // Capacitor's web fallback reports false and stays a browser.
+
   expect(installEnv({ navigator: nav, matchMedia, Capacitor: { isNativePlatform: () => false } }).native).toBe(false);
   const storage = memory();
   expect(installBannerVisible(installEnv({ navigator: nav, matchMedia, Capacitor: { isNativePlatform: () => true } }), storage)).toBe(false);
   expect(installBannerVisible(env({}), storage)).toBe(false);
-  // Standalone display mode and iOS navigator.standalone both count as installed too.
+
   expect(installEnv({ navigator: { userAgent: ANDROID }, matchMedia: (q) => ({ matches: q === "(display-mode: standalone)" }) }).standalone).toBe(true);
   expect(installEnv({ navigator: { userAgent: IPHONE, standalone: true }, matchMedia: () => ({ matches: false }) }).standalone).toBe(true);
 });

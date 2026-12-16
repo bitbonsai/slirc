@@ -140,7 +140,7 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
   function openReplyThread(target: Message | string | null | undefined): void {
     const rootId = typeof target === "string" ? target : target?.serverId;
     if (!rootId || ui.activeThread) return;
-    // Opening a thread pulls its history: the search backfill holds off, as it does for a send.
+
     noteUserActivity();
     actions().closeActions();
     if (members().open) members().dismiss();
@@ -160,7 +160,6 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
     });
   }
 
-  // A row in the THREADS group: show its channel or DM, then the thread over it.
   function showReplyThread(entry: ReplyThreadItem): void {
     const item = rs.authorized.find((candidate) => candidate.kind !== "thread" && foldIdentifier(candidate.wireTarget) === foldIdentifier(entry.channel));
     if (!item) return;
@@ -187,7 +186,6 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
     document.body.classList.toggle("reply-thread-docked", false);
   }
 
-  // Phone back arrow (and the iOS edge swipe that presses it): back to the channel, at the parent.
   function backFromReplyThread(): void {
     const rootId = ui.replyThreadRootId;
     closeReplyThread();
@@ -287,8 +285,6 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
     }
   }
 
-  // Back to the parent as it was: its label, and its draft with any thread text appended. Runs
-  // while the parent is still selected, so `composer` is the parent's.
   function abandonPendingThread(): void {
     const pending = ui.pendingThread;
     if (!pending) return;

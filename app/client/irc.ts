@@ -1,15 +1,3 @@
-// IRCv3 parsing and batch assembly for the browser client. No socket, no DOM, no Dexie: bytes in,
-// complete lines and complete batches out. The app relay bridge owns the WebSocket; this module
-// owns framing so a fragmented read can never produce a half line or a half message.
-//
-// Live protocol findings this encodes (checks C1/C6 in .plans/instant-checks.md):
-//   - a multiline batch carries `+slirc/cid` on the `BATCH +id draft/multiline` opener only;
-//   - CHATHISTORY replies are a `chathistory` batch that may contain nested `draft/multiline`
-//     batches (a multiline history message replays as an inner batch, not flat PRIVMSGs);
-//   - only a closed batch is delivered: an interrupted one is dropped with no checkpoint.
-// The local Ergo is not reachable from this worktree, so these shapes are exercised against the
-// recorded transcripts plus a runnable protocol fake; live behavior is unverified here.
-
 export interface IrcMessage {
   tags: Record<string, string>;
   prefix?: string;
@@ -17,9 +5,6 @@ export interface IrcMessage {
   params: string[];
 }
 
-// IRCv3 message-tag escapes: \: -> ; \s -> space \\ -> \ \r \n -> CR LF. A trailing lone backslash
-// is dropped. Same table the server-side parser uses, kept local so the browser bundle never pulls
-// node:net/node:tls through app/src/irc.ts.
 function unescapeTagValue(value: string): string {
   let out = "";
   for (let i = 0; i < value.length; i++) {
@@ -40,8 +25,6 @@ function unescapeTagValue(value: string): string {
   return out;
 }
 
-// One IRC message. Returns null for anything that is not a command (blank, tags without a command,
-// a prefix without a command). Command case is preserved; the wire sends uppercase and numerics.
 export function parseIrcLine(line: string): IrcMessage | null {
   if (!line) return null;
   let rest = line;
@@ -92,9 +75,9 @@ export type BatchItem =
 export interface IrcBatch {
   id: string;
   type: string;
-  /** Batch opener params after the type, e.g. `["#room"]` for `BATCH +id chathistory #room`. */
+
   params: string[];
-  /** Opener tags, including `+slirc/cid` on a multiline opener (C1). */
+
   tags: Record<string, string>;
   items: BatchItem[];
   complete: true;
@@ -103,7 +86,7 @@ export interface IrcBatch {
 export interface BatchAssemblerOptions {
   onLine(message: IrcMessage): void;
   onBatch(batch: IrcBatch): void;
-  /** Optional: a line or batch was dropped for a bound or a protocol violation. */
+
   onDrop?(batchId: string, reason: string): void;
   maxLineBytes?: number;
   maxOpenBatches?: number;
@@ -133,8 +116,6 @@ const DEFAULTS = {
   maxNesting: 4,
 };
 
-// Byte-in, lines-and-complete-batches-out. A batch is only ever delivered by its matching close,
-// and `reset()` drops every unfinished batch (a disconnect must not advance progress).
 export class BatchAssembler {
   private readonly opts: Required<Pick<BatchAssemblerOptions,
     "maxLineBytes" | "maxOpenBatches" | "maxBatchBytes" | "maxBatchLines" | "maxNesting">> & BatchAssemblerOptions;
@@ -151,7 +132,7 @@ export class BatchAssembler {
       this.buf += chunk;
     } else {
       this.decoder ??= new TextDecoder("utf-8");
-      // stream:true keeps a multibyte character split across two reads from becoming U+FFFD.
+
       this.buf += this.decoder.decode(chunk, { stream: true });
     }
 
@@ -163,7 +144,6 @@ export class BatchAssembler {
       this.consumeLine(line);
     }
 
-    // A single line longer than the cap is a protocol violation; drop it rather than grow forever.
     if (this.buf.length > this.opts.maxLineBytes) {
       this.opts.onDrop?.("", "line-too-long");
       this.buf = "";
@@ -174,8 +154,6 @@ export class BatchAssembler {
     return this.batches.size;
   }
 
-  // Disconnect: every unfinished batch is discarded without reaching onBatch. The in-flight
-  // decoder is dropped too, so a sliced character cannot surface after reconnect.
   reset(reason = "reset"): void {
     for (const [id, batch] of this.batches) this.opts.onDrop?.(id, reason);
     this.batches.clear();
@@ -196,7 +174,7 @@ export class BatchAssembler {
     const batchId = message.tags.batch;
     if (batchId !== undefined) {
       const batch = this.batches.get(batchId);
-      if (!batch || batch.poisoned) return; // orphan line for an unknown or dropped batch
+      if (!batch || batch.poisoned) return;
       batch.items.push({ kind: "line", message });
       batch.bytes += line.length + 2;
       batch.lines += 1;
@@ -227,7 +205,7 @@ export class BatchAssembler {
     }
     const parentId = message.tags.batch;
     const parent = parentId ? this.batches.get(parentId) : undefined;
-    if (parentId && !parent) return; // nested under something we already dropped
+    if (parentId && !parent) return;
     const depth = parent ? parent.depth + 1 : 0;
     if (depth > this.opts.maxNesting) {
       this.opts.onDrop?.(id, "batch-nesting-too-deep");

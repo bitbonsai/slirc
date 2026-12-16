@@ -1,4 +1,3 @@
-// The sidebar THREADS group: titles from local history, unread from read markers, the "N more" cut.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, type Message } from "../client/model.ts";
@@ -50,7 +49,7 @@ test("unread counts replies from others after the read position", () => {
 test("a title is the first line of the root, trimmed, with a fallback", () => {
   expect(replyThreadTitle("  Ship the\nbeta  ")).toBe("Ship the");
   expect(replyThreadTitle("x".repeat(120))).toHaveLength(80);
-  // A root that is only a link shows the page title, or the host before the preview is known.
+
   expect(replyThreadTitle("https://www.example.com/a/b?c=1", (url) => url.includes("example") ? "  Example   page " : undefined)).toBe("Example page");
   expect(replyThreadTitle("https://www.example.com/a/b")).toBe("example.com");
   expect(replyThreadTitle("see https://example.com", () => "Ignored")).toBe("see https://example.com");
@@ -94,7 +93,7 @@ test("opening a thread moves its read position and clears the count", async () =
   const { state, shown } = list(db, rows);
   await state.load();
   expect(state.items[0]!.unread).toBe(1);
-  // Collapsing the group must not replace the open() method, and starts expanded.
+
   expect(state.listOpen).toBe(true);
   state.toggle();
   expect(state.listOpen).toBe(false);
@@ -124,7 +123,6 @@ test("reset empties the group", async () => {
   expect(state.items).toHaveLength(0);
 });
 
-
 test("a reload paints the last rows before the server answers, then the live list replaces them", async () => {
   const storage = memoryStorage();
   const db = open("cache");
@@ -133,14 +131,12 @@ test("a reload paints the last rows before the server answers, then the live lis
   const first = list(db, [row("r1", "2026-11-24T11:00:00.000Z", []), row("r2", "2026-11-24T10:00:00.000Z", [])], { storage });
   await first.state.load();
 
-  // Next boot: rows are there synchronously, with no fetch yet.
   const boot = list(db, [row("r3", "2026-11-24T12:00:00.000Z", []), row("r1", "2026-11-24T11:00:00.000Z", [])], { storage });
   boot.state.restore();
   expect(boot.state.items.map((item) => [item.rootId, item.title])).toEqual([["r1", "Kept"], ["r2", "Removed later"]]);
   await boot.state.load();
   expect(boot.state.items.map((item) => item.rootId)).toEqual(["r3", "r1"]);
 
-  // A failed answer keeps what is shown; the cache holds the reconciled list.
   const offline = createReplyThreadList((value) => value, {
     db: () => db, conversationFor: (channel) => ({ conversationId: ROOM, label: channel }), openRootId: () => "", show: () => {},
     fetcher: (async () => new Response("", { status: 503 })) as unknown as typeof fetch, storage,
@@ -149,7 +145,6 @@ test("a reload paints the last rows before the server answers, then the live lis
   await offline.load();
   expect(offline.items.map((item) => item.rootId)).toEqual(["r3", "r1"]);
 
-  // Another account on this device sees none of it; sign-out drops it.
   const other = list(open("cache-other"), [], { storage });
   other.state.restore();
   expect(other.state.items).toHaveLength(0);

@@ -3,9 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// Deleting a channel group deletes its channels. Ergo is stubbed: unregistering and the history
-// purge are recorded, so this proves which channels go, in what order, through the same path as
-// an admin's Delete channel, and what stays when one fails. It does not prove Ergo's side.
 const unregistered: string[] = [];
 const purged: string[] = [];
 let failOn = "";
@@ -44,7 +41,7 @@ const FIVE = ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-
 
 async function halloy() {
   await makeProject();
-  // Things a channel carries, to see that they go with it.
+
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#halloy-general', 'ada') ON CONFLICT DO NOTHING").run();
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES ('upHalloy', 'ada', '#halloy-general', 'image', 'image/png', ?, 1)").run(new Uint8Array([1]));
   db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at) VALUES ('group-icon-halloy', '', 'group-icon:halloy', 'group-icon', 'image/webp', ?, 1)").run(new Uint8Array([2]));
@@ -62,7 +59,7 @@ beforeEach(() => {
 
 test("deleting an active group deletes its channels, the way one channel is deleted, and then the group", async () => {
   await halloy();
-  // Same letters, not this group's: a channel that is not listed, and a look-alike group.
+
   for (const name of ["#halloy-extra", "#halloyx-general", "#halloy", "#lobby"]) db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES (?, 'ada', 'workspace', 1)").run(name);
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#halloy-extra', 'ada')").run();
 
@@ -70,15 +67,14 @@ test("deleting an active group deletes its channels, the way one channel is dele
   expect(unregistered).toEqual([]);
 
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
-  // Each channel's thread goes before it, history is purged before the room is unregistered,
-  // and only the five listed channels (and that thread) are touched.
+
   expect(unregistered).toEqual([...FIVE]);
   expect(purged).toEqual([...FIVE]);
   expect(channels()).toEqual(["#halloy", "#halloy-extra", "#halloyx-general", "#lobby"]);
   expect(db.query("SELECT channel FROM channel_members ORDER BY channel").all()).toEqual([{ channel: "#halloy-extra" }]);
   expect(groups.channelGroup("halloy")).toBeNull();
   for (const table of ["channel_group_members", "uploads", "group_readmes", "project_repos", "webhooks"]) expect(db.query(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
-  // Members' open pages are told each channel is gone, as for a single delete.
+
   expect(events.filter((event) => event.deleted && event.nick === "ada").map((event) => event.channel)).toEqual(["#halloy-general"]);
   expect(events.filter((event) => event.deleted && event.nick === "bitbonsai").map((event) => event.channel)).toEqual(FIVE);
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(404);
@@ -93,14 +89,13 @@ test("a failure on the second channel stops there: the group stays with what is 
   expect(body.channel).toBe("#halloy-feedback");
   expect(body.error).toBe("Could not delete #halloy-feedback: ChanServ did not answer. The project still has the channels that are left. Try again.");
   expect(body.group.channels.map((item: any) => item.channel)).toEqual(FIVE.slice(1));
-  // The first channel is gone; the failed one and those after it are untouched, and so is the group.
+
   expect(unregistered).toEqual(["#halloy-general"]);
   expect(channels()).toEqual(FIVE.slice(1).sort());
   expect(groups.channelGroup("halloy")).toMatchObject({ status: "active" });
   expect(db.query("SELECT COUNT(*) AS n FROM group_readmes").get()).toEqual({ n: 1 });
   expect(db.query("SELECT COUNT(*) AS n FROM uploads WHERE kind = 'group-icon'").get()).toEqual({ n: 1 });
 
-  // Trying again finishes the job.
   failOn = "";
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
   expect(channels()).toEqual([]);
@@ -109,7 +104,7 @@ test("a failure on the second channel stops there: the group stays with what is 
 
 test("a channel that may not be deleted, or whose name is not the group's, stops it before anything goes", async () => {
   await halloy();
-  // A row that names a channel outside the group's own names is never acted on.
+
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#lobby', 'ada', 'workspace', 1)").run();
   db.query("UPDATE channel_group_members SET channel = '#lobby', sort_order = -1 WHERE channel = '#halloy-general'").run();
   const response = await call("DELETE", "/api/admin/groups/halloy");
@@ -145,7 +140,7 @@ test("suspending deletes nothing, and a channel switched off keeps the channel",
   expect((await call("PATCH", "/api/admin/groups/halloy", { status: "suspended" })).status).toBe(200);
   expect(unregistered).toEqual([]);
   expect(channels()).toEqual([...FIVE].sort());
-  // The removed channel is an ordinary channel now, so deleting the suspended group leaves it.
+
   expect((await call("DELETE", "/api/admin/groups/halloy")).status).toBe(204);
   expect(channels()).toEqual(["#halloy-prs"]);
 });

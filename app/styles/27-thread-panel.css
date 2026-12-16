@@ -1,4 +1,3 @@
-/* IRCv3 +reply thread bar and docked side panel. */
 .reply-broadcast-note {
   display: inline-flex;
   align-items: center;
@@ -118,7 +117,7 @@
 .reply-thread-title strong { font: 700 var(--text-sm)/1.2 var(--ui); }
 .reply-thread-title small { color: var(--muted); font: var(--text-xs)/1.2 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply-thread-close, .reply-thread-back { padding: 0 .2rem; color: var(--muted); }
-/* Same 2.25rem box and right edge as the header's members toggle above it, so the two icons line up. */
+
 .reply-thread-close { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; padding: 0; border-radius: var(--radius-md); }
 .reply-thread-more svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .reply-thread-close:hover, .reply-thread-close:focus-visible { background: var(--panel-hi); }
@@ -139,8 +138,7 @@
   font: 600 var(--text-xs)/1 var(--ui);
 }
 .reply-thread-empty { margin: 0; color: var(--muted); font: var(--text-sm)/1.4 var(--ui); }
-/* Phone thread: the shared phone header (blur, back chevron on the left, title pill on the right) floats
-   over the stream, and the parent message heads the stream above a ruled reply count. */
+
 @media (max-width: 899px) {
   .reply-thread-head { position: absolute; z-index: 1; inset: 0 0 auto; min-height: var(--header-h); gap: .5rem; padding: env(safe-area-inset-top, 0px) 12px 0; background: transparent; backdrop-filter: var(--blur-medium); -webkit-backdrop-filter: var(--blur-medium); translate: 0 var(--vv-top, 0px); }
   .reply-thread-head .reply-thread-back { flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; padding: 0; color: var(--text); }
@@ -176,7 +174,7 @@
   font: 700 var(--text-xs)/1 var(--ui);
 }
 .reply-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* An agent glyph, bot icon or the app logo shows bare at the transcript's 2.25rem, as .message-avatar does. */
+
 .reply-row:has(> .reply-avatar img[src^="data:image/svg+xml"]), .reply-row:has(> .reply-avatar img[src^="/icons/agents/"]), .reply-row:has(> .reply-avatar img[src^="/icons/slirc.svg"]) { grid-template-columns: 2.25rem minmax(0, 1fr); }
 .reply-avatar:has(img[src^="data:image/svg+xml"]), .reply-avatar:has(img[src^="/icons/agents/"]), .reply-avatar:has(img[src^="/icons/slirc.svg"]) { width: 2.25rem; height: 2.25rem; background: transparent; border-radius: 0; }
 .reply-avatar:has(img[src^="data:image/svg+xml"]) > span, .reply-avatar:has(img[src^="/icons/agents/"]) > span, .reply-avatar:has(img[src^="/icons/slirc.svg"]) > span { display: none; }
@@ -271,14 +269,9 @@
   font: var(--text-xs)/1.2 var(--ui);
   cursor: pointer;
 }
-/* Desktop composers keep the concentric pill/card radius (button radius + equal 6px padding + 1px border) with circular + and Send buttons. */
-/* Desktop thread docked beside the channel: two composers on screen, so only one looks ready to send.
-   The focused one is active; with neither focused, the thread composer is. The other keeps its draft
-   and works, but its send button and border go gray until it takes focus. Phones never dock the thread. */
+
 body.reply-thread-docked .reply-composer-box,
 body.reply-thread-docked .composer:focus-within { border-color: var(--composer-focus-border); }
 body.reply-thread-docked:has(#composer:focus-within) .reply-composer-box { border-color: var(--composer-border); }
 body.reply-thread-docked .composer:not(:focus-within) .composer-send:not(:disabled),
 body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabled) { background: var(--secondary-fill); color: var(--muted); }
-
-

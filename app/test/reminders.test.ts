@@ -7,7 +7,6 @@ const reminders = await import("../src/reminders.ts");
 const { afterNick } = await import("../src/mention.ts");
 const { deliveryChannel, messageLink, reminderAnswer, reminderReply } = await import("../src/helper-bot.ts");
 
-// Noon, 16 September 2026 in the machine's timezone; clock times are local.
 const NOW = new Date(2026, 8, 16, 12, 0, 0).getTime();
 
 describe("reminder parsing", () => {
@@ -29,7 +28,7 @@ describe("reminder parsing", () => {
     expect(reminders.parseReminder("18:45 dinner", NOW)).toEqual({ fireAt: new Date(2026, 8, 16, 18, 45).getTime(), text: "dinner" });
     expect(reminders.parseReminder("at 1pm lunch", NOW)).toEqual({ fireAt: new Date(2026, 8, 16, 13, 0).getTime(), text: "lunch" });
     expect(reminders.parseReminder("tomorrow 9:00 cake", NOW)).toEqual({ fireAt: new Date(2026, 8, 17, 9, 0).getTime(), text: "cake" });
-    // A clock time that already passed today is tomorrow.
+
     expect(reminders.parseReminder("9:30 standup", NOW)).toEqual({ fireAt: new Date(2026, 8, 17, 9, 30).getTime(), text: "standup" });
   });
 
@@ -41,7 +40,7 @@ describe("reminder parsing", () => {
     expect(reminders.parseReminder("12pm lunch", NOW)).toEqual({ fireAt: new Date(2026, 8, 17, 12, 0).getTime(), text: "lunch" });
     expect(reminders.parseReminder("12am midnight", NOW)).toEqual({ fireAt: new Date(2026, 8, 17, 0, 0).getTime(), text: "midnight" });
     expect(reminders.parseReminder("today 15:00 call", NOW)).toEqual({ fireAt: new Date(2026, 8, 16, 15, 0).getTime(), text: "call" });
-    // "today" with a time that already passed still lands tomorrow rather than in the past.
+
     expect(reminders.parseReminder("today 9:00 call", NOW)).toEqual({ fireAt: new Date(2026, 8, 17, 9, 0).getTime(), text: "call" });
   });
 
@@ -59,7 +58,7 @@ describe("reminder parsing", () => {
   });
 
   test("does not confuse a unit prefix with a word", () => {
-    // "in 5 months" is not supported; it must not parse as five minutes.
+
     expect(reminders.parseReminder("in 5 months renew", NOW)).toBeNull();
     expect(reminders.parseReminder("in 2 weeks renew", NOW)).toBeNull();
     expect(reminders.parseReminder("in 3 hamsters", NOW)).toBeNull();
@@ -70,7 +69,7 @@ describe("reminder parsing", () => {
     expect(afterNick("remind: in 20m stretch", "remind")).toBe("in 20m stretch");
     expect(afterNick("@remind me of this message in 1 year", "remind")).toBe("of this message in 1 year");
     expect(afterNick("@remind list", "remind")).toBe("list");
-    // "me" is only stripped as a standalone word.
+
     expect(afterNick("@remind meeting in 1h", "remind")).toBe("meeting in 1h");
   });
 
@@ -89,7 +88,7 @@ describe("reminder parsing", () => {
     expect(reminders.describeWhen(NOW + 365 * 86_400_000, NOW)).toBe("in 1 year");
     expect(reminders.describeWhen(NOW + 90 * 60_000, NOW)).toBe("in 2 hours");
     expect(reminders.describeWhen(NOW + 36 * 3_600_000, NOW)).toBe("in 2 days");
-    // Never "in 0 seconds", even for something already due.
+
     expect(reminders.describeWhen(NOW - 5_000, NOW)).toBe("in 1 second");
   });
 });
@@ -148,7 +147,7 @@ describe("reminder replies", () => {
     reminderReply("remind", "bitbonsai", "#untitled", "in 20m stretch");
     reminderReply("remind", "bitbonsai", "#dm-bitbonsai-remind", "in 2 hours tea");
     expect(reminderReply("remind", "bitbonsai", "#untitled", "list")).toMatch(/^Your reminders \(2\):\n1\. (?:In 20 minutes, |Tomorrow at )\d{1,2}:\d{2} · stretch\n2\. .+ · tea\nTo cancel one: @remind cancel 1$/);
-    // Other people see their own list, and cannot cancel someone else's.
+
     expect(reminderReply("remind", "igor", "#untitled", "list")).toBe("No reminders yet. Try @remind in 20m stretch");
     expect(reminderReply("remind", "igor", "#untitled", "cancel 1")).toBe("No reminder with that number.");
     expect(reminderReply("remind", "BitBonsai", "#untitled", "cancel #1")).toBe("Cancelled.");
@@ -170,7 +169,7 @@ describe("reminder replies", () => {
       ["tomorrow at 9am call Mum", Date.UTC(2026, 8, 17, 9, 0), "call Mum"],
       ["tomorrow 14:30 standup", Date.UTC(2026, 8, 17, 14, 30), "standup"],
       ["at 17:00 review", Date.UTC(2026, 8, 16, 17, 0), "review"],
-      // 16 September 2026 is a Wednesday, so the next Monday is the 21st.
+
       ["Monday 9am call Sam", Date.UTC(2026, 8, 21, 9, 0), "call Sam"],
       ["2026-09-20 08:15 flight", Date.UTC(2026, 8, 20, 8, 15), "flight"],
     ];
@@ -191,7 +190,7 @@ describe("reminder replies", () => {
 });
 
 describe("reminder list format", () => {
-  // Thursday 8 October 2026, 12:00 UTC.
+
   const AT = Date.UTC(2026, 9, 8, 12, 0);
   beforeEach(() => db.query("DELETE FROM reminders").run());
 
@@ -233,7 +232,7 @@ describe("reminder list format", () => {
       "3. Tomorrow at 10:00 · https://slirc.test/dm/igor?msg=m2",
       "To cancel one: @remind cancel 1",
     ].join("\n"));
-    // Numbers match `cancel N`: the second line is the one cancelled.
+
     expect(reminderReply("remind", "lena", "#dm-lena-remind", "cancel 2")).toBe("Cancelled.");
     expect(reminders.pendingReminders("lena").map((row) => row.text)).not.toContain("stretch");
   });
@@ -260,29 +259,29 @@ describe("reminder delivery target", () => {
 });
 
 test("a day span followed by a clock time lands at that time that day", () => {
-  const now = Date.UTC(2026, 9, 13, 15, 19); // Tuesday 17:19 in Amsterdam
+  const now = Date.UTC(2026, 9, 13, 15, 19);
   const at = reminders.parseReminder("in 3 days 14:30 dentist", now, "Europe/Amsterdam")!;
   expect(new Date(at.fireAt).toISOString()).toBe("2026-10-16T12:30:00.000Z");
   expect(at.text).toBe("dentist");
   expect(reminders.parseReminder("2d at 9 standup", now, "UTC")!.fireAt).toBe(Date.UTC(2026, 9, 15, 9, 0));
   expect(reminders.parseReminder("1d 9pm call", now, "UTC")!.fireAt).toBe(Date.UTC(2026, 9, 14, 21, 0));
-  // Minutes and hours keep the plain span, and a bare number stays text.
+
   expect(reminders.parseReminder("in 20m 14:30 sync", now, "UTC")).toEqual({ fireAt: now + 20 * 60_000, text: "14:30 sync" });
   expect(reminders.parseReminder("in 3 days 5 apples", now, "UTC")).toEqual({ fireAt: now + 3 * 86_400_000, text: "5 apples" });
 });
 
 test("absolute times and confirmations follow the asker's time zone", () => {
-  const now = Date.UTC(2026, 9, 7, 19, 0); // 21:00 in Amsterdam (CEST), 15:00 in New York (EDT)
+  const now = Date.UTC(2026, 9, 7, 19, 0);
   const ams = reminders.parseReminder("tomorrow 9:00 call", now, "Europe/Amsterdam")!;
   expect(new Date(ams.fireAt).toISOString()).toBe("2026-10-08T07:00:00.000Z");
   const ny = reminders.parseReminder("at 18:30 dinner", now, "America/New_York")!;
   expect(new Date(ny.fireAt).toISOString()).toBe("2026-10-07T22:30:00.000Z");
-  // Past today in that zone rolls to tomorrow, across the DST change at the end of October.
+
   const late = reminders.parseReminder("at 9:00 x", Date.UTC(2026, 9, 24, 12, 0), "Europe/Amsterdam")!;
   expect(new Date(late.fireAt).toISOString()).toBe("2026-10-25T08:00:00.000Z");
   expect(reminders.describeSetWhen(ams.fireAt, "Europe/Amsterdam", now)).toBe("tomorrow at 9:00");
   expect(reminders.describeSetWhen(Date.UTC(2026, 9, 7, 19, 20), "Europe/Amsterdam", now)).toBe("at 21:20 (in 20 minutes)");
-  // Relative spans ignore the zone.
+
   expect(reminders.parseReminder("in 1 min hi", now, "Asia/Tokyo")!.fireAt).toBe(now + 60_000);
 });
 

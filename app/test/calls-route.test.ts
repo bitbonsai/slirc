@@ -1,5 +1,3 @@
-// PUT /api/admin/calls: verified admins only, same-origin JSON only, validated, stored, and shown
-// to everyone through /auth/me.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";

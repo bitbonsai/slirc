@@ -1,10 +1,3 @@
-// The full test run: one Bun process per test file, a few files at a time.
-//
-// One file per process is not optional. `app/test/fixture.ts` pins env before the app loads,
-// `app/src/db.ts` opens a module-level database at import, and client tests install browser
-// globals, so a single process shares one database, one module graph and one set of globals and
-// reports hundreds of false failures. Parallelism only changes how many isolated processes run at
-// once; each file's output is buffered and printed whole so failures stay readable.
 import { Glob } from "bun";
 import { resolve } from "node:path";
 

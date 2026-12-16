@@ -9,7 +9,6 @@ function hasReadiness(db: Database): boolean {
     .some((column) => column.name === "provision_ready");
 }
 
-// No IRC work at boot or login. Pre-column databases also fail closed.
 export function assertDirectReadiness(db: Database): void {
   if (!hasMappings(db)) return;
   const pending = db.query(`SELECT COUNT(*) AS n FROM direct_conversations${hasReadiness(db) ? " WHERE provision_ready IS NULL" : ""}`).get() as { n: number };
@@ -18,8 +17,6 @@ export function assertDirectReadiness(db: Database): void {
 
 type Proof = (channel: string, members: string[]) => Promise<boolean>;
 
-// The operator has stopped all app writers. Keep one SQLite write lock across proof and
-// the host's final runtime check. Any failure rolls back the entire readiness checkpoint.
 export async function verifyDirectReadiness(db: Database, proof: Proof, checkpoint: () => Promise<void>): Promise<number> {
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -55,7 +52,7 @@ if (import.meta.main) {
     const path = process.env.DB_PATH;
     if (!path || !path.startsWith("/")) throw new Error("An explicit absolute DB_PATH is required");
     if (process.argv[2] === "check") {
-      // A fresh install has no legacy mappings. Never create a database in the preflight.
+
       if (existsSync(path)) {
         const db = new Database(path, { readonly: true });
         try { assertDirectReadiness(db); } finally { db.close(); }
@@ -67,7 +64,7 @@ if (import.meta.main) {
         || !process.env.ERGO_HOST || !process.env.ERGO_PORT || !process.env.ERGO_OPER_USER || !process.env.ERGO_OPER_PASS) {
         throw new Error("Maintenance target/profile does not match the explicit deployment context");
       }
-      // Only the host recipe creates this temporary mount after inspecting the stopped app.
+
       if ((await Bun.file("/run/dm-upgrade/stopped").text()).trim() !== stoppedId) throw new Error("Missing app pause checkpoint");
       const db = new Database(path, { create: false, readwrite: true });
       try {

@@ -16,7 +16,7 @@ function fixture(limit = 100, caps = "") {
 test("live MONITOR presence is case-insensitive, bounded and safe to serialize", () => {
   const { presence, sent } = fixture();
   expect(sent).toEqual(["MONITOR + ada,ben"]);
-  expect(presence.status("Ada")).toBe(""); // Membership is not evidence of presence.
+  expect(presence.status("Ada")).toBe("");
   expect(presence.status("eve")).toBe("online");
   presence.feed(":ergo 730 eve :Ada!user@host");
   presence.feed(":ergo 731 eve :ben\r\n");
@@ -43,7 +43,7 @@ test("Busy is an explicit saved status; offline takes precedence", () => {
   expect(presence.status("ada")).toBe("offline");
   presence.disconnect();
   expect(presence.status("eve", "Busy")).toBe("offline");
-  expect(presence.status("ada")).toBe(""); // Cannot infer others' presence while disconnected.
+  expect(presence.status("ada")).toBe("");
 });
 
 test("selected colors and emojis are independent of text and never override offline or unknown presence", () => {
@@ -119,7 +119,7 @@ test("AWAY marks an online nick Away until a bare AWAY or going offline clears i
   presence.feed(":ergo 731 eve :ada");
   expect(presence.status("ada")).toBe("offline");
   presence.feed(":ergo 730 eve :ada!user@host");
-  expect(presence.status("ada")).toBe("online"); // Old away never survives a reconnect.
+  expect(presence.status("ada")).toBe("online");
   presence.feed(":ergo 301 eve ben :In a meeting");
   expect(presence.status("ben")).toBe("away");
   presence.feed(":eve!user@host AWAY :self");
@@ -149,7 +149,7 @@ test("newly online nicks get one batched USERHOST for their existing away state"
   presence.feed(`:ergo 730 eve :${nicks.map((nick) => `${nick}!u@h`).join(",")}`);
   expect(sent).toEqual(["USERHOST ada ben cy dee eli fay gus hal ivy jo", "USERHOST kit"]);
   presence.feed(":ergo 730 eve :ada!u@h");
-  expect(sent.length).toBe(2); // Already online, no repeat query.
+  expect(sent.length).toBe(2);
   presence.feed(":ergo 302 eve :ada=-~u@h Ben*=-~u@h cy=+~u@h zed=-~u@h");
   expect(presence.status("ada")).toBe("away");
   expect(presence.status("ben")).toBe("away");
@@ -178,7 +178,7 @@ test("service bots and bot accounts get no presence; agents get no MONITOR watch
   expect(presence.status("ada")).toBe("online");
   const count = sent.length;
   presence.watch(["ada", "pushy", "claude-mbp"]);
-  expect(sent.length).toBe(count); // Known bots are never re-added.
+  expect(sent.length).toBe(count);
   presence.reset();
   expect(presence.bots).toEqual({});
   expect(presence.agents).toEqual({});
@@ -191,12 +191,12 @@ test("an agent dot follows the server's harness attachment, never IRC presence",
   expect(sent.at(-1)).toBe("MONITOR - claude-mbp,legacy-agent");
   expect(presence.status("claude-mbp")).toBe("online");
   expect(presence.label("claude-mbp")).toBe("Online");
-  // Unknown attachment is offline, even while IRC says the always-on nick is connected.
+
   presence.feed(":ergo 730 eve :legacy-agent!u@h");
   expect(presence.status("legacy-agent")).toBe("offline");
   presence.setAvailability([{ nick: "claude-mbp", kind: "agent", attached: false }]);
   expect(presence.status("claude-mbp")).toBe("offline");
-  // A dropped IRC socket leaves humans unknown, but the attachment snapshot still stands.
+
   presence.disconnect();
   expect(presence.status("ada")).toBe("");
   expect(presence.status("legacy-agent")).toBe("offline");

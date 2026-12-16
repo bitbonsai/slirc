@@ -1,12 +1,7 @@
-// Founder-only, client-driven welcome. The server never sends as a human: it resolves the real
-// verified human admin, persists an opt-in, and queues one job per newly verified human. The
-// founder's own signed-in browser opens each DM and sends through the normal durable outbox.
 import { randomUUID } from "node:crypto";
 import { accountByNick, type Account } from "./accounts.ts";
 import { db } from "./db.ts";
 
-// The configured instance owner. Only a verified human admin qualifies, so a reused nick owned by
-// a member, bot or agent can never inherit the queue or the control.
 export function founderAccount(): Account | null {
   const nick = (process.env.OWNER_NICK || process.env.ADMIN_NICK || "").trim();
   const account = nick ? accountByNick(nick) : null;
@@ -26,7 +21,6 @@ export function welcomeEnabled(): boolean {
   return row?.enabled === 1;
 }
 
-// Only the founder may change the setting; the row is keyed by the immutable account id.
 export function setWelcomeEnabled(account: Account, enabled: boolean): boolean {
   if (!isFounder(account)) return false;
   db.query(`INSERT INTO founder_welcome_optin (founder_account_id, enabled, updated_at) VALUES (?, ?, ?)
@@ -35,13 +29,8 @@ export function setWelcomeEnabled(account: Account, enabled: boolean): boolean {
   return true;
 }
 
-// Called on the first verification of a human only, after opt-in. Idempotent per recipient, so a
-// retried auth callback or two tabs cannot queue the same person twice. Older members are never
-// scanned in: nothing here reads history.
 export function enqueueWelcomeJob(recipientNick: string): void {
-  // Queueing is best-effort end to end: a welcome must never make a sign-in fail, including a
-  // read or identity lookup that throws. The unique recipient index still prevents a duplicate
-  // on the next callback.
+
   try {
     const founder = founderAccount();
     if (!founder || !welcomeEnabled()) return;
@@ -67,8 +56,6 @@ export function welcomeJobs(founder: Account): WelcomeJob[] {
   return rows.map((row) => ({ id: row.id, recipientAccountId: row.recipient_account_id, recipientNick: row.recipient_nick, state: row.state, claimId: row.claim_id }));
 }
 
-// One atomic pending -> claimed transition. A second tab or device gets null and must not send.
-// The claim id is the delivery token; only the winner may ack or release.
 export function claimWelcomeJob(founder: Account, id: string): string | null {
   const claimId = randomUUID();
   const changed = db.query(`UPDATE founder_welcome_jobs SET state = 'claimed', claim_id = ?, updated_at = ?
@@ -77,7 +64,6 @@ export function claimWelcomeJob(founder: Account, id: string): string | null {
   return changed ? claimId : null;
 }
 
-// Delivered only after the client proves an echo. A socket write or outbox enqueue is not proof.
 export function markWelcomeDelivered(founder: Account, id: string, claimId: string, msgid: string | null): boolean {
   const changed = db.query(`UPDATE founder_welcome_jobs SET state = 'delivered', claim_id = NULL, delivered_msgid = ?, updated_at = ?
                             WHERE id = ? AND founder_account_id = ? AND state = 'claimed' AND claim_id = ?`)
@@ -85,8 +71,6 @@ export function markWelcomeDelivered(founder: Account, id: string, claimId: stri
   return changed > 0;
 }
 
-// A refused or never-enqueued delivery returns the job to pending. An uncertain send keeps the
-// claim so no other device silently re-sends a message that may already exist.
 export function releaseWelcomeJob(founder: Account, id: string, claimId: string): boolean {
   const changed = db.query(`UPDATE founder_welcome_jobs SET state = 'pending', claim_id = NULL, updated_at = ?
                             WHERE id = ? AND founder_account_id = ? AND state = 'claimed' AND claim_id = ?`)

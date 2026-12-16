@@ -1,5 +1,3 @@
-// A private workspace keeps its old behavior: an unknown address gets nothing, and there is no
-// signed-out read of any channel.
 import "./fixture.ts";
 
 process.env.SLIRC_MODE = "private_workspace";

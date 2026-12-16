@@ -1,9 +1,3 @@
-// Read-only audit for C1 (security-audit-2026-11-18). Lists private channels (DMs, threads, groups,
-// secret rooms) where someone besides the members and the app is inside or holds an invite exception,
-// or where +s/+i is missing, plus #dm-/#t-/#g- channels on Ergo the app has no record of.
-// Opens SQLite read-only. Sends Ergo only MODE, WHO, the list form of SAMODE +I, and LIST.
-// Prints channel names, nicks and accounts; never emails. Exit 1 when it finds anything.
-//   podman exec slirc-org bun scripts/scan-private-occupants.ts
 import { Database } from "bun:sqlite";
 import { randomBytes } from "node:crypto";
 import { ergoOperUser } from "../src/config.ts";
@@ -23,7 +17,7 @@ for (const row of rows) { members.has(row.channel.toLowerCase()) || members.set(
 for (const row of db.query("SELECT channel, first_nick, second_nick FROM direct_conversations").all() as { channel: string; first_nick: string; second_nick: string }[]) {
   add(row.channel, row.first_nick); add(row.channel, row.second_nick);
 }
-// The retired `threads` table may be gone on a fresh database; a legacy `#t-` row stays known if it does.
+
 const legacyThreads = (() => { try { return db.query("SELECT channel FROM threads").all() as { channel: string }[]; } catch { return []; } })();
 const known = new Set(([
   ...(db.query("SELECT channel FROM channels UNION SELECT channel FROM direct_conversations").all() as { channel: string }[]),
@@ -34,7 +28,6 @@ db.close();
 const app = new Set([ergoOperUser().toLowerCase(), "slirc"]);
 type Probe = { exists: boolean; modes: string; masks: string[]; occupants: { nick: string; account: string }[] };
 
-// One round trip per channel, closed by a PING so every reply before it has arrived.
 async function probe(client: IrcClient, channel: string): Promise<Probe | null> {
   const self = client.nick.toLowerCase();
   const target = channel.toLowerCase();
@@ -73,7 +66,6 @@ try {
     for (const mask of result.masks) if (!allowed.has(mask)) report(channel, `extra invite exception: ${mask}`);
   }
 
-  // Channels with the app's private prefixes that the app never recorded (a squat, or a half-provisioned leftover).
   const listed: { channel: string; users: string }[] = [];
   const end = client.waitFor((m) => {
     if (m.command === "322" && /^#(dm|t|g)-/i.test(m.params[1] || "")) listed.push({ channel: m.params[1], users: m.params[2] || "?" });

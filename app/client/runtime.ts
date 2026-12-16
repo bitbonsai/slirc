@@ -1,5 +1,3 @@
-// Account/session, authorization, navigation and durable message operations.
-// Feature controllers below own transient UI state and DOM lifecycle.
 import { createEmojiPicker } from "@client/emoji-picker.ts";
 import { emojiText, emojiTextSegments } from "@client/emoji.ts";
 import { createTranscript } from "@client/transcript.ts";
@@ -118,15 +116,11 @@ import { cachedEmbeds, rememberEmbed } from "@client/embed-cache.ts";
 import { installDialogKeys } from "@client/dialog-keys.ts";
 import { edgeSwipeWanted, installEdgeSwipe } from "@client/edge-swipe.ts";
 
-
 function socketUrl(): string {
   const scheme = location.protocol === "http:" ? "ws:" : "wss:";
   return `${scheme}//${location.host}/irc`;
 }
 
-// The shared state plus what the runtime adds onto it: the view value, the controllers it assigns
-// and the actions the templates call. Declared fields are typed; the rest stay open until each
-// action gets a type of its own.
 type RuntimeUi = ClientState & {
   view: ReturnType<typeof createView>;
   activeChannelArchived(): boolean;
@@ -138,28 +132,25 @@ type RuntimeUi = ClientState & {
 
 export function createClient(Alpine: any) {
   const rs = createRuntimeState();
-  // A workspace list carried from another workspace's dialog, before the router reads the fragment.
+
   takeCarriedWorkspaces();
   const instance = location.origin;
   const url = socketUrl();
   const root = document.documentElement;
   const lifecycle = new AbortController();
-  // The dev server sets `slirc_phone=1` for ?phone=1; honor it on HTTPS too so the approved local
-  // origin can show the phone layout. The client route is dev-gated, so this cannot leak to prod.
+
   const COARSE = matchMedia("(pointer: coarse)").matches || document.cookie.includes("slirc_phone=1");
   const isDesktop = !phoneLayout();
 
-  // The latest connect run, so a live event can wait for it instead of superseding it mid-flight.
-
   const history: HistoryAdapter = {
-    // navigation.ts routes are app-root; the client page lives at the root.
+
     push: (routeUrl, state) => window.history.pushState(state, "", mountUrl(routeUrl)),
     replace: (routeUrl, state) => window.history.replaceState(state, "", mountUrl(routeUrl)),
     back: () => window.history.back(),
     forward: () => window.history.forward(),
   };
   const nav = createNavigation({ origin: instance, history });
-  // A labelled link to a message here opens it in place instead of the link menu.
+
   const openMessageLink = (href: string) => {
     const screen = parseRoute(href, instance);
     if (!screen) return;
@@ -168,7 +159,7 @@ export function createClient(Alpine: any) {
   };
   const ui: RuntimeUi = Alpine.reactive(createClientState(isDesktop, COARSE));
   ui.view = createView(ui);
-  // The THREADS group in the sidebar: reply threads this person started or replied to.
+
   const SIDEBAR_SECTIONS_KEY = "slirc2-sidebar-sections";
   const SIDEBAR_SECTIONS = ["draftsOpen", "starredOpen", "channelsOpen", "dmsOpen", "agentsOpen", "peopleOpen", "contactsOpen"] as const;
   function restoreSidebarSections(): void {
@@ -177,12 +168,12 @@ export function createClient(Alpine: any) {
       for (const key of SIDEBAR_SECTIONS) if (typeof saved[key] === "boolean") ui[key] = saved[key];
       if (typeof saved.threadsOpen === "boolean") replyThreads.listOpen = saved.threadsOpen;
       if (Array.isArray(saved.collapsedGroups)) ui.collapsedGroups = saved.collapsedGroups.filter((slug: unknown): slug is string => typeof slug === "string");
-    } catch { /* defaults stay */ }
+    } catch { }
   }
   function saveSidebarSections(): void {
     const value: Record<string, boolean | string[]> = { threadsOpen: replyThreads.listOpen, collapsedGroups: ui.collapsedGroups };
     for (const key of SIDEBAR_SECTIONS) value[key] = ui[key];
-    try { localStorage.setItem(SIDEBAR_SECTIONS_KEY, JSON.stringify(value)); } catch { /* private mode: sections reset on reload */ }
+    try { localStorage.setItem(SIDEBAR_SECTIONS_KEY, JSON.stringify(value)); } catch { }
   }
   const replyThreads = createReplyThreadList(Alpine.reactive, {
     db: () => rs.db,
@@ -207,8 +198,7 @@ export function createClient(Alpine: any) {
     const folded = foldIdentifier(channel);
     const exact = (ui.channels as { wireTarget?: string }[]).find((item) => foldIdentifier(item.wireTarget ?? "") === folded);
     if (exact?.wireTarget) return exact.wireTarget.toLowerCase();
-    // Inside a project channel (or its thread), `#feedback` resolves to `#<slug>-feedback`
-    // when no top-level `#feedback` exists and the reader has that project channel.
+
     const active = ui.direct ? "" : currentParentWire() || String(ui.channel ?? "");
     const group = active ? groupChannel(active)?.group : undefined;
     if (!group) return null;
@@ -221,7 +211,7 @@ export function createClient(Alpine: any) {
   function shownSegments(text: string) {
     return displaySegments(threadAnnouncementDisplayText(text, instance), (part) => channelLinks(emojiTextSegments(part, emoji.custom), resolveChannelMention, instance), (href) => messageLinkLabel(href, instance, dmPeerNick));
   }
-  // About names the client build from /api/version, and the app's own version inside the iOS shell.
+
   ui.aboutLabel = aboutLabel("", shellVersion(window as never));
   void fetch("/api/version", { cache: "no-store" }).then((response) => response.json())
     .then((body) => { ui.aboutLabel = aboutLabel(String(body?.version ?? ""), shellVersion(window as never)); })
@@ -278,12 +268,12 @@ export function createClient(Alpine: any) {
     formatTime,
     formatThreadTime,
     textSegments: shownSegments,
-    // An agent's offline notice as a card, or null for every other line (see agent-offline.ts).
+
     agentOffline: offlineView,
-    // GitHub webhook updates (issues, PRs, discussions, releases) as cards (see github-card.ts).
+
     githubCard: githubEventCard,
     copyAgentCommand,
-    // Link previews also cover links inside list items.
+
     linkSegments: (text: string) => shownSegments(text).flatMap((segment) => segment.parts ?? [segment]),
     openMessageLink,
     youtubeId,
@@ -358,7 +348,7 @@ export function createClient(Alpine: any) {
     isGiphyUrl,
     avatarUrl: (nick: string) => personAvatarUrl(nick),
     mentionAgent: (nick: string) => agentMention(ui.agentProfiles, nick),
-    // Agents show the name the sidebar uses; people keep their nick.
+
     authorName: (nick: string) => agentLabel(ui.agentProfiles, nick),
     agentAttached: (nick: string) => presence.agents[foldIdentifier(nick || "")] === true,
     avatarStatus: (nick: string) => presence.status(nick, foldIdentifier(nick || "") === foldIdentifier(ui.account) ? profile.profileSaved.availability : undefined, foldIdentifier(nick || "") === foldIdentifier(ui.account) ? profile.profileForm.badge : undefined),
@@ -380,7 +370,7 @@ export function createClient(Alpine: any) {
     channelHeading,
     groupSections,
     groupIconUrl,
-    // A channel chip in a message shows its project's icon when the channel belongs to one.
+
     channelChipIcon: (channel: string) => groupIconUrl(groupChannel(channel)?.group),
     mentionableChannels: () => {
       const active = ui.direct ? "" : currentParentWire() || String(ui.channel ?? "");
@@ -411,7 +401,7 @@ export function createClient(Alpine: any) {
     threadsBadge: () => badgeText(threadsUnread()),
     homeDot,
     dmsDot,
-    // Phone tab bar: on the tab roots and More pages, never over a conversation, where the composer sits in its place.
+
     phoneTabBar: () => ui.view.showsTabBar,
     toggleMute,
     conversationIdForDm,
@@ -427,9 +417,7 @@ export function createClient(Alpine: any) {
   const signIn = createSignIn(Alpine.reactive, ui);
   const nextTick = (callback?: () => void) => Alpine.nextTick(callback);
   const session: ClientSession = { scope: () => rs.scope, key: () => rs.currentScope, stopped: () => rs.stopped, signingOut: () => rs.signingOut };
-  // A DM the last grant does not list (closed here, or just started by the other person) got a
-  // message; refresh the grant so it appears and its history loads. Known DMs need nothing.
-  // Phone pairing by QR: the desktop card that shows a one-time code, and the phone's scanner.
+
   const phoneOffer = createPhoneOffer(Alpine.reactive, { onPhone: () => { ui.hasPhone = true; } });
   const scanner = createQrScanner(Alpine.reactive, { origin: () => location.origin, onSignedIn: () => { void connect(); }, navigate: (url) => { void openWorkspaceLink(url, window as never); } });
   const agentBack = createAgentBackToast();
@@ -441,8 +429,7 @@ export function createClient(Alpine: any) {
     onStreamReady: () => { polls.refreshAll(); void replyThreads.load(); },
     onAgentDraft: (data) => { void agentDraft.receive(data); },
     onDirect: (channel) => { if (!rs.authorized.some((item) => item.kind === "dm" && foldIdentifier(item.wireTarget) === foldIdentifier(channel))) void connect(); },
-    // Another device (or person) changed this account's channels. Wait out a refresh already under
-    // way, which may have read /auth/me before the change, then refresh only if the list disagrees.
+
     onChannels: (channel, member, deleted) => {
       if (deleted) { channelDeleted(channel); return; }
       void rs.connecting.catch(() => {}).then(() => {
@@ -450,7 +437,7 @@ export function createClient(Alpine: any) {
       });
     },
     onAgentPresence: (nick, attached) => {
-      // A returning agent gets a toast, not a transcript line, and only while its DM is on screen.
+
       const viewing = !!ui.direct && foldIdentifier(String(ui.channel ?? "")) === foldIdentifier(nick);
       if (agentBack(foldIdentifier(nick), attached, viewing)) hint(`${agentLabel(ui.agentProfiles, nick)} is back online`);
       presence.setAgentAttached(nick, attached); agents.setPresence(nick, attached); refreshForAgent(nick);
@@ -475,7 +462,7 @@ export function createClient(Alpine: any) {
   const welcome = createFounderWelcome(Alpine.reactive, {
     load: async () => {
       const response = await fetch("/api/welcome", { cache: "no-store", credentials: "same-origin" });
-      // 404 means this account is not the founder: keep the control hidden.
+
       if (!response.ok) return null;
       const body = await response.json().catch(() => ({})) as { enabled?: unknown; pending?: unknown };
       return { enabled: body.enabled === true, pending: Number.isFinite(body.pending) ? Number(body.pending) : 0 };
@@ -494,24 +481,22 @@ export function createClient(Alpine: any) {
   const settings = createSettingsPage(Alpine.reactive, { core: ui, nextTick, session });
   const channelCreate = createChannelsPage(Alpine.reactive, { core: ui, session, connect, openRoom, part: (channels) => { wireSend(`PART ${channels.join(",")}`); }, browse: () => openChannels() });
   const accountIdFor = (nick: string): string | undefined => ui.accountIds[foldIdentifier(nick)];
-  // Your own picture follows the profile page's local version; everyone else uses the server's.
-  // Agents draw their harness mark instead of an upload.
+
   const personAvatarUrl = (nick: string): string => avatarUrl(nick, foldIdentifier(nick) === foldIdentifier(ui.account) ? profile.avatarVersion : ui.avatarVersions[foldIdentifier(nick)], agentFor(ui.agentProfiles, nick)?.harness);
-  // Poll cards and the create-poll dialog. A card belongs to a channel the transcript shows; the
-  // dialog posts to the channel the composer is on, never a DM or thread.
+
   const roomWire = (item: AuthorizedConversation | undefined) => item?.kind === "room" ? item.wireTarget : null;
   const polls = createPolls(Alpine.reactive, {
-    // Signed out on /open-chat, the peek payload carries the poll views itself (peek.ts).
+
     enabled: () => ui.helpers.includes("poll") || (!ui.authenticated && !!ui.peekRoom),
     me: () => ui.account,
     wireFor: (conversationId) => roomWire(rs.authorized.find((item) => item.conversationId === conversationId)) ?? (!ui.authenticated && ui.peekRoom && conversationId === ui.currentConversationId ? ui.peekRoom : null),
     composerChannel: () => ui.activeThread ? null : roomWire(activeConversation()),
     nextTick,
   });
-  // Job digest cards: only from a bot account listed in the open channel's members.
+
   const jobCards = createJobCards(Alpine.reactive, { isBot: (nick) => isBotRow(ui.roomMemberRows, nick) });
   const newConversation = createNewConversation(Alpine.reactive, { core: ui, session, nextTick, connect, openDirect: (nick, accountId) => {
-    // People search supplies verified identity; registration enables the existing optimistic path.
+
     if (accountId) {
       ui.accountIds[foldIdentifier(nick)] = accountId;
       if (!ui.contacts.some((contact: string) => foldIdentifier(contact) === foldIdentifier(nick))) ui.contacts.push(nick);
@@ -551,12 +536,12 @@ export function createClient(Alpine: any) {
     onRemoved: (nick) => { ui.agentProfiles = forgetAgent(ui.agentProfiles, nick); leaveRemovedAgent(nick); void connect(); } });
   const adminStatus = createAdminPage(Alpine.reactive, { core: ui, session, connect, openRoom });
   const branding = createWorkspaceIcon(Alpine.reactive, { core: ui, session });
-  // A fired reminder in the remind DM raises a sticky toast unless that DM is on screen.
+
   const connectionNotice = createConnectionNotice({
     show: (text) => { ui.error = text; },
     clear: () => { if (ui.error === CONNECTION_ERROR) ui.error = ""; },
   });
-  // A deploy restarts the server: each reconnect compares the served build with this page's.
+
   const autoRefresh = createAutoRefresh({
     core: ui,
     loaded: loadedBuild(document),
@@ -568,8 +553,7 @@ export function createClient(Alpine: any) {
     storage: (() => { try { return sessionStorage; } catch { return null; } })(),
   });
   const reminderNotice = createReminderNotice({ core: ui, origin: instance, onScreen: (id) => id === rs.roomId && conversationOnScreen(), open: (nick) => { void openDirect(nick); }, openLink: openMessageLink });
-  // Ephemeral IRCv3 typing state over the live connection. The send path reuses the same socket,
-  // capability, ownership and readiness gates as the outbox; nothing here is persisted or queued.
+
   const typing = createTypingIndicators(Alpine.reactive, {
     self: () => rs.scope?.account ?? "",
     isAuthorized: (id) => rs.directories.has(id),
@@ -593,7 +577,7 @@ export function createClient(Alpine: any) {
     closeMenus: () => { menus.close(); },
     nextTick,
   });
-  // The instance rail's drag: the tiles it shows in full, apart from app.slirc.org when only offered.
+
   const railDrag = createRailDrag(Alpine.reactive, {
     visible: () => railWorkspaces(ui.workspaceChoices, ui.railExpanded, workspaceActivity(ui.workspaceUnread, location.origin)).shown.filter((row) => !row.note).map((row) => row.origin),
     all: () => ui.workspaceChoices.map((row) => row.origin),
@@ -607,7 +591,7 @@ export function createClient(Alpine: any) {
   const presence = createPresence(Alpine.reactive, wireSend);
   const safety = createSafety(Alpine.reactive, { core: ui, channelFor: (message) => rs.authorized.find((item) => item.conversationId === message.conversationId)?.wireTarget ?? "" });
   const people = createPeopleCard(Alpine.reactive, { core: ui, openPopup, sendWhois: (nick) => { if (rs.socket?.readyState !== WebSocket.OPEN) return false; rs.socket.send(`WHOIS ${nick}\r\n`); return true; }, activeChannel: () => activeConversation()?.wireTarget ?? "", openRoom, openDirect: (nick) => openDirect(nick, true), focusComposer: () => { void Alpine.nextTick(() => maybeFocusComposer(true)); }, conversations: () => rs.authorized, directs: () => ui.directs, channelDetails: () => ui.channelDetails, threads: () => ui.threads });
-  // Right members rail: reads the runtime's one authorized fetch and the existing presence controller.
+
   const members = createMembersPanel(Alpine.reactive, {
     core: ui,
     canShow: () => membersPanelVisible({
@@ -650,7 +634,7 @@ export function createClient(Alpine: any) {
   const actions = createMessageActions(Alpine.reactive, { core: ui, nextTick, openPopup, canEdit, canDelete, startEdit, quoteMessage, openThreadForMessage, chooseReaction, focusComposer: () => editor.focusComposer(), deleteMessage: confirmDelete, focusAfterDelete: maybeFocusComposer,
     messageLink, setReminder: runRemind, customEmoji: () => emoji.custom });
   const links = createLinkActions(Alpine.reactive, { core: ui, nextTick, openPopup, canEdit, startEdit, setComposerSelection: editor.setComposerSelection, displayOffsetAtSource: editor.displayOffsetAtSource });
-  // Inline Add / Ignore notes for /invite @nick and helper mentions; desktop hands focus back to the composer.
+
   const addPrompts = createAddPrompts(Alpine.reactive, { session, self: () => String(ui.account ?? ""), nextTick, reveal: (force) => transcript.scrollToBottom(force),
     serverIdFor: (messageId) => ui.messages.find((message: Message) => message.id === messageId)?.serverId,
     restoreFocus: () => { if (!COARSE) maybeFocusComposer(); } });
@@ -662,7 +646,7 @@ export function createClient(Alpine: any) {
   const unsubscribeNav = nav.$state.subscribe(applyNav);
   applyNav(nav.$state.get());
   {
-    // A pairing link (/agents#connect=…) opens the Allow card on Agents, after sign-in if need be.
+
     const connectToken = stashConnectToken();
     const initialRoute = connectToken ? "/agents" : routeFromMount(location.pathname, location.hash, location.search);
     const parsed = parseRoute(initialRoute, instance);
@@ -673,7 +657,7 @@ export function createClient(Alpine: any) {
   window.addEventListener("popstate", (event) => {
     rs.navIntent += 1;
     nav.pop(routeFromMount(location.pathname, location.hash, location.search), event.state ?? undefined);
-    // Safari already animates edge-back; do not fade the restored page a second time.
+
     transcript.noFade();
   }, { signal: lifecycle.signal });
   applyChrome();
@@ -689,7 +673,6 @@ export function createClient(Alpine: any) {
     }
   }
 
-  // A thread started before an edit still belongs to the edited message.
   function threadForMessage(message: Message): ThreadGrant | undefined {
     const parent = currentParentWire();
     for (const id of [message.serverId, ...(message.chain ?? []).slice().reverse()]) {
@@ -699,7 +682,6 @@ export function createClient(Alpine: any) {
     return undefined;
   }
 
-  // Open the IRCv3 +reply thread panel inside the current channel or DM.
   async function openThreadForMessage(message: Message): Promise<void> {
     actions.closeActions();
     const item = activeConversation();
@@ -712,16 +694,15 @@ export function createClient(Alpine: any) {
   }
 
   Object.assign(ui, {
-    // Sidebar shortcut: straight to Devices with a code showing.
+
     addPhone(): void { openSettings(); void phoneOffer.show(); },
     dismissPhoneShortcut(): void { dismissPhoneShortcut(rs.authenticatedAccountId); ui.phoneShortcutDismissed = true; },
     dismissInstallBanner(): void { dismissInstallBanner(); ui.installBanner = false; },
-    // The instance rail sits on the far left of the desktop layout, outside the channel sidebar.
+
     railVisible(): boolean { return ui.authenticated && ui.isDesktop; },
-    // The shell loads its picker in place of this page; nothing here needs saving first.
+
     switchWorkspace(): void { void switchShellWorkspace().catch(() => {}); },
-    // The workspace dialog: this workspace shows at once, the saved ones when they arrive.
-    // An app build that can't list them opens its own picker, so no saved workspace looks lost.
+
     openWorkspaces(): void {
       if (!shellListsWorkspaces()) { void switchShellWorkspace().catch(() => {}); return; }
       Object.assign(ui, { workspaceAddress: "", workspaceError: "", workspaceBusy: false, workspaceDialog: true });
@@ -729,7 +710,7 @@ export function createClient(Alpine: any) {
     },
     closeWorkspaces(): void { if (!ui.workspaceBusy) ui.workspaceDialog = false; },
     pickWorkspace,
-    // The rail's icons, and how many sit behind its "+n" control.
+
     railRows() { return railWorkspaces(ui.workspaceChoices, ui.railExpanded, workspaceActivity(ui.workspaceUnread, location.origin)); },
     railBadge(origin: string): string { const count = origin === location.origin ? 0 : ui.workspaceUnread[origin] || 0; return count > 0 ? badgeText(count) : ""; },
     toggleRail(): void {
@@ -743,7 +724,7 @@ export function createClient(Alpine: any) {
     workspaceCount(): number { return savedWorkspaceCount(ui.workspaceChoices); },
     workspaceFilter(): WorkspaceFilter { return filterWorkspaces(ui.workspaceChoices, ui.workspaceAddress); },
     animateListHeight,
-    // Enter in the search field: the first match, or the typed address when nothing matches.
+
     openTypedWorkspace(): void {
       if (!String(ui.workspaceAddress).trim()) return;
       const { rows, open } = filterWorkspaces(ui.workspaceChoices, ui.workspaceAddress);
@@ -751,7 +732,7 @@ export function createClient(Alpine: any) {
       if (!open.origin) { ui.workspaceError = "That isn't a workspace address. Check the spelling."; return; }
       pickWorkspace(open.origin);
     },
-    // The "Get the iPhone app" rows call this when they become visible, once per account.
+
     loadIphoneApp(account: string): void { void iphoneApp.load(account); },
     init(): void {
       installDialogKeys();
@@ -760,14 +741,14 @@ export function createClient(Alpine: any) {
       if (workspaceDialog && workspaceField) installWorkspaceKeys(workspaceDialog, workspaceField);
       const connectingDim = createConnectingDim((on) => { document.body.classList.toggle("connecting-dim", on); });
       Alpine.effect(() => { connectingDim.set(ui.authenticated && ui.phase === "connecting"); });
-      // Collapsed sidebar sections stay collapsed across reloads on this device.
+
       restoreSidebarSections();
       Alpine.effect(() => { saveSidebarSections(); });
       lifecycle.signal.addEventListener("abort", () => { connectingDim.set(false); });
       window.addEventListener("pagehide", onPageHide, { signal: lifecycle.signal });
       window.addEventListener("pageshow", onPageShow, { signal: lifecycle.signal });
       document.addEventListener("visibilitychange", scheduleMarkRead, { signal: lifecycle.signal });
-      // A pairing code is a login while it lives and the scanner holds the camera: both end when the page hides.
+
       document.addEventListener("visibilitychange", () => { if (document.hidden) { phoneOffer.close(); scanner.hidden(); } }, { signal: lifecycle.signal });
       window.addEventListener("focus", scheduleMarkRead, { signal: lifecycle.signal });
       document.addEventListener("visibilitychange", () => autoRefresh.visibility(), { signal: lifecycle.signal });

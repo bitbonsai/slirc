@@ -1,7 +1,3 @@
-// The update note: after a deploy, one short message in the open channel about what changed for
-// the people who use the app. scripts/update-note.ts is the command; this file holds the instance
-// facts, the hand-written note cleanup, the stored last version and the post itself.
-
 import { randomBytes } from "node:crypto";
 import { db } from "./db.ts";
 import { HELPER_NICKS, UPDATES_NICK } from "../shared/service-bots.ts";
@@ -16,9 +12,6 @@ const HELPER_USES: Record<string, string> = {
   poll: "runs polls",
 };
 
-// What people on this instance can use, read from the app container's own settings: the helpers
-// (SLIRC_HELPERS), agents (SLIRC_AGENTS_ENABLED), push notifications (SLIRC_BOT_ENABLED), the
-// mode and the channels anyone can find.
 export function instanceFacts(): string {
   const on = enabledHelpers();
   const helpers = HELPER_NICKS.map((nick) => `- ${nick} helper (${HELPER_USES[nick] || nick}): ${on.includes(nick) ? "on" : "off"}`);
@@ -36,8 +29,6 @@ export function instanceFacts(): string {
   ].join("\n");
 }
 
-// A note someone wrote by hand, as the lines to post: line endings evened out, blank lines at
-// either end dropped, the rest kept as written. Nothing left is an error.
 export function handNote(text: string): string {
   const note = text.replace(/\r\n?/g, "\n").replace(/^\s*\n|\s+$/g, "");
   if (!note.trim()) throw new Error("no note on stdin");
@@ -52,9 +43,6 @@ export function recordCommit(commit: string): void {
   db.query("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(LAST_KEY, commit);
 }
 
-// The bot is owned by the instance, like the helpers: a NickServ account and a `bot` row, created
-// on first use. A person who already has the nick keeps it and the note is not posted.
-// The webhook bot (`hook`) is made and posts the same way, under its own nick.
 const ensuredAccounts = new Map<string, Promise<string>>();
 
 async function ensureAccount(nick: string): Promise<string> {
@@ -74,7 +62,7 @@ async function ensureAccountOnce(nick: string): Promise<string> {
   const { accountIrcPassword } = await import("./irc-key.ts");
   const existing = db.query("SELECT kind FROM accounts WHERE nick = ? COLLATE NOCASE").get(nick) as { kind: string } | null;
   if (existing && existing.kind !== "bot") throw new Error(`a ${existing.kind} account already uses the nick ${nick}`);
-  // Same as the helpers: the row's id and counter give the password, and NickServ is made to agree.
+
   const now = Date.now();
   db.query(`INSERT INTO accounts (nick, email, irc_password_gen, role, kind, owner, verified_at, provisional_expires_at, created_at)
             VALUES (?, ?, 0, 'member', 'bot', NULL, ?, NULL, ?)
@@ -89,13 +77,8 @@ async function ensureAccountOnce(nick: string): Promise<string> {
   return password;
 }
 
-// Serialize posts so bursty webhook deliveries do not collide on the single `updates` nick.
 let postQueue: Promise<void> = Promise.resolve();
 
-// Joins, posts one message and leaves. Resolves only once Ergo echoes the message back and the
-// channel's history holds it: Ergo can echo a message to its sender and still keep it out of
-// history (op-moderated channels), and then nobody who loads the channel later sees the note.
-// Ergo's refusals (FAIL BATCH, 4xx numerics) end the post at once, with Ergo's reason.
 export function postNote(channel: string, note: string, timeoutMs = 30_000, nick = UPDATES_NICK): Promise<void> {
   const run = postQueue.then(() => postNoteNow(channel, note, timeoutMs, nick));
   postQueue = run.then(() => {}, () => {});
@@ -118,7 +101,7 @@ async function postNoteNow(channel: string, note: string, timeoutMs: number, nic
   const deadline = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timed out posting the note")), timeoutMs); });
   try {
     await Promise.race([client.connect(timeoutMs), deadline]);
-    // A lingering always-on session would keep the bot in the channel after it leaves.
+
     client.send("NS SET ALWAYS-ON false");
     client.send(`MODE ${nick} +B`);
     const target = channel.toLowerCase();
@@ -136,14 +119,14 @@ async function postNoteNow(channel: string, note: string, timeoutMs: number, nic
     const fromBot = (m: { prefix?: string }) => (m.prefix || "").split("!", 1)[0].toLowerCase() === nick;
     const echoed = client.waitFor((m) => {
       if (m.command === "FAIL" || /^4\d\d$/.test(m.command)) { failure = m.params.slice(1).join(" ") || m.command; return true; }
-      // A multiline echo carries its msgid on the batch opener, a single line on the line itself.
+
       if (m.command === "BATCH" && m.params[1] === "draft/multiline" && fromBot(m)) { msgid = m.tags.msgid || ""; return false; }
       if (m.command !== "PRIVMSG" || (m.params[0] || "").toLowerCase() !== target || !fromBot(m)) return false;
       msgid ||= m.tags.msgid || "";
       return true;
     });
     const lines = note.split("\n");
-    // A long hand-written line is cut into parts Ergo can relay, joined again on read.
+
     const parts = wireParts(note, channel);
     if (parts.length > 1 && client.enabledCapabilities.has("draft/multiline")) {
       const batch = `updates-${randomBytes(4).toString("hex")}`;

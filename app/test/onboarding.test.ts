@@ -25,17 +25,17 @@ test("welcome DM greets and links to the absolute /welcome page on this server",
   if (before === undefined) delete process.env.APP_ORIGIN; else process.env.APP_ORIGIN = before;
   const copy = lines.join("\n");
   expect(copy).toContain("https://chat.example.test/welcome");
-  // The new router has no /?screen= paths; stale ones would land nowhere.
+
   expect(copy).not.toContain("/?screen=");
 });
 
 test("only a verified first human with a default return lands in the help DM", () => {
   expect(onboarding.onboardingDestination("/", true, true)).toBe("/dm/help");
-  // Explicit destinations and existing users keep what they asked for.
+
   expect(onboarding.onboardingDestination("/open-chat", true, true)).toBe("/open-chat");
   expect(onboarding.onboardingDestination("/dms", true, true)).toBe("/dms");
   expect(onboarding.onboardingDestination("/", false, true)).toBe("/");
-  // A disabled or failed helper never forges the DM.
+
   expect(onboarding.onboardingDestination("/", true, false)).toBe("/");
 });
 
@@ -53,7 +53,7 @@ test("queueing stamps the account and leaves a recoverable pending row", () => {
   onboarding.queueOnboarding("ana", "#Dm-Ana-Help");
   expect((db.query("SELECT onboarded_at FROM accounts WHERE nick = 'ana'").get() as { onboarded_at: number }).onboarded_at).toBeGreaterThan(0);
   expect((db.query("SELECT value FROM meta WHERE key = 'onboarding-pending:ana'").get() as { value: string }).value).toBe("#dm-ana-help");
-  // The bot has not flushed, so the pending row is preserved rather than pretending success.
+
   onboarding.resumeOnboarding();
   expect(db.query("SELECT 1 FROM meta WHERE key = 'onboarding-pending:ana'").get()).not.toBeNull();
 });

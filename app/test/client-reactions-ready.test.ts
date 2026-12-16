@@ -1,6 +1,3 @@
-// Real createClient runtime shim for reaction-button readiness. Alpine re-runs a :disabled binding
-// only when a reactive value it read changes, so the shim records reads and the test checks that
-// the open room turning ready changes one of them. Browser APIs are shims. One file per process.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -22,20 +19,19 @@ async function boot(channels: string[]) {
     return Response.json({});
   }) as typeof fetch;
   const { createClient } = await import("../client/runtime.ts");
-  // Stand-in for Alpine.reactive: records which properties a binding read.
+
   const reactive = (value: object) => new Proxy(value, { get(target, key, receiver) { reads?.push([target, key]); return Reflect.get(target, key, receiver); } });
   return createClient({ reactive, nextTick: (callback?: () => void) => Promise.resolve().then(callback) });
 }
 
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 20)); };
 const feed = (line: string) => sockets.at(-1)!.onmessage({ data: line });
-// A self-JOIN echo, then an empty CHATHISTORY page once it is requested: the room turns ready.
+
 async function joinAndSync(target: string, id: string): Promise<void> {
   feed(`:alice!u@h JOIN ${target}\r\n`); await settle();
   feed(`BATCH +${id} chathistory ${target}\r\nBATCH -${id}\r\n`); await settle();
 }
 
-// Evaluates like an Alpine effect and returns a check for whether any read value changed since.
 function track(evaluate: () => boolean): { value: boolean; rerun: () => boolean } {
   reads = [];
   const value = evaluate();

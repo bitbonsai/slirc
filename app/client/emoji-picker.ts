@@ -11,8 +11,7 @@ export function createEmojiPicker(reactive: <T extends object>(value: T) => T, {
   getCaret: () => number;
   insert: (row: EmojiSuggestion) => void;
 }) {
-  // browse holds the start of a bare ':' that waited BROWSE_DELAY_MS; it lists popular emoji
-  // until letters reach the two the :shortcode suggestions need.
+
   const local = reactive({ index: 0, dismissed: false, caret: null as number | null, custom: [] as CustomEmoji[], browse: null as number | null });
   let list: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -30,7 +29,7 @@ export function createEmojiPicker(reactive: <T extends object>(value: T) => T, {
     return emojiSuggestions(found.query, local.custom);
   }
   function cancel(): void { clearTimeout(timer); timer = undefined; }
-  // Called after each input: a bare ':' where :shortcode would trigger opens the list after a pause.
+
   function arm(): void {
     cancel();
     const found = context();
@@ -74,7 +73,7 @@ export function createEmojiPicker(reactive: <T extends object>(value: T) => T, {
         .then((rows) => {
           if (!lifecycle.signal.aborted && Array.isArray(rows)) local.custom = rows.filter((row) =>
             typeof row?.name === "string" && typeof row?.url === "string" && row.url.startsWith("/uploads/"));
-        }).catch(() => { /* Standard emoji still work when the custom list is unavailable. */ });
+        }).catch(() => { });
     },
     destroy(): void { lifecycle.abort(); dismiss(); list = null; },
   });

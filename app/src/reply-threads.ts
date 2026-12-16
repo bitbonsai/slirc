@@ -3,17 +3,10 @@ import { db } from "./db.ts";
 import { publish } from "./live.ts";
 import { isMember, normalized } from "./rooms.ts";
 
-// A small index of IRCv3 `+reply` threads, built from lines as they pass through the /irc relay.
-// It holds ids, nicks and times, never message text: the client reads the root's text from its own
-// history. History replays and the same live line on several sockets are deduplicated by msgid.
-// The tables live in db.ts. There is no one-time backfill; a thread appears once any of its replies has passed through.
-// Roots whose own line has not passed through yet, so their author is unknown. Checked per line.
 const rootsWithoutAuthor = new Set<string>((db.query("SELECT root_msgid FROM reply_threads WHERE root_author = ''").all() as { root_msgid: string }[]).map((row) => row.root_msgid));
 
 const MSGID = /^[A-Za-z0-9_-]{1,512}$/;
 
-// Called with every line the relay forwards to a browser. Only a channel message (or the opener of
-// a multiline one) that carries both a msgid and a +reply tag changes the index.
 export function observeReplyLine(line: string): void {
   const seen = /(?:^@|;)msgid=([^;\s]+)/.exec(line)?.[1];
   const isReply = line.includes("+reply=");
@@ -27,10 +20,10 @@ export function observeReplyLine(line: string): void {
   const msgid = tags.msgid;
   const parent = tags["+reply"];
   if (!target?.startsWith("#") || !msgid) return;
-  // The root itself: its author started the thread, so it is on their list too.
+
   if (!parent) { claimRoot(msgid, sender.toLowerCase(), normalized(target)); return; }
   if (!MSGID.test(msgid) || !MSGID.test(parent)) return;
-  // An edit re-sends the same reply under a new msgid; counting it would double the thread.
+
   if (tags["+draft/edit"]) return;
   const channel = normalized(target);
   const at = Date.parse(tags.time ?? "") || Date.now();
@@ -68,7 +61,6 @@ function claimRoot(root: string, author: string, channel: string): void {
 
 export type ReplyThreadRow = { rootId: string; channel: string; replies: number; lastAt: string; lastBy: string; others: string[] };
 
-// Threads this person started or replied to, newest activity first, in channels they can read now.
 export function replyThreadsFor(nick: string, limit = 100): ReplyThreadRow[] {
   const me = nick.toLowerCase();
   const rows = db.query(`

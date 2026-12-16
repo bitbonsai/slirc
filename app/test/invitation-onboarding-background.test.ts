@@ -1,13 +1,9 @@
-// A new address joining by invitation is signed in without waiting for the help DM, which takes
-// seconds to prove private on Ergo. The DM still opens, the welcome is queued with its crash-safe
-// pending row, and the member's open tab gets a "direct" event so the unread DM appears live.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://app.example.test";
 
 import { expect, mock, test } from "bun:test";
 
-// createDirectChannel waits until the test lets it finish, like a slow Ergo proof.
 let finishDm: () => void = () => {};
 const dmStarted: string[] = [];
 mock.module("../src/grants.ts", () => {
@@ -42,7 +38,7 @@ test("the invitation sign-in answers before the help DM opens, then the DM arriv
     headers: { "Content-Type": "application/json", Origin: "https://app.example.test", "X-Slirc-Invitation": "1" },
     body: JSON.stringify({ token: invite.token, name: "Newbie" }),
   });
-  // Signed in while the DM is still being proved.
+
   expect(response.status).toBe(200);
   const body = await response.json();
   expect(body.signedIn).toBe(true);
@@ -57,7 +53,7 @@ test("the invitation sign-in answers before the help DM opens, then the DM arriv
   for (let i = 0; i < 50 && !events.length; i++) await Bun.sleep(10);
   stop();
   expect(events).toEqual([["direct", { channel: dmStarted[0] }]]);
-  // The welcome is queued with its pending row, so a crash before the bot sends it re-queues it.
+
   expect((db.query("SELECT onboarded_at FROM accounts WHERE nick = ?").get(body.nick) as { onboarded_at: number }).onboarded_at).toBeGreaterThan(0);
   expect(db.query("SELECT value FROM meta WHERE key = ?").get(`onboarding-pending:${String(body.nick).toLowerCase()}`)).toEqual({ value: dmStarted[0] });
 });

@@ -1,7 +1,6 @@
 import { connect as netConnect } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 
-// Minimal IRC client (Bun TCP). Reused by create-accounts + slirc-bot.
 export interface IrcOptions {
   host: string;
   port: number;
@@ -12,7 +11,7 @@ export interface IrcOptions {
   saslPass?: string;
   capabilities?: string[];
   tls?: boolean;
-  // Dev only: accept a self-signed certificate (local Ergo on 6697). Never set in production paths.
+
   tlsInsecure?: boolean;
   onMessage?: (m: ParsedMessage) => void;
   onClose?: () => void;
@@ -26,16 +25,10 @@ export interface ParsedMessage {
   params: string[];
 }
 
-// IRCv3 message-tag value escapes: \: ; \s space \\ backslash \r \n. A trailing lone backslash is dropped.
 function unescapeTag(value: string): string {
   return value.replace(/\\(.?)/g, (_m, ch: string) => ({ ":": ";", s: " ", "\\": "\\", r: "\r", n: "\n" } as Record<string, string>)[ch] ?? ch);
 }
 
-// One IRC message per socket write. A CR, LF, or NUL in an interpolated field (topic, kick reason,
-// nickname, upload path) would otherwise end the line and start a second command on the oper
-// connection. Fold line breaks to a space and drop NUL; do not trim, since a PRIVMSG body may
-// legitimately end in spaces. Real control bytes are never valid IRC text: escaped tag values
-// spell them as the two-character sequences \r and \n, which this leaves alone.
 export function sanitizeLine(line: string): string {
   return line.replace(/[\r\n]+/g, " ").replace(/\0/g, "");
 }
@@ -77,7 +70,7 @@ export class IrcClient {
   readonly enabledCapabilities = new Set<string>();
   private sock: any;
   private closed = false;
-  // Per-connection decoder: a UTF-8 character split across two reads must not become U+FFFD.
+
   private decoder = new TextDecoder("utf-8");
   private buf = "";
   private opts: IrcOptions;
@@ -102,8 +95,7 @@ export class IrcClient {
         reject(new Error("IRC connection closed"));
         this.opts.onClose?.();
       };
-      // Node's socket exists before TCP/TLS completes, so a deadline can cancel it.
-      // Bun.connect only exposes its socket after connection establishment.
+
       if (typeof Bun === "undefined" || timeoutMs !== undefined) {
         const socket = o.tls
           ? tlsConnect({ host: o.host, port: o.port, servername: o.host, rejectUnauthorized: !o.tlsInsecure })
@@ -137,7 +129,7 @@ export class IrcClient {
         tls: o.tls ? (o.tlsInsecure ? { rejectUnauthorized: false } : true) : false,
         socket: {
           open: (s: any) => {
-            // A TCP/TLS connection can finish after the caller's deadline.
+
             if (this.closed) { s.terminate(); return; }
             this.sock = s;
             this.send("CAP LS 302");
@@ -163,11 +155,10 @@ export class IrcClient {
     }).finally(() => clearTimeout(timer));
   }
 
-  // True when the line went to a live socket; false once the connection has closed or the line was empty.
   send(line: string): boolean {
     if (!this.sock || this.closed) return false;
     const clean = sanitizeLine(line);
-    // Nothing but whitespace is not a command; sending it would only draw an error.
+
     if (!clean.trim()) return false;
     this.sock.write(clean + "\r\n");
     return true;
@@ -180,7 +171,6 @@ export class IrcClient {
     } catch {}
   }
 
-  // Deadlines must close the socket even when the peer never completes its handshake.
   disconnect() {
     this.closed = true;
     this.waiters = [];
@@ -188,8 +178,6 @@ export class IrcClient {
     else this.sock?.destroy();
   }
 
-  // Optional capabilities on a connection that does not authenticate. Ergo only includes the
-  // `account` and `msgid` tags on messages when the client negotiated account-tag / message-tags.
   private async requestCapabilities(capabilities?: string[]) {
     const offered = new Set<string>();
     await this.waitFor((m) => {
@@ -240,7 +228,7 @@ export class IrcClient {
     this.send("AUTHENTICATE PLAIN");
     await this.waitFor((m) => m.command === "AUTHENTICATE");
     this.send("AUTHENTICATE " + Buffer.from(`\0${user}\0${pass}`).toString("base64"));
-    // 904-907 are SASL failures. Without this the promise never settles and the caller hangs forever.
+
     let failure = "";
     await this.waitFor((m) => {
       if (m.command === "903") return true;

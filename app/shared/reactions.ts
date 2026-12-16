@@ -1,4 +1,3 @@
-// IRCv3 reactions are TAGMSG replies. Ergo owns persistence; clients rebuild current state from live events and CHATHISTORY.
 function escapeTag(value: unknown): string {
   return String(value).replace(/\\/g, "\\\\").replace(/;/g, "\\:").replace(/ /g, "\\s").replace(/\r/g, "\\r").replace(/\n/g, "\\n");
 }

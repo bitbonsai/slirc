@@ -24,15 +24,10 @@ export function createConnection(deps: ConnectionDeps) {
 
   let reconnectTimer: number | null = null;
 
-  // A dropped socket retries almost at once, then backs off. The delay resets only when a room goes
-  // live, so a socket that opens and is refused still backs off instead of looping every 250 ms.
   const RECONNECT_FIRST_MS = 250;
 
   let reconnectDelay = RECONNECT_FIRST_MS;
 
-  // The socket is opened while /auth/me is still in flight, so the WebSocket upgrade overlaps it
-  // (one round trip through a proxy like Cloudflare). Registration waits for /auth/me to name the
-  // account. Only a browser that was signed in before pre-opens, so a sign-in page never knocks.
   let earlySocket: WebSocket | null = null;
 
   const SIGNED_IN_HINT = "slirc2-signed-in";
@@ -45,7 +40,6 @@ export function createConnection(deps: ConnectionDeps) {
     } catch { return false; }
   }
 
-  // Start the upgrade early for a browser that was signed in before, while /auth/me is in flight.
   function preopenSocket(): void {
     if (!rs.socket && !earlySocket && signedInHint()) earlySocket = new WebSocket(url);
   }
@@ -63,10 +57,6 @@ export function createConnection(deps: ConnectionDeps) {
     void connect();
   }
 
-  // Pull-to-refresh (pull-refresh.ts). A socket can look open after the phone slept while the
-  // server has long gone, so a PING round trip is what proves the link; without an answer, reconnect
-  // (which re-syncs every conversation). With one, page anything newer for the open conversation.
-  // Unread counts follow from the live stream the round trip just proved.
   const pongWaiters = new Map<string, () => void>();
 
   let pingSeq = 0;
@@ -112,7 +102,6 @@ export function createConnection(deps: ConnectionDeps) {
     return caught ? "current" : "failed";
   }
 
-  // The delay resets only when a room goes live (see the comment on RECONNECT_FIRST_MS).
   function resetReconnectBackoff(): void { reconnectDelay = RECONNECT_FIRST_MS; }
 
   function registerBridge(nick: string): void {

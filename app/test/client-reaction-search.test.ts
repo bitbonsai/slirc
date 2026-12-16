@@ -53,10 +53,10 @@ test("Add reaction search starts with the presets and popular picks, then search
   expect(defaults.filter((row) => !row.code)).toEqual([]);
   expect(defaults.map((row) => row.emoji)).toContain("🎉");
   expect(defaults.at(-1)).toEqual({ code: "party_parrot", emoji: ":party_parrot:", image: custom[0]!.url, addedBy: "eve" });
-  expect(reactionSearchRows("t", custom, DEFAULT_REACTIONS)).toEqual(defaults); // One letter is not a search yet.
+  expect(reactionSearchRows("t", custom, DEFAULT_REACTIONS)).toEqual(defaults);
   expect(reactionSearchRows(":tada:", [], DEFAULT_REACTIONS)[0]).toMatchObject({ code: "tada", emoji: "🎉" });
   expect(reactionSearchRows("parrot", custom, DEFAULT_REACTIONS)[0]).toMatchObject({ code: "party_parrot", emoji: ":party_parrot:", image: custom[0]!.url });
-  expect(reactionSearchRows("face", [], DEFAULT_REACTIONS).length).toBeGreaterThan(8); // A grid, not the composer's eight rows.
+  expect(reactionSearchRows("face", [], DEFAULT_REACTIONS).length).toBeGreaterThan(8);
   expect(reactionSearchRows("zzzzqq", custom, DEFAULT_REACTIONS)).toEqual([]);
 });
 
@@ -72,7 +72,7 @@ test("desktop Add reaction focuses the field, moves through the grid and reacts 
   actions.reactionSearchKeydown(key("ArrowDown"));
   expect(actions.reactionIndex).toBe(1 + REACTION_GRID_COLUMNS);
   actions.reactionSearchKeydown(key("ArrowUp"));
-  actions.reactionSearchKeydown(key("ArrowUp")); // Clamped at the first row.
+  actions.reactionSearchKeydown(key("ArrowUp"));
   expect(actions.reactionIndex).toBe(0);
   actions.reactionSearchKeydown(key("ArrowRight"));
   const enter = key("Enter");
@@ -103,7 +103,7 @@ test("Escape leaves the search for the presets and focuses the Add reaction butt
   actions.reactionQuery = "tada";
   const escape = key("Escape");
   actions.reactionSearchKeydown(escape);
-  expect(escape.stopPropagation).toHaveBeenCalled(); // The picker's own Escape would close it.
+  expect(escape.stopPropagation).toHaveBeenCalled();
   expect(actions.reactionSearch).toBe(false);
   expect(actions.reactionQuery).toBe("");
   expect(actions.openReactionId).toBe("m1");
@@ -113,7 +113,7 @@ test("Escape leaves the search for the presets and focuses the Add reaction butt
 
 test("the phone sheet reacts through fromSheet and closing the sheet ends the search", () => {
   const { actions, chooseReaction, dialog, message } = setup();
-  actions.toggleThreadMenu(message); // Same state the long press sets.
+  actions.toggleThreadMenu(message);
   actions.openReactionSearch();
   actions.reactWith({ code: "tada", emoji: "🎉" });
   expect(dialog.close).toHaveBeenCalled();

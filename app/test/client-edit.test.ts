@@ -1,5 +1,3 @@
-// Edit-feature regressions: own-author validation, the durable +draft/edit association across
-// history order, the edit wire tags, and the redaction capability request.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import type { AccountScope, CompleteBatch, Message, Operation } from "@client/model.ts";
@@ -56,7 +54,7 @@ test("the edit wire tags +draft/edit on the PRIVMSG or the multiline opener", ()
     "@batch=B1 PRIVMSG #r :two",
     "BATCH -B1",
   ]);
-  // A plain message carries no edit tag.
+
   expect(serializeOperation({ ...operation, editOf: undefined } as Operation, "#r", true)).toEqual(["@+slirc/cid=op1 PRIVMSG #r :edited"]);
 });
 
@@ -97,7 +95,7 @@ test("delete is own-confirmed or server-declared admin, never inferred from a ba
   expect(canDeleteMessage(own, "alice", false)).toBe(true);
   expect(canDeleteMessage(foreign, "alice", false)).toBe(false);
   expect(canDeleteMessage(foreign, "alice", true)).toBe(true);
-  // An admin deletes a bot's post (updates, helpers) through the same moderation route as anyone's.
+
   expect(canDeleteMessage({ ...foreign, authorNick: "updates", authorAccount: "updates" }, "alice", true)).toBe(true);
   expect(canDeleteMessage({ ...foreign, state: "queued" }, "alice", true)).toBe(false);
   expect(canDeleteMessage({ ...foreign, serverId: undefined }, "alice", true)).toBe(false);
@@ -114,12 +112,12 @@ test("a confirmed edit replacement atomically queues the original's redact", asy
   const db = open();
   await db.applyBatch(batch({ type: "message", message: msg("old", "original text") }));
   await db.queueText(queuedTextFor(conversationId, "alice", { text: "edited text", revision: "rev" }, "op-edit", 1, undefined, "old"));
-  // The echo confirms our edit op, and the redact op must exist in the same commit.
+
   await db.applyBatch(batch({ type: "message", message: { ...msg("new", "edited text"), clientId: "op-edit", replaces: "old" } }));
   const redact = (await db.operations.toArray()).find((op) => op.kind === "redact" && op.redactId === "old");
   expect(redact?.state).toBe("queued");
   expect((await row(db, "old"))?.deleted).toBe(true);
-  // A second confirmation must not enqueue a duplicate.
+
   await db.applyBatch(batch({ type: "message", message: { ...msg("new", "edited text"), clientId: "op-edit", replaces: "old" } }));
   expect((await db.operations.toArray()).filter((op) => op.kind === "redact" && op.redactId === "old")).toHaveLength(1);
 });
@@ -142,7 +140,7 @@ test("a refused redact is marked failed once and never auto-retried", async () =
   await new Promise((resolve) => setTimeout(resolve, 25));
   expect(attempts).toBe(1);
   expect((await db.operations.get("r-fail"))?.state).toBe("failed");
-  // A later readiness nudge must not retry a failed redact.
+
   await box.notifyReady();
   await new Promise((resolve) => setTimeout(resolve, 25));
   expect(attempts).toBe(1);

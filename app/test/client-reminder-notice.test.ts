@@ -1,5 +1,3 @@
-// Fired reminders raise a sticky toast: only for a live line from remind in the person's DM with it,
-// not while that DM is on screen, never from history, once per message id. One file per process.
 import { afterEach, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 import { type StickyNote } from "../client/reminder-notice.ts";
@@ -31,7 +29,7 @@ test("a live remind DM line raises a sticky toast with Open when the DM is not o
   const { core, notice } = make();
   notice.observe(dm, line("m1"));
   expect(core.stickies).toEqual([{ id: "m1", text: "Reminder: stretch", action: "Open", conversationId: dm.conversationId }]);
-  // A quick auto notice is separate state and leaves the sticky toast alone.
+
   core.note = "Link copied";
   core.note = "";
   expect(core.stickies[0]?.id).toBe("m1");
@@ -99,7 +97,7 @@ test("through the sync engine, a history page never raises the toast and a live 
   engine.recover([dm]);
   engine.push(`:srv 001 alice :welcome\r\n:alice!u@h JOIN ${DM}\r\n`);
   await engine.whenIdle();
-  // Backfill on boot or reconnect arrives as a chathistory page.
+
   engine.push(`BATCH +h chathistory ${DM}\r\n@batch=h;msgid=old;time=${T};account=remind :remind!u@h PRIVMSG ${DM} :old reminder\r\nBATCH -h\r\n`);
   await engine.whenIdle();
   expect(core.stickies).toEqual([]);
@@ -138,7 +136,7 @@ test("toast copy: a message link here becomes the action label, other URLs short
     .toEqual({ text: "Reminder: “Great, thanks.”", action: "View in DM with ada", href: `${ORIGIN}/dm/ada?msg=c5znzg9rfw54ifcbrx2ki68mkw` });
   expect(reminderToast(`> ship it ${ORIGIN}/?room=%23design&msg=abc123`, ORIGIN).action).toBe("View in #design");
   expect(reminderToast(`> ship it ${ORIGIN}/?room=%23t-abc&msg=abc123`, ORIGIN).action).toBe("View in thread");
-  // A room link without a message, or another instance, is not a message link here.
+
   expect(reminderToast(`check ${ORIGIN}/#design`, ORIGIN)).toEqual({ text: "Reminder: check slirc.test", action: "Open" });
   expect(reminderToast("see https://other.test/dm/ada?msg=abc123", ORIGIN)).toEqual({ text: "Reminder: see other.test", action: "Open" });
   expect(reminderToast("look at https://www.pexels.com/photo/123 today", ORIGIN)).toEqual({ text: "Reminder: look at pexels.com today", action: "Open" });

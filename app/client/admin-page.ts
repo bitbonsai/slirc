@@ -2,11 +2,6 @@ import { createAdminGroups } from "@client/admin-groups.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 import { CALL_PROVIDERS, cleanCallsConfig, customCallUrlError, type CallsConfig, type CallProviderId } from "../shared/calls.ts";
 
-// Admin page: the ops-status.json a cron job on the host writes beside the database every five
-// minutes, read through GET /api/admin/status. The public instance gets the whole file; a tenant
-// gets only its own instance and certificates. statusView turns whatever is there into plain
-// sections of label/value pairs and tables, so the markup stays a few x-for loops.
-// Thresholds match the host status alert script where both check the same thing.
 const CERT_BAD_DAYS = 14;
 const CERT_WARN_DAYS = 21;
 const BACKUP_BAD_HOURS = 26;
@@ -175,7 +170,6 @@ function containersSection(containers: unknown, now: number): StatusSection {
   }] });
 }
 
-// Only what the file has is shown: a tenant file has no host, waiting lists, containers or jobs.
 export function statusView(status: Raw, now = Date.now()): StatusView {
   const generated = typeof status.generated_at === "string" ? Date.parse(status.generated_at) : NaN;
   const stale = !Number.isFinite(generated) || (now - generated) / 60_000 > STALE_MINUTES;
@@ -194,7 +188,6 @@ export function statusView(status: Raw, now = Date.now()): StatusView {
   return { updated, sections };
 }
 
-// One agent as the admin agent list shows it: whose it is and where it can read.
 export interface AdminAgent { nick: string; owner: string; name: string; harness: string; status: string; channels: string[] }
 
 export function cleanAdminAgent(value: unknown): AdminAgent | null {
@@ -211,8 +204,6 @@ export function adminAgentSubtitle(agent: AdminAgent): string {
   return [agent.name !== agent.nick ? agent.nick : "", agent.owner ? `${agent.owner}'s` : "", where].filter(Boolean).join(" · ");
 }
 
-// One script bot as the admin Bots list shows it. The password is never part of the list: it
-// comes back once from create or rotate and lives only in `credential` until Done.
 export interface AdminBot { nick: string; lastSeen: number | null }
 export interface BotCredential { nick: string; password: string; rotated: boolean }
 
@@ -226,7 +217,6 @@ export function botSubtitle(bot: AdminBot, now = Date.now()): string {
   return `/invite @${bot.nick} · ${bot.lastSeen ? `last seen ${ago(new Date(bot.lastSeen).toISOString(), now)}` : "never connected"}`;
 }
 
-// The bot routes refuse writes without these, so a forged cross-site form cannot mint a password.
 const BOT_WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Bots": "1" } } as const;
 
 async function botRequest(url: string, init: RequestInit, fallback: string): Promise<any> {
@@ -236,8 +226,6 @@ async function botRequest(url: string, init: RequestInit, fallback: string): Pro
   return body;
 }
 
-// One incoming webhook as the Admin list shows it. Its URL holds the secret, so it comes back only
-// from create or rotate and lives in `hookUrl` until Done.
 export interface AdminWebhook { id: string; channel: string; label: string; lastUsedAt: number | null }
 const HOOK_WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Webhooks": "1" } } as const;
 
@@ -255,7 +243,6 @@ export function webhookCurl(url: string): string {
   return `curl -X POST -H 'Content-Type: application/json' -d '{"text":"Hello from Slirc"}' ${url}`;
 }
 
-// The picker puts the admin's own channels first, so a new webhook lands where they will see it.
 export function webhookChannelGroups(channels: string[], joined: string[]): { label: string; channels: string[] }[] {
   const mine = new Set(joined);
   return [
@@ -281,7 +268,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     agentsError: "",
     removeTarget: null as AdminAgent | null,
     removing: false,
-    // Collapsed by default: a workspace with many agents would otherwise push Bots off the screen.
+
     agentsOpen: false,
     removeAllOpen: false,
     removingAll: false,
@@ -304,7 +291,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     callsError: "",
     callsNote: "",
     hooks: [] as AdminWebhook[],
-    // The admin page on screen: general, groups, bots or status. Empty is the phone's list of pages.
+
     page: "" as string,
     hookChannels: [] as string[],
     hookGroups: [] as { label: string; channels: string[] }[],
@@ -317,7 +304,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     hookCopied: "",
     hookRemoveTarget: null as AdminWebhook | null,
   });
-  // Channel groups keep their own state; the page reaches it as adminStatus.groups.
+
   const groups = createAdminGroups(reactive, { request: botRequest, refresh: () => { void connect?.(); } });
   let hooksEpoch = 0;
   let botsEpoch = 0;
@@ -380,8 +367,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     void Promise.resolve().then(() => { if (invoker?.isConnected) invoker.focus(); invoker = null; });
   }
 
-  // One request for the whole list: the server removes each agent in turn and stops at the first
-  // failure, so the agents before it are gone and the error says which one stopped it.
   async function confirmRemoveAllAgents(): Promise<void> {
     if (local.removingAll) return;
     local.removingAll = true; local.agentsError = "";
@@ -446,10 +431,9 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
 
   async function copyCredential(): Promise<void> {
     if (!local.credential) return;
-    try { await navigator.clipboard.writeText(local.credential.password); local.copied = true; } catch { /* the password stays selectable */ }
+    try { await navigator.clipboard.writeText(local.credential.password); local.copied = true; } catch { }
   }
 
-  // Done forgets the password for good; the only way to see one again is a new password.
   function closeCredential(): void {
     local.credential = null; local.copied = false;
     void Promise.resolve().then(() => document.querySelector<HTMLInputElement>("#admin-bot-name")?.focus());
@@ -474,7 +458,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
       });
       local.bots = local.bots.filter((bot) => bot.nick !== target.nick);
       if (local.credential?.nick === target.nick) local.credential = null;
-      // The row is gone, so focus lands on the name field instead of the removed button.
+
       invoker = document.querySelector<HTMLElement>("#admin-bot-name");
       closeRemoveBot();
       void loadBots();
@@ -549,10 +533,9 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
 
   async function copyHook(kind: "url" | "curl"): Promise<void> {
     if (!local.hookUrl) return;
-    try { await navigator.clipboard.writeText(kind === "url" ? local.hookUrl.url : webhookCurl(local.hookUrl.url)); local.hookCopied = kind; } catch { /* the text stays selectable */ }
+    try { await navigator.clipboard.writeText(kind === "url" ? local.hookUrl.url : webhookCurl(local.hookUrl.url)); local.hookCopied = kind; } catch { }
   }
 
-  // While the URL is on screen the admin is likely testing it, so "never used" turns over by itself.
   let hookPoll: ReturnType<typeof setInterval> | null = null;
   function watchHookUse(): void {
     if (hookPoll) clearInterval(hookPoll);
@@ -560,7 +543,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   }
   function stopHookPoll(): void { if (hookPoll) clearInterval(hookPoll); hookPoll = null; }
 
-  // Back on the tab after posting from a terminal: refresh the rows if the list is on screen.
   let focusWatched = false;
   function watchFocus(): void {
     if (focusWatched || typeof window === "undefined") return;
@@ -570,7 +552,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     });
   }
 
-  // Joins the channel first when the admin is not in it, then shows it with the hook's messages.
   async function openHookChannel(channel: string): Promise<void> {
     if (!channel || local.hookBusy) return;
     local.hookBusy = `open:${channel}`; local.hooksError = "";
@@ -587,10 +568,10 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   }
 
   async function load(): Promise<void> {
-    // The button is disabled while a request runs, and that request always clears `loading` below.
+
     if (local.loading) return;
     const scope = session.scope();
-    // Refresh never does nothing: without a live session for this account, say why.
+
     if (!scope || !core.authenticated || scope.account !== core.account || session.stopped() || session.signingOut()) {
       local.error = "Your session has ended. Reload the page to see the status.";
       return;
@@ -599,7 +580,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     const current = () => epoch === revision && session.key() === key && core.authenticated && core.account === scope.account;
     local.loading = true; local.error = "";
     try {
-      // The answer takes a few milliseconds; hold "Refreshing…" long enough to be seen.
+
       const [response] = await Promise.all([
         fetch("/api/admin/status", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15_000) }),
         new Promise((resolve) => setTimeout(resolve, 400)),
@@ -613,8 +594,7 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     } catch (error) {
       if (current()) local.error = error instanceof Error ? error.message : "Could not load the status.";
     } finally {
-      // The newest request clears `loading` even when the session changed under it, so the button
-      // never stays on "Refreshing…". A reset already cleared it and bumped the epoch.
+
       if (epoch === revision) local.loading = false;
     }
   }
@@ -636,7 +616,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     local.page = "";
   }
 
-  // Tab and Shift+Tab stay on the dialog's enabled controls.
   function dialogKeydown(event: KeyboardEvent): void {
     if (event.key !== "Tab") return;
     const dialog = event.currentTarget as HTMLDialogElement;
@@ -648,7 +627,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     }
   }
 
-  // The form starts from what /auth/me said, so it shows the provider in use.
   function syncCalls(): void {
     const calls = core.calls;
     const provider = calls ? calls.provider : "mirotalk";
@@ -697,7 +675,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
   const PAGE_TITLES: Record<string, string> = { general: "General", groups: "Groups", bots: "Bots & webhooks", status: "Status" };
   function pageTitle(): string { return PAGE_TITLES[local.page] ?? "Admin"; }
 
-  // One line under each row of the phone's list, from what has loaded so far.
   function pageSummary(page: string): string {
     const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
     if (page === "general") return core.calls?.enabled ? `Calls: ${core.calls.label}` : core.calls ? "Calls are off" : "";
@@ -710,7 +687,6 @@ export function createAdminPage(reactive: <T extends object>(value: T) => T, { c
     return "";
   }
 
-  // Everyone's agents load from the Agents page, where that list lives.
   function open(): void {
     if (!local.page && core.isDesktop) local.page = "general";
     syncCalls(); void load(); void loadBots(); void loadHooks(); void groups.load(); watchFocus();

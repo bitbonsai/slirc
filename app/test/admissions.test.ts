@@ -110,7 +110,7 @@ test("approval binds current waitlist revision, sends two fixed fragment links, 
 
   const issue = await approve();
   expect((await app.request("/api/admissions")).status).toBe(404);
-  // An instance with no waitlist token or API URL has no queue to review: the owner gets 404, not an error.
+
   const waitlistToken = process.env.WAITLIST_INTERNAL_TOKEN;
   const waitlistApiUrl = process.env.WAITLIST_API_URL;
   delete process.env.WAITLIST_INTERNAL_TOKEN;

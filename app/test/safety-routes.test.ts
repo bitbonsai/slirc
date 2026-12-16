@@ -58,7 +58,7 @@ beforeEach(() => {
   db.query("DELETE FROM channel_members").run();
   db.query("DELETE FROM channels WHERE channel LIKE '#g-%'").run();
   db.query("DELETE FROM accounts WHERE nick != 'bitbonsai'").run();
-  // Quota checks below need a member sender; admins have no allowance.
+
   db.query("UPDATE accounts SET role = 'member' WHERE nick = 'bitbonsai'").run();
   db.query("INSERT INTO accounts (nick,email,role,verified_at,created_at) VALUES ('igor','igor@example.com','member',1,1)").run();
   igorId = (db.query("SELECT account_id FROM accounts WHERE nick='igor'").get() as { account_id: string }).account_id;
@@ -86,7 +86,7 @@ test("a block hides the DM from the blocker and refuses new DMs both ways until 
   expect(blocker.blocked).toEqual(["igor"]);
   expect(blocker.directs).toEqual([]);
   expect(blocker.channels).not.toContain(direct.channel);
-  // The other side keeps the conversation.
+
   expect((await me("igor-session")).directs).toEqual([{ channel: direct.channel, nick: "bitbonsai" }]);
 
   const fromBlocked = await app.request("/api/dms/bitbonsai", { method: "POST", headers: auth("igor-session") });
@@ -123,7 +123,7 @@ test("a report is stored and mailed to the admins and the contact address", asyn
   });
   expect(response.status).toBe(201);
   const row = db.query("SELECT reporter_id, reported_id, channel, msgid, excerpt, reason FROM reports").get() as Record<string, unknown>;
-  // A channel the reporter can't read is dropped with its message, never trusted.
+
   expect(row).toEqual({ reporter_id: igorId, reported_id: ownerId(), channel: null, msgid: null, excerpt: null, reason: "Spam" });
   expect(messages.length).toBe(1);
   const admin = (db.query("SELECT email FROM accounts WHERE nick='bitbonsai'").get() as { email: string }).email;

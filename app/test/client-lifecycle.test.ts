@@ -1,6 +1,3 @@
-// Boot failure-path regressions (B4/B5) for the client core: a queued send survives a
-// reload and moves only after recovery, and an interrupted send stays uncertain until the user
-// consents to a duplicate-risk resend. One file per process, fake-indexeddb before Dexie loads.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -86,7 +83,7 @@ function makeOutbox(
 }
 
 test("queued work survives a reload and transmits exactly once only after readiness", async () => {
-  // Before the reload: enqueued durably, never transmitted while unready.
+
   const firstDb = openDatabase();
   const sent: string[] = [];
   let ready = false;
@@ -98,7 +95,6 @@ test("queued work survives a reload and transmits exactly once only after readin
   expect(sent).toEqual([]);
   expect(await firstDb.operations.get(send.operation.id)).toMatchObject({ state: "queued" });
 
-  // Reload: the sender and database go away; the committed rows must not.
   first.stop();
   firstDb.close();
 
@@ -107,12 +103,10 @@ test("queued work survives a reload and transmits exactly once only after readin
   await second.start();
   expect(await secondDb.messages.get(send.message.id)).toMatchObject({ state: "queued", text: "queued copy" });
 
-  // Reconnect but recovery (history reconciliation) is not complete: still no transmission.
   await second.notifyReady();
   await second.flush();
   expect(sent).toEqual([]);
 
-  // Recovery complete: exactly one wire write, and later flushes never repeat it.
   ready = true;
   await second.notifyReady();
   await second.notifyReady();
@@ -124,16 +118,13 @@ test("an interrupted send recovers uncertain and cannot be retried without conse
   const db = openDatabase();
   const send = queuedSend("op-uncertain");
   await db.queueText(send);
-  // Interruption after the pre-network `sending` commit and before any acknowledgement: the wire
-  // write may have happened, so the persisted state at reload is `sending`.
+
   await db.transaction("rw", db.operations, db.messages, async () => {
     await db.operations.put({ ...send.operation, state: "sending" });
     await db.messages.put({ ...send.message, state: "sending", clientId: send.operation.id });
   });
   db.close();
 
-  // Reload over the same durable rows: a persisted in-flight op recovers as uncertain and is
-  // never replayed, whatever the outbox is told about readiness.
   const reopened = openDatabase();
   const retrySent: string[] = [];
   const ready = true;
@@ -144,9 +135,8 @@ test("an interrupted send recovers uncertain and cannot be retried without conse
   await second.flush();
   await second.notifyReady();
   await second.flush();
-  expect(retrySent).toEqual([]); // no automatic retry, ever
+  expect(retrySent).toEqual([]);
 
-  // Only explicit duplicate-risk consent revives it, and then exactly once.
   await expect(second.resendUncertain(send.operation.id, { duplicateRiskAccepted: false })).rejects.toThrow(/consent/);
   expect(retrySent).toEqual([]);
   await second.resendUncertain(send.operation.id, { duplicateRiskAccepted: true });

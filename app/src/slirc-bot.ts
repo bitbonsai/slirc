@@ -40,8 +40,6 @@ function nickOf(prefix?: string) {
   return (prefix || "").split("!", 1)[0];
 }
 
-// Where a notification opens: the channel or thread, or for a DM the conversation with its sender,
-// since the DM route takes the other person's nick rather than the #dm-* channel name.
 export function pushUrl(target: string, from = ""): string {
   if (/^#dm-/i.test(target)) return /^[a-z0-9][a-z0-9_-]{0,31}$/i.test(from) ? `/dm/${from}` : "/";
   return target.startsWith("#") ? `/#${target.slice(1)}` : "/";
@@ -50,8 +48,7 @@ export function pushUrl(target: string, from = ""): string {
 let apnsMissingLogged = false;
 let fcmMissingLogged = false;
 async function notify(nick: string, title: string, body: string, tag: string, url = "/", thread = "") {
-  // The Mac app shows this with its own notifications while a page of this workspace is open
-  // (app/client/native-shell.ts). Browser tabs ignore it.
+
   publish(nick, "notify", { title, body, tag, url });
   await notifyDevices(nick, title, body, tag, url, thread);
   const rows = db.query("SELECT endpoint, p256dh, auth FROM subscriptions WHERE nick = ?").all(nick) as { endpoint: string; p256dh: string; auth: string }[];
@@ -71,7 +68,6 @@ async function notify(nick: string, title: string, body: string, tag: string, ur
   }
 }
 
-// Mobile app devices: iPhone through APNs, Android through FCM.
 async function notifyDevices(nick: string, title: string, body: string, tag: string, url: string, thread: string) {
   const rows = db.query("SELECT token, environment, platform FROM native_devices WHERE nick = ?").all(nick) as { token: string; environment: ApnsEnvironment; platform?: string }[];
   if (!rows.length) return;
@@ -87,7 +83,7 @@ async function notifyDevices(nick: string, title: string, body: string, tag: str
     } else {
       const payload = apnsPayload({ title, subtitle, body, url, thread, origin });
       for (const row of apnsRows) {
-        // A malformed key throws while signing; the message names the failure, never the key.
+
         const { status, reason } = await sendApns(row, payload, tag, config).catch((error: unknown) => ({ status: 0, reason: error instanceof Error ? error.message : "send failed" }));
         if (status === 200) continue;
         if (deadToken(status, reason)) db.query("DELETE FROM native_devices WHERE token = ?").run(row.token);
@@ -118,10 +114,8 @@ function preference(nick: string) {
   return db.query("SELECT preference FROM notification_prefs WHERE nick = ?").get(nick) as { preference: string } | null;
 }
 
-// Multiline messages arrive as one BATCH of PRIVMSGs; notify once with the
-// joined text instead of once per line.
 const multiline = new Map<string, { from: string; target: string; lines: string[]; edit: boolean }>();
-// A CHATHISTORY replay is never news: a nested multiline batch inside one is ignored too.
+
 const chathistoryBatches = new Set<string>();
 
 export function wantsChannelPush(nick: string, _from: string, text: string): boolean {
@@ -130,14 +124,10 @@ export function wantsChannelPush(nick: string, _from: string, text: string): boo
   return pref === "all" || matchesMention(text, nick);
 }
 
-// The name the app shows for an agent (its session name, as /auth/me sends it); null for people and
-// removed agents, which keep their nick.
 function agentName(nick: string): string | null {
   return agentMetadata(nick)?.name || null;
 }
 
-// Push text is read outside the app, so an agent's `@nick` reads as its display name, like the chip
-// in the transcript. Only the notification changes; matching and the IRC line keep the nick.
 export function pushText(text: string, nameOf: (nick: string) => string | null = agentName): string {
   return text.replace(/(^|[^\w@])@([\w\-\[\]\\^{}|`]+)/g, (all, lead: string, nick: string) => {
     const name = nameOf(nick);
@@ -145,7 +135,6 @@ export function pushText(text: string, nameOf: (nick: string) => string | null =
   });
 }
 
-// Push title uses an agent's display name when available, and omits internal #dm-* room names.
 export function pushTitle(from: string, target: string, nameOf: (nick: string) => string | null = agentName): string {
   const sender = nameOf(from) || from;
   return /^#dm-/i.test(target) ? sender : `${sender} in ${target}`;
@@ -154,7 +143,6 @@ export function pushTitle(from: string, target: string, nameOf: (nick: string) =
 const OWN_HOST = "app.slirc.org";
 const TENANT_SUFFIX = ".slirc.app";
 
-// Workspace name from the configured origin, matching client/workspace-mark.ts workspaceName().
 export function pushSubtitle(origin: string): string {
   if (!origin) return "";
   let host = "";
@@ -175,23 +163,16 @@ async function notifyChannel(from: string, target: string, text: string, channel
   }
 }
 
-// A DM message reopens the pair for anyone who closed it, and tells both people's tabs so a DM they
-// do not hold yet (closed, or started by the other side) appears without a reload.
 export function reopenDirect(target: string, from = "") {
   if (!/^#dm-/i.test(target)) return;
-  // The blocker's list keeps the DM hidden, so their tabs are not told about it.
+
   for (const nick of reopenDirectOnMessage(target)) if (!from || !hasBlocked(nick, from)) publish(nick, "direct", { channel: target.toLowerCase() });
 }
 
-// ponytail: tags are used as notification dedupe keys; a slice keeps them bounded.
 function chars(text: string, limit: number) {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
-// Numerics Ergo answers a refused JOIN with. A DM's channel_members rows land before Ergo creates
-// the room, so the 5 s sync can JOIN too early (403, or 473 before the relay's +I). Forgetting the
-// channel lets the next sync try again; remembering it kept the relay out of that DM for good, and
-// "Can read my DMs" then got FAIL INVALID_TARGET for it.
 const JOIN_REFUSED = new Set(["403", "405", "471", "473", "474", "475", "477", "489"]);
 export function forgetRefusedJoin(m: ParsedMessage, channels: Set<string>): boolean {
   if (!JOIN_REFUSED.has(m.command)) return false;
@@ -248,7 +229,7 @@ async function handle(m: ParsedMessage, channels: Set<string>) {
   }
   const batch = typeof m.tags.batch === "string" ? multiline.get(m.tags.batch) : null;
   if (batch) {
-    // A concat part continues the line before it (a long line cut to fit Ergo's 512 bytes).
+
     if (isConcat(m.tags) && batch.lines.length) batch.lines[batch.lines.length - 1] += text;
     else batch.lines.push(text);
     return;
@@ -257,15 +238,10 @@ async function handle(m: ParsedMessage, channels: Set<string>) {
   if (!isEdit(m.tags)) await notifyChannel(from, target, text, channels);
 }
 
-// An edit (+draft/edit) changes a message people already saw, so it is not news worth a push.
 export function isEdit(tags: ParsedMessage["tags"]): boolean {
   return typeof tags["+draft/edit"] === "string" && tags["+draft/edit"] !== "";
 }
 
-// The relay signs in like every other internal client, so an instance that requires SASL from
-// everyone (a private workspace) still gets notifications. Its password is derived from the oper
-// secret: nothing new to store, and it never leaves the server. Without ERGO_OPER_PASS the relay
-// connects unauthenticated as before, which only works where Ergo exempts the app's network.
 export function relayPassword(): string | null {
   const operPass = process.env.ERGO_OPER_PASS;
   return operPass ? createHmac("sha256", operPass).update("slirc-relay").digest("base64url") : null;
@@ -305,8 +281,7 @@ async function connect() {
     nick: "slirc",
     realname: "notification relay",
     ...credentials,
-    // Without these Ergo strips the `account` and `msgid` tags, and public-author evidence
-    // (the fix for dead Message actions on people met in open channels) never records.
+
     capabilities: ["account-tag", "message-tags", "batch", "draft/multiline", "server-time", "draft/message-redaction", "draft/chathistory"],
     onMessage: (message) => void handle(message, channels),
     onClose: () => {

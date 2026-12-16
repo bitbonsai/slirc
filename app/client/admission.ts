@@ -1,13 +1,5 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
-// Owner and newcomer halves of the admission flow. The newcomer screen never redeems, provisions a
-// destination or authenticates merely by being opened: the capability stays in the URL fragment and
-// an explicit name submission is the only redemption path. The owner half adds a review section to
-// the Invitations page and never touches ordinary member invitations or its own state.
-//
-// Everything here is capability-blind in logs and errors: the token is passed only to the fixed
-// same-origin endpoints, never rendered into an error string.
-
 export interface AdmissionRedeemResult { admissionId: string; accountId: string; nick: string }
 export interface AdmissionDestinationResult { type?: string; channel?: string; nick?: string }
 
@@ -31,8 +23,6 @@ export interface Admission {
 }
 export interface AdmissionRow { application: AdmissionApplication; admission: Admission | null }
 
-// A random >= 32-character base64url claim. Its only job is to keep an ambiguous retry bound to the
-// same redemption attempt, so exact spelling does not matter as long as it is stable and opaque.
 export function randomClaim(bytes = 24): string {
   const buffer = new Uint8Array(bytes);
   crypto.getRandomValues(buffer);
@@ -41,8 +31,6 @@ export function randomClaim(bytes = 24): string {
   return btoa(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-// Only the two fixed destinations exist. Any other value falls back to Help so the request can
-// never ask the server for an arbitrary nick or channel.
 export function normalizeDestination(value: unknown): "help" | "founder" {
   return value === "founder" ? "founder" : "help";
 }
@@ -96,11 +84,9 @@ function writeAttempt(token: string, value: StoredAttempt): boolean {
 
 function forgetAttempt(token: string): void {
   const store = sessionStore();
-  try { store?.removeItem(admissionRecordKey(token)); } catch { /* best effort */ }
+  try { store?.removeItem(admissionRecordKey(token)); } catch { }
 }
 
-// The explicit sign-in round trip leaves the page, so the fragment capability and its requested
-// destination ride in sessionStorage until the redirected /admission load reads them back.
 interface ResumeState { token: string; destination: "help" | "founder" }
 
 function readResume(): ResumeState | null {
@@ -117,7 +103,7 @@ function readResume(): ResumeState | null {
 
 function clearResume(): void {
   const store = sessionStore();
-  try { store?.removeItem(RESUME_KEY); } catch { /* best effort */ }
+  try { store?.removeItem(RESUME_KEY); } catch { }
 }
 
 function admissionPost(path: string, body: unknown): Promise<Response> {
@@ -128,10 +114,6 @@ function admissionPost(path: string, body: unknown): Promise<Response> {
     body: JSON.stringify(body),
   });
 }
-
-// ---------------------------------------------------------------------------
-// Newcomer /admission screen
-// ---------------------------------------------------------------------------
 
 export interface AdmissionScreenDeps {
   core: Pick<ClientState, "authenticated" | "account" | "admissionSignIn">;
@@ -181,8 +163,7 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
     local.redeemedAccountId = ""; local.redeemedNick = "";
     local.destinationBusy = ""; local.destinationError = ""; local.wrongAccount = false;
     local.claimMismatch = false; local.unavailable = false; local.storageError = "";
-    // An account switch must not silently drop the capability or its requested destination: reload
-    // whatever this browser already remembered so a signed-out reopen keeps its retry identity.
+
     if (token) start(token, destination);
   }
 
@@ -192,7 +173,6 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
     local.token = ""; local.started = false;
   }
 
-  // Display only. Never a status lookup, never a redemption, destination or auth POST.
   function start(token: string, destination?: unknown): void {
     const resume = token ? null : readResume();
     const effective = token || resume?.token || "";
@@ -233,7 +213,7 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
     }
     let claim = local.claim;
     if (local.attempted) {
-      // The frozen identity, not the live field, is what a retry must replay.
+
       const stored = readAttempt(token);
       if (stored) { name = stored.name; claim = stored.claim; }
     } else {
@@ -267,7 +247,7 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
           local.unavailable = true;
           local.error = "This invitation is no longer available. Ask the founder for a new one.";
         } else if (response.status === 400) {
-          // The server refused the name before recording a claim: let the person correct it.
+
           local.error = message || "That display name cannot be used. Choose a different name and try again.";
           local.attempted = false;
           local.claim = "";
@@ -287,10 +267,7 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
       local.redeemedNick = result.nick;
       local.error = "";
       writeAttempt(token, { claim, name, redeemed: result });
-      // Refresh the session and authorized mapping before opening the requested destination. The
-      // redemption set the cookie; connect() opens the account scope for the redeemed account. A
-      // scope reset may run admission.reset() here, so re-check the live token instead of the
-      // pre-refresh sequence before continuing.
+
       if (authority !== result.accountId) await connect();
       if (local.token !== token || session.stopped()) return;
       await openDestination(local.destination);
@@ -324,8 +301,7 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
       }
       const result = (body || {}) as AdmissionDestinationResult;
       await connect();
-      // connect() may run an account-scope reset that re-reads this capability; a new sequence is
-      // expected there, so only the live token and session decide whether to continue.
+
       if (local.token !== token || session.stopped()) return;
       if (!destinationReachable(result)) {
         local.destinationError = "You are in, but the conversation is not available yet. Try again.";
@@ -344,7 +320,7 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
     if (local.token) {
       const store = sessionStore();
       const resume: ResumeState = { token: local.token, destination: local.destination };
-      try { store?.setItem(RESUME_KEY, JSON.stringify(resume)); } catch { /* the screen still explains the limit */ }
+      try { store?.setItem(RESUME_KEY, JSON.stringify(resume)); } catch { }
     }
     core.admissionSignIn = true;
   }
@@ -360,10 +336,6 @@ export function createAdmissionScreen(reactive: <T extends object>(value: T) => 
     destroy,
   });
 }
-
-// ---------------------------------------------------------------------------
-// Founder admissions section (rendered inside the Invitations page)
-// ---------------------------------------------------------------------------
 
 export function mergeAdmissionRows(applications: readonly AdmissionApplication[], admissions: readonly Admission[]): AdmissionRow[] {
   const byApplication = new Map<string, Admission>();
@@ -409,7 +381,7 @@ export function canApproveAdmission(row: AdmissionRow): boolean {
   return !row.admission;
 }
 export function canReissueAdmission(row: AdmissionRow): boolean {
-  // Every unredeemed admission can be reissued, including cancelled, redeeming and expired rows.
+
   return !!row.admission && row.admission.state !== "redeemed";
 }
 export function canCancelAdmission(row: AdmissionRow): boolean {
@@ -417,8 +389,6 @@ export function canCancelAdmission(row: AdmissionRow): boolean {
   return !!row.admission && state !== "redeemed" && state !== "cancelled";
 }
 
-// A 500 can still carry the retained admission payload; the row must be rendered from it instead of
-// being discarded as a total failure.
 export function founderOutcomeAdmission(body: unknown): Admission | null {
   const parsed = body && typeof body === "object" ? body as Record<string, unknown> : null;
   const admission = parsed?.admission;
@@ -484,7 +454,7 @@ export function createAdmissionFounder(reactive: <T extends object>(value: T) =>
       local.visible = true; local.checked = true;
     } catch {
       if (!inScope(key)) return;
-      // A transport failure is not an empty list: keep the section (and its error) visible.
+
       local.visible = true; local.checked = true;
       local.error = "Could not load admission requests. Your existing invitations are unchanged.";
     } finally {

@@ -1,7 +1,6 @@
 import { openChannels } from "../rooms.ts";
 import { openRoom } from "../welcome.ts";
 
-// Public rooms route the app on their own paths; the HTML does not wait on IRC 001.
 const PUBLIC_ROOM_SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
 export const publicRoomPaths = () => new Set(

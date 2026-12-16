@@ -1,5 +1,3 @@
-// Regular members need membership evidence, except for public admin contacts.
-// Admins can discover all verified humans. Search and DM creation share the gate.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://app.example.test";
@@ -51,7 +49,6 @@ function members(name: string, nicks: string[]): void {
   for (const nick of nicks) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run(name, nick);
 }
 
-// Keep the profile route hermetic: pre-mark the gravatar check so no test reaches the network.
 function gravatarChecked(...nicks: string[]): void {
   for (const nick of nicks) db.query("INSERT INTO profiles (account, gravatar_checked_at) VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET gravatar_checked_at = excluded.gravatar_checked_at").run(nick, Date.now());
 }
@@ -98,35 +95,33 @@ test("discovery follows membership evidence, not the global directory", () => {
   members("#d-secret", ["bitbonsai", "sharedpeer"]);
   members("#d-vault", ["hiddenpeer"]);
   members("#d-arch", ["archpeer"]);
-  members("#d-missing", ["orphanpeer"]); // no channels row
+  members("#d-missing", ["orphanpeer"]);
   members("#d-thread", ["threadpeer"]);
 
-  // A live, uncontaminated pair: direct channel plus exactly both member rows and the mapping.
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#dm-x','bitbonsai','direct',1)").run();
   members("#dm-x", ["bitbonsai", "dmpeer"]);
   db.query("INSERT INTO direct_conversations (channel,first_nick,second_nick,provision_ready) VALUES ('#dm-x','bitbonsai','dmpeer',1)").run();
-  // A bare mapping with a missing half is not a pair.
+
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#dm-stale','bitbonsai','direct',1)").run();
   members("#dm-stale", ["bitbonsai"]);
   db.query("INSERT INTO direct_conversations (channel,first_nick,second_nick,provision_ready) VALUES ('#dm-stale','bitbonsai','stalepeer',1)").run();
-  // An archived direct channel grants nothing.
+
   db.query("INSERT INTO channels (channel,owner,visibility,created_at,archived_at) VALUES ('#dm-arch','bitbonsai','direct',1,1)").run();
   members("#dm-arch", ["bitbonsai", "archivedpeer"]);
   db.query("INSERT INTO direct_conversations (channel,first_nick,second_nick,provision_ready) VALUES ('#dm-arch','bitbonsai','archivedpeer',1)").run();
-  // A mapping whose channel row is gone grants nothing.
+
   db.query("INSERT INTO direct_conversations (channel,first_nick,second_nick,provision_ready) VALUES ('#dm-missing','bitbonsai','missingpeer',1)").run();
-  // A third member contaminates the pair.
+
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#dm-dirty','bitbonsai','direct',1)").run();
   members("#dm-dirty", ["bitbonsai", "contaminatedpeer", "intruder"]);
   db.query("INSERT INTO direct_conversations (channel,first_nick,second_nick,provision_ready) VALUES ('#dm-dirty','bitbonsai','contaminatedpeer',1)").run();
-  // A pair between two other people never exposes either of them.
+
   db.query("INSERT INTO direct_conversations (channel,first_nick,second_nick,provision_ready) VALUES ('#dm-other','carol','dave',1)").run();
 
-  // Explicit public/workspace membership, a shared secret room, and a live pair all count.
   expect(rooms.discoverableHuman("bitbonsai", pub)?.nick).toBe("pubpeer");
   expect(rooms.discoverableHuman("bitbonsai", shared)?.nick).toBe("sharedpeer");
   expect(rooms.discoverableHuman("bitbonsai", dmpeer)?.nick).toBe("dmpeer");
-  // Secret-only outsider, archived/orphan/thread-only grants, and stale/missing/contaminated pairs all fail.
+
   expect(rooms.discoverableHuman("bitbonsai", hidden)).toBeNull();
   expect(rooms.discoverableHuman("bitbonsai", stale)).toBeNull();
   expect(rooms.discoverableHuman("bitbonsai", archivedDm)).toBeNull();
@@ -170,8 +165,6 @@ test("public author evidence follows immutable account id, not nick reuse", () =
   expect(rooms.discoverableHuman("bitbonsai", replacementId)).toBeNull();
 });
 
-// Configured open channels (#help, #support) have no channels row in production, so the
-// workspace join alone would never match the room newcomers actually meet in.
 test("open channels without a channels row still record public-author evidence", () => {
   const author = addHuman("openauthor");
   const lurker = addHuman("openlurker");
@@ -180,13 +173,11 @@ test("open channels without a channels row still record public-author evidence",
   expect(rooms.recordValidatedPublicAuthorMessage(author, "#unknown", "msg-unknown-1")).toBe(false);
   expect(rooms.discoverableHuman("bitbonsai", author)?.nick).toBe("openauthor");
   expect(rooms.discoverableHuman("bitbonsai", lurker)).toBeNull();
-  // Discovery only: posting in an open channel is not a relationship, so neither is a Contact.
+
   expect(rooms.sharedContacts("bitbonsai")).not.toContain("openauthor");
   expect(rooms.sharedContacts("bitbonsai")).not.toContain("openlurker");
 });
 
-// The beta report: a newcomer saw an #open-chat poster under Direct messages. Open-channel posts and
-// membership never make a Contact or a DM row; real DMs, private rooms and admins still do.
 test("open-channel posters stay out of contacts and directs while real relationships stay", async () => {
   db.query("UPDATE accounts SET role = 'admin' WHERE nick = 'bitbonsai'").run();
   const newcomer = addHuman("newcomer");
@@ -194,7 +185,7 @@ test("open-channel posters stay out of contacts and directs while real relations
   addHuman("roommate");
   addHuman("dmpeer");
   addSession("newcomer", "newcomer-session");
-  // Posts in both open channels; #support also has a stored row and membership rows.
+
   rooms.recordValidatedPublicAuthorMessage(poster, "#help", "msg-help-poster");
   channel("#support", "workspace");
   members("#support", ["newcomer", "poster"]);
@@ -212,14 +203,11 @@ test("open-channel posters stay out of contacts and directs while real relations
   expect(me.directs).toEqual([{ channel: "#dm-dmpeer-newcomer", nick: "dmpeer" }]);
   expect(me.contacts).toEqual(["bitbonsai", "dmpeer", "roommate"]);
   expect(me.accountDetails.map((item: { nick: string }) => item.nick)).not.toContain("poster");
-  // Discovery is unchanged: search finds the poster and a deliberate DM still opens.
+
   expect(rooms.discoverableHuman("newcomer", poster)?.nick).toBe("poster");
   expect((await app.request("/api/dms/poster", { method: "POST", headers: auth("newcomer-session") })).status).toBe(200);
 });
 
-// A newcomer who shares only #help DMs the owner. The DM is the relationship: it lands in the
-// owner's Directs, stays a Contact and searchable after either side closes it, and a new message
-// reopens it. The open channel itself still grants no Contact.
 test("anyone you have a DM with stays a contact and searchable, and a new message reopens a closed DM", async () => {
   const newcomer = addHuman("newbie");
   addSession("newbie", "newbie-session");
@@ -232,22 +220,20 @@ test("anyone you have a DM with stays a contact and searchable, and a new messag
   const channel = rooms.directConversation("bitbonsai", "newbie")!.channel;
   const me = async (token = "owner-session") => (await app.request("/auth/me", { headers: auth(token) })).json();
   const search = async () => ((await (await app.request("/api/people?q=newbie", { headers: auth("owner-session") })).json()).people as { nick: string }[]).map((person) => person.nick);
-  // (a) First contact: the recipient holds the DM, the person is a Contact both ways, and searchable.
+
   expect((await me()).directs).toEqual([{ channel, nick: "newbie" }]);
   expect((await me()).contacts).toContain("newbie");
   expect((await me("newbie-session")).contacts).toContain("bitbonsai");
-  // The DM alone is the evidence: drop the #help posts and the relationship stays.
+
   db.query("DELETE FROM public_author_evidence").run();
   expect(await search()).toEqual(["newbie"]);
 
-  // (b) Closing hides the DM only; the person stays in Contacts and search.
   expect((await app.request("/api/dms/newbie", { method: "DELETE", headers: auth("owner-session") })).status).toBe(204);
   expect((await me()).directs).toEqual([]);
   expect((await me()).contacts).toContain("newbie");
   expect(await search()).toEqual(["newbie"]);
   expect((await me("newbie-session")).directs).toEqual([{ channel, nick: "bitbonsai" }]);
 
-  // A new message reopens it for the person who closed it and wakes both people's tabs.
   const events: string[] = [];
   const stopOwner = subscribe("bitbonsai", (event, data) => events.push(`bitbonsai ${event} ${(data as { channel: string }).channel}`));
   const stopPeer = subscribe("newbie", (event, data) => events.push(`newbie ${event} ${(data as { channel: string }).channel}`));
@@ -259,14 +245,11 @@ test("anyone you have a DM with stays a contact and searchable, and a new messag
   expect(events.sort()).toEqual([`bitbonsai direct ${channel}`, `newbie direct ${channel}`]);
   expect((await me()).directs).toEqual([{ channel, nick: "newbie" }]);
 
-  // (d) Closed again, the owner can still message them back from Contacts without a shared room.
   expect((await app.request("/api/dms/newbie", { method: "DELETE", headers: auth("owner-session") })).status).toBe(204);
   expect((await app.request("/api/dms/newbie", { method: "POST", headers: auth("owner-session") })).status).toBe(200);
   expect((await me()).directs).toEqual([{ channel, nick: "newbie" }]);
 });
 
-// (c) Presence is not part of the gate. A DM to someone with no session opens, and it is waiting
-// in their Directs, with the sender as a Contact, when they next sign in.
 test("a DM to someone who is offline opens and is waiting for them when they return", async () => {
   addHuman("away");
   channel("#d-crew", "secret");
@@ -275,7 +258,7 @@ test("a DM to someone who is offline opens and is waiting for them when they ret
   const opened = await app.request("/api/dms/away", { method: "POST", headers: auth("owner-session") });
   expect(opened.status).toBe(200);
   const { channel: dm } = await opened.json() as { channel: string };
-  // Leaving the shared room afterwards does not orphan the DM relationship.
+
   db.query("DELETE FROM channel_members WHERE channel = '#d-crew'").run();
   addSession("away", "away-session");
   const me = await (await app.request("/auth/me", { headers: auth("away-session") })).json();
@@ -283,8 +266,6 @@ test("a DM to someone who is offline opens and is waiting for them when they ret
   expect(me.contacts).toContain("bitbonsai");
 });
 
-// Personal agents stay owner-scoped and bots never become Contacts through a DM; a pair with a
-// third member is contaminated and grants nothing.
 test("DM contacts are verified humans in a clean pair only", async () => {
   addHuman("myagent2", { kind: "agent", owner: "bitbonsai" });
   addHuman("botty", { kind: "bot" });
@@ -373,7 +354,7 @@ test("a guessed hidden accountId fails generically before any side effect", asyn
 
   expect(db.query("SELECT COUNT(*) AS c FROM direct_conversations").get()).toEqual({ c: 0 });
   expect(db.query("SELECT COUNT(*) AS c FROM channels WHERE is_group = 1").get()).toEqual({ c: 0 });
-  expect(db.query("SELECT COUNT(*) AS c FROM channel_members").get()).toEqual({ c: 1 }); // tom's vault row only
+  expect(db.query("SELECT COUNT(*) AS c FROM channel_members").get()).toEqual({ c: 1 });
   expect(db.query("SELECT COUNT(*) AS c FROM conversation_operations").get()).toEqual({ c: 0 });
   expect(db.query("SELECT 1 FROM email_invite_quota WHERE account_id = ?").get(ownerId)).toBeNull();
 });
@@ -428,7 +409,7 @@ test("self and discoverable peers keep their profile; hidden, unknown and foreig
   expect(await profile("/profiles/sharedpeer")).toMatchObject({ account: "sharedpeer" });
   expect(await profile("/profiles/pubpeer")).toMatchObject({ account: "pubpeer" });
   expect(await profile("/profiles/dmpeer")).toMatchObject({ account: "dmpeer" });
-  // An open-channel query proves nothing; hidden, unknown and another owner's agent all answer null.
+
   expect(await profile("/profiles/tom?channel=%23help")).toBeNull();
   expect(await profile("/profiles/ghost?channel=%23help")).toBeNull();
   expect(await profile("/profiles/foreignagent")).toBeNull();
@@ -494,7 +475,7 @@ test("legacy guest routes are gone and cannot mail members or provision newcomer
   expect(db.query("SELECT 1 FROM accounts WHERE email = 'new@example.test'").get()).toBeNull();
 
   channel("#d-public", "workspace");
-  // A legacy reusable token no longer grants access; insert one directly since creation is disabled.
+
   const legacyToken = "legacy-copied-room-token";
   db.query("INSERT INTO invites (token_hash, channel, created_by, created_at) VALUES (?, '#d-public', 'bitbonsai', 1)").run(rooms.hash(legacyToken));
   const oldGuest = await app.request(`/api/join/${legacyToken}/guest`, { method: "POST", headers: auth("owner-session"), body: JSON.stringify({ name: "New Person", email: "new@example.test" }) });
@@ -525,7 +506,7 @@ test("foreign personal agents are refused by guessed nick; own agents and helper
   const foreign = await app.request("/api/dms/foreignagent", { method: "POST", headers: auth("owner-session") });
   expect(foreign.status).toBe(404);
   expect(await foreign.json()).toEqual({ error: "contact not found" });
-  // Refusal happens before any write.
+
   expect(db.query("SELECT 1 FROM direct_conversations WHERE first_nick = 'bitbonsai' AND second_nick = 'foreignagent'").get()).toBeNull();
   expect(db.query("SELECT 1 FROM channel_members WHERE nick = 'foreignagent'").get()).toBeNull();
 

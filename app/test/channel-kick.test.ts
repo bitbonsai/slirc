@@ -1,6 +1,5 @@
 // /kick: an admin removes someone from one channel. IRC gets the KICK and, in a private channel,
-// loses the invite exception; the app drops the membership row. Refused for non-admins (channel
-// owners included), for admins as targets, and for yourself.
+
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -46,7 +45,7 @@ beforeEach(() => {
   addHuman("ada", "admin");
   addHuman("ben");
   addHuman("cy");
-  // cy owns #vault but is not an admin.
+
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#vault', 'cy', 'secret', 1), ('#lounge', 'cy', 'workspace', 1)").run();
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#vault', 'bitbonsai'), ('#vault', 'ada'), ('#vault', 'ben'), ('#vault', 'cy'), ('#lounge', 'ben'), ('#lounge', 'cy')").run();
   addSession("bitbonsai", "admin-token");

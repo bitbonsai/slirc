@@ -21,18 +21,8 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
 
   const dmPeerIds = new Map<string, string>();
 
-  // A first-contact DM the server has not authorized yet, keyed by the account-scoped conversation
-  // id. Declared before any navigation subscriber can run; pending is local enqueue permission
-  // only and never enters `authorized`.
   const provisioning = new Map<string, Promise<void>>();
 
-  // --- Optimistic first-contact DMs -------------------------------------------------------------
-  // A brand-new 1:1 DM needs a slow Ergo createDirectChannel before it is server-authorized, so
-  // the click otherwise looks like a no-op for seconds. The click instead opens a pending
-  // conversation at once, keyed by the peer's immutable account id — the same id the authorized DM
-  // will use — so drafts and queued text map onto the final conversation with no duplicate or loss.
-  // Pending is local enqueue permission only: it never enters `authorized`, and the outbox still
-  // requires sync readiness (a recovered, joined, membership-authorized conversation) to transmit.
   function peerAccountIdFor(nick: string): string | undefined {
     return dmPeerIds.get(foldIdentifier(nick)) ?? ui.accountIds[foldIdentifier(nick)];
   }
@@ -42,8 +32,6 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
     return null;
   }
 
-  // Pending rows for the DMs list. An id the server already authorized is dropped, so the row is
-  // never shown twice during the hand-off from pending to authorized.
   function pendingDirectRows(): { nick: string; channel: string; conversationId: string; pending: true }[] {
     const rows: { nick: string; channel: string; conversationId: string; pending: true }[] = [];
     for (const [id, entry] of rs.pendingDms) {
@@ -53,16 +41,12 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
     return rows;
   }
 
-  // Contacts drop a nick the moment its DM is pending or authorized, and the DMs list picks it up,
-  // so the row visibly moves instead of lingering for the whole provisioning round trip.
   function contactList(): string[] {
     void ui.pendingDmVersion;
     const moved = new Set([...rs.pendingDms.values()].map((entry) => foldIdentifier(entry.nick)));
     return ui.contacts.filter((nick: string) => !moved.has(foldIdentifier(nick)) && !isAgentNick(ui.agentProfiles, nick));
   }
 
-  // Local write permission, deliberately separate from network delivery authority. A pending
-  // conversation accepts a durable enqueue; only sync readiness lets the outbox transmit it.
   function isLocallyEnqueueable(id: string): boolean {
     return rs.directories.has(id) || rs.pendingDms.has(id);
   }
@@ -105,7 +89,7 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
       }
       refreshPendingUi();
       await refreshDrafts(targetDb);
-    } catch { /* Durable messages and drafts remain available; a later scope open retries. */ }
+    } catch { }
   }
 
   function retryPendingDirect(): void {
@@ -117,8 +101,6 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
     void provisionDirect(entry.nick, id);
   }
 
-  // Server-side pair creation runs in the background. It never navigates: a newer navigation wins,
-  // and the authorized conversation shares the pending id, so the open view simply stops pending.
   function provisionDirect(nick: string, id: string): Promise<void> {
     const active = provisioning.get(id);
     if (active) return active;
@@ -151,20 +133,16 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
     }
   }
 
-  // `deliberate` is a person pressing Message on someone's card. Open-channel posters are not
-  // Contacts, so that press skips the optimistic path and lets the server's discovery gate decide.
   async function openDirect(nick: string, deliberate = false): Promise<void> {
     if (ui.account && foldIdentifier(nick) === foldIdentifier(ui.account)) { openProfile(); return; }
-    // Opening a conversation reads its history: the search backfill steps aside for a moment.
+
     noteUserActivity();
     const direct = ui.directs.find((item: { nick: string }) => foldIdentifier(item.nick) === foldIdentifier(nick));
-    // Only a direct the server still authorizes may short-circuit. A local row whose conversation
-    // is absent from the last authoritative set is stale (e.g. just deleted) and must not be
-    // reopened from cache; fall through to a fresh POST plus reconnect.
+
     if (direct && cachedDirectIsAuthorized(direct, rs.authorized)) { rs.navIntent += 1; nav.open({ kind: "dm", nick: direct.nick }); return; }
     const known = !!direct || ui.contacts.some((contact: string) => foldIdentifier(contact) === foldIdentifier(nick));
     if (!known && !deliberate) return;
-    // A pending first-contact DM is already open-able; navigate to it and only restart a failed try.
+
     const existing = pendingIdForNick(nick);
     if (existing) {
       rs.navIntent += 1;
@@ -179,7 +157,7 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
       }
       return;
     }
-    // Optimistic path: a contact whose immutable peer id is already known opens immediately.
+
     if (!direct && known) {
       const accountId = peerAccountIdFor(nick);
       if (accountId) {
@@ -200,14 +178,12 @@ export function createDirectMessages(deps: DirectMessagesDeps) {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || `Could not open DM (${response.status})`);
       if (rs.currentScope !== requestingScope || rs.stopped) return;
-      // Refresh the authoritative list even when a newer navigation already superseded this open,
-      // so the Contact moves to DMs after success instead of lingering until reload. connect()
-      // re-selects the current route, so it never yanks a reader who navigated away.
+
       await connect();
       if (rs.currentScope !== requestingScope || rs.stopped) return;
       const available = ui.directs.find((item: { nick: string }) => foldIdentifier(item.nick) === foldIdentifier(nick));
       if (!available) throw new Error("The server did not authorize this direct message.");
-      // A newer navigation (another conversation, a back/forward) keeps the reader where they are.
+
       if (rs.navIntent !== intent) return;
       nav.open({ kind: "dm", nick: available.nick });
     } catch (error) {

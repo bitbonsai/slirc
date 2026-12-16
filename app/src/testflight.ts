@@ -1,5 +1,3 @@
-// The iPhone beta's public TestFlight link, from env TESTFLIGHT_URL. Only an
-// https://testflight.apple.com/join/<code> link counts; anything else, or unset, means no link.
 export function testflightUrl(raw: string | undefined): string | null {
   if (!raw) return null;
   let url: URL;

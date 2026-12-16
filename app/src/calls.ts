@@ -1,7 +1,6 @@
 import { db } from "./db.ts";
 import { callsConfig, cleanCallSettings, customCallUrlError, CALL_PROVIDERS, type CallSettings, type CallsConfig } from "../shared/calls.ts";
 
-// The instance's call provider, one JSON row in meta. Unset means MiroTalk P2P.
 const KEY = "calls";
 
 export function callSettings(): CallSettings {

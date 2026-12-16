@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Connecting a GitHub repository. GitHub is a fake fetch and Ergo is stubbed, so this proves the
-// state, the checks, the live project and the webhook, not the real App.
 const created: string[] = [];
 const posted: { channel: string; text: string }[] = [];
 const grants = await import("../src/grants.ts");
@@ -30,7 +28,6 @@ const githubApp = await import("../src/github-app.ts");
 const connect = await import("../src/github-connect.ts");
 const groups = await import("../src/channel-groups.ts");
 
-// Made here for this run: nothing in this file is a real credential.
 const CLIENT_SECRET = randomBytes(20).toString("hex");
 const WEBHOOK_SECRET = randomBytes(20).toString("hex");
 const USER_TOKEN = `ghu_${randomBytes(18).toString("hex")}`;
@@ -50,7 +47,6 @@ const cookie = (token: string) => ({ Cookie: `slirc_session=${token}` });
 const write = (token: string, header: string) => ({ ...cookie(token), Origin: ORIGIN, "Content-Type": "application/json", [header]: "1" });
 const adminCall = (method: string, path: string, body: unknown = {}) => app.request(path, { method, headers: write("admin-session", "X-Slirc-Admin"), body: JSON.stringify(body) });
 
-// GitHub's side of the conversation. Each test changes only what it is about.
 type Fake = { user: Record<string, unknown>; installations: number[]; repos: Record<string, unknown>[]; readme: string | null; reposStatus: number; tokenStatus: number; tokenForm: boolean; redirect: string; gate?: Promise<void> };
 const DAY = 24 * 60 * 60_000;
 const repo = (patch: Record<string, unknown> = {}) => ({
@@ -69,7 +65,7 @@ const fakeFetch = async (url: string, init: RequestInit) => {
     if (fake.tokenStatus !== 200) return Response.json({ error: "bad_verification_code" });
     return fake.tokenForm ? new Response(`access_token=${USER_TOKEN}&token_type=bearer`) : Response.json({ access_token: USER_TOKEN, token_type: "bearer" });
   }
-  // A public repository's README is read with or without the token.
+
   if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+\/readme$/.test(url)) return fake.readme === null ? Response.json({ message: "Not Found" }, { status: 404 }) : new Response(fake.readme);
   if (headers.Authorization !== `Bearer ${USER_TOKEN}`) return Response.json({ message: "Bad credentials" }, { status: 401 });
   if (url === "https://api.github.com/user") return Response.json(fake.user);
@@ -90,7 +86,7 @@ async function start(token = "ada-session"): Promise<string> {
   expect(Object.fromEntries(query)).toEqual({ client_id: "Iv1.testclient", redirect_uri: "https://app.example.test/api/github/callback", state: query.get("state")! });
   return query.get("state")!;
 }
-// The work with GitHub runs after the redirect; this waits for it, as the page's polling does.
+
 const callback = async (state: string, token = "ada-session", query = "code=abc123") => {
   const response = await app.request(`/api/github/callback?${query}&state=${encodeURIComponent(state)}`, { headers: cookie(token) });
   await settleConnects();
@@ -103,7 +99,7 @@ async function attempt(token = "ada-session") {
   return { ...(await result(token))!, location: response.headers.get("Location") };
 }
 const INSTALL = "https://github.com/apps/slirc-test/installations/new";
-// The maintainer's own calls, as the Channels page makes them.
+
 const manage = (token: string, method: string, path: string, body?: unknown) =>
   app.request(path, { method, headers: method === "GET" ? cookie(token) : write(token, "X-Slirc-Groups"), body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -128,7 +124,7 @@ describe("off without the App", () => {
     expect((await app.request("/api/github/app-webhook", { method: "POST", body: "{}" })).status).toBe(404);
     expect(((await (await app.request("/auth/me", { headers: cookie("ada-session") })).json()) as any).githubConnect).toBe(false);
     expect(calls).toEqual([]);
-    // Half a configuration is still off.
+
     process.env.GITHUB_APP_SLUG = "slirc-test";
     expect(githubApp.githubAppEnabled()).toBe(false);
   });
@@ -150,25 +146,23 @@ describe("state", () => {
 
   test("a state works once, only for the session that started it, and only for a while", async () => {
     const state = await start();
-    // Only its hash is stored.
+
     expect(JSON.stringify(db.query("SELECT * FROM github_connect_states").all())).not.toContain(state);
     expect((await attempt()).ok).toBe(true);
 
-    // Replay of a spent state and a made-up one: GitHub is not even asked.
     for (const bad of [state, "A".repeat(43)]) {
       const calledBefore = calls.length;
       await callback(bad);
       expect((await result())!.message).toContain("expired or was already used");
       expect(calls.length).toBe(calledBefore);
     }
-    // Back from installing the app, GitHub may send a code and no state: nothing is done with it.
+
     const before = calls.length;
     const response = await app.request("/api/github/callback?code=abc123&installation_id=77&setup_action=install", { headers: cookie("ada-session") });
     expect(response.headers.get("Location")).toBe("/channels");
     expect((await result())!.message).toContain("press Connect a GitHub repo once more");
     expect(calls.length).toBe(before);
 
-    // Someone else's session, and the same member's other session, cannot finish it. The try spends it.
     for (const other of ["eve-session", "ada-other-session"]) {
       const mine = await start();
       await callback(mine, other);
@@ -266,12 +260,11 @@ describe("the project", () => {
     });
     expect(created).toEqual(["#halloy-general ada workspace", "#halloy-feedback ada workspace", "#halloy-issues ada workspace", "#halloy-prs ada workspace", "#halloy-discussions ada workspace", "#halloy-releases ada workspace"]);
 
-    // The code went to GitHub once with the client secret; the token only ever rode in a header.
     expect(calls.map((call) => call.url.replace(/\?.*/, ""))).toEqual([
       "https://github.com/login/oauth/access_token", "https://api.github.com/user", "https://api.github.com/user/installations", "https://api.github.com/user/installations/77/repositories", "https://api.github.com/repos/squidowl/halloy/readme",
     ]);
     const sent = JSON.parse(calls[0]!.body);
-    // No PKCE: the code is spent with the client secret, and only here.
+
     expect(sent).toEqual({ client_id: "Iv1.testclient", client_secret: CLIENT_SECRET, code: "abc123", redirect_uri: "https://app.example.test/api/github/callback" });
     const stored = JSON.stringify([db.query("SELECT * FROM channel_groups").all(), db.query("SELECT * FROM meta").all(), db.query("SELECT * FROM github_connect_states").all()]);
     for (const secret of [USER_TOKEN, CLIENT_SECRET, "abc123"]) expect(stored).not.toContain(secret);
@@ -297,7 +290,7 @@ describe("the project", () => {
     const listed = ((await (await adminCall("GET", "/api/admin/groups", undefined)).json()) as any).groups[0];
     expect(listed).toMatchObject({ slug: "halloy", status: "active", repo: "squidowl/halloy", githubId: "4242", githubLogin: "casperstorm", requestedBy: "ada" });
     expect(listed.channels.find((channel: any) => channel.name === "issues")).toMatchObject({ heading: "Issues from squidowl/halloy, posted here as they change.", link: "https://github.com/squidowl/halloy/issues" });
-    // Members never get the GitHub identity; the public page gets the README's opening.
+
     const mine = ((await (await app.request("/auth/me", { headers: cookie("eve-session") })).json()) as any).channelGroups[0];
     expect(mine.slug).toBe("halloy");
     expect(JSON.stringify(mine)).not.toContain("casperstorm");
@@ -307,26 +300,26 @@ describe("the project", () => {
   test("with several repositories, the page offers the ones allowed, and a pick becomes the project", async () => {
     fake.repos = [repo({ pushed_at: "2026-01-01T00:00:00Z" }), repo({ full_name: "squidowl/other", description: "Another one", pushed_at: "2026-11-01T00:00:00Z" }), repo({ full_name: "squidowl/fork", fork: true })];
     const outcome = await attempt() as any;
-    // Most recently pushed first, forks left out, each with what the picker shows.
+
     expect(outcome).toMatchObject({ ok: false, message: "Pick the repository for your project.", pick: [
       { name: "other", fullName: "squidowl/other", description: "Another one", pushedAt: "2026-11-01T00:00:00.000Z" },
       { name: "halloy", fullName: "squidowl/halloy", description: "An IRC client <b>in</b> Rust", pushedAt: "2026-01-01T00:00:00.000Z" },
     ] });
-    // Only the listing was asked for: no README is read until a repository is picked.
+
     expect(calls.some((call) => call.url.endsWith("/readme"))).toBe(false);
     expect(groups.channelGroups()).toEqual([]);
     const pick = (repoName: string, token = "ada-session") => app.request("/api/github/connect/pick", { method: "POST", headers: write(token, "X-Slirc-Groups"), body: JSON.stringify({ repo: repoName }) });
-    // Only a listed repository, and only for the account it was listed for.
+
     expect(((await (await pick("squidowl/fork")).json()) as any).result).toEqual({ ok: false, message: "Pick one of the repositories listed." });
     expect(((await (await pick("squidowl/other", "eve-session")).json()) as any).result.ok).toBe(false);
-    // A picked repository gets the full checks, and the reason comes back when one fails.
+
     fake.readme = null;
     expect(((await (await pick("squidowl/other")).json()) as any).result).toEqual({ ok: false, message: "squidowl/other needs a README before it can be connected." });
     fake.readme = "# Other";
     const chosen = ((await (await pick("SQUIDOWL/other")).json()) as any).result;
     expect(chosen).toMatchObject({ ok: true, slug: "other" });
     expect(groups.channelGroup("other")).toMatchObject({ repo: "squidowl/other", status: "active" });
-    // The list ends once it made a project.
+
     expect(((await (await pick("squidowl/halloy")).json()) as any).result.message).toContain("expired");
   });
 
@@ -365,7 +358,7 @@ describe("the project", () => {
     expect(body).toContain('fill="#161b22"');
     expect(body).toContain('fill="#62f6a7"');
     expect(body).toContain("chat on Slirc");
-    // Same image after more people join: no count on the badge.
+
     await app.request("/api/groups/halloy/join", { method: "POST", headers: write("eve-session", "X-Slirc-Groups"), body: "{}" });
     expect(await (await app.request("/api/groups/halloy/badge")).text()).toBe(body);
     expect(((await (await manage("ada-session", "GET", "/api/groups/halloy/manage")).json()) as any).group.badge).toBe(true);
@@ -378,7 +371,7 @@ describe("the project", () => {
   test("live projects are listed for anyone, and the projects page escapes what they say", async () => {
     expect(((await (await app.request("/api/groups")).json()) as any).projects).toEqual([]);
     await attempt();
-   
+
     groups.updateGroup("halloy", { name: "Halloy <script>", description: "IRC & more" });
     const listed = ((await (await app.request("/api/groups")).json()) as any).projects;
     expect(listed).toEqual([{ slug: "halloy", name: "Halloy <script>", description: "IRC & more", repo: "squidowl/halloy", website: "", iconUrl: "", memberCount: 1, url: "/#halloy-general" }]);
@@ -403,19 +396,17 @@ describe("the project", () => {
     expect(groups.channelGroup("halloy")).toBeNull();
     expect(db.query("SELECT kind, value FROM group_blocklist ORDER BY kind").all()).toEqual([{ kind: "github_user", value: "4242" }, { kind: "repo", value: "squidowl/halloy" }]);
     expect((await attempt()).message).toBe("This repository can't be connected here.");
-    // Same account, another repository; another account, the same repository.
+
     fake.repos = [repo({ full_name: "squidowl/other" })];
     expect((await attempt()).message).toBe("This repository can't be connected here.");
     fake.repos = [repo({ full_name: "SquidOwl/Halloy" })]; fake.user = { ...fake.user, id: 99, login: "someone" };
     expect((await attempt()).message).toBe("This repository can't be connected here.");
 
-    // Without block, a deleted repository may connect again.
     db.exec("DELETE FROM group_blocklist");
     await attempt();
     expect((await adminCall("DELETE", "/api/admin/groups/halloy", {})).status).toBe(204);
     expect((await attempt()).ok).toBe(true);
-    // Suspending can block too.
-   
+
     expect((await adminCall("PATCH", "/api/admin/groups/halloy", { status: "suspended", block: true })).status).toBe(200);
     expect(db.query("SELECT COUNT(*) AS n FROM group_blocklist").get()).toEqual({ n: 2 });
   });
@@ -439,7 +430,7 @@ describe("webhook", () => {
     const response = await deliver("issues", issue, { id: "delivery-1" });
     expect(response.status).toBe(202);
     expect(posted).toEqual([{ channel: "#halloy-issues", text: "Issue #12 opened by octocat in squidowl/halloy: Crash on start\nhttps://github.com/squidowl/halloy/issues/12" }]);
-    // GitHub retries a delivery under the same id; it posts once.
+
     expect((await deliver("issues", issue, { id: "delivery-1" })).status).toBe(200);
     expect(posted).toHaveLength(1);
   });
@@ -455,7 +446,7 @@ describe("webhook", () => {
       { channel: "#halloy-releases", text: "Release v1.2.0 published by casperstorm in squidowl/halloy: Spring release\nhttps://github.com/squidowl/halloy/releases/tag/v1.2.0" },
     ]);
     posted.length = 0;
-    // Nothing to say: another action, a draft release, an event Slirc does not post, a line break in a title.
+
     for (const [event, payload] of [
       ["issues", { ...issue, action: "labeled" }], ["release", { action: "published", repository, release: { tag_name: "v2", draft: true } }], ["star", { action: "created", repository }],
       ["installation", { action: "deleted" }], ["release", { action: "created", repository, release: { tag_name: "v2" } }],
@@ -472,7 +463,7 @@ describe("webhook", () => {
     expect((await deliver("issues", issue)).status).toBe(202);
     expect((await deliver("issues", { ...issue, repository: { full_name: "someone/else" } })).status).toBe(202);
     expect(posted).toEqual([]);
-    // A group that dropped the channel gets nothing for that event.
+
     await adminCall("PATCH", "/api/admin/groups/halloy", { status: "active" });
     await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: false });
     expect((await deliver("issues", issue)).status).toBe(202);
@@ -486,8 +477,6 @@ describe("webhook", () => {
     expect((await deliver("release", release)).status).toBe(202);
     expect(posted).toEqual([{ channel: "#halloy-general", text: "Release v3.0.0 published by ada in squidowl/halloy: Big one\nhttps://github.com/squidowl/halloy/releases/tag/v3.0.0" }]);
   });
-
-  // The member who connected the group runs its five channels; nobody else but an admin may.
 
   test("the maintainer switches a channel off and on, and its events are dropped while it's off", async () => {
     await attempt();
@@ -503,21 +492,20 @@ describe("webhook", () => {
     const off = await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: false });
     expect(off.status).toBe(200);
     expect(((await off.json()) as any).group.channels.find((row: any) => row.name === "issues")).toMatchObject({ on: false, defaultHeading: "Issues from squidowl/halloy, posted here as they change." });
-    // The channel itself stays, as a plain public channel.
+
     expect(db.query("SELECT channel FROM channels WHERE channel = '#halloy-issues'").get()).toEqual({ channel: "#halloy-issues" });
     expect((await deliver("issues", issue)).status).toBe(202);
     expect(posted).toEqual([]);
 
     created.length = 0;
     expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/issues", { on: true })).status).toBe(200);
-    expect(created).toEqual([]); // taken back, not made again
+    expect(created).toEqual([]);
     await deliver("issues", issue);
     expect(posted.map((item) => item.channel)).toEqual(["#halloy-issues"]);
 
-    // Only the five names, and on must be a boolean.
     expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/dev", { on: true })).status).toBe(404);
     expect((await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: "yes" })).status).toBe(400);
-    // A write without the header is refused.
+
     expect((await app.request("/api/groups/halloy/channels/prs", { method: "PUT", headers: { ...cookie("ada-session"), "Content-Type": "application/json" }, body: JSON.stringify({ on: false }) })).status).toBe(403);
   });
 
@@ -528,7 +516,7 @@ describe("webhook", () => {
     const response = await manage("ada-session", "PUT", "/api/groups/halloy/channels/prs", { on: true });
     expect(response.status).toBe(409);
     expect(((await response.json()) as any).error).toContain("belongs to someone else");
-    // An admin may.
+
     expect((await app.request("/api/groups/halloy/channels/prs", { method: "PUT", headers: write("admin-session", "X-Slirc-Groups"), body: JSON.stringify({ on: true }) })).status).toBe(200);
   });
 

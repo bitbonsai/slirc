@@ -11,7 +11,7 @@ test("no subcommand means connect; connect is accepted too", () => {
 
 test("a second argument is the connect code from the Agents page; 3.2.0's --ticket still works", () => {
   expect(parseArgs(["calango", "k7f2q9xdpa3m"])).toEqual({ name: "connect", workspace: "calango", ticket: "k7f2q9xdpa3m", unreleased: false, dryRun: false, extra: [] });
-  // The page spells out app.slirc.org, so the code is never read as a workspace.
+
   expect(parseArgs(["app.slirc.org", "k7f2q9xdpa3m"])).toMatchObject({ workspace: "app.slirc.org", ticket: "k7f2q9xdpa3m" });
   expect(parseArgs(["connect", "chat.example.com:8443", "k7f2q9xdpa3m", "--harness", "claude"])).toMatchObject({ workspace: "chat.example.com:8443", ticket: "k7f2q9xdpa3m", harness: "claude" });
   expect(parseArgs(["calango", "--ticket", "k7f2q9xdpa3m"])).toMatchObject({ workspace: "calango", ticket: "k7f2q9xdpa3m" });
@@ -22,9 +22,9 @@ test("a connect code starting with a dash is read as the code in the code slot",
   expect(parseArgs(["calango", "-CICsWc7mj84"])).toEqual({ name: "connect", workspace: "calango", ticket: "-CICsWc7mj84", unreleased: false, dryRun: false, extra: [] });
   expect(parseArgs(["calango", "-CICsWc7mj84", "--harness", "pi"])).toMatchObject({ ticket: "-CICsWc7mj84", harness: "pi" });
   expect(parseArgs(["calango", "--ticket", "-CICsWc7mj84"])).toMatchObject({ ticket: "-CICsWc7mj84" });
-  // Without a workspace before it there is no code slot: the error names --ticket.
+
   expect(() => parseArgs(["-CICsWc7mj84"])).toThrow("Unknown option -CICsWc7mj84. Run slirc-agent --help to see the options, or give a connect code as --ticket=-CICsWc7mj84.");
-  // Short options and double-dash words stay options.
+
   expect(() => parseArgs(["calango", "-x"])).toThrow("Unknown option -x. Run slirc-agent --help to see the options.");
   expect(() => parseArgs(["calango", "--harnesss"])).toThrow("Unknown option --harnesss");
   expect(parseArgs(["install", "--dry-run"])).toMatchObject({ dryRun: true });

@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Compose rendering only: no up, build, pull or container access.
 const dockerCompose = Bun.which("docker-compose");
 const podmanCompose = Bun.which("podman-compose");
 const deployDir = new URL("../../deploy/", import.meta.url).pathname;
@@ -19,13 +18,10 @@ function withScratch<T>(envFile: string, run: (dir: string) => T): T {
   }
 }
 
-// Sanitized child environment: no inherited channels or secrets, and an empty --env-file so
-// the renderer cannot pick up a project `.env`. `shell` is the invoking environment's
-// channel values, which must never reach the service.
 function renderRaw(bin: string, file: string, args: string[], dir: string, shell: Record<string, string> = {}): string {
   const result = Bun.spawnSync([bin, "--env-file", join(dir, "empty.env"), "-f", join(deployDir, file), ...args], {
     cwd: dir,
-    // The IRC key path is required by app.compose.yaml; a scratch path is enough to render.
+
     env: { PATH: process.env.PATH, HOME: dir, SLIRC_CONFIG_DIR: dir, SLIRC_IRC_KEY_PATH: join(dir, "irc-key"), ...shell },
     stdout: "pipe",
     stderr: "pipe",
@@ -34,7 +30,6 @@ function renderRaw(bin: string, file: string, args: string[], dir: string, shell
   return result.stdout.toString();
 }
 
-// docker-compose resolves env_file into the effective container environment.
 function renderEffectiveEnv(file: string, envFile: string, shell: Record<string, string> = {}): Record<string, string> {
   if (!dockerCompose) throw new Error("docker-compose required");
   return withScratch(envFile, (dir) => {
@@ -44,8 +39,6 @@ function renderEffectiveEnv(file: string, envFile: string, shell: Record<string,
   });
 }
 
-// podman-compose keeps env_file as a path instead of inlining it, so assert the retained
-// path and the absence of channel overrides in the explicit environment.
 function renderPodman(file: string, envFile: string, shell: Record<string, string> = {}): { dir: string; output: string } {
   if (!podmanCompose) throw new Error("podman-compose required");
   return withScratch(envFile, (dir) => ({ dir, output: renderRaw(podmanCompose, file, ["config"], dir, shell) }));

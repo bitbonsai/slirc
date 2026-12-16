@@ -27,8 +27,6 @@ import {
 
 export const groups = new Hono();
 
-// Managing groups is admin-only. Writes need same Origin, JSON and the X-Slirc-Admin header, so a
-// forged form cannot make or change one.
 function admin(c: any, write: boolean): Response | null {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
@@ -38,9 +36,6 @@ function admin(c: any, write: boolean): Response | null {
   return null;
 }
 
-// The group's icon and README are looked up in the background (group-icon.ts, group-readme.ts) when
-// it goes live: that never waits for another site, and a failed lookup just leaves the GitHub mark
-// and no card. Tests swap both.
 let refreshIcon: typeof refreshGroupIcon = refreshGroupIcon;
 export function setGroupIconRefresher(next: typeof refreshGroupIcon | null): void { refreshIcon = next ?? refreshGroupIcon; }
 const iconLater = (slug: string) => { void refreshIcon(slug).catch(() => {}); void refreshReadme(slug).catch(() => {}); };
@@ -53,16 +48,12 @@ class GroupError extends Error {
 
 const withCount = (group: ChannelGroup) => ({ ...group, memberCount: groupMemberCount(group.slug) });
 
-// For admins: the group with the GitHub account that proved it administers the repository, and the
-// member who connected it. An export of the group goes to that GitHub account and nobody else.
 function forAdmin(group: ChannelGroup) {
   const origin = groupOrigin(group.slug);
   const requester = origin.createdBy ? (db.query("SELECT nick FROM accounts WHERE account_id = ?").get(origin.createdBy) as { nick: string } | null)?.nick ?? "" : "";
   return { ...withCount(group), githubId: origin.githubId, githubLogin: origin.githubLogin, requestedBy: origin.githubId ? requester : "" };
 }
 
-// The heading doubles as the IRC topic. The app shows the heading from its own rows, so a topic
-// Ergo refuses is logged and the request still succeeds.
 async function applyTopics(slug: string, only?: string): Promise<void> {
   for (const channel of channelGroup(slug)?.channels ?? []) {
     if (only && channel.channel !== only) continue;
@@ -77,9 +68,6 @@ async function applyTopics(slug: string, only?: string): Promise<void> {
   }
 }
 
-// Put #<slug>-<name> into the group, creating it as a public channel when it does not exist yet.
-// An existing channel is taken only when it is already public: a private channel, DM or thread
-// never becomes part of a group.
 async function addChannel(group: ChannelGroup, name: unknown, owner: string): Promise<string> {
   const channel = groupChannelName(group.slug, name);
   if (!channel) throw new GroupError("Use letters, numbers, dashes, or underscores. The full channel name can be up to 32 characters.", 400);
@@ -112,8 +100,6 @@ groups.get("/api/admin/groups", (c) => {
   return c.json({ groups: channelGroups().map(forAdmin), channelLimit: GROUP_CHANNEL_LIMIT });
 });
 
-// Suspend or activate a live group. Suspending can also bar the repository and its GitHub account
-// from connecting again.
 groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 1_024 }), async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
@@ -126,14 +112,6 @@ groups.patch("/api/admin/groups/:slug", bodyLimit({ maxSize: 1_024 }), async (c)
   return c.json({ group: forAdmin(channelGroup(group.slug)!) });
 });
 
-// Deleting a group deletes its channels and their messages too, each one the way an admin's
-// Delete channel does it (channel-delete.ts). It also rejects a pending request, which has no
-// channels. With { block: true } the repository and the GitHub account that connected it cannot
-// connect again.
-//
-// Only the channels listed for this group are touched, never a name that merely looks alike. They
-// go one at a time: if one cannot be deleted, the work stops there and the group stays, holding
-// the channels that are left, so the admin sees what remains and can try again.
 groups.delete("/api/admin/groups/:slug", async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
@@ -146,9 +124,9 @@ groups.delete("/api/admin/groups/:slug", async (c) => {
     error: `Could not delete ${channel}: ${reason} The project still has the channels that are left. Try again.`, channel, group: forAdmin(channelGroup(group.slug)!),
   }, 409);
   for (const { channel, name } of group.channels) {
-    // The list is the group's own rows; the name is checked once more before anything is destroyed.
+
     if (channel !== groupChannelName(group.slug, name)) return stopped(channel, "it is not one of this project's channel names.");
-    // A row for a channel that is already gone is only tidied away.
+
     if (!channelInfo(channel)) { removeGroupChannel(group.slug, channel); continue; }
     const refusal = channelDeleteRefusal(channel);
     if (refusal) return stopped(channel, refusal.error);
@@ -159,12 +137,11 @@ groups.delete("/api/admin/groups/:slug", async (c) => {
       return stopped(channel, error instanceof Error ? `${error.message}.` : "the IRC server did not answer.");
     }
   }
-  // The icon, the README and the row go last, once no channel of the group is left.
+
   deleteGroup(group.slug);
   return c.body(null, 204);
 });
 
-// Refresh README: read it from GitHub again now, and answer with the group as it then is.
 groups.post("/api/admin/groups/:slug/readme", async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
@@ -174,10 +151,6 @@ groups.post("/api/admin/groups/:slug/readme", async (c) => {
   return c.json({ group: forAdmin(channelGroup(group.slug)!), found });
 });
 
-// The README text for the intro card in the group's #general. It is the repository's public
-// README, so whoever may see the group may read it: a signed-in member, or anyone where the group
-// has a public page. What is sent is the HTML this server rendered (readme-render.ts), never the
-// README's own text, so the card can insert it as it is.
 groups.get("/api/groups/:slug/readme", (c) => {
   const slug = c.req.param("slug");
   const group = channelGroup(slug);
@@ -189,21 +162,17 @@ groups.get("/api/groups/:slug/readme", (c) => {
   return c.json({ slug, repo: readme.repo, version: readme.version, html: readme.html, preview: readme.preview, more: readme.more });
 });
 
-// The group's icon, this instance's own copy. Public like the workspace icon: it is a project's
-// favicon, and the group's public page shows it signed out.
 groups.get("/api/groups/:slug/icon", (c) => {
   const slug = c.req.param("slug");
   const icon = channelGroup(slug) ? storedGroupIcon(slug) : null;
   if (!icon) return c.body(null, 404);
-  // The address carries the icon's version, so a copy can be kept for a day.
+
   const etag = `"group-icon-${icon.version}"`;
   const headers = { ...untrustedMediaHeaders(icon.mime, "group-icon"), "Cache-Control": "public, max-age=86400", ETag: etag };
   if (c.req.header("If-None-Match") === etag) return new Response(null, { status: 304, headers });
   return new Response(icon.data as BodyInit, { headers });
 });
 
-// Makes a connected group live: its standard channels are created, owned by the member who connected
-// it. A failure leaves the group not live, with the channels made so far.
 export async function activateGroup(slug: string, names: string[] = DEFAULT_GROUP_CHANNELS): Promise<void> {
   const group = channelGroup(slug);
   if (!group) throw new GroupError("project not found", 409);
@@ -213,7 +182,7 @@ export async function activateGroup(slug: string, names: string[] = DEFAULT_GROU
   for (const name of names) {
     const current = channelGroup(group.slug)!;
     if (current.channels.some((item) => item.name === name)) continue;
-    // Never adopt a channel someone made in the meantime under the group's name.
+
     const channel = groupChannelName(group.slug, name)!;
     if (channelInfo(channel)) throw new GroupError(`${channel} already exists, so this project can't be approved. Reject it.`, 409);
     await addChannel(current, name, owner);
@@ -223,9 +192,6 @@ export async function activateGroup(slug: string, names: string[] = DEFAULT_GROU
   await applyTopics(group.slug);
 }
 
-// Export one group as a zip (group-export.ts). Admin only. It is a plain GET so the browser
-// downloads it as a file, which is why a request another site started is refused here: an export
-// reads every channel and no other page should be able to set one off. One runs at a time.
 let exporting = false;
 
 groups.get("/api/admin/groups/:slug/export", async (c) => {
@@ -240,7 +206,7 @@ groups.get("/api/admin/groups/:slug/export", async (c) => {
     const built = await buildExport(slug, { host: instanceHost() });
     const file = Bun.file(built.path);
     const reader = file.stream().getReader();
-    // The temporary file goes as soon as the download ends or is abandoned.
+
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
         const { done, value } = await reader.read();
@@ -259,15 +225,9 @@ groups.get("/api/admin/groups/:slug/export", async (c) => {
   }
 });
 
-// Tests swap the builder to export without Ergo.
 let buildExport: typeof buildGroupExport = buildGroupExport;
 export function setGroupExportBuilder(builder: typeof buildGroupExport | null): void { buildExport = builder ?? buildGroupExport; }
 
-// Discord history import (discord-import.ts). A DiscordChatExporter JSON file is checked and
-// staged here; its messages reach Ergo's history only while Ergo is stopped, from the app image:
-//   bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped
-// The export is untrusted, so it is size-limited, checked in full, and refused unless its channel
-// already exists here (create it first; nothing is invented).
 const discordExport = async (c: any) => parseDiscordExport(await c.req.text(), c.req.query("channel") ? { channel: c.req.query("channel") } : {});
 
 groups.post("/api/admin/discord-import/doctor", bodyLimit({ maxSize: MAX_EXPORT_BYTES }), async (c) => {
@@ -287,9 +247,6 @@ groups.post("/api/admin/discord-import", bodyLimit({ maxSize: MAX_EXPORT_BYTES }
   return c.json({ doctor: parsed.doctor, channel, staged, next: "bun scripts/import-discord.ts drain --history-db /ergo/ergo_history.db --ergo-stopped" });
 });
 
-// What the group's public page (/g/<slug>) shows a signed-out visitor: the group, its channels
-// with their headings, and which channel the page may preview. Only active groups on the public
-// playground answer; a private workspace has no signed-out pages. Member counts and nicks stay out.
 const publicLimit = createLimiter({ limit: 120, windowMs: 10 * 60_000 });
 
 export function publicGroup(slug: string) {
@@ -303,9 +260,6 @@ export function publicGroup(slug: string) {
   };
 }
 
-// The README badge SVG: dark flat "chat on Slirc" with the mint Slirc mark. Same image for every
-// live project; the README link is what opens that project's #general. Private workspaces and
-// projects without a public page have no badge. Cache is short so a suspend takes effect soon.
 const badgeLimit = createLimiter({ limit: 3_000, windowMs: 10 * 60_000 });
 
 groups.get("/api/groups/:slug/badge", (c) => {
@@ -317,8 +271,6 @@ groups.get("/api/groups/:slug/badge", (c) => {
   return c.body(BADGE_SVG);
 });
 
-// Every project with a public page, busiest first: for the projects page and anyone listing them.
-// It holds only what each /g/<slug> page already shows signed out, plus the member count.
 export function publicGroups() {
   if (slircMode() !== "public_playground") return [];
   return channelGroups("active")
@@ -335,7 +287,6 @@ groups.get("/api/groups", (c) => {
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 
-// The projects page: one plain list, drawn here so it needs no script and loads fast from a link.
 groups.get("/projects", (c) => {
   if (!publicLimit.check(peerKey(c))) return c.text("Too many requests. Try again later.", 429);
   if (slircMode() !== "public_playground") return c.notFound();
@@ -386,8 +337,6 @@ groups.get("/api/groups/:slug/public", (c) => {
   return group ? c.json({ group }) : c.json({ error: "project not found" }, 404);
 });
 
-// Join every channel of an active group. Each one goes through the same check as joining a single
-// public channel, so an archived channel is skipped and agents are refused.
 groups.post("/api/groups/:slug/join", (c) => {
   const account = verifiedHuman(c);
   if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
@@ -399,7 +348,6 @@ groups.post("/api/groups/:slug/join", (c) => {
   return c.json({ slug: group.slug, channels: joined });
 });
 
-// Leave every channel of the group this person is in, the way leaving each one would.
 groups.delete("/api/groups/:slug/membership", async (c) => {
   const account = verifiedHuman(c);
   if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
@@ -422,33 +370,26 @@ groups.delete("/api/groups/:slug/membership", async (c) => {
   }
 });
 
-
-// A maintainer's own page for a live group: its standard channels, each on or off, and their headings.
-// The member who connected the group runs it; an admin may too. Writes need same Origin, JSON and
-// the X-Slirc-Groups header.
 function manager(c: any, write: boolean): { group: ChannelGroup; nick: string; admin: boolean } | Response {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
   if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
   if (write && !sameOriginJson(c, "X-Slirc-Groups")) return c.json({ error: "same-origin request required" }, 403);
   const group = channelGroup(c.req.param("slug"));
-  // Someone who can't manage the group learns nothing about it here.
+
   if (!group || group.status !== "active" || !canManageGroup(group.slug, account)) return c.json({ error: "project not found" }, 404);
   return { group, nick: account.nick, admin: account.role === "admin" };
 }
 
-// One of the standard names, or null.
 const standardName = (value: string): string | null => {
   const name = value.replace(/^#+/, "").toLowerCase();
   return DEFAULT_GROUP_CHANNELS.includes(name) ? name : null;
 };
 
-// The standard channels in their fixed order. A channel that is off still has its default heading, so
-// the page can show what turning it on brings. "written" means the maintainer changed the heading.
 export function manageView(group: ChannelGroup) {
   return {
     slug: group.slug, name: group.name, description: group.description, repo: group.repo, website: group.website, iconUrl: group.iconUrl,
-    // Only a project with a public page has a badge to show.
+
     badge: !!publicGroup(group.slug),
     channels: DEFAULT_GROUP_CHANNELS.map((name) => {
       const channel = groupChannelName(group.slug, name)!;
@@ -470,10 +411,6 @@ groups.get("/api/groups/:slug/manage", (c) => {
   return c.json({ group: manageView(found.group) });
 });
 
-// On puts #<slug>-<name> in the group: made fresh, or taken back with its members and messages
-// when it was switched off before. Off takes it out of the group and keeps it as a plain public
-// channel, so nothing is lost. GitHub events for a channel that is off are dropped, not queued
-// (routes/projects.ts finds no channel for them, except release news, which falls back to #general).
 groups.put("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 1_024 }), async (c) => {
   const found = manager(c, true);
   if (found instanceof Response) return found;
@@ -486,7 +423,7 @@ groups.put("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 1_024 }), as
   const inGroup = group.channels.some((item) => item.channel === channel);
   try {
     if (body.on && !inGroup) {
-      // A channel someone else made under this name is never taken over by a maintainer.
+
       const info = channelInfo(channel);
       if (info && !isAdmin && info.owner.toLowerCase() !== nick.toLowerCase()) throw new GroupError(`${channel} already exists and belongs to someone else. Ask an admin.`, 409);
       await addChannel(group, name, nick);
@@ -500,7 +437,6 @@ groups.put("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 1_024 }), as
   }
 });
 
-// The heading and link of a channel that is on. Both empty goes back to the default.
 groups.patch("/api/groups/:slug/channels/:name", bodyLimit({ maxSize: 4_096 }), async (c) => {
   const found = manager(c, true);
   if (found instanceof Response) return found;

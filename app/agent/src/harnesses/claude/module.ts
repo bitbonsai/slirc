@@ -7,17 +7,9 @@ import type { Env, Harness, Step } from "../types.ts";
 import { onPath, probe as ask, run as runCli, withReads } from "../run.ts";
 import { compareVersions } from "../../version.ts";
 
-// Claude Code loads Slirc as a plugin with a hooks module (a mod) and a listener child. The npm
-// package carries them as a local marketplace in dist/claude. Install copies that folder to a
-// stable place, adds it as the `slirc-agent` marketplace and turns `slirc@slirc-agent` on at
-// Claude Code's local scope for the folder slirc-agent runs in (its .claude/settings.local.json,
-// which git doesn't commit), with Claude Code's own CLI. Sessions in other folders load nothing.
-// SLIRC_CLAUDE_SOURCE points at another marketplace folder in tests, SLIRC_FOLDER at the folder.
-
 const MARKETPLACE = "slirc-agent";
 const PLUGIN = `slirc@${MARKETPLACE}`;
 
-// dist/claude next to the built CLI, or next to this file's package when run from source.
 function bundled(env: Env): string {
   if (env.SLIRC_CLAUDE_SOURCE) return env.SLIRC_CLAUDE_SOURCE;
   const here = dirname(fileURLToPath(import.meta.url));
@@ -25,12 +17,10 @@ function bundled(env: Env): string {
 }
 
 const home = (env: Env) => env.HOME || homedir();
-// The installed copy keeps its 3.1.0 folder name: Claude Code keys each folder's install on this
-// marketplace path, so moving it would drop the plugin from every folder set up before.
+
 const target = (env: Env) => join(env.XDG_DATA_HOME || join(home(env), ".local", "share"), "slirc-agent", "claude-code");
 const configDir = (env: Env) => env.CLAUDE_CONFIG_DIR || join(home(env), ".claude");
 
-// The folder whose Claude Code sessions get Slirc: where slirc-agent runs.
 const folder = (env: Env) => { const path = env.SLIRC_FOLDER || process.cwd(); try { return realpathSync(path); } catch { return path; } };
 
 const run = (env: Env, args: string[]) => runCli("claude", env, args, { cwd: folder(env) });
@@ -41,7 +31,7 @@ function entries(env: Env): Listed[] {
   try { return (JSON.parse(probe(env, ["plugin", "list", "--json"]) ?? "[]") as Listed[]).filter((plugin) => plugin.id === PLUGIN); }
   catch { return []; }
 }
-// Ours for this folder, and the user-wide one an earlier slirc-agent 3.1 install added.
+
 const here = (env: Env, list = entries(env)) => list.find((entry) => entry.scope === "local" && entry.projectPath === folder(env));
 const userWide = (env: Env, list = entries(env)) => list.find((entry) => entry.scope === "user");
 
@@ -50,8 +40,6 @@ const marketplaceListed = (env: Env) => {
   catch { return false; }
 };
 
-// Managed settings that stop a person's mod from loading. The organization sets these, so the
-// owner can only ask their admin; the plugin is never installed where it would sit there dead.
 const BLOCKERS: Record<string, string> = {
   allowManagedModsOnly: "allows only mods your organization manages",
   allowManagedHooksOnly: "allows only hooks your organization manages",
@@ -77,8 +65,6 @@ export function blockedBy(env: Env): string | undefined {
   return undefined;
 }
 
-// Hooks modules (mods), which the plugin is, load from Claude Code 2.1.286 on. An older one would
-// install the plugin and run none of it.
 const MIN_CLAUDE = "2.1.286";
 function tooOld(env: Env): string | undefined {
   const found = probe(env, ["--version"])?.trim().split(" ")[0];
@@ -86,7 +72,6 @@ function tooOld(env: Env): string | undefined {
   return `Slirc needs Claude Code ${MIN_CLAUDE} or newer, and this is ${found}. Run claude update, then run this again.`;
 }
 
-// A plugin of someone else's named slirc in our marketplace's place.
 function conflict(env: Env): string | undefined {
   const blocked = blockedBy(env) ?? tooOld(env);
   if (blocked) return blocked;
@@ -95,8 +80,6 @@ function conflict(env: Env): string | undefined {
   return undefined;
 }
 
-// Copy the marketplace to its stable folder and record the runtime that runs the listener, so it
-// works without Node on machines that have only Bun.
 function place(env: Env): void {
   rmSync(target(env), { recursive: true, force: true });
   cpSync(bundled(env), target(env), { recursive: true });
@@ -105,13 +88,13 @@ function place(env: Env): void {
 
 const claude: Harness = {
   ...harnessInfo.claude,
-  // Claude Code keeps a personal /slirc skill or command and gives the plugin's the next name.
+
   localCommand(env, workspace) {
     const own = [join(configDir(env), "skills", "slirc"), join(configDir(env), "commands", "slirc.md")].some((path) => existsSync(path));
     const name = own ? "/slirc-connect" : "/slirc";
     return workspace ? `${name} ${workspace}` : name;
   },
-  // Claude Code sets this for its Bash tool: the same id the mod reads with $.session.id().
+
   sessionKey: (env) => env.CLAUDECODE === "1" && env.CLAUDE_CODE_SESSION_ID ? env.CLAUDE_CODE_SESSION_ID : undefined,
 
   detect(env) {
@@ -147,12 +130,11 @@ const claude: Harness = {
       if (listed.version !== version) steps.push({ doing: `claude plugin update ${PLUGIN} --scope local`, apply: () => { run(env, ["plugin", "update", PLUGIN, "--scope", "local"]); } });
       if (listed.enabled === false) steps.push({ doing: `claude plugin enable ${PLUGIN} --scope local`, apply: () => { run(env, ["plugin", "enable", PLUGIN, "--scope", "local"]); } });
     }
-    // Once this folder has it, take back the user-wide switch-on 3.1.0 used, so other folders load nothing.
+
     if (userWide(env, list)) steps.push({ doing: `claude plugin uninstall ${PLUGIN} --scope user`, apply: () => { run(env, ["plugin", "uninstall", PLUGIN, "--scope", "user"]); } });
     return steps;
   },
 
-  // Turns Slirc off for this folder. The marketplace and its copy go when no folder uses them.
   uninstall(env) {
     const list = entries(env);
     const steps: Step[] = [];

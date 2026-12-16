@@ -2,9 +2,6 @@ import "./fixture.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { expect, mock, test } from "bun:test";
 
-// The Agents page learns about a session asking to connect over /api/events. A proxy or Bun's idle
-// timeout drops a silent stream, and the browser reconnects: a request made in that gap must still
-// reach the page, and a quiet stream must stay open.
 process.chdir(new URL("..", import.meta.url).pathname);
 const transport = await import("../src/agent-session-transport.ts");
 mock.module("../src/agent-session-transport.ts", () => ({ ...transport, connectAgentTransport: async () => {} }));
@@ -19,7 +16,6 @@ db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'bitbon
 const owner = { Cookie: `slirc_session=${token}` };
 const session = { harness: "pi", protocol: 1, version: connect.AGENT_VERSION, sessionId: "ev1", sessionFile: "/tmp/ev1.jsonl", sessionName: "", repo: "slirc", model: "m", machine: "MacBook" };
 
-// Reads the stream until `done` says so, or gives up.
 async function read(done: (text: string) => boolean, ms = 3_000): Promise<string> {
   const response = await app.request("/api/events", { headers: owner });
   const reader = response.body!.getReader();
@@ -39,7 +35,7 @@ async function read(done: (text: string) => boolean, ms = 3_000): Promise<string
 test("a page whose event stream opens after the session asked still gets the request", async () => {
   connect.resetTicketsForTests();
   const { ticket } = connect.mintTicket("bitbonsai");
-  // The session asks while no stream is open (the page is reconnecting).
+
   const asked = await (await app.request("/api/agent/session/request", { method: "POST", headers: { Authorization: `Bearer ${randomBytes(32).toString("base64url")}`, "Content-Type": "application/json" }, body: JSON.stringify({ ...session, ticket }) })).json();
   expect(asked.onPage).toBe(true);
   const text = await read((seen) => seen.includes("agent-connect-request"));

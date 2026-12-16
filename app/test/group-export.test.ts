@@ -5,8 +5,6 @@ import { existsSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// Group export: Ergo is stubbed and history comes from a fake reader, so this proves the zip's
-// layout, what is in scope and what never leaves, not CHATHISTORY paging against a real server.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({
   ...grants,
@@ -32,7 +30,6 @@ db.query("INSERT OR IGNORE INTO sessions (token_hash, nick, created_at) VALUES (
 db.query("INSERT OR IGNORE INTO sessions (token_hash, nick, created_at) VALUES (?, 'ada', ?)").run(sha("member-session"), Date.now());
 const adminHeaders = { Cookie: "slirc_session=admin-session", Origin: ORIGIN, "Content-Type": "application/json", "X-Slirc-Admin": "1" };
 
-// Reads a zip the way unzip does: from the central directory at the end.
 function unzip(data: Uint8Array): Map<string, Uint8Array> {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const end = data.length - 22;
@@ -58,7 +55,7 @@ const text = (files: Map<string, Uint8Array>, name: string) => new TextDecoder()
 const lines = (files: Map<string, Uint8Array>, name: string) => text(files, name).split("\n").filter(Boolean).map((line) => JSON.parse(line));
 
 const line = (raw: string) => parseLine(raw);
-// History as Ergo sends it: newest page first, oldest row first inside a page.
+
 const history: Record<string, string[][]> = {
   "#halloy-general": [
     [
@@ -96,8 +93,7 @@ beforeEach(async () => {
 });
 
 test("scope is the group's public channels", () => {
-  // A private channel that carries the group's prefix is still not in the group, and a group
-  // channel that went private drops out.
+
   expect(exportScope("halloy").channels).toEqual(["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]);
   expect(exportScope("halloy")).toEqual({ channels: ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"] });
   db.query("UPDATE channels SET visibility = 'secret' WHERE channel = '#halloy-issues'").run();
@@ -121,7 +117,7 @@ test("the zip holds the manifest, one file per channel, uploads and reply thread
       "channels/halloy-discussions.jsonl", "channels/halloy-feedback.jsonl", "channels/halloy-general.jsonl", "channels/halloy-issues.jsonl", "channels/halloy-prs.jsonl", "channels/halloy-releases.jsonl",
       "manifest.json", "reply-threads/messages.jsonl", "reply-threads/roots.jsonl", "uploads/index.jsonl", "uploads/upGeneral",
     ]);
-    // Only the group's own public channels were ever read.
+
     expect(asked.sort()).toEqual(["#halloy-discussions", "#halloy-feedback", "#halloy-general", "#halloy-issues", "#halloy-prs", "#halloy-releases"]);
 
     const manifest = JSON.parse(text(files, "manifest.json"));
@@ -141,7 +137,6 @@ test("the zip holds the manifest, one file per channel, uploads and reply thread
     expect(manifest.channels[2]).toMatchObject({ channel: "#halloy-issues", link: "https://github.com/squidowl/halloy/issues", messages: 0 });
     expect(manifest.threads).toEqual([]);
 
-    // Oldest first across pages; the multi-line batch keeps its opener and its lines in order.
     const general = lines(files, "channels/halloy-general.jsonl");
     expect(general.map((row) => [row.command, row.msgid, row.text])).toEqual([
       ["PRIVMSG", "m1", "hello"], ["BATCH", "m3", ""], ["PRIVMSG", "m3", "first line"], ["PRIVMSG", "", "second line"],
@@ -161,7 +156,6 @@ test("the zip holds the manifest, one file per channel, uploads and reply thread
     expect(lines(files, "reply-threads/roots.jsonl")).toEqual([{ rootMsgid: "m1", channel: "#halloy-general", rootAuthor: "ada" }]);
     expect(lines(files, "reply-threads/messages.jsonl")).toEqual([{ msgid: "m7", rootMsgid: "m1", nick: "bob", at: 20 }]);
 
-    // Nothing private anywhere in the archive: no DM, private channel, private thread, address or host.
     const everything = new TextDecoder("latin1").decode(Buffer.concat([...files.values()]));
     for (const secret of ["dm-ada-bob", "halloy-private", "upDm", "upPrivate", "d1", "ada@example.com", "owner@example.com", "198.51.100.7", "created_by", "webhook"]) {
       expect(everything).not.toContain(secret);
@@ -195,8 +189,6 @@ test("only an admin downloads it, and never from another site", async () => {
   } finally { setGroupExportBuilder(null); }
 });
 
-// A stand-in for the oper connection: SAJOIN echoes a JOIN, and CHATHISTORY BEFORE answers like
-// Ergo, with the newest rows strictly older than the bound, oldest first, inside one batch.
 function fakeIrc(rows: { time: string; raw: string[] }[]) {
   const waiting = new Set<(message: any) => boolean>();
   const requests: string[] = [];
@@ -232,8 +224,7 @@ test("three messages in one millisecond across a page edge are each exported onc
   ]);
   const pages: string[][] = [];
   for await (const page of readHistoryPages(client, "#halloy-general", 4, 500)) pages.push(page.map((item) => item.tags.msgid!));
-  // Page one ends inside the run: it holds c and d but not b. An exclusive cursor at T would
-  // skip b; asking from T + 1 ms returns c and d again, and they are dropped as already written.
+
   expect(pages).toEqual([["c", "d", "e", "f"], ["a", "b"]]);
   expect(requests).toEqual(["*", "timestamp=2026-11-02T10:00:00.124Z", "timestamp=2026-11-02T09:00:00.001Z"]);
 });
@@ -255,6 +246,6 @@ test("a multi-line message at the edge stays whole and is not repeated", async (
 test("more same-instant messages than a page holds stops the export instead of cutting it", async () => {
   const T = "2026-11-02T10:00:00.123Z";
   const { client } = fakeIrc([said("a", "2026-11-02T09:00:00.000Z"), said("b", T), said("c", T), said("d", T)]);
-  const read = async () => { for await (const _page of readHistoryPages(client, "#halloy-general", 2, 500)) { /* drain */ } };
+  const read = async () => { for await (const _page of readHistoryPages(client, "#halloy-general", 2, 500)) { } };
   await expect(read()).rejects.toThrow("too many messages share one timestamp");
 });

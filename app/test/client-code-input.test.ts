@@ -1,4 +1,3 @@
-// x-code cleans pasted and typed one-time codes before maxlength or x-model can see a stray space.
 import { expect, test } from "bun:test";
 import { cleanCode, codeDirective, pasteCode } from "@client/code-input.ts";
 

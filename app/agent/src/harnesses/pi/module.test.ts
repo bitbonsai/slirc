@@ -56,14 +56,14 @@ test("npm's delay right after a release is waited out, then named when it lasts"
   const saved = { ...npmRetry };
   npmRetry.waitMs = 1;
   try {
-    // ETARGET twice, then the version shows up.
+
     fake = fakePi({ notYet: 2 });
     fake.install("npm:slirc-agent@3.4.0");
     pi.install(fake.env, "3.5.0").forEach((step) => step.apply());
     expect(fake.installed()).toEqual(["npm:slirc-agent@3.5.0"]);
     expect(fake.calls().filter((call) => call.startsWith("install"))).toHaveLength(3);
     fake.done();
-    // Still missing after every try: a plain message, and the old version still works.
+
     fake = fakePi({ notYet: 99 });
     fake.install("npm:slirc-agent@3.4.0");
     const [step] = pi.install(fake.env, "3.5.0");

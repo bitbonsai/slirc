@@ -1,19 +1,3 @@
-// Remove app-client noise from Ergo's persistent history.
-//
-//   bun scripts/history-prune.ts prune '#calango' ['#other' ...]   delete configured oper join/part/mode/topic events
-//   bun scripts/history-prune.ts events '#calango' [...]           delete every join/part/mode/topic/kick event, any nick
-//   bun scripts/history-prune.ts clear '#help' ['#open-chat' ...]  delete every item in a channel's history
-//   add --dry-run to list what would go.
-//
-// NICK and QUIT rows always stay: their msgid is shared with every channel the user was in, and
-// stock HistServ DELETE can remove another channel's copy (see src/history.ts).
-//
-// Needs ERGO_HOST, ERGO_PORT, ERGO_OPER_USER, ERGO_OPER_PASS (same env the app uses). Runs from the app
-// container in production: podman exec -it <app> bun scripts/history-prune.ts prune '#calango'
-//
-// The pager and per-msgid HistServ DELETE live in src/history.ts, shared with the app's
-// channel-teardown path so both use one sequence.
-
 import { ergoOperUser } from "../src/config.ts";
 import { operClient } from "../src/grants.ts";
 import { deleteHistoryMsgid, sajoinRefusal, scanChannelHistory, sharedHistoryEvent } from "../src/history.ts";
@@ -33,8 +17,6 @@ const EVENTS = new Set(["JOIN", "PART", "MODE", "TOPIC", "KICK"]);
 const APP_NICK = new RegExp(`^${operUser}(-[0-9a-f]{6})?$`);
 const nickOf = (prefix = "") => prefix.split("!")[0];
 
-// SAJOIN needs oper rights, and a SASL login as the oper account alone is not an oper: operClient
-// also sends OPER, like the app's own oper connections.
 const client = await operClient(["batch", "message-tags", "server-time", "draft/chathistory", "draft/event-playback"]);
 let failed = 0;
 
@@ -60,5 +42,5 @@ for (const channel of channels) {
   client.send(`PART ${channel}`);
 }
 client.quit();
-// The join and delete timeouts leave timers behind; exit now instead of waiting them out.
+
 process.exit(failed ? 1 : 0);

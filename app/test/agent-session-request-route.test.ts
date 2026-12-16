@@ -1,7 +1,6 @@
 import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 
-// Focused route tests for the adapter-facing accept/status contract. Local protocol mocks only.
 const irc = await import("../src/irc.ts");
 let options: any;
 const sent: string[] = [];
@@ -55,10 +54,10 @@ test("accept reports busy versus stale, and status reports whether this lease ac
   const start = (id = first.id, headers = auth) => app.request(`/api/agent/session/requests/${id}/started`, { method: "POST", headers, body: "{}" });
   expect(states()).toEqual([{ channel: binding.dm, messageId: "route-1", state: "Queued" }]);
   expect(ownerAgentRequestStates("someone-else").requests).toEqual([]);
-  expect((await start()).status).toBe(409); // Offered is not accepted by this lease yet.
+  expect((await start()).status).toBe(409);
   expect((await start(first.id, { ...auth, "X-Slirc-Agent-Lease": "wrong" })).status).toBe(401);
   expect((await start(first.id, {} as any)).status).toBe(401);
-  // Wrong revision is a proven stale refusal.
+
   const stale = await app.request(`/api/agent/session/requests/${first.id}/accept`, { method: "POST", headers: auth, body: JSON.stringify({ revision: 99 }) });
   expect(stale.status).toBe(409);
   expect((await stale.json()).code).toBe("stale");
@@ -75,7 +74,6 @@ test("accept reports busy versus stale, and status reports whether this lease ac
   expect(states()[0].state).toBe("Working");
   expect(updates.at(-1)).toMatchObject({ accountId: owner.id, requests: [{ messageId: "route-1", state: "Working" }] });
 
-  // A sibling gets a typed busy refusal, not an ambiguous error.
   emit("PRIVMSG", [binding.dm, "second work"], { account: owner.nick, msgid: "route-2" });
   const second = db.query("SELECT id FROM agent_session_requests WHERE original_msgid='route-2'").get() as any;
   const busy = await app.request(`/api/agent/session/requests/${second.id}/accept`, { method: "POST", headers: auth, body: JSON.stringify({ revision: 1 }) });
@@ -89,9 +87,6 @@ test("accept reports busy versus stale, and status reports whether this lease ac
   expect(await status.json()).toMatchObject({ id: first.id, status: "accepted", acceptedByLease: true });
   expect((await app.request(`/api/agent/session/requests/${first.id}`)).status).toBe(401);
 
-  // A reply over Ergo's 4,096-byte multiline limit would be refused whole by Ergo, so it is refused
-  // here first and nothing is reserved. A larger JSON body is rejected by the body limit rather
-  // than silently truncating. A reply that fits one IRC line is accepted.
   const overText = await app.request(`/api/agent/session/requests/${first.id}/reply`, { method: "POST", headers: auth, body: JSON.stringify({ text: "b".repeat(4_001) }) });
   expect(overText.status).toBe(409);
   expect((await overText.json() as any).error).toContain("too long");
@@ -99,13 +94,13 @@ test("accept reports busy versus stale, and status reports whether this lease ac
   expect(exact.status).toBe(200);
   const overBody = await app.request(`/api/agent/session/requests/${first.id}/reply`, { method: "POST", headers: auth, body: JSON.stringify({ text: "c".repeat(50_000) }) });
   expect(overBody.status).toBe(413);
-  expect(states()[0].state).toBe("Working"); // A submitted reply is not a confirmed echo.
+  expect(states()[0].state).toBe("Working");
   const reply = db.query("SELECT reply_cid,reply_text FROM agent_session_requests WHERE id=?").get(first.id) as any;
   emit("PRIVMSG", [binding.dm, reply.reply_text], { "+slirc/cid": reply.reply_cid, msgid: "reply-1" }, `${binding.nick}!u@host`);
   expect(states()).toEqual([{ channel: binding.dm, messageId: "route-2", state: "Queued" }]);
   expect((await start()).status).toBe(409);
   expect(updates.at(-1).requests).toEqual(states());
-  // An expired attachment clears the owner's labels without making the requests replayable.
+
   db.query("UPDATE agent_session_bindings SET lease_expires_at=? WHERE id=?").run(Date.now() - 1, binding.id);
   syncAgentPresence();
   expect(states()).toEqual([]);

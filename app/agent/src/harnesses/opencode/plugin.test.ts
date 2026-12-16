@@ -5,9 +5,6 @@ import { join } from "node:path";
 import { writeArm } from "../../arm.ts";
 import plugin, { _registry } from "./plugin.ts";
 
-// The server half against a fake OpenCode context and a fake Slirc. Real pieces: the plugin,
-// SessionClient and its state files.
-
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check: () => boolean): Promise<void> {
   for (let i = 0; i < 300 && !check(); i++) await pause(10);
@@ -59,7 +56,6 @@ afterAll(async () => {
   rmSync(state, { recursive: true, force: true });
 });
 
-// One plugin instance for one location, as OpenCode's service would load it.
 async function instance(directory: string, version = "2.3.2") {
   const commands = new Map<string, any>();
   const tools = new Map<string, any>();
@@ -128,11 +124,11 @@ test("a paired session is live only while a TUI shows it, and replies stay in th
   const one = await instance("/work/one");
   try {
     _registry.holds.clear(); _registry.tuis.clear();
-    // The binding from the test above is stored; no TUI shows ses_a yet, so it stays offline.
+
     expect(_registry.live.has("ses_a")).toBe(false);
     await one.rpc().presence({ tui: "tui-1", sessions: ["ses_a", "ses_b"] });
     await until(() => streams.has(log.connected[0].secret) && _registry.live.get("ses_a")?.client.connected === true);
-    expect(_registry.live.has("ses_b")).toBe(false); // open but never paired
+    expect(_registry.live.has("ses_b")).toBe(false);
 
     offer(log.connected[0].secret, "req-1");
     await until(() => one.prompts.length === 1);
@@ -152,7 +148,6 @@ test("a paired session is live only while a TUI shows it, and replies stay in th
     expect(_registry.live.has("ses_a")).toBe(false);
     await expect(one.call("slirc_history", {}, "ses_a")).rejects.toThrow("not attached");
 
-    // Reopened: the same binding comes back without pairing again.
     const pairs = log.connected.length;
     await one.rpc().presence({ tui: "tui-2", sessions: ["ses_a"] });
     await until(() => _registry.live.get("ses_a")?.client.connected === true);
@@ -208,7 +203,7 @@ test("Esc on a turn that carried a Slirc request fails it with a plain message",
     one.event("session.execution.interrupted", { sessionID: "ses_a", reason: "user" });
     await until(() => log.fails.length === 1);
     expect(log.fails[0]).toEqual({ requestId: "req-2", reason: "The agent was stopped before replying." });
-    // A later interrupt with nothing running sends nothing.
+
     one.event("session.execution.interrupted", { sessionID: "ses_a", reason: "user" });
     await pause(100);
     expect(log.fails).toHaveLength(1);
@@ -219,24 +214,23 @@ test("an arm file pairs only after the person's own slirc-agent prompt", async (
   const one = await instance("/work/one");
   try {
     const arm = () => writeArm("opencode", "ses_d", { host: host(), ticket: "k7f2q9xdpa3m" }, process.env, Date.now());
-    // The model ran it on its own: the latest prompt asked for something else.
+
     one.hook("session.prompt", { sessionID: "ses_d", prompt: { text: "fix the tests" } });
     arm();
     one.hook("tool.execute.after", { tool: "shell", sessionID: "ses_d" });
     await until(() => one.notices.some((notice) => notice.sessionID === "ses_d" && notice.variant === "warning"));
     const pairs = log.connected.length;
-    // A Slirc delivery is never the person's prompt.
+
     one.hook("session.prompt", { sessionID: "ses_d", prompt: { text: `bunx slirc-agent@latest ${host()}\n\nSlirc delivery receipt: 6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b` } });
     arm();
     one.hook("tool.execute.after", { tool: "shell", sessionID: "ses_d" });
     await pause(100);
     expect(log.connected.length).toBe(pairs);
-    // The person pasted the command: the session pairs from it at once, with its code, whatever
-    // the model then does with it.
+
     one.hook("session.prompt", { sessionID: "ses_d", prompt: { text: `bunx slirc-agent@latest ${host()} k7f2q9xdpa3m` } });
     await until(() => log.connected.length === pairs + 1);
     expect(log.tickets.at(-1)).toBe("k7f2q9xdpa3m");
-    // The model runs it as well, twice: Slirc isn't asked again.
+
     const asked = log.tickets.length;
     for (let run = 0; run < 2; run++) { arm(); one.hook("tool.execute.after", { tool: "shell", sessionID: "ses_d" }); }
     await pause(100);

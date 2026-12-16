@@ -1,6 +1,3 @@
-// Keys in the workspace dialog's list, shared with the Mac app's picker: a roving tabindex over
-// the row buttons, arrows and Home/End between rows, Tab out to the address field and Open, and a
-// typed letter to the field.
 import { expect, test } from "bun:test";
 import { installWorkspaceKeys, rowAfterKey } from "../client/workspace-mark.ts";
 
@@ -14,8 +11,6 @@ test("Up and Down wrap, Home and End jump, other keys leave the row", () => {
   expect(rowAfterKey("ArrowDown", -1, 3)).toBe(-1);
 });
 
-// Just enough DOM for installWorkspaceKeys: elements that focus, carry a class list and a
-// tabIndex, and a root that hands out its controls and dispatches keydown and focusin.
 type Fake = { tag: string; row: boolean; tabIndex: number; disabled: boolean; classes: Set<string>; classList: { add(c: string): void; remove(c: string): void }; focus(): void; addEventListener(type: string, fn: () => void): void; getClientRects(): unknown[]; blur?: () => void };
 function setup(rowCount: number) {
   const doc = { activeElement: null as Fake | null };

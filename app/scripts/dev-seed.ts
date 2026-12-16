@@ -1,9 +1,3 @@
-// Dev fixture: three fake people, one demo channel and direct messages, with the
-// things the client has to render — embed cards, inline images, markdown, a mention.
-//
-// Run it inside the app container:  just dev-seed   (or with --force to post again)
-//
-// Images are hotlinked from Pexels, so nothing binary lives in this repo.
 import { accountByEmail, accountByNick, markVerified, provisionAccount } from "../src/accounts.ts";
 import { db } from "../src/db.ts";
 import { createChannel, createDirectChannel } from "../src/grants.ts";
@@ -37,8 +31,6 @@ const tomas: Person = { nick: "tomas", realName: "Tomás Iglesias" };
 const juno: Person = { nick: "juno", realName: "Juno Park" };
 const people = [ana, tomas, juno];
 
-// The intended nick may be taken; provisionAccount then numbers the account, and the
-// IRC nick must be the account's own or Ergo never finishes registration.
 function open(person: Person, onMessage?: (message: { command: string; params: string[]; tags: Record<string, string> }) => void) {
   const email = `${person.nick}@dev.slirc.invalid`;
   let account = accountByNick(person.nick) || accountByEmail(email);
@@ -53,8 +45,6 @@ function open(person: Person, onMessage?: (message: { command: string; params: s
   });
 }
 
-// Post lines as one person; returns the msgid of each line. Verifies the JOIN, because a
-// refused JOIN would otherwise be reported as a posted line.
 async function say(person: Person, channel: string, lines: string[]): Promise<string[]> {
   const ids: string[] = [];
   const pending: string[] = [];
@@ -102,7 +92,6 @@ const realNicks = () => people.map(nickOf);
 
 console.log(`seeding ${CHANNEL} with ${people.length} people`);
 
-// ── channel ──────────────────────────────────────────────────────────────────
 const created = await retry(`create ${CHANNEL}`, async () => {
   if (!db.query("SELECT 1 FROM channels WHERE channel = ?").get(CHANNEL)) {
     await createChannel(CHANNEL, OWNER, "workspace");
@@ -113,7 +102,7 @@ const created = await retry(`create ${CHANNEL}`, async () => {
 if (created === undefined && !db.query("SELECT 1 FROM channels WHERE channel = ?").get(CHANNEL)) process.exit(1);
 
 if (!botsOnly) {
-// ── conversation: an unfurl, a video card, photos, markdown, a mention ────────
+
 await say(ana, CHANNEL, [
   "moved the release notes into the repo — https://github.com/bitbonsai/slirc",
   `and here is the offsite set from last week ${pexels(3184291)}`,
@@ -129,7 +118,6 @@ await say(juno, CHANNEL, [
   "asking because the blog draft links to it",
 ]);
 
-// ── a direct message, so the DM view has content ──────────────────────────────
 const dm = directChannelName(OWNER, ana.nick);
 await retry(`create ${dm}`, async () => {
   if (db.query("SELECT 1 FROM direct_conversations WHERE channel = ?").get(dm)) return;
@@ -146,7 +134,7 @@ if (db.query("SELECT 1 FROM direct_conversations WHERE channel = ?").get(dm)) {
 
 if (botsOnly) {
   db.query("INSERT INTO channel_members (channel, nick) VALUES (?, 'remind') ON CONFLICT DO NOTHING").run(CHANNEL);
-  // Helpers connect asynchronously after app startup; give remind time to join its room.
+
   await wait(5_000);
   await say(ana, "#help", ["How do threads work in Slirc?"]);
   await say(ana, CHANNEL, [

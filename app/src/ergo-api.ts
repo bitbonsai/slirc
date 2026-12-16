@@ -1,7 +1,5 @@
 import { readFileSync } from "node:fs";
 
-// Ergo's HTTP API. Its own module so irc-migration.ts can call it without loading accounts.ts,
-// which writes the owner row on import and fails while the stored-password column is still there.
 export type ErgoResponse = { success: boolean; errorCode?: string; error?: string; channels?: ({ name: string } | string)[]; lastSeen?: string | number | null };
 
 export async function ergo(path: string, body: Record<string, unknown>): Promise<ErgoResponse> {

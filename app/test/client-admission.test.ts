@@ -1,7 +1,3 @@
-// Owner and newcomer admission UI behavior. Focused only: the approved email fragment format,
-// no POST on open, explicit redemption with a frozen claim+name and a visible retry, fixed
-// destinations opened only after an explicit redemption, and the founder review outcomes. No
-// browser, no network, no real mail. Non-browser evidence only.
 import { beforeEach, expect, test } from "bun:test";
 import {
   createAdmissionFounder, createAdmissionScreen, admissionRecordKey, admissionStateLabel,
@@ -12,7 +8,7 @@ import { parseRoute, resolveConversationId, routeUrl } from "@client/navigation.
 import { routeFromMount, signInNext } from "@client/presentation.ts";
 
 const ORIGIN = "https://app.slirc.org";
-// The literal approved email URL shape, never an invented bare-token fragment.
+
 const EMAIL_URL_HELP = "/admission#token=tok-abc_123&destination=help";
 const EMAIL_URL_FOUNDER = "/admission#token=tok-abc_123&destination=founder";
 
@@ -78,10 +74,6 @@ function newcomer(calls: Call[], respond: (fn: (call: Call) => Promise<Response>
   };
 }
 
-// ---------------------------------------------------------------------------
-// Approved email fragment routing
-// ---------------------------------------------------------------------------
-
 test("the approved email URL parses token and destination and round-trips", () => {
   expect(parseRoute(EMAIL_URL_HELP, ORIGIN)).toEqual({ kind: "admission", token: "tok-abc_123", destination: "help" });
   expect(parseRoute(EMAIL_URL_FOUNDER, ORIGIN)).toEqual({ kind: "admission", token: "tok-abc_123", destination: "founder" });
@@ -93,7 +85,7 @@ test("the approved email URL parses token and destination and round-trips", () =
 });
 
 test("a bare fragment is not a token and an unknown destination falls back to help", () => {
-  // A bare hash has no `token=` capability and must not be treated as one.
+
   expect(parseRoute("/admission#tok-abc_123", ORIGIN)).toEqual({ kind: "admission", token: "", destination: "help" });
   expect(parseRoute("/admission", ORIGIN)).toEqual({ kind: "admission", token: "", destination: "help" });
   expect(parseRoute("/admission#token=tok-abc&destination=dm-someone", ORIGIN)).toEqual({ kind: "admission", token: "tok-abc", destination: "help" });
@@ -106,10 +98,6 @@ test("the capability never reaches the server-visible next path", () => {
   expect(signInNext(routeFromMount("/admission", "#token=tok-abc&destination=founder", ""), ORIGIN)).toBe("/admission");
   expect(signInNext(routeFromMount("/admission", "#token=tok-abc&destination=founder", "?x=1"), ORIGIN)).toBe("/admission");
 });
-
-// ---------------------------------------------------------------------------
-// Newcomer screen
-// ---------------------------------------------------------------------------
 
 test("opening the screen never sends a request and keeps the requested destination", () => withFetch(async (calls) => {
   const { page } = newcomer(calls, () => {});
@@ -279,10 +267,6 @@ test("a connect-time account reset does not cancel the requested destination", (
   expect(page.name).toBe("Ada");
 }));
 
-// ---------------------------------------------------------------------------
-// Destinations after redemption
-// ---------------------------------------------------------------------------
-
 function redeemed(calls: Call[], respond: (fn: (call: Call) => Promise<Response>) => void, overrides: Record<string, unknown> = {}) {
   storage.setItem(admissionRecordKey("tok-abc"), JSON.stringify({
     claim: "c".repeat(32), name: "Ada",
@@ -294,7 +278,7 @@ function redeemed(calls: Call[], respond: (fn: (call: Call) => Promise<Response>
 test("a preview never posts, and a destination failure never redeems twice", () => withFetch(async (calls, respond) => {
   const { page } = redeemed(calls, respond);
   page.start("tok-abc", "founder");
-  expect(calls).toHaveLength(0); // preview only: no init POST
+  expect(calls).toHaveLength(0);
   let attempt = 0;
   respond(async () => {
     attempt += 1;
@@ -334,10 +318,6 @@ test("a wrong account on a destination asks for sign-out instead of redeeming ag
   expect(page.wrongAccount).toBe(true);
   expect(calls.some((call) => call.path === "/api/admission/redeem")).toBe(false);
 }));
-
-// ---------------------------------------------------------------------------
-// Founder review
-// ---------------------------------------------------------------------------
 
 function founder(calls: Call[], respond: (fn: (call: Call) => Promise<Response>) => void) {
   return createAdmissionFounder((value) => value, { core: { authenticated: true }, session: session() });
@@ -417,7 +397,7 @@ test("reissue is offered for every unredeemed state and never for redeemed", () 
   expect(canReissueAdmission(make("pending"))).toBe(true);
   expect(canReissueAdmission(make("redeeming"))).toBe(true);
   expect(canReissueAdmission(make("cancelled"))).toBe(true);
-  expect(canReissueAdmission(make("pending", 1))).toBe(true); // expired unredeemed
+  expect(canReissueAdmission(make("pending", 1))).toBe(true);
   expect(canReissueAdmission(make("redeemed"))).toBe(false);
   expect(canApproveAdmission(make("cancelled"))).toBe(false);
 });
@@ -458,16 +438,12 @@ test("a founder retry reloads after a transport failure", () => withFetch(async 
   expect(page.rows()).toHaveLength(1);
 }));
 
-// ---------------------------------------------------------------------------
-// Shell assembly and declarative controls
-// ---------------------------------------------------------------------------
-
 test("an explicit sign-in round trip keeps the capability and requested destination", () => {
   const first = newcomer([], () => {});
   first.page.start("tok-abc", "founder");
   first.page.requestSignIn();
   expect(first.core.admissionSignIn).toBe(true);
-  // The redirected /admission load has no fragment token, so it must restore both from session state.
+
   const second = newcomer([], () => {});
   second.page.start("", "help");
   expect(second.page.token).toBe("tok-abc");

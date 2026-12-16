@@ -1,6 +1,3 @@
-// The Mac app's own workspace picker (desktop/Slirc/Picker), shown where no signed-in page can
-// open the web client's workspace dialog. It draws rows with the dialog's workspace marks and lets
-// the app check every address.
 import { expect, test } from "bun:test";
 import { assets, nativeAssets } from "../../desktop/picker-assets.ts";
 import { WORKSPACE_PALETTE } from "../client/workspace-mark.ts";
@@ -64,4 +61,3 @@ test("self-hosted origins work in the Mac picker and ShellWebView restricts in-a
   expect(isWorkspaceFn).toContain("(url.port ?? 443) == (workspace.port ?? 443)");
   expect(swift).toContain("openOutside(action.request.url)");
 });
-

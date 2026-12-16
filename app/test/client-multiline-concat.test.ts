@@ -1,6 +1,3 @@
-// Long lines inside a multiline message. Ergo drops any line over 512 bytes (tags aside, CRLF
-// included) and keeps the rest of the batch, so a pasted long line used to vanish from the message.
-// Senders now cut it into draft/multiline-concat parts and readers join them back.
 import { expect, test } from "bun:test";
 import type { Operation } from "@client/model.ts";
 import { serializeOperation } from "@client/protocol.ts";
@@ -11,7 +8,7 @@ const wireBytes = (line: string) => new TextEncoder().encode(line.replace(/^@\S+
 
 test("wire parts fit Ergo's line, keep blank lines, never split a character, and join back exactly", () => {
   const target = "#dm-13caae5e514de9efd3c0b91757249879c0f203fe2ce59f51eaadf863";
-  const long = "😀é".repeat(160); // 960 bytes of 4- and 2-byte characters
+  const long = "😀é".repeat(160);
   const text = `First\n\n${long}\nLast`;
   const parts = wireParts(text, target);
   for (const part of parts) expect(wireBytes(`PRIVMSG ${target} :${part.text}`)).toBeLessThanOrEqual(512);

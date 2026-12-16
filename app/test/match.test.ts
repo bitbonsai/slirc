@@ -1,4 +1,3 @@
-// The shared typed-text matcher: start of text or start of any word, case-folded, prefix hits first.
 import { expect, test } from "bun:test";
 import { matchRank, rankMatches } from "../shared/match.ts";
 import { foldIdentifier, foldText } from "../shared/fold.ts";

@@ -5,26 +5,17 @@ import { harnessInfo } from "../../../../shared/harnesses.ts";
 import type { Env, Harness } from "../types.ts";
 import { onPath, probe as ask, run as runCli, withReads } from "../run.ts";
 
-// Pi loads Slirc as a Pi package: `pi install npm:slirc-agent` adds it to Pi's settings, and the
-// package's `pi.extensions` entry (./extension.ts, built to dist/pi-extension.js) runs inside every
-// Pi session. SLIRC_PI_SOURCE swaps the npm source for a local folder in tests and development.
-
 const NPM_SOURCE = "npm:slirc-agent";
 const source = (env: Env) => env.SLIRC_PI_SOURCE || NPM_SOURCE;
 const agentDir = (env: Env) => env.PI_CODING_AGENT_DIR || join(env.HOME || homedir(), ".pi", "agent");
 
-// npm prints warnings around the error; name the error line.
 const piOptions = { timeout: 300_000, detail: (lines: string[]) => { const kept = lines.filter((line) => !line.startsWith("Warning:")); return kept.find((line) => /error/i.test(line)) ?? kept.at(-1); } };
 const run = (env: Env, args: string[]) => runCli("pi", env, args, piOptions);
 const probe = (env: Env, args: string[]) => ask("pi", env, args, piOptions);
 
-// Right after a release npm can answer ETARGET for the new version for a little while. Tests
-// shorten the wait.
 export const npmRetry = { tries: 6, waitMs: 5_000 };
 const pause = (ms: number) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
-// `pi install npm:slirc-agent@<version>` replaces any slirc-agent entry Pi has, and a failed one
-// leaves it as it was, so an update never removes the working extension first.
 function install(env: Env, target: string, version: string): void {
   for (let attempt = 1; ; attempt++) {
     try { run(env, ["install", target]); return; }
@@ -36,7 +27,6 @@ function install(env: Env, target: string, version: string): void {
   }
 }
 
-// `pi list` prints each source, then its installed folder on the next line.
 export function installedFolder(env: Env, listing = probe(env, ["list"]) ?? ""): string | undefined {
   const lines = listing.split("\n").map((line) => line.trim());
   const wanted = source(env);
@@ -54,7 +44,6 @@ function packageVersion(folder: string): string | undefined {
   try { return JSON.parse(readFileSync(join(folder, "package.json"), "utf8")).version; } catch { return undefined; }
 }
 
-// A hand-made Slirc extension in Pi's extensions folder would load next to the package.
 function conflict(env: Env): string | undefined {
   const dir = join(agentDir(env), "extensions");
   const found = ["slirc.ts", "slirc.js", "slirc"].map((name) => join(dir, name)).find((path) => existsSync(path));
@@ -63,7 +52,7 @@ function conflict(env: Env): string | undefined {
 
 const pi: Harness = {
   ...harnessInfo.pi,
-  // Pi's bash tool exports the session id (docs/environment-variables.md), Pi 1.5 on.
+
   sessionKey: (env) => env.PI_CODING_AGENT === "true" && env.PI_SESSION_ID ? env.PI_SESSION_ID : undefined,
 
   detect(env) {
@@ -78,7 +67,7 @@ const pi: Harness = {
     const folder = installedFolder(env);
     if (!folder) return { state: "missing" };
     const installed = packageVersion(folder);
-    // A local source is whatever is in the folder; only npm versions can be behind.
+
     if (env.SLIRC_PI_SOURCE) return { state: "current", ...(installed ? { version: installed } : {}) };
     if (!installed || installed !== version) return { state: "outdated", ...(installed ? { version: installed } : {}) };
     return { state: "current", version: installed };
@@ -87,7 +76,7 @@ const pi: Harness = {
   install(env, version) {
     const status = pi.status(env, version);
     if (status.state === "current" || status.state === "conflict") return [];
-    // Pinning the exact version makes Pi fetch it even when npm's cache holds an older one.
+
     const target = env.SLIRC_PI_SOURCE ? resolve(env.SLIRC_PI_SOURCE) : `${NPM_SOURCE}@${version}`;
     return [{ doing: `pi install ${target}`, apply: () => install(env, target, version) }];
   },

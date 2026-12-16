@@ -1,6 +1,3 @@
-// Channel create and invite end to end through the routes: the owner creates an invite-only
-// room, adds a member by nick, invites a stranger by email, and the stranger signs up from the
-// mailed link and lands in the room. Oper IRC calls and the mail provider are faked.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://app.example.test";
@@ -47,7 +44,7 @@ test("an invite-only room admits people by nick and by email, and nobody else", 
   expect(oper).toEqual(["create #ops-room bitbonsai secret"]);
   expect((await send("POST", "/api/channels", "owner-e2e", { name: "ops-room", visibility: "secret" })).status).toBe(409);
   expect((await me("owner-e2e")).channels).toContain("#ops-room");
-  // Invite-only: not listed to others and its members are not readable from outside.
+
   expect((await me("lena-e2e")).availableChannels.map((item: { channel: string }) => item.channel)).not.toContain("#ops-room");
   expect((await send("GET", "/api/channels/%23ops-room/members", "lena-e2e")).status).toBe(403);
   expect((await send("POST", "/api/channels/ops-room/join", "lena-e2e")).status).toBe(404);
@@ -60,7 +57,7 @@ test("an invite-only room admits people by nick and by email, and nobody else", 
 
   const invited = await send("POST", "/api/invites/email", "owner-e2e", { channel: "ops-room", email: "New.Person@Example.test" });
   expect(invited.status).toBe(200);
-  // The owner is an admin, so there is no allowance to count down.
+
   expect(await invited.json()).toMatchObject({ sent: true, unlimited: true, remaining: null });
   expect(mail.map((item) => item.to)).toEqual(["new.person@example.test"]);
   const token = mail[0].text.match(/\/join\/([A-Za-z0-9_-]+)/)![1];
@@ -81,7 +78,6 @@ test("an invite-only room admits people by nick and by email, and nobody else", 
   expect(await members("owner-e2e")).toEqual(["bitbonsai", "lena", nick].sort());
   expect((await (await send("GET", "/api/channels/%23ops-room/members", "owner-e2e")).json()).pendingInvitations).toEqual([]);
 
-  // A used invitation cannot admit a second account.
   expect((await send("POST", `/api/join/${token}`, "outsider-e2e")).status).toBeGreaterThanOrEqual(400);
   expect((await me("outsider-e2e")).channels).not.toContain("#ops-room");
 });

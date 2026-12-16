@@ -1,5 +1,3 @@
-// An agent's draft for the owner's DM: it fills that DM's composer draft, never sends, and keeps
-// what the owner is already typing on top.
 import { expect, test } from "bun:test";
 import { type Draft } from "../client/model.ts";
 import { type StickyNote } from "../client/reminder-notice.ts";

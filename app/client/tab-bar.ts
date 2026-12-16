@@ -1,5 +1,3 @@
-// Phone tab bar: which of the three tabs is lit and what a tap opens. Mounted on the nav inside the
-// client scope, so `this` reaches mobileNav, the route flags and the open* handlers of client.ui.
 export type Tab = "home" | "dms" | "more";
 
 export type TabBarState = {
@@ -14,7 +12,6 @@ export type TabBarState = {
   adminRoute: boolean;
 };
 
-// The More tab also covers the pages it opens, so it stays lit while one of them is showing.
 export function tabIsActive(tab: Tab, ui: TabBarState): boolean {
   if (tab !== "more") return ui.mobileNav === tab;
   return ui.mobileNav === "more" || ui.profileRoute || !!ui.preferencesRoute || ui.settingsRoute || ui.channelsRoute

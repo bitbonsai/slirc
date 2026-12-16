@@ -2,15 +2,8 @@ import { type ChannelGroupInfo, type ClientSession, type ClientState } from "@cl
 import { inIosApp, inMacApp } from "@client/native-shell.ts";
 import { type PickItem } from "@client/repo-picker.ts";
 
-// Create-channel form. The page only collects input; provisioning stays on the server
-// (`POST /api/channels` real Ergo membership + modes + metadata). After a 201 the socket is
-// revalidated so the new room joins, then the room opens through the normal authorized path.
-// The same page lists the channel groups: Join adds every channel of one to the sidebar (the
-// server writes the memberships, the reconnect joins them in one comma-list JOIN), and Leave group
-// parts them all.
 const GROUP_WRITE = { credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Slirc-Groups": "1" } } as const;
 
-// Manage, for the maintainer of a group: its five channels, each on or off, and their headings.
 export interface ManageChannel { name: string; channel: string; on: boolean; heading: string; link: string; defaultHeading: string; defaultLink: string; written: boolean }
 export interface ManageGroup { slug: string; name: string; badge: boolean; channels: ManageChannel[] }
 
@@ -26,8 +19,6 @@ export function cleanManageGroup(value: unknown): ManageGroup | null {
   };
 }
 
-// The README badge for a project: our dark SVG at /api/groups/<slug>/badge, linking to the project's
-// #general. The panel shows the same image and offers it as Markdown or HTML for the README.
 export const badgeImage = (origin: string, slug: string) => `${origin}/api/groups/${slug}/badge`;
 export function badgeSnippet(origin: string, slug: string, format: "markdown" | "html" = "markdown"): string {
   const page = `${origin}/#${slug}-general`;
@@ -37,7 +28,6 @@ export function badgeSnippet(origin: string, slug: string, format: "markdown" | 
     : `[![Chat on Slirc](${image})](${page})`;
 }
 
-// What a heading field starts with: the maintainer's own text, or empty so the default shows as the placeholder.
 const startDraft = (row: ManageChannel) => row.written ? { heading: row.heading, link: row.link } : { heading: "", link: "" };
 
 export function groupSubtitle(group: Pick<ChannelGroupInfo, "description" | "memberCount" | "channels">): string {
@@ -47,9 +37,9 @@ export function groupSubtitle(group: Pick<ChannelGroupInfo, "description" | "mem
 
 export function createChannelsPage(reactive: <T extends object>(value: T) => T, { core, session, connect, openRoom, part = () => {}, browse = () => {} }: {
   core: Pick<ClientState, "authenticated" | "account" | "channels"> & Partial<Pick<ClientState, "channelGroups">>;
-  // Opens this page, where the groups are listed.
+
   browse?: () => void;
-  // Sends one PART for the channels a person just left, so this connection leaves them now.
+
   part?: (channels: string[]) => void;
   session: ClientSession;
   connect: () => Promise<void>;
@@ -63,25 +53,24 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     channelError: "",
     groupBusy: "",
     groupError: "",
-    // Connect a GitHub repo: the trip to GitHub and what came of the last one.
+
     connectBusy: false,
     connectError: "",
     connectNote: "",
-    // The Mac and iOS apps keep their own cookies, so a trip to GitHub from there comes back to a
-    // browser that isn't signed in. There the page sends the maintainer to /new in the browser.
+
     inApp: inMacApp() || inIosApp(),
-    // Several repositories the app is on could be the project: the picker (repo-picker.ts) shows them.
+
     connectPick: [] as PickItem[],
-    // What the page is waiting on, shown as one line while the buttons are off.
+
     connectLoading: "",
-    // GitHub's page to install the app, when it is on no repository this person could connect.
+
     connectInstall: "",
-    // The project the last connect made: its repository, whether it went live, and whether it has a badge.
+
     connectSlug: "",
     connectRepoName: "",
     connectLive: false,
     connectBadge: false,
-    // The group open in Manage, and its heading form.
+
     manage: null as ManageGroup | null,
     manageBusy: "",
     manageError: "",
@@ -114,7 +103,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
       if (!response.ok) throw new Error(result.error || "Could not create channel.");
       if (!owner.current()) return;
       local.newChannel = "";
-      // Re-read server access so the new room is authorized before we route to it.
+
       await connect();
       if (!owner.current() || typeof result.channel !== "string") return;
       openRoom(result.channel);
@@ -139,9 +128,9 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
       if (!owner.current()) return;
       const channels = Array.isArray(result.channels) ? result.channels.filter((channel: unknown): channel is string => typeof channel === "string") : [];
       if (!join && channels.length) part(channels);
-      // Re-read server access so the sidebar and the connection match the new memberships.
+
       await connect();
-      // A visitor who joins from a badge lands in the project's #general, ready to post.
+
       const general = `#${group.slug}-general`;
       if (join && owner.current() && channels[0]) openRoom(channels.includes(general) ? general : channels[0]);
     } catch (error) {
@@ -171,8 +160,6 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
 
   function closeManage(): void { local.manage = null; local.manageError = ""; local.headingsOpen = false; local.drafts = {}; }
 
-  // One switch: on makes the channel or takes it back with its messages, off takes it out of the
-  // group and keeps it. Neither asks first, since nothing is lost.
   async function toggleChannel(row: ManageChannel): Promise<void> {
     const owner = scope();
     const group = local.manage;
@@ -183,7 +170,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
       const next = await manageRequest(path, { ...GROUP_WRITE, method: "PUT", body: JSON.stringify({ on: !row.on }) }, "Could not change the channel.");
       if (!owner.current()) return;
       local.manage = next;
-      // Re-read server access so the sidebar's group header follows.
+
       await connect();
     } catch (error) {
       if (owner.current()) local.manageError = error instanceof Error ? error.message : "Could not change the channel.";
@@ -196,7 +183,6 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     local.manageError = ""; local.headingsOpen = true;
   }
 
-  // Only changed channels are sent. Empty fields go back to the default, which follows the repo.
   async function saveHeadings(): Promise<void> {
     const owner = scope();
     const group = local.manage;
@@ -220,8 +206,6 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     } finally { if (owner.current()) local.manageBusy = ""; }
   }
 
-  // Connect a GitHub repo: the server makes a one-time state for this session and names the
-  // GitHub page to open. The browser leaves for GitHub and comes back to this page.
   async function connectRepo(leave: (url: string) => void = (url) => location.assign(url)): Promise<void> {
     const owner = scope();
     if (!owner || local.connectBusy) return;
@@ -236,8 +220,6 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     }
   }
 
-  // Back from GitHub: the server kept what happened, and hands it over once. While it is still
-  // listing the repositories it answers pending, and the page says so and asks again each second.
   async function loadConnectResult(wait: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): Promise<void> {
     const owner = scope();
     if (!owner) return;
@@ -275,10 +257,8 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     else { local.connectError = result.message; local.connectNote = ""; }
   }
 
-  // The project just connected is live: open its #general, where its people start.
   function openLive(): void { if (local.connectSlug) openRoom(`#${local.connectSlug}-general`); }
 
-  // One of the listed repositories becomes the project. The sidebar follows once it is live.
   async function pickRepo(repo: string): Promise<void> {
     const owner = scope();
     if (!owner || local.connectBusy) return;
@@ -288,7 +268,7 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
       const body = await response.json().catch(() => ({}));
       if (!response.ok || typeof body.result?.message !== "string") throw new Error(body.error || "Could not connect the repository.");
       if (!owner.current()) return;
-      // A refused pick keeps the list, with the reason, so another one can be picked.
+
       if (body.result.ok !== true) { local.connectError = body.result.message; return; }
       showConnect(body.result);
       await connect();
@@ -297,8 +277,6 @@ export function createChannelsPage(reactive: <T extends object>(value: T) => T, 
     } finally { if (owner.current()) { local.connectBusy = false; local.connectLoading = ""; } }
   }
 
-  // Arriving signed in from a group's public page: open the group if this person is in it, join it
-  // when they pressed Join there before signing in, and otherwise show the list with its Join.
   function openGroup(slug: string, join: boolean): void {
     const group = (core.channelGroups ?? []).find((item) => item.slug === slug);
     if (!group) return;

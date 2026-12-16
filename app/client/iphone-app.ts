@@ -1,8 +1,5 @@
 import { inIosApp } from "@client/native-shell.ts";
 
-// "Get the iPhone app" in More on a phone and in Devices → Add your phone on desktop. The TestFlight
-// link comes from /api/apps once per account, after boot, when either opens, never inside the iOS app.
-// An empty url hides the row: signed out, no link configured, or a failed request.
 const JOIN = /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/;
 
 export function createIphoneApp(state: { iphoneAppUrl: string }, win: unknown = globalThis) {

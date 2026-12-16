@@ -37,8 +37,6 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     return body.url;
   }
 
-  // A video's pixel size, read from its metadata so the message reserves the clip's frame before it
-  // loads. The server never decodes videos; a clip that will not report a size still uploads.
   async function probeVideoDims(file: File): Promise<{ width: number; height: number } | null> {
     const url = URL.createObjectURL(file);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,7 +60,6 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     }
   }
 
-  // Shows the video being compressed as a chip with its percent, which its × cancels.
   async function compressStagedVideo(file: File, signal: AbortSignal): Promise<File | null> {
     const objectUrl = URL.createObjectURL(file);
     const mine = () => ui.mediaCompress?.objectUrl === objectUrl;
@@ -82,8 +79,6 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     }
   }
 
-  // Media staging/sending controller. Accessors keep it reading the live scope, so a navigate or
-  // account switch between awaits is observed rather than captured stale.
   const mediaSender = createMediaSender({
     scopeKey: () => (rs.scope ? rs.currentScope : null),
     accountId: () => rs.scope?.accountId ?? null,
@@ -122,8 +117,7 @@ export function createMediaUpload(deps: MediaUploadDeps) {
       if (rs.composer && rs.composer.revision === revision) { rs.composer.text = ""; rs.composer.revision = null; ui.composer = ""; }
     },
     onSent: (conversationId) => {
-      // Always clear the remembered draft for the recipient, even if the visible room moved on
-      // mid-send; otherwise returning to the room resurrects an already-sent caption.
+
       rs.composerTextByConversation.set(conversationId, "");
       void refreshDrafts();
       if (rs.roomId !== conversationId) return;
@@ -134,10 +128,6 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     randomId,
     now: () => Date.now(),
   });
-
-  // The Giphy component owns the selection index; the composer forwards arrow intents as events.
-
-  // --- Photo staging -------------------------------------------------------------------------
 
   function revokeMedia(media: StagedMedia | null): void {
     for (const photo of media?.photos ?? []) URL.revokeObjectURL(photo.objectUrl);
@@ -162,25 +152,20 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     addFiles(pastedImages(event.clipboardData));
   }
 
-  // Picked, pasted and dropped images all land here and are staged, never auto-sent. A note
-  // uploads them when it is saved. A pending DM has no membership yet, so it takes text only for
-  // now, and editing a note stays text-only.
   function addFiles(files: File[]): void {
     if (!files.length || ui.pendingDm || ui.pendingThread || ui.editingMessageId) return;
     void mediaSender.stage(files);
-    // A pick from the + menu leaves focus on the page, so Enter would go nowhere. Phones keep the
-    // keyboard closed.
+
     if (!matchMedia("(pointer: coarse)").matches) editor().focusComposer();
   }
 
-  // Only file drags are ours; text dragged inside the composer keeps the browser's own drop.
   function carriesFiles(event: DragEvent): boolean {
     return [...(event.dataTransfer?.types ?? [])].includes("Files");
   }
 
   function onDragOver(event: DragEvent): void {
     if (!carriesFiles(event)) return;
-    // Offer the drop rather than letting the browser open the file over the app.
+
     event.preventDefault();
     ui.dragActive = true;
   }
@@ -202,16 +187,15 @@ export function createMediaUpload(deps: MediaUploadDeps) {
     if (!selectedDb) return;
     const draft = await selectedDb.mediaDrafts.get(id);
     if (rs.db !== selectedDb || rs.roomId !== id || rs.stopped) return;
-    if (!draft) return; // nothing to restore; never clear a newer in-memory stage
-    // A photo staged while the read was in flight wins.
+    if (!draft) return;
+
     if (ui.media) return;
     const photos = draftPhotos(draft).map((photo) => ({ ...photo, objectUrl: URL.createObjectURL(new Blob([photo.bytes as Uint8Array<ArrayBuffer>], { type: photo.mime })) }));
     if (photos.length) ui.media = { revision: draft.revision, photos };
   }
 
   async function sendMedia(): Promise<void> {
-    // The controller owns capture/freeze/revalidate and the durable enqueue; the page only wires
-    // its state in.
+
     await mediaSender.send();
   }
 

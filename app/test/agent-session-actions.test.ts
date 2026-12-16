@@ -1,9 +1,6 @@
 import "./fixture.ts";
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// Extra messages and deletions an agent sends for a request: several messages per request, a
-// follow-up after it is answered, and deleting only its own messages. The IRC peer is a mock that
-// records every line the transport writes; the test plays Ergo's echoes and history answers.
 const irc = await import("../src/irc.ts");
 let options: any;
 const sent: string[] = [];
@@ -68,7 +65,7 @@ async function accepted(room: string, msgid: string): Promise<string> {
   expect((await acceptRequest(binding, lease, row.id, 1))?.id).toBe(row.id);
   return row.id;
 }
-// Sends one extra message and plays Ergo's echo of it.
+
 async function send(id: string, text: string, msgid: string) {
   const mark = sent.length;
   const outcome = sendToRequest(binding, lease, id, text);
@@ -95,7 +92,7 @@ test("several messages for one request land in order in the request's room", asy
   const mark = sent.length;
   expect(await send(id, "Part 1 of 3", "p1")).toEqual({ status: "sent", messageId: "p1" });
   expect(await send(id, "Part 2 of 3", "p2")).toEqual({ status: "sent", messageId: "p2" });
-  expect(statusOf(id)).toBe("accepted"); // Extra messages never answer the request.
+  expect(statusOf(id)).toBe("accepted");
   await reply(id, "Part 3 of 3", "p3");
   expect(statusOf(id)).toBe("replied");
   expect(privmsgs(mark).map((line) => line.replace(/^@\S+ /, ""))).toEqual([
@@ -144,7 +141,6 @@ test("an agent deletes its own message once Ergo confirms the REDACT", async () 
   expect(await outcome).toBe("deleted");
 });
 
-// Plays Ergo's echo of one written PRIVMSG.
 const echo = (line: string, msgid: string) => emit("PRIVMSG", [line.split(" PRIVMSG ")[1].split(" :")[0], line.split(" :").slice(1).join(" :")], { "+slirc/cid": cidOf(line), msgid }, self);
 const texts = (from: number) => privmsgs(from).map((line) => line.split(" :").slice(1).join(" :"));
 
@@ -158,7 +154,7 @@ test("parallel sends and a reply reach the room one at a time, in call order", a
   for (let index = 1; index <= 4; index++) {
     await nextLine(mark, () => privmsgs(mark).length === index);
     await Bun.sleep(20);
-    expect(privmsgs(mark).length).toBe(index); // The next one waits for this one's echo.
+    expect(privmsgs(mark).length).toBe(index);
     echo(privmsgs(mark)[index - 1], `order-${index}`);
   }
   const [one, two, three, status] = await calls;
@@ -185,7 +181,7 @@ test("a failing message in the middle doesn't hold up the ones after it", async 
 
 test("a message waiting for its echo in one room doesn't block another room", async () => {
   const inThread = await accepted(room, "rooms-thread-src");
-  await reply(inThread, "Answered.", "rooms-thread-reply"); // One active request at a time; answered ones take follow-ups.
+  await reply(inThread, "Answered.", "rooms-thread-reply");
   const inDm = await accepted(binding.dm!, "rooms-dm-src");
   const mark = sent.length;
   const held = sendToRequest(binding, lease, inThread, "Thread part");

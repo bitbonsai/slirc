@@ -1,12 +1,9 @@
-// Agents page behavior: capability gating, the copied command with its ticket and the runner switch, the Allow
-// card from a link or code, copy guards, stale account responses and the honest attachment mapping. No DOM is mounted.
 import { afterEach, expect, test } from "bun:test";
 import { agentStatus, normalizeExpiry, parseCapability, parseCard, createAgentsPage, stashConnectToken } from "@client/agents-page.ts";
 
 const identity = <T extends object>(value: T): T => value;
 const originalFetch = globalThis.fetch;
 
-// A minimal localStorage, as the browser gives the page.
 const store = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, String(value)); }, removeItem: (key: string) => { store.delete(key); } };
 
@@ -41,7 +38,7 @@ test("attachment is never Ready without an explicit ready status", () => {
   expect(agentStatus({ status: "ready", lastSeen: null })).toEqual({ key: "ready", label: "Ready" });
   expect(agentStatus({ status: "working", lastSeen: 1 })).toEqual({ key: "working", label: "Working" });
   expect(agentStatus({ status: "needs-input", lastSeen: 1 })).toEqual({ key: "input", label: "Needs input" });
-  // Generic/legacy states are not Ready: an IRC lastSeen is never readiness proof.
+
   expect(agentStatus({ status: "connected", lastSeen: 1 }).key).toBe("offline");
   expect(agentStatus({ lastSeen: 1_700_000_000_000 }).key).toBe("offline");
   expect(agentStatus({ lastSeen: null }).key).toBe("unverified");
@@ -60,7 +57,7 @@ test("a failed capability check surfaces a retry instead of a silent disabled pa
 
   const agents = page();
   await agents.load();
-  // The list still loaded, but the page must not pretend capability was checked.
+
   expect(agents.loaded).toBe(true);
   expect(agents.capability).toBeNull();
   expect(agents.capabilityError).toContain("Could not check");
@@ -218,7 +215,7 @@ test("the page shows a connect code from the start, copies exactly what shows, t
     if (url.endsWith("/api/agents/capabilities")) return json(capability);
     if (url === "/api/agents") return json([]);
     if (url === "/api/agents/connect-ticket" && init?.method === "POST") {
-      // The server's same-origin check wants JSON and its custom header.
+
       expect(new Headers(init.headers).get("X-Slirc-Connect")).toBe("1");
       expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
       minted++;
@@ -231,7 +228,7 @@ test("the page shows a connect code from the start, copies exactly what shows, t
   const agents = page();
   await agents.load();
   expect(agents.runner).toBe("bunx");
-  // The box carries a code from the moment the page opens.
+
   await settle();
   expect(minted).toBe(1);
   expect(agents.firstLine()).toBe("bunx slirc-agent@latest calango k7f2q9xdpa3m");
@@ -239,21 +236,20 @@ test("the page shows a connect code from the start, copies exactly what shows, t
   await agents.copy();
   expect(agents.copied).toBe("first");
   expect(agents.waiting).toBe(true);
-  // The copy is what showed, and the page moves on to a new code.
+
   await settle();
   expect(written).toEqual(["bunx slirc-agent@latest calango k7f2q9xdpa3m"]);
   expect(minted).toBe(2);
   expect(agents.firstLine()).toBe("bunx slirc-agent@latest calango n3w2q9xdpa3m");
   agents.toggleRunner();
   expect(agents.firstLine()).toBe("npx slirc-agent@latest calango n3w2q9xdpa3m");
-  // Copied again: the new code, never the earlier one, which another session may already hold.
+
   await agents.copy();
   await settle();
   expect(minted).toBe(3);
   expect(written).toEqual(["bunx slirc-agent@latest calango k7f2q9xdpa3m", "npx slirc-agent@latest calango n3w2q9xdpa3m"]);
   expect(page().runner).toBe("npx");
-  // The session's request arrives on the event stream: the card replaces the waiting row and the
-  // ticket is spent, and a new one is minted once the card is dismissed.
+
   agents.showRequest({ id: "r1", harnessName: "Pi", sessionName: "", repo: "slirc", machine: "devbox", code: "K7QX-M2PD", expiresAt: Date.now() + 600_000 });
   expect(agents.card?.id).toBe("r1");
   expect(agents.waiting).toBe(false);
@@ -281,7 +277,7 @@ test("a code that is about to expire is replaced when copying, so the copy is al
   const agents = page();
   await agents.load();
   await settle();
-  // Under 30 seconds left counts as expired: the box shows no stale code.
+
   expect(agents.firstLine()).toBe("bunx slirc-agent@latest calango");
   await agents.copy();
   expect(written).toEqual(["bunx slirc-agent@latest calango new2q9xdpa3m"]);
@@ -327,7 +323,7 @@ test("a link's token survives sign-in, opens the Allow card once, and Allow list
   expect(agents.card?.code).toBe("K7QX-M2PD");
   expect(agents.cardTitle(agents.card!)).toBe("Pi wants to connect");
   expect(agents.cardSubtitle(agents.card!)).toBe("slirc · MacBook");
-  // The token is spent: a reload does not reopen it.
+
   expect(stashConnectToken({ hash: "", pathname: "/agents", search: "" })).toBe(false);
   await agents.decide(true);
   expect(agents.card).toBeNull();
@@ -407,7 +403,7 @@ test("a row loaded Offline right after Allow turns Ready when the session attach
   expect(state("claude-8fe7")).toBe("Offline");
   agents.setPresence("Claude-8fe7", true);
   expect(state("claude-8fe7")).toBe("Ready");
-  // An attach doesn't hide work in progress; a drop does end it.
+
   agents.setPresence("pi-241e", true);
   expect(state("pi-241e")).toBe("Working");
   agents.setPresence("claude-8fe7", false);
@@ -415,14 +411,13 @@ test("a row loaded Offline right after Allow turns Ready when the session attach
   expect(state("claude-8fe7")).toBe("Offline");
   expect(state("pi-241e")).toBe("Offline");
   agents.setPresence("nobody", true);
-  // Removed on another device: the row goes without a reload.
+
   agents.dropRow("PI-241E");
   expect(agents.rows.map((row) => row.nick)).toEqual(["claude-8fe7"]);
 });
 
 test("an agent that attached before the list read lands as Ready, not Offline", async () => {
-  // Right after Allow the session can attach while the page's list read, made before the attach,
-  // is still in flight: the presence event finds no row, and the list then says offline.
+
   let rows: unknown[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -438,7 +433,7 @@ test("an agent that attached before the list read lands as Ready, not Offline", 
   expect(agents.status(agents.rows[0]!).key).toBe("ready");
   agents.setPresence("PI-5EC7", false);
   expect(agents.status(agents.rows[0]!).key).toBe("offline");
-  // A later read agrees with the latest event, and a reset forgets it.
+
   rows = [{ nick: "pi-5ec7", machine: "devbox", lastSeen: null, status: "ready" }];
   await agents.load();
   expect(agents.status(agents.rows[0]!).key).toBe("offline");

@@ -4,9 +4,6 @@ import { join } from "node:path";
 import type { Ran } from "../../src/harnesses/run.ts";
 import { fakeBin, ok } from "./fake-bin.ts";
 
-// A stand-in `opencode` on PATH for the OpenCode module tests. It answers `--version` and
-// `reload`, and logs every call. `failReload()` makes reload exit 1. A built plugin folder sits
-// in `source`, which SLIRC_OPENCODE_SOURCE points at.
 export function opencodeCli(root: string, args: string[]): Ran {
   appendFileSync(join(root, "calls.log"), `${args.join(" ")}\n`);
   if (args[0] === "--version") return ok(`opencode v${readFileSync(join(root, "version"), "utf8")}\n`);

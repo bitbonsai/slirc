@@ -7,9 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "bun:test";
 
-// Discord import: a DiscordChatExporter file is checked, staged and written into a history
-// database with Ergo's own schema. Ergo is not running and never is here, so this proves the
-// checks, the rows, the reply tags and that a second run adds nothing — not Ergo reading them back.
 const work = mkdtempSync(join(tmpdir(), "slirc-discord-import-test-"));
 const staged = join(work, "queue");
 const dbs = join(work, "dbs");
@@ -84,12 +81,12 @@ describe("reading an export", () => {
 
   test("text keeps what IRC can carry and drops what it cannot", () => {
     const { messages } = parseDiscordExport(exportFile);
-    // A mention of someone in the export becomes their nick; a custom emoji becomes its name.
+
     expect(messages[0]!.text).toBe("Hello @ben and :wave:");
     expect(messages[1]!.text).toBe("hi");
-    // An attachment-only message is its link, on its own line.
+
     expect(messages[2]!.text).toBe("https://cdn.discordapp.com/attachments/1/2/shot.png");
-    // Newlines stay newlines, and a reply to a message the export does not hold loses the tag.
+
     expect(messages[3]!.text).toBe("one\n```ts\nconst x = 1;\n```");
     expect(messages[3]!.replyTo).toBeUndefined();
     expect(messages[0]!.nick).toBe("Ada-Lovelace");
@@ -124,7 +121,7 @@ describe("reading an export", () => {
     expect(unusable.doctor.ok).toBe(false);
     const array = parseDiscordExport("[]");
     expect(array.doctor.ok).toBe(false);
-    // A byte-order mark in front of the JSON changes nothing.
+
     expect(parseDiscordExport("\uFEFF" + discord("general", [{ id: "1", timestamp: "2021-08-22T20:11:16Z", author: { name: "ada" }, content: "hi" }])).doctor.ok).toBe(true);
   });
 });
@@ -140,7 +137,7 @@ describe("the rows Ergo would have written", () => {
     expect(reply.Message.Time).toBe("2021-08-22T20:11:20Z");
     expect(reply.Nick).toBe("ben!~u@imported.invalid");
     expect(reply.AccountName).toBe("*");
-    // A message with newlines is one multiline row, which is how Ergo stores one.
+
     const multiline = JSON.parse(written[3]!.data);
     expect(multiline.Message.Message).toBe("");
     expect(multiline.Message.Split.map((part: { Message: string }) => part.Message)).toEqual(["one", "```ts", "const x = 1;", "```"]);
@@ -239,7 +236,7 @@ describe("the history step", () => {
 });
 
 describe("the queue", () => {
-  // The queue's file order is random, so these carry distinct times: history order is time order.
+
   const small = (id: string, text: string, minute: number) => parseDiscordExport(discord("general", [
     { id, timestamp: `2021-08-22T20:1${minute}:16Z`, author: { name: "ada" }, content: text },
   ])).messages;
@@ -256,7 +253,7 @@ describe("the queue", () => {
     expect(readdirSync(stagedDir())).toEqual([]);
     expect(readdirSync(doneDir()).length).toBe(2);
     expect(rows(historyDb, "#general").map((row) => row.msgid)).toEqual(["1", "2"]);
-    // Nothing left to do, and staging the same messages again adds nothing.
+
     expect(drainStaged({ historyDb, ergoStopped: true }).applied).toEqual([]);
     await stageDiscord("#general", small("1", "first", 1));
     expect(drainStaged({ historyDb, ergoStopped: true }).applied).toEqual([{ channel: "#general", written: 0, present: 1 }]);

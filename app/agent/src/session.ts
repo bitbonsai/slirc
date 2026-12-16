@@ -9,10 +9,6 @@ import type { Credentials } from "./credentials.ts";
 import { ownerFromAgentNick } from "./listen.ts";
 import { MentionWatcher, type Mention } from "./wait.ts";
 
-// A resident process that holds the one IRC connection for this agent and serves wait/post over a unix
-// socket. Mentions that land while nobody is waiting queue up, and the eyes go on each one a second after
-// it arrives, so nothing is missed between harness turns.
-
 export type Request =
   | { op: "wait"; timeoutMs: number }
   | { op: "post"; room: string; text: string; id?: string }
@@ -27,8 +23,7 @@ export type Status = { nick: string; host: string; pid: number; connected: boole
 
 export const ROOMS_REFRESH_MS = 60_000;
 export const EYES_DELAY_MS = 1_000;
-// One warm line for both idle and busy: the session cannot tell whether the model is
-// mid-task, and "Busy with another task" read as curt and often fired while idle.
+
 export const QUEUED_REPLY = "Got it, I'll reply here shortly.";
 
 export function reactionDelay(serverTime: string | undefined, delayMs = EYES_DELAY_MS, now = Date.now()): number {
@@ -46,8 +41,6 @@ export function runPaths(nick: string, env: NodeJS.ProcessEnv = process.env): { 
   return { dir, socket: joinPath(dir, `${name}.sock`), pid: joinPath(dir, `${name}.pid`), log: joinPath(dir, `${name}.log`) };
 }
 
-// One request per connection: a JSON line in, a JSON line out. Resolves undefined when no session is
-// listening, so callers can fall back to a one-shot connection.
 export function ask(socketPath: string, request: Request, timeoutMs?: number): Promise<Reply | undefined> {
   return new Promise((resolve) => {
     let buffer = "";
@@ -71,7 +64,7 @@ export function ask(socketPath: string, request: Request, timeoutMs?: number): P
     });
     socket.once("error", (error: NodeJS.ErrnoException) => {
       if (error.code === "ECONNREFUSED") {
-        // Nobody is behind the socket: a session died without cleaning up.
+
         try { rmSync(socketPath, { force: true }); } catch {}
       }
       finish(undefined);
@@ -95,7 +88,6 @@ function alive(pid: number): boolean {
 
 type Waiter = { settle: (reply: Reply) => void; timer: ReturnType<typeof setTimeout> };
 
-// Swappable for tests: how the session reaches IRC and the rooms endpoint.
 export type SessionOptions = {
   log?: (line: string) => void;
   connect?: typeof connected;
@@ -126,8 +118,7 @@ export class Session {
 
   constructor(private credentials: Credentials, private paths: ReturnType<typeof runPaths>, options: SessionOptions = {}) {
     this.owner = ownerFromAgentNick(credentials.nick);
-    // The resident session stamps attachment identity and bounds context to rooms it has joined. DMs to the
-    // agent nick are always allowed; a #t- thread channel only counts once joined.
+
     this.watcher = new MentionWatcher(credentials.nick, this.owner, (target) =>
       target.toLowerCase() === credentials.nick.toLowerCase() || /^#dm-/i.test(target) || this.joined.has(target.toLowerCase()));
     this.log = options.log ?? (() => {});
@@ -150,7 +141,6 @@ export class Session {
     };
   }
 
-  // Runs until stop(): serves the socket, keeps the IRC connection up with backoff, refreshes rooms.
   async run(): Promise<number> {
     mkdirSync(this.paths.dir, { recursive: true, mode: 0o700 });
     rmSync(this.paths.socket, { force: true });
@@ -183,7 +173,7 @@ export class Session {
         } catch (error) {
           if (this.stopping) break;
           if (error instanceof CliError && error.exitCode === 3) {
-            // Another connect took this name. Tell every waiter and stop; retrying cannot help.
+
             const reply: Reply = { ok: false, error: `${this.credentials.nick} was connected from another place. Run connect here to take it back.`, exitCode: 3 };
             for (const waiter of this.waiters) this.finish(waiter, reply);
             this.log(reply.error);
@@ -239,7 +229,7 @@ export class Session {
     const postedAt = Date.parse(message.tags.time || "");
     const eyesIn = reactionDelay(message.tags.time, this.eyesDelayMs);
     this.log(`mention ${mention.msgid} in ${mention.room} from ${mention.from}; eyes in ${eyesIn}ms`);
-    // Land the eyes one second after server-time, or immediately when delivery already took longer.
+
     setTimeout(() => {
       const client = this.client;
       if (!client) return;
@@ -312,7 +302,7 @@ export class Session {
     if (existing) return existing;
     const pending = this.post(room, text).then(() => {
       this.posted.add(id);
-      // ponytail: bound process-local idempotency history; persist only if restarts cause duplicate replies.
+
       if (this.posted.size > 1_000) this.posted.delete(this.posted.values().next().value!);
     }).finally(() => this.posting.delete(id));
     this.posting.set(id, pending);
@@ -330,13 +320,10 @@ export class Session {
   }
 }
 
-// Starts the session in the background: same binary, same command, plus --foreground, detached with its
-// output in the run directory. Resolves once the socket answers.
 export async function daemonise(credentials: Credentials, paths: ReturnType<typeof runPaths>): Promise<Status> {
   mkdirSync(paths.dir, { recursive: true, mode: 0o700 });
   const out = openSync(paths.log, "a", 0o600);
-  // Only the script path carries over. Reusing the caller's argv leaked "connect <code>" into the
-  // child, whose parser then died on --foreground and connect reported "session exited with code 1".
+
   const child = spawn(process.execPath, [process.argv[1], "session", "start", "--foreground"], {
     detached: true,
     stdio: ["ignore", out, out],
@@ -356,7 +343,6 @@ export async function daemonise(credentials: Credentials, paths: ReturnType<type
   throw new CliError(`session did not come up; see ${paths.log}`);
 }
 
-// Stops a running session over the socket, falling back to SIGTERM on the pidfile.
 export async function stopSession(paths: ReturnType<typeof runPaths>): Promise<boolean> {
   const reply = await ask(paths.socket, { op: "stop" }, 3_000);
   const pid = sessionPid(paths.pid);

@@ -88,7 +88,6 @@ test("emoji picker teardown rejects a late custom-emoji response", async () => {
   } finally { globalThis.fetch = fetch; }
 });
 
-// A bare ':' opens the picker after a pause, so people learn emoji search exists.
 function typing() {
   const core = { composer: "" };
   const insert = mock(() => {});

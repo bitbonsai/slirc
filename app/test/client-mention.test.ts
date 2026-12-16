@@ -1,4 +1,3 @@
-// Mention token and candidate rules for the composer `@` picker. One file per process.
 import { expect, test } from "bun:test";
 
 const { mentionToken, mentionCandidates } = await import("../client/mentions.ts");
@@ -38,8 +37,6 @@ test.each([
   expect(mentionCandidates(query, members, contacts)).toEqual(expected);
 });
 
-// The `@` picker in a channel: agents only while attached and known (a removed one is forgotten),
-// under their current name; people as before. Shapes mirror the runtime's root scope.
 test("the mention picker offers only active agents, under their current name", async () => {
   (globalThis as any).window ??= new EventTarget();
   const { mentionPickerComponent } = await import("../client/composer-pickers.ts");
@@ -49,7 +46,7 @@ test("the mention picker offers only active agents, under their current name", a
     composer: "hi @", account: "bitbonsai",
     roomMembers: ["ada", "pi-d6a3", "pi-0ff1"], roomMembersPublic: false,
     contacts: ["carol"], directs: [],
-    // pi-241e was removed: its lines are still in history, but its profile is gone.
+
     messages: [{ authorNick: "pi-241e" }, { authorNick: "ada" }],
     agentProfiles: {
       "pi-d6a3": { nick: "pi-d6a3", owner: "bitbonsai", harness: "pi", name: "slirc.app", repo: "", model: "" },
@@ -62,10 +59,10 @@ test("the mention picker offers only active agents, under their current name", a
   expect(component.label("ada")).toBe("ada");
   component.composer = "hi @pi";
   expect(component.matches()).toEqual(["pi-d6a3"]);
-  // It comes back once it attaches again.
+
   attached["pi-0ff1"] = true;
   expect(component.matches()).toEqual(["pi-d6a3", "pi-0ff1"]);
-  // An open channel has no roster, so people who spoke there still count.
+
   Object.assign(component, { composer: "hi @", roomMembers: [], roomMembersPublic: true, messages: [{ authorNick: "eve" }] });
   expect(component.matches()).toEqual(["eve", "pi-d6a3", "pi-0ff1", "carol"]);
 });
@@ -78,9 +75,9 @@ test("mentionCandidates matches a display name as well as the nick", () => {
   expect(mentionCandidates("BI", ["claude-bcdb"], [], all, nameOf)).toEqual(["claude-bcdb"]);
   expect(mentionCandidates("claude", ["claude-bcdb"], [], all, nameOf)).toEqual(["claude-bcdb"]);
   expect(mentionCandidates("docs", ["pi-0ff1"], [], all, nameOf)).toEqual(["pi-0ff1"]);
-  // Prefix only: a name that merely contains the text does not match.
+
   expect(mentionCandidates("it", ["claude-bcdb"], [], all, nameOf)).toEqual([]);
-  // Order stays members then contacts, and the pick is still the nick.
+
   expect(mentionCandidates("b", ["borisb"], ["claude-bcdb", "bob"], all, nameOf)).toEqual(["borisb", "claude-bcdb", "bob"]);
 });
 

@@ -1,8 +1,3 @@
-// Connecting a GitHub repository: a member installs the Slirc GitHub App on a repository and gets
-// a group for it, waiting for an admin's approval. This file holds the state that ties the trip
-// to GitHub and back to one session, the checks a repository and its owner must pass, and the
-// pending group that results. GitHub itself is reached only through github-app.ts.
-
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db.ts";
 import { ircChannelExists } from "./accounts.ts";
@@ -18,25 +13,20 @@ export const MAX_GROUPS_PER_GITHUB_USER = 2;
 
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
-// A random state for one trip to GitHub. Only its hash is kept, with the account and session that
-// started it, so a state seen in a log or a referrer is useless to anyone else.
 export function newConnectState(accountId: string, sessionToken: string, now = Date.now()): { state: string } {
   db.query("DELETE FROM github_connect_states WHERE expires_at < ? OR account_id = ?").run(now, accountId);
   const state = randomBytes(32).toString("base64url");
-  // The verifier column is left from PKCE, which Slirc no longer sends GitHub (github-app.ts).
+
   db.query("INSERT INTO github_connect_states (state_hash, account_id, session_hash, verifier, expires_at) VALUES (?, ?, ?, '', ?)").run(sha(state), accountId, sha(sessionToken), now + STATE_TTL_MS);
   return { state };
 }
 
-// True once, for a state this account's session (or, signing in, this browser) started and that
-// has not expired. The row goes whether or not it matched this caller, so a state is never tried twice.
 export function takeConnectState(state: string, accountId: string, sessionToken: string, now = Date.now()): boolean {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(state)) return false;
   const row = db.query("DELETE FROM github_connect_states WHERE state_hash = ? RETURNING account_id, session_hash, expires_at").get(sha(state)) as { account_id: string; session_hash: string; expires_at: number } | null;
   return !!row && row.account_id === accountId && row.session_hash === sha(sessionToken) && row.expires_at >= now;
 }
 
-// Why a repository cannot have a group, in words for the person who asked. null means it can.
 export function connectRefusal(repo: GithubRepo, user: GithubUser, hasReadme: boolean, now = Date.now()): string | null {
   if (isBlocked("repo", repo.fullName) || isBlocked("github_user", user.id)) return "This repository can't be connected here.";
   if (!repo.admin) return `You need admin permission on ${repo.fullName} to connect it.`;
@@ -49,8 +39,6 @@ export function connectRefusal(repo: GithubRepo, user: GithubUser, hasReadme: bo
   return null;
 }
 
-// A short name from the repository name, then with a digit, whose standard channel names are all
-// free. An existing channel is never taken over for a group nobody has approved yet.
 export async function freeGroupSlug(repoName: string): Promise<string | null> {
   const base = repoName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[0-9]+/, "");
   const candidates = [base.slice(0, 16), ...[2, 3, 4, 5].map((n) => `${base.slice(0, 15)}${n}`)].map((value) => value.replace(/-+$/, ""));
@@ -67,36 +55,25 @@ export async function freeGroupSlug(repoName: string): Promise<string | null> {
   return null;
 }
 
-// install: the App is on no repository this person could connect yet, so they go and install it.
-// pick: the app is on several repositories this person could connect, so the page asks which.
-// A repository the picker offers: what the page shows and searches, nothing more.
 export type PickItem = { name: string; fullName: string; description: string; pushedAt: string };
 export type ConnectResult = { ok: true; slug: string; repo: string } | { ok: false; reason: string; install?: true; pick?: PickItem[] };
 
-// The repositories offered to pick from, kept on the server for a few minutes with the GitHub
-// account they came from. They were listed with this person's own token, so a pick can only be
-// one of them. The token itself is not kept. Only the listing is done up front, one call per
-// installation; the README is read for the one repository picked.
 const PICK_TTL_MS = 15 * 60_000;
 const pickKey = (accountId: string) => `github-pick:${accountId}`;
 type Pick = { user: GithubUser; repos: GithubRepo[]; expiresAt: number };
 
-// Makes the pending group for one repository, after the same checks whichever way it was chosen.
 function connectChosen(repo: GithubRepo, user: GithubUser, intro: string | null, accountId: string, now: number, slug: string | null): ConnectResult {
   const refusal = connectRefusal(repo, user, intro !== null, now);
   if (refusal) return { ok: false, reason: refusal };
   if (!slug) return { ok: false, reason: `The name ${repo.name} is taken here. Ask an admin for help.` };
   createPendingGroup({
-    // One description: the repository's own, or the opening of its README when it has none.
+
     slug, name: cleanLine(repo.name, 40) || slug, description: descriptionFrom(repo.description) || descriptionFrom(intro ?? ""),
     repo: repo.fullName, iconUrl: "", githubId: user.id, githubLogin: user.login, createdBy: accountId,
   });
   return { ok: true, slug, repo: repo.fullName };
 }
 
-// The repository picked on the page, from the list the last trip to GitHub kept for this account.
-// Its README is read now, without the token, which a public repository allows. A refused pick
-// leaves the list, so another can be picked; a project made from it ends it.
 export async function connectPicked(input: { accountId: string; repo: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
   const now = input.now ?? Date.now();
   const row = db.query("SELECT value FROM meta WHERE key = ?").get(pickKey(input.accountId)) as { value: string } | null;
@@ -112,16 +89,12 @@ export async function connectPicked(input: { accountId: string; repo: string; fe
   return result;
 }
 
-// The callback's work after its state checked out: who is this on GitHub, which repository did
-// they install the App on, may it have a group. The user token is used here and then dropped.
 export async function connectRepository(input: { code: string; accountId: string; fetcher?: GithubFetch; now?: number }): Promise<ConnectResult> {
   const now = input.now ?? Date.now();
   try {
     const token = await exchangeCode(input.code, input.fetcher);
     const user = await githubUser(token, input.fetcher);
-    // Everything comes from what GitHub lists for this person's own token: the installations they
-    // can reach and the repositories in them. Nothing from the address bar names a repository, so
-    // nobody can point this at a repository someone else administers.
+
     const seen = new Set<string>();
     const fresh: GithubRepo[] = [];
     for (const installation of await userInstallations(token, input.fetcher)) {
@@ -133,8 +106,7 @@ export async function connectRepository(input: { code: string; accountId: string
       }
     }
     if (!fresh.length) return { ok: false, install: true, reason: "Install the Slirc app on the repository you want to connect, then press Connect a GitHub repo again." };
-    // With the app on several repositories, only the ones this person could connect are offered,
-    // straight from the listing (admin, public, not a fork), most recently pushed first.
+
     const able = fresh.length > 1 ? fresh.filter((item) => item.admin && !item.isPrivate && !item.fork).sort((a, b) => b.pushedAt - a.pushedAt) : fresh;
     if (!able.length) return { ok: false, reason: "None of the repositories the app is on can be connected. You need admin permission on a public repository that isn't a fork." };
     if (able.length > 1) {

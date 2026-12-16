@@ -8,7 +8,7 @@
             <p>Status, branding, calls, bots, and workspace management.</p>
           </div>
         </div>
-        <!-- One page at a time. Desktop picks it from this menu; a phone starts on the list below it. -->
+
         <nav class="admin-toc" aria-label="Admin pages" x-show="isDesktop">
           <a href="/admin" :class="{ active: page === 'general' }" :aria-current="page === 'general' ? 'page' : null" x-on:click.prevent="page = 'general'">General</a>
           <a href="/admin" :class="{ active: page === 'groups' }" :aria-current="page === 'groups' ? 'page' : null" x-on:click.prevent="page = 'groups'">Projects</a>
@@ -22,7 +22,7 @@
           <button type="button" class="mobile-row" x-show="adminStatus.view || adminStatus.error" x-on:click="page = 'status'"><span class="mobile-row-main"><strong>Status</strong><small x-text="pageSummary('status')"></small></span><span class="workspace-row-end" aria-hidden="true" x-html="lucideIcon('chevron-right')"></span></button>
         </div>
         <div class="admin-pages" x-show="page">
-        <!-- Hosted instances get a status file from a cron job on the host (slirc-app ops/status); without one the section stays hidden. -->
+
         <section class="irc-settings admin-status" id="admin-status" aria-labelledby="admin-status-title" x-show="page === 'status' && (adminStatus.view || adminStatus.error)">
           <div class="admin-status-head">
             <h3 id="admin-status-title">Status</h3>
@@ -66,7 +66,7 @@
           <div class="admin-status-head"><h3 id="admin-calls-title">Calls</h3></div>
           <p class="profile-note">Pick the call service for /call and the headphones button in DMs. Calls open in a separate window.</p>
           <form class="admin-calls-form" x-on:submit.prevent="adminStatus.saveCalls()">
-            <!-- A select cannot hold markup, so the Active tag is laid over it, after an unseen copy of the chosen name. -->
+
             <label>Provider<span class="admin-calls-select"><select aria-describedby="admin-calls-active" x-model="adminStatus.callProvider"><template x-for="option in adminStatus.callProviders" :key="option.id"><option :value="option.id" :selected="option.id === adminStatus.callProvider" x-text="option.label"></option></template></select><span class="admin-calls-active" aria-hidden="true" x-show="adminStatus.callProvider === adminStatus.savedCallProvider && adminStatus.savedCallLabel()"><span class="admin-calls-ghost" x-text="adminStatus.savedCallLabel()"></span><span class="admin-calls-tag">Active</span></span></span><span class="sr-only" id="admin-calls-active" x-text="adminStatus.savedCallLabel() ? adminStatus.savedCallLabel() + ' is the active provider.' : ''"></span></label>
             <template x-for="option in adminStatus.callProviders.filter((item) => item.id === adminStatus.callProvider && (item.note || item.recommended || item.p2p))" :key="'hint-' + option.id">
               <p class="field-hint admin-calls-hint"><span class="admin-calls-tag" x-show="option.recommended">Recommended</span><span class="admin-calls-tag quiet" x-show="option.p2p" x-text="option.p2p === 'pair' ? 'P2P (for up to 2 people)' : 'P2P'"></span><span x-text="option.note ? option.note + '.' : ''"></span></p>
@@ -143,7 +143,7 @@
           </div>
         </section>
         <section class="irc-settings admin-groups" id="admin-groups" aria-labelledby="admin-groups-title" x-show="page === 'groups'">
-          <!-- Groups come only from maintainers connecting a GitHub repo, and go live at once. An admin suspends or deletes. -->
+
           <div class="admin-status-head"><h3 id="admin-groups-title">Projects</h3></div>
           <p class="profile-note">Each open-source project gets its own channels, under one header in the sidebar. A maintainer connects the project's GitHub repo from the Channels page, and it goes live at once. The maintainer chooses which channels it has. <a href="/docs/channels#projects" target="_blank" rel="noopener">Project guide</a></p>
           <p class="profile-error" role="alert" x-show="adminStatus.groups.error && !adminStatus.groups.removeTarget" x-text="adminStatus.groups.error"></p>
@@ -152,12 +152,12 @@
             <template x-for="group in adminStatus.groups.list" :key="group.slug">
               <div class="agent-row admin-bot-row">
               <!-- include: group-icon group=group size=large --><span class="agent-copy"><strong x-text="group.name"></strong><small x-text="adminStatus.groups.subtitle(group)"></small><small class="admin-group-connected" x-show="adminStatus.groups.connectedNick(group)"><span class="admin-group-connected-avatar" x-show="group.requestedBy" aria-hidden="true"><img loading="lazy" :src="avatarUrl(group.requestedBy)" alt="" x-on:error="$el.hidden = true" x-on:load="$el.hidden = false" /></span><span>Connected as <span x-text="'@' + adminStatus.groups.connectedNick(group)"></span></span></small></span>
-              <!-- Live projects show the README badge here so an admin can copy it without opening Manage. -->
+
               <span class="admin-group-badge" x-show="group.status === 'active'">
                 <a :href="adminStatus.groups.badgePage(group)" target="_blank" rel="noopener" :aria-label="'Open ' + group.name + ' on Slirc'"><img :src="adminStatus.groups.badgeSrc(group)" alt="" height="20" width="97" /></a>
                 <button type="button" class="link-button" x-on:click="adminStatus.groups.copyBadge(group)" :aria-label="adminStatus.groups.badgeCopied === group.slug ? 'Copied README badge' : 'Copy README badge'" x-text="adminStatus.groups.badgeCopied === group.slug ? 'Copied' : 'Copy'"></button>
               </span>
-              <!-- Everything else sits in one menu, so a row stays short. -->
+
               <details class="row-menu" x-on:click.outside="$el.open = false" x-on:keydown.escape.stop="$el.open = false; $el.querySelector('summary').focus()">
                 <summary :aria-label="'More for ' + group.name"><span class="menu-icon" aria-hidden="true" x-html="lucideIcon('ellipsis')"></span></summary>
                 <div class="row-menu-list">

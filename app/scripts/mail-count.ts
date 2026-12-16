@@ -1,5 +1,3 @@
-// Mail this app handed to Resend, by UTC day and kind: today, the last 7 days and the month so far.
-// Read-only. Inside the app container: podman exec -w /app <app-container> bun scripts/mail-count.ts
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 

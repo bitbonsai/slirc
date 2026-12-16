@@ -6,20 +6,10 @@ import { armPath, connectCommand, takeArm } from "../../arm.ts";
 import { workspaceArg } from "../../../../shared/workspace.ts";
 import { boundMark, call, codexVersion, dir, pairingCommand, readLive, RECEIPT, unsupported, validId, type Live } from "./shared.ts";
 
-// Slirc's Codex hooks. Codex runs each one as a command under its app-server daemon with the
-// event as JSON on stdin, and reads the answer from stdout. They stay silent and cost one file
-// check in sessions Slirc never connected.
-//
-// Pairing comes only from the person: a typed `slirc <workspace>` (or the `codex "slirc <host>"`
-// that slirc-agent launches) is blocked before the model sees it, and the link shows as the block
-// reason in the TUI. Neither the prompt nor the reason reaches the model or the rollout file.
-
 type Env = Record<string, string | undefined>;
 export type Payload = { session_id?: string; turn_id?: string; cwd?: string; model?: string; prompt?: string; source?: string; reason?: string; transcript_path?: string };
 export type Output = { decision?: "block"; reason?: string; systemMessage?: string };
 
-// The Codex app-server daemon among this hook's ancestors. Codex started with --no-daemon runs
-// hooks under the TUI itself, and `codex queue` can't reach such a session.
 export function findDaemon(env: Env, from = process.ppid): number | undefined {
   if (env.SLIRC_CODEX_DAEMON_PID) return Number(env.SLIRC_CODEX_DAEMON_PID) || undefined;
   let pid = from;
@@ -35,7 +25,6 @@ export function findDaemon(env: Env, from = process.ppid): number | undefined {
 
 const codexBin = (env: Env) => env.SLIRC_CODEX_BIN || "codex";
 
-// The listener serving this thread, started now if need be. `wait` holds on until it answers.
 export async function ensureListener(env: Env, payload: Payload, daemonPid: number, wait: boolean): Promise<Live | undefined> {
   const sessionId = payload.session_id!;
   const found = readLive(env, sessionId);
@@ -76,8 +65,6 @@ async function pair(env: Env, payload: Payload, workspace: string, ticket?: stri
   catch (error) { return block(`Slirc: ${errorText(error)}`); }
 }
 
-// The person's latest prompt in this thread, from the transcript Codex passes to every hook. The
-// plugin may have been installed by that very prompt's turn, so no hook of ours saw it typed.
 export function latestPrompt(path: string | undefined): string | undefined {
   if (!path) return undefined;
   let text: string;
@@ -97,25 +84,23 @@ export function latestPrompt(path: string | undefined): string | undefined {
     const payload = item?.payload;
     if (item?.type !== "response_item" || payload?.type !== "message" || payload.role !== "user") continue;
     const said = (payload.content ?? []).map((part: any) => part?.text ?? "").join("");
-    // Codex adds its own context as user items in angle-bracket blocks.
+
     if (said.trimStart().startsWith("<")) continue;
     return said;
   }
   return undefined;
 }
 
-// `slirc-agent <workspace> [code]` that the model ran in this thread's shell left an arm file. It
-// pairs when the turn ends, and the link shows then, in the TUI only.
 async function fromArm(env: Env, payload: Payload): Promise<Output | undefined> {
   const sessionId = payload.session_id!;
   if (!existsSync(armPath("codex", sessionId, env)) && !existsSync(armPath("codex", sessionId, env, true))) return undefined;
   const daemonPid = findDaemon(env);
-  // The shell tool runs under the daemon, so the arm lists it among the CLI's ancestors.
+
   const found = daemonPid ? takeArm("codex", sessionId, env, Date.now(), true) : undefined;
   if (!found) return undefined;
   const prompt = latestPrompt(payload.transcript_path);
   const typed = `slirc ${workspaceArg(found.host)}`.trim();
-  // The workspace and code are the person's, not the file's.
+
   const asked = connectCommand(prompt);
   if (asked?.host !== found.host) return { systemMessage: `Slirc: something ran slirc-agent for ${found.host}. To connect, type ${typed}.` };
   const live = await ensureListener(env, payload, daemonPid!, true);
@@ -139,12 +124,12 @@ export async function hook(event: string, payload: Payload, env: Env = process.e
     }
     const receipt = RECEIPT.exec(String(payload.prompt ?? ""))?.[1];
     if (receipt && live) await call(live, "/started", { receipt, turnId: payload.turn_id, model: payload.model }).catch(() => undefined);
-    // Typed by the person: the thread is open in a window, so a dormant listener comes back.
+
     else if (live) await call(live, "/active", { daemonPid: findDaemon(env) }).catch(() => undefined);
     return noticeOf(live);
   }
   if (event === "SessionStart") {
-    // A thread Slirc allowed before reconnects by itself, on resume as on startup.
+
     const live = readLive(env, sessionId);
     if (live) await call(live, "/active", { daemonPid: findDaemon(env) }).catch(() => undefined);
     else if (bound()) {

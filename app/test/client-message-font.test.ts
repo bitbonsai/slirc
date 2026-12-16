@@ -23,7 +23,7 @@ test("the monospace name is the first font of the stack that is installed", () =
   expect(monoFontName(mac, has('"SFMono-Regular"', '"Menlo"'))).toBe("SF Mono");
   expect(monoFontName(mac, has('"Menlo"'))).toBe("Menlo");
   expect(monoFontName(windows, has('"Cascadia Code"'))).toBe("Cascadia Code");
-  // ui-monospace outside Apple, or nothing from the stack: the browser picks, so no name is claimed.
+
   expect(messageFontLabel("mono", linux, has("ui-monospace", '"Cascadia Code"'))).toBe("Monospace");
   expect(messageFontLabel("mono", linux, has())).toBe("Monospace");
 });

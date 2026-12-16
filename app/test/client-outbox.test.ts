@@ -9,9 +9,6 @@ import {
   type QueueText,
 } from "../client/model.ts";
 
-// Dexie grabs its IndexedDB globals when its module first evaluates; load the Dexie-backed
-// modules only after fake-indexeddb/auto has installed them. outbox.ts type-imports the database
-// so it can load statically, but the database itself must come in dynamically.
 const { ClientDatabase } = await import("../client/db.ts");
 const { createOutbox, SendRefusedError } = await import("../client/outbox.ts");
 import type { Outbox, OutboxLockManager } from "../client/outbox.ts";
@@ -83,8 +80,6 @@ function recorder() {
   };
 }
 
-// Minimal exclusive Web Locks: one holder, FIFO waiters. `request` resolves when the callback's
-// returned promise resolves, which is exactly when outbox.stop() releases the lock.
 function fakeLocks(): OutboxLockManager {
   let held = false;
   const waiters: Array<() => void> = [];
@@ -137,7 +132,7 @@ test("enqueueText commits through db.queueText and never clears a newer draft", 
   const transport = recorder();
   const box = makeOutbox(db, transport);
 
-  const send = queuedSend(room); // built from rev-1
+  const send = queuedSend(room);
   await box.enqueueText(send);
 
   expect(await db.messages.get(send.message.id)).toMatchObject({ state: "queued", text: "hello" });
@@ -153,7 +148,7 @@ test("a failed queueText rejects with no network send and no accepted row", asyn
   const box = makeOutbox(db, transport);
   await box.start();
 
-  const send = queuedSend(room, { serverId: "srv-1" }); // collides with the existing serverId
+  const send = queuedSend(room, { serverId: "srv-1" });
   await expect(box.enqueueText(send)).rejects.toThrow();
 
   expect(transport.sent).toEqual([]);
@@ -175,7 +170,6 @@ test("queued work only leaves when injected readiness allows its conversation", 
   expect(transport.sent).toEqual([]);
   expect(await db.operations.get(send.operation.id)).toMatchObject({ state: "queued" });
 
-  // Readiness for another conversation is not enough.
   ready.add(conversationId("room", "#other"));
   await box.notifyReady();
   expect(transport.sent).toEqual([]);
@@ -206,7 +200,7 @@ test("disconnect before echo is uncertain and never auto-retries", async () => {
 
   ready = true;
   await box.notifyReady();
-  expect(transport.sent).toEqual([send.operation.id]); // uncertain is never replayed
+  expect(transport.sent).toEqual([send.operation.id]);
 });
 
 test("a persisted sending op on takeover becomes uncertain, not replayed", async () => {
@@ -214,7 +208,7 @@ test("a persisted sending op on takeover becomes uncertain, not replayed", async
   const room = conversationId("room", "#takeover");
   const send = queuedSend(room);
   await db.queueText(send);
-  // Simulate a crash after the pre-network transition but before any echo.
+
   await db.transaction("rw", db.operations, db.messages, async () => {
     await db.operations.put({ ...send.operation, state: "sending" });
     await db.messages.put({ ...send.message, state: "sending", clientId: send.operation.id });
@@ -297,7 +291,6 @@ test("a late confirmation is never downgraded to uncertain", async () => {
   const inFlight = box.flush();
   await waitFor(async () => (await db.operations.get(send.operation.id))?.state === "sending");
 
-  // The echo lands while the transport call is still pending.
   await db.applyBatch(batch(room, [{
     type: "message",
     message: message({
@@ -351,7 +344,7 @@ test("two lock contenders: only the holder sends, takeover re-reads the database
   const boxB = makeOutbox(db, bTransport, () => true, locks);
 
   await boxA.start();
-  const bAcquire = boxB.start(); // queued behind boxA
+  const bAcquire = boxB.start();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(boxB.status().owner).toBe(false);
 
@@ -364,7 +357,7 @@ test("two lock contenders: only the holder sends, takeover re-reads the database
   boxA.stop();
   await bAcquire;
   expect(boxB.status().owner).toBe(true);
-  // The first op was `sending` when boxA stopped; takeover must mark it uncertain, not resend.
+
   expect(await db.operations.get(first.operation.id)).toMatchObject({ state: "uncertain" });
   expect(bTransport.sent).toEqual([]);
 
@@ -468,7 +461,7 @@ test("a follower enqueue reaches the wire on the owner's sweep when no nudge arr
   const locks = fakeLocks();
   const ownerTransport = recorder();
   const followerTransport = recorder();
-  // The follower has no BroadcastChannel, so the only path to the owner is its durable sweep.
+
   const owner = makeOutbox(db, ownerTransport, () => true, locks, { sweepMs: 10 });
   const follower = makeOutbox(db, followerTransport, () => true, locks);
   await owner.start();
@@ -477,7 +470,7 @@ test("a follower enqueue reaches the wire on the owner's sweep when no nudge arr
   expect(follower.status().owner).toBe(false);
 
   const send = queuedSend(room);
-  await follower.enqueueText(send); // no nudge, no notifyReady: only the sweep can wake the owner
+  await follower.enqueueText(send);
   await waitFor(() => ownerTransport.sent.includes(send.operation.id));
   expect(ownerTransport.sent).toEqual([send.operation.id]);
   expect(followerTransport.sent).toEqual([]);
@@ -506,7 +499,6 @@ test("a queued op for an unknown conversation signals recovery instead of sendin
   expect(transport.sent).toEqual([]);
   expect(await db.operations.get(send.operation.id)).toMatchObject({ state: "queued" });
 
-  // Once the page has discovered and joined the conversation, the same op sends exactly once.
   ready = true;
   await box.notifyReady();
   expect(transport.sent).toEqual([send.operation.id]);
@@ -564,16 +556,15 @@ test("a queued redact transmits via sendRedact and a live REDACT settles it, nev
   const operation: Operation = { id: "redact-1", messageId: "", conversationId: room, kind: "redact", text: "", redactId: "srv-1", reason: "deleted by author", state: "queued", createdAt: 1 };
   await box.enqueueRedact(operation);
   await waitFor(() => redacts === 1);
-  // Transmitted but not confirmed: no echo yet, and the local row is untouched by the op.
+
   expect((await db.operations.get("redact-1"))?.state).toBe("sending");
-  // The live REDACT is what settles the op and tombstones the target.
+
   await db.applyBatch({ conversationId: room, complete: true, events: [{ type: "redaction", conversationId: room, serverId: "srv-1" }] });
   expect((await db.operations.get("redact-1"))?.state).toBe("confirmed");
   const tombstone = await db.tombstones.get([room, "srv-1"]);
   expect(tombstone).toBeTruthy();
   box.stop();
 });
-
 
 test("a word-filter refusal fails the in-flight text it names", async () => {
   const db = openDatabase(scope("acct-text-refused"));

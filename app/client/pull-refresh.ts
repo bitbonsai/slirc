@@ -1,31 +1,19 @@
-// Pull-to-refresh on the phone Home, DMs and More screens and the conversation view. A downward pull from the very top of
-// a scroller drags the Slirc logo with resistance; past PULL_THRESHOLD a release runs a cheap
-// catch-up (live connection check plus newer history for the open conversation). When it is caught
-// up the logo pops and leaves; offline or unreachable gets a short note first. Never a page reload.
-//
-// Gestures it leaves alone: a touch near either screen edge (the iOS swipe back), a touch while the
-// composer has focus (dragging the list down puts the keyboard away), and any pull that does not
-// start at scrollTop 0, so reading back through history never turns into a refresh.
-
 export const PULL_THRESHOLD = 64;
-// The chip never travels further than this, however far the finger goes.
+
 export const PULL_MAX = 96;
-// Where the chip rests while the catch-up runs.
+
 export const PULL_HOLD = 52;
-// A touch this close to the left or right edge belongs to the system back swipe.
+
 export const EDGE_GUARD = 24;
-// Movement before the gesture decides between a pull and anything else.
+
 const SLOP = 8;
-// A caught-up pull ends with a short pop of the logo before the chip leaves. A problem keeps its
-// note on screen long enough to read.
+
 export const DONE_MS = 260;
 export const RESULT_MS = 1400;
 
 export type PullResult = "current" | "offline" | "failed";
 export type PullState = "idle" | "pulling" | "refreshing" | PullResult;
 
-// Rubber band: close to 1:1 at first, stiffening towards PULL_MAX. About 115 px of finger travel
-// reaches the threshold.
 export function pullOffset(dy: number): number {
   if (!(dy > 0)) return 0;
   return PULL_MAX * (1 - Math.exp(-dy / 105));
@@ -46,12 +34,12 @@ interface Scroller {
 export interface PullGestureDeps {
   scroller: Scroller;
   refresh: () => Promise<PullResult>;
-  /** Phone layout only; checked at the start of every touch. */
+
   enabled: () => boolean;
   render: (state: PullState, offset: number) => void;
-  /** Viewport width for the edge guard. */
+
   width?: () => number;
-  /** The composer has focus: the downward drag belongs to the keyboard. */
+
   typing?: () => boolean;
   wait?: (ms: number) => Promise<void>;
 }
@@ -83,11 +71,11 @@ export function createPullGesture(deps: PullGestureDeps) {
     const dy = touch.clientY - start.y;
     if (!engaged) {
       if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
-      // Sideways, upwards, or the list has moved: not a pull, and it stays that way until lift.
+
       if (dy <= 0 || Math.abs(dx) > dy || deps.scroller.scrollTop > 0) { start = null; return; }
       engaged = true;
     }
-    // Hold the list still while the chip follows the finger, instead of the native bounce.
+
     if (event.cancelable) event.preventDefault();
     set("pulling", pullOffset(dy));
   }
@@ -129,8 +117,6 @@ export function createPullGesture(deps: PullGestureDeps) {
   };
 }
 
-// One fresh object per mount (Home, DMs and the conversation each mount their own chip). The chip
-// sits next to its scroller: `list` finds the phone screen body beside it, `chat` the #chat it is in.
 export function pullRefreshComponent(target: "list" | "chat", deps: { refresh: () => Promise<PullResult>; enabled: () => boolean }) {
   let gesture: ReturnType<typeof createPullGesture> | null = null;
   return {

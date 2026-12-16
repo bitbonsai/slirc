@@ -1,15 +1,7 @@
-// The README intro card at the top of a group's #general. It is drawn by this client; nothing is
-// posted to the channel, so IRC clients never see it. The card's body is HTML this instance's
-// server built from the README (src/readme-render.ts: a fixed set of tags, every word escaped,
-// https links only, no images), fetched from /api/groups/<slug>/readme on this same origin. The
-// client never reads Markdown or a README's own text: it inserts that HTML and nothing else.
-// Collapsed it shows the README's opening; Read more shows it all.
 import { type ChannelGroupInfo, type ClientState } from "@client/client-state.ts";
 
 type Loaded = { version: number; repo: string; html: string; preview: string; more: boolean };
 
-// The group whose #general is on screen and has a README, or null. Threads, DMs and the
-// group's other channels get no card.
 export function readmeTarget(ui: Pick<ClientState, "channel" | "direct" | "activeThread" | "channelGroups">): { slug: string; version: number } | null {
   if (ui.direct || ui.activeThread) return null;
   const channel = String(ui.channel ?? "").toLowerCase();
@@ -32,9 +24,6 @@ export function createReadmeCard(reactive: <T extends object>(value: T) => T, de
   const EMPTY = { slug: "", repo: "", html: "", preview: "", more: false, open: false };
   const local = reactive({ ...EMPTY });
 
-  // The card appearing, growing or shrinking must not move what the reader is looking at. One
-  // element is watched across the change and the list is scrolled by however far it moved, which
-  // is nothing when the browser already held it in place.
   function keepPlace(anchor: Element | null | undefined, change: () => void): void {
     const chat = typeof document === "undefined" ? null : document.getElementById("chat");
     const before = chat && anchor ? anchor.getBoundingClientRect().top : null;
@@ -55,8 +44,6 @@ export function createReadmeCard(reactive: <T extends object>(value: T) => T, de
     });
   }
 
-  // Runs whenever the open conversation or the groups change. A failed or empty answer simply
-  // leaves no card; it is asked for once per version.
   function sync(): void {
     const target = readmeTarget(core);
     if (!target) { if (local.slug) show("", null); return; }
@@ -74,12 +61,9 @@ export function createReadmeCard(reactive: <T extends object>(value: T) => T, de
         const now = readmeTarget(core);
         if (now?.slug === target.slug && now.version === target.version) show(target.slug, cache.get(target.slug)!);
       })
-      .catch(() => { /* no card */ });
+      .catch(() => { });
   }
 
-  // Read more and Show less. Focus stays on the button, which is the same element in both states.
-  // While the card's top is on screen it stays put and the card grows or shrinks below it; once
-  // the reader has scrolled past the top, the messages under the card are what stay put.
   function toggle(button?: Element | null): void {
     const card = button?.closest(".readme-card");
     const chat = typeof document === "undefined" ? null : document.getElementById("chat");
@@ -90,7 +74,7 @@ export function createReadmeCard(reactive: <T extends object>(value: T) => T, de
   return Object.assign(local, {
     sync, toggle,
     visible: () => !!local.slug && !!local.html,
-    // The server's HTML for the state the card is in: the opening, or the whole README.
+
     shownHtml: () => (local.open ? local.html : local.preview),
     url: () => (local.repo ? `https://github.com/${local.repo}#readme` : ""),
     reset(): void { cache.clear(); asked.clear(); Object.assign(local, EMPTY); },

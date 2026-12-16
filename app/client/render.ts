@@ -10,8 +10,6 @@ export type TextSegment = {
   sourceStart?: number;
 };
 
-// CTCP ACTION (`/me`) arrives as `\x01ACTION text\x01`. Keep the wire text intact in storage and
-// strip only for display, so edits, quotes and history all keep round-tripping.
 const ACTION_RE = /^\x01ACTION ?([\s\S]*)\x01$/;
 export function isActionText(text: string): boolean {
   return ACTION_RE.test(text);
@@ -21,7 +19,6 @@ export function actionBody(text: string): string {
   return match ? match[1]! : text;
 }
 
-// Match complete Markdown tokens first so their URLs and @names stay out of other parsers.
 const INLINE_TOKEN = /```[\s\S]*?```|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*(?!\*)[^*\n]+\*(?!\*)|(?<!_)_(?!_)[^_\n]+_(?!_)|https?:\/\/[^\s<>"']+|(?<![\w@.])@[A-Za-z0-9_\-\[\]\\^{}|`]{1,32}(?![A-Za-z0-9_\-\[\]\\^{}|`])|(?<![\w#&/.@-])#[a-z][a-z0-9_-]{1,31}(?![a-z0-9_-])/gi;
 
 const QUOTE_LINK = /\s+(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>"']+)$/;
@@ -30,13 +27,6 @@ const LIST_ITEM = /^([-*•]|\d{1,9}\.) +(?=\S)/;
 
 export type DisplaySegment<T extends TextSegment> = T & { quote?: boolean; route?: boolean; chip?: string; marker?: string; parts?: DisplaySegment<T>[] };
 
-// Display only, on top of the inline segments. A line starting with "> " shows as a quote block, and
-// a link ending that line stays a link after the block, so a remembered message keeps its way back.
-// A line starting with "- ", "* ", "• " or "1. " shows as a list item: `marker` is a bullet or the
-// typed number, `parts` the line's inline segments. "• " covers lists pasted from notes and docs.
-// The source text stays plain lines for IRC clients.
-// A bare link to a message on this instance shows `linkLabel`'s short label; href keeps the full URL.
-// Text with a code fence keeps its lines as they are, so a quoted line inside code stays code.
 export function displaySegments<T extends TextSegment>(text: string, inline: (text: string) => T[], linkLabel: (href: string) => string | null = () => null): DisplaySegment<T>[] {
   const out: DisplaySegment<T>[] = [];
   const segments = (chunk: string, offset: number) => inline(chunk).map((segment) => {
@@ -71,9 +61,6 @@ export function displaySegments<T extends TextSegment>(text: string, inline: (te
   return out;
 }
 
-// Enter on a list line in the composer: continue with the next marker, or end the list when the
-// item is still empty. Returns the source range to replace and its replacement, or null for a
-// plain newline. `caret` is a source offset; a caret inside the marker gets a plain newline.
 export function listEnter(text: string, caret: number): { start: number; end: number; insert: string } | null {
   const lineStart = text.lastIndexOf("\n", caret - 1) + 1;
   const lineEnd = text.indexOf("\n", caret) === -1 ? text.length : text.indexOf("\n", caret);
@@ -85,7 +72,6 @@ export function listEnter(text: string, caret: number): { start: number; end: nu
   return { start: caret, end: caret, insert: `\n${marker} ` };
 }
 
-// Text stays textContent; the only HTML-producing path is Glow's escaped code highlighter.
 export function textSegments(text: string): TextSegment[] {
   const result: TextSegment[] = [];
   let end = 0;
@@ -132,7 +118,7 @@ export function textSegments(text: string): TextSegment[] {
           end = start + token.length;
           continue;
         }
-      } catch { /* malformed links remain inert text */ }
+      } catch { }
       result.push({ text: token });
       end = start + token.length;
       continue;
@@ -156,7 +142,7 @@ export function textSegments(text: string): TextSegment[] {
           end = start + raw.length;
           continue;
         }
-      } catch { /* retain malformed input as text */ }
+      } catch { }
     }
     result.push({ text: token });
     end = start + token.length;
@@ -165,8 +151,6 @@ export function textSegments(text: string): TextSegment[] {
   return result.length ? result : [{ text }];
 }
 
-// The channel a bare link names when it is this instance's own address for one, like
-// https://app.slirc.org/#myarc-feedback, or "". Any other origin, path or query is not one.
 export function channelLinkTarget(href: string, origin: string): string {
   try {
     const url = new URL(href), home = new URL(origin);
@@ -178,10 +162,6 @@ export function channelLinkTarget(href: string, origin: string): string {
   }
 }
 
-// A #channel mention or bare channel URL opens that channel as a chip when the reader has it,
-// through the same in-app route a message link uses; any other #word stays plain text, so a name
-// nobody can open never looks like a link. `resolve` returns true for an exact match, or the
-// canonical `#channel` when a short name maps to one (e.g. `#feedback` inside a project group).
 export function channelLinks<T extends TextSegment>(segments: T[], resolve: (channel: string) => boolean | string | null | undefined, origin: string): T[] {
   const targetOf = (channel: string): string => {
     const found = resolve(channel);

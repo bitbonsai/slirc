@@ -21,18 +21,15 @@ export type Binding = {
   lease_id: string | null; lease_nonce: string | null; lease_expires_at: number | null; read_owner_dms?: number;
 };
 
-// `model` is the bare model id; `provider` is who serves it (e.g. openai-codex), never the harness.
 export type AgentMetadata = { harness: string; name: string; repo: string | null; model: string | null; provider: string | null };
 export type MetadataInput = { name?: unknown; repo?: unknown; model?: unknown; provider?: unknown };
 type MetadataFields = "harness" | "session_name" | "repo" | "model" | "provider";
 
-// Display text from the adapter: no control or bidi-override characters, single spaces, bounded.
 function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   return value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 }
 
-// Only the folder name is ever stored or shown; a full path would leak the owner's machine layout.
 const cleanRepo = (value: unknown) => cleanText(typeof value === "string" ? value.split(/[\\/]/).filter(Boolean).at(-1) || "" : "", 80);
 
 export function cleanMetadata(input: MetadataInput): { name?: string; repo?: string; model?: string; provider?: string } {
@@ -49,22 +46,18 @@ export function bindingMetadata(binding: Pick<Binding, MetadataFields>): AgentMe
   return { harness: binding.harness, name: binding.session_name || repo || binding.harness, repo, model: binding.model || null, provider: binding.provider || null };
 }
 
-// Metadata for an agent account row. Legacy agents with no session binding have none.
 export function agentMetadata(nick: string): AgentMetadata | null {
   const binding = db.query("SELECT harness,session_name,repo,model,provider FROM agent_session_bindings WHERE nick=? COLLATE NOCASE AND status<>'revoked'")
     .get(nick) as Pick<Binding, MetadataFields> | null;
   return binding ? bindingMetadata(binding) : null;
 }
 
-// The owner and everyone sharing a room with the agent: the audience for its presence and metadata.
 export function agentAudience(nick: string, owner: string): string[] {
   const roommates = db.query(`SELECT DISTINCT other.nick FROM channel_members mine JOIN channel_members other ON other.channel = mine.channel
     WHERE mine.nick = ? COLLATE NOCASE AND other.nick <> ? COLLATE NOCASE`).all(nick, nick) as { nick: string }[];
   return [...new Set([owner, ...roommates.map((row) => row.nick)])];
 }
 
-// Store reported metadata; publish `agent-updated` only when something visible changed. While an
-// owner rename is pending, the adapter's name is ignored until it reports that exact name back.
 export function updateBindingMetadata(binding: Binding, input: MetadataInput): AgentMetadata {
   const clean = cleanMetadata(input);
   const current = db.query("SELECT * FROM agent_session_bindings WHERE id=?").get(binding.id) as Binding;
@@ -86,8 +79,6 @@ export function updateBindingMetadata(binding: Binding, input: MetadataInput): A
   return after;
 }
 
-// Owner rename from Slirc, harness-neutral: store it as the display name now and leave it pending
-// for the adapter, which applies it to the live session (now or at its next attach) and acks it.
 export function renameBinding(binding: Binding, name: unknown): AgentMetadata {
   const clean = cleanMetadata({ name }).name ?? "";
   db.query("UPDATE agent_session_bindings SET rename_pending=NULL WHERE id=?").run(binding.id);
@@ -105,8 +96,6 @@ function instanceId(): string {
   return row.value;
 }
 
-// Readable agent nick, `<harness>-<4 hex>`. The 6-hex form is used only when the short one is taken.
-// Display names come from session metadata; the nick never changes after reservation.
 function agentNick(harness: string): string {
   const taken = (nick: string) => !!db.query("SELECT 1 FROM accounts WHERE nick = ? COLLATE NOCASE").get(nick)
     || !!db.query("SELECT 1 FROM agent_session_bindings WHERE nick = ? COLLATE NOCASE").get(nick);
@@ -117,9 +106,6 @@ function agentNick(harness: string): string {
   throw new Error("could not reserve an agent nick");
 }
 
-// The binding for a session its owner just allowed. A session that was bound to this owner before
-// (its local state was lost, say) keeps its agent and takes the new secret; a revoked one starts
-// over with a new agent.
 export function bindSession(input: {
   owner: string; ownerAccountId: string; harness: string; sessionId: string; sessionFile: string;
   machine: string; sessionName: string; repo?: string | null; model?: string | null; provider?: string | null; secretHash: string;
@@ -137,11 +123,11 @@ export function bindSession(input: {
         .run(input.secretHash, input.sessionFile, now, existing.id);
       return db.query("SELECT * FROM agent_session_bindings WHERE id = ?").get(existing.id) as Binding;
     }
-    // A revoked binding keeps its row for its request history; it gives up the session slot.
+
     if (existing) db.query("UPDATE agent_session_bindings SET session_id = ? WHERE id = ?").run(`revoked:${existing.id}`, existing.id);
     const id = randomBytes(16).toString("hex");
     const nick = agentNick(harness);
-    // The agent's account id is fixed here, so its IRC password derives from it before the account exists.
+
     const agentAccountId = randomBytes(16).toString("hex");
     const metadata = cleanMetadata({ name: input.sessionName, repo: input.repo ?? undefined, model: input.model ?? undefined, provider: input.provider ?? undefined });
     db.query(`INSERT INTO agent_session_bindings
@@ -153,8 +139,6 @@ export function bindSession(input: {
   })();
 }
 
-// The agent's IRC password. Its accounts row decides once it exists; before that it derives from
-// the binding's agent_account_id at counter 0.
 export function bindingIrcPassword(binding: Binding): string {
   const row = db.query("SELECT account_id, irc_password_gen FROM accounts WHERE nick = ? COLLATE NOCASE AND kind = 'agent'")
     .get(binding.nick) as { account_id: string; irc_password_gen: number | null } | null;
@@ -164,7 +148,7 @@ export function bindingIrcPassword(binding: Binding): string {
 }
 
 export async function provisionBinding(binding: Binding): Promise<Binding> {
-  // Nothing is created for a session the owner has not allowed: no Ergo account, no DM.
+
   const pending = db.query("SELECT 1 FROM agent_session_bindings WHERE id=? AND status='provisioning' AND confirmed_at IS NULL").get(binding.id);
   if (pending) throw new Error("waiting for the owner to allow this session");
   const existing = accountByNick(binding.nick);
@@ -176,9 +160,7 @@ export async function provisionBinding(binding: Binding): Promise<Binding> {
   } else {
     const registered = await ergo("/v1/ns/saregister", { accountName: binding.nick, passphrase: bindingIrcPassword(binding) });
     if (!registered.success) {
-      // An ambiguous registration outcome: a prior attempt may have created the account whose
-      // response was lost before the SQLite row. Verify the reserved credentials and finish;
-      // never rotate the password or create a different identity.
+
       if (registered.errorCode !== "ACCOUNT_EXISTS") throw new Error(registered.error || "Ergo rejected agent registration");
       const checked = await ergo("/v1/check_auth", { accountName: binding.nick, passphrase: bindingIrcPassword(binding) }).catch(() => ({ success: false }));
       if (!checked.success) throw new Error("reserved agent account needs recovery");
@@ -202,16 +184,13 @@ export async function provisionBinding(binding: Binding): Promise<Binding> {
   if (!agent || agent.kind !== "agent" || agent.owner?.toLowerCase() !== binding.owner_nick.toLowerCase()) throw new Error("agent account was not provisioned");
   const ready = db.query("UPDATE agent_session_bindings SET status = 'ready', dm = ?, agent_account_id = ? WHERE id = ? AND status = 'provisioning'")
     .run(dm, agent.id, binding.id);
-  // Same live event a human DM fires, so the owner's open tabs list the new agent without a reload.
+
   if (ready.changes) publish(binding.owner_nick, "direct", { channel: normalized(dm) });
   return db.query("SELECT * FROM agent_session_bindings WHERE id = ?").get(binding.id) as Binding;
 }
 
-// Immutable binding authority: the stored owner account id still maps to the owner nick, and the
-// agent account still exists with the same immutable id and owner. Nick reuse must not revive a
-// revoked or replaced binding.
 function bindingAuthorized(binding: Binding): boolean {
-  // A removed owner's agents stop at once, even before their removal finishes tearing them down.
+
   const owner = db.query("SELECT account_id FROM accounts WHERE nick = ? COLLATE NOCASE AND removed_at IS NULL").get(binding.owner_nick) as { account_id: string } | null;
   const agent = db.query("SELECT account_id, kind, owner FROM accounts WHERE nick = ? COLLATE NOCASE").get(binding.nick) as { account_id: string; kind: string; owner: string } | null;
   return !!owner && owner.account_id === binding.owner_account_id && !!agent && agent.kind === "agent"
@@ -244,8 +223,7 @@ export function bindLease(binding: Binding, nonce: string, now = Date.now()): { 
     if (current?.lease_id) {
       db.query(`UPDATE agent_session_requests SET status='needs_confirmation',confirm_revision=NULL,updated_at=?
         WHERE binding_id=? AND status='offered'`).run(now, binding.id);
-      // Only work the agent never answered. A reply or failure already on the IRC wire keeps its
-      // text and reply_cid; its echo (or the echo timeout) decides it, not the lease.
+
       db.query(`UPDATE agent_session_requests SET status='uncertain',text='',context='[]',updated_at=?
         WHERE binding_id=? AND status='accepted'`).run(now, binding.id);
     }

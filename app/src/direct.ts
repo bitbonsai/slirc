@@ -4,7 +4,6 @@ import { db } from "./db.ts";
 
 const opening = new Map<string, Promise<void>>();
 
-// Shared by the web API and local fixtures. A stored mapping alone is not an Ergo DM.
 export async function openDirectConversation(nick: string, other: string) {
   const key = JSON.stringify(directPair(nick, other));
   const direct = createDirectConversation(nick, other, nick, false);
@@ -12,8 +11,7 @@ export async function openDirectConversation(nick: string, other: string) {
   if (!task) {
     task = (async () => {
       await createDirectChannel(direct.channel, nick, [nick, other]);
-      // Recheck pair contamination after the await. Never recreate a deleted reservation or
-      // publish a different channel if another lifecycle operation changed it meanwhile.
+
       if (directChannelName(nick, other) !== direct.channel) throw new Error("DM reservation changed");
       const [first, second] = directPair(nick, other);
       const result = db.query(`UPDATE direct_conversations SET provision_ready = 1

@@ -1,7 +1,3 @@
-// Open join links: an admin makes one for a channel, anyone with it can ask to join by email.
-// Opening the link (a chat preview) changes nothing; only a new member who proved their mailbox
-// takes a place; an existing account signs in and takes none; revoked or expired links fail
-// closed; two people racing for the last place get exactly one.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://guild.example.test";
@@ -79,13 +75,13 @@ test("an admin makes a link and can read its URL back from the list, and nobody 
   const list = await listLinks();
   expect(list.links).toHaveLength(1);
   expect(list.links[0].url).toBe(body.url);
-  // Another admin lists only their own links; a member gets none.
+
   db.query("INSERT INTO accounts (nick, email, role, verified_at, created_at) VALUES ('ada', 'ada@example.com', 'admin', 1, 1)").run();
   db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'ada', ?)").run(sha("ada-token"), Date.now());
   expect(JSON.stringify(await listLinks("slirc_session=ada-token"))).not.toContain(token);
   db.query("UPDATE accounts SET role = 'member' WHERE nick = 'ada'").run();
   expect(JSON.stringify(await listLinks("slirc_session=ada-token"))).not.toContain(token);
-  // The link's own page never carries it beyond its address.
+
   expect(await (await app.request(`/j/${token}`)).text()).not.toContain(`/j/${token}`);
 });
 
@@ -97,7 +93,7 @@ test("revoking or expiring a link clears its stored token; older links have none
   const list = await listLinks();
   expect(list.links.map((row: any) => row.url)).toEqual([null, null, null]);
   for (const { token } of [revoked, expired]) expect(JSON.stringify(db.query("SELECT * FROM join_links").all())).not.toContain(token);
-  // The older link still works by its hash.
+
   expect(await (await app.request(`/j/${older.token}`)).text()).toContain('data-state="open"');
 });
 
@@ -131,7 +127,7 @@ test("asking to join mails one invitation per address, for the link's channel on
   expect(mailed[0]!.key.startsWith("invite/")).toBe(true);
   const invites = db.query("SELECT channel, email, join_link_id FROM invites").all();
   expect(invites).toEqual([{ channel: "#guild", email: "ana@example.test", join_link_id: made.id }]);
-  // Mailing is not joining.
+
   expect(joinsOf(made.id)).toEqual({ joins: 0, sends: 1 });
 });
 
@@ -188,7 +184,7 @@ test("a revoked or expired link fails closed at every step", async () => {
     } else db.query("UPDATE join_links SET expires_at = ? WHERE id = ?").run(Date.now() - 1, made.id);
     expect(await (await app.request(`/j/${token}`)).text()).toContain('data-state="closed"');
     expect((await ask(token, "late@example.test")).status).toBe(410);
-    // An invitation the link already mailed closes with it.
+
     expect((await signUp(pending, "Late")).status).toBe(410);
     expect(joinsOf(made.id).joins).toBe(0);
   }

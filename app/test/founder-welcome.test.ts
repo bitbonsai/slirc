@@ -1,6 +1,3 @@
-// Founder-only welcome queue: opt-in gating, first-verification only, identity exclusions,
-// cross-device claim, and delivered-only-on-proof. Server tests; the client drain is tested
-// separately in client-founder-welcome.test.ts.
 import "./fixture.ts";
 
 import { beforeEach, expect, test } from "bun:test";
@@ -72,8 +69,8 @@ test("only a verified human other than the founder is queued, once", () => {
   welcome.enqueueWelcomeJob("bot");
   welcome.enqueueWelcomeJob("agent");
   welcome.enqueueWelcomeJob("pending");
-  welcome.enqueueWelcomeJob("bitbonsai"); // founder self-send
-  welcome.enqueueWelcomeJob("ana"); // duplicate
+  welcome.enqueueWelcomeJob("bitbonsai");
+  welcome.enqueueWelcomeJob("ana");
   expect(jobs().map((job) => job.recipient_nick)).toEqual(["ana"]);
   expect(jobs()[0]?.state).toBe("pending");
 });
@@ -83,7 +80,7 @@ test("nothing is queued before opt-in and enabling does not scan existing member
   welcome.enqueueWelcomeJob("ana");
   expect(jobs()).toHaveLength(0);
   welcome.setWelcomeEnabled(owner!, true);
-  // Turning it on does not retroactively queue anyone already verified.
+
   expect(jobs()).toHaveLength(0);
 });
 
@@ -94,11 +91,9 @@ test("only the first verification of a human through the auth path creates a job
   expect(first.status).toBe(302);
   expect(jobs().map((job) => job.recipient_nick)).toEqual(["ana"]);
 
-  // A second verification is not a first verification: no second job (idempotent either way).
   await app.request(`/auth/verify?token=${encodeURIComponent(mint("ana"))}&next=/`);
   expect(jobs()).toHaveLength(1);
 
-  // An already-verified existing member never enters the queue.
   addHuman("older");
   await app.request(`/auth/verify?token=${encodeURIComponent(mint("older"))}&next=/`);
   expect(jobs().map((job) => job.recipient_nick)).toEqual(["ana"]);
@@ -111,9 +106,9 @@ test("a claim is exclusive and the job survives until proven delivery", () => {
   const job = jobs()[0]!;
   const claim = welcome.claimWelcomeJob(owner!, job.id);
   expect(claim).toBeTruthy();
-  // A second tab or device cannot claim the same job.
+
   expect(welcome.claimWelcomeJob(owner!, job.id)).toBeNull();
-  // A wrong token cannot mark it delivered; the right one can.
+
   expect(welcome.markWelcomeDelivered(owner!, job.id, "not-the-claim", null)).toBe(false);
   expect(jobs()[0]?.state).toBe("claimed");
   expect(welcome.markWelcomeDelivered(owner!, job.id, claim!, "msgid-1")).toBe(true);
@@ -148,7 +143,6 @@ test("the founder endpoints are founder-only and never leak the queue", async ()
   welcome.enqueueWelcomeJob("ana");
   addHuman("member");
 
-  // A verified non-founder gets 404 everywhere, including the queue.
   expect((await app.request("/api/welcome", { headers: auth("member-session") })).status).toBe(404);
   addSession("member", "member-session");
   expect((await app.request("/api/welcome", { headers: auth("member-session") })).status).toBe(404);
@@ -168,9 +162,9 @@ test("the founder endpoints are founder-only and never leak the queue", async ()
   const claim = await app.request(`/api/welcome/jobs/${jobId}/claim`, { method: "POST", headers: auth("owner-session") });
   expect(claim.status).toBe(200);
   const { claimId } = await claim.json() as { claimId: string };
-  // A concurrent claim loses.
+
   expect((await app.request(`/api/welcome/jobs/${jobId}/claim`, { method: "POST", headers: auth("owner-session") })).status).toBe(409);
-  // Delivery requires the exact claim.
+
   expect((await app.request(`/api/welcome/jobs/${jobId}/delivered`, { method: "POST", headers: auth("owner-session"), body: JSON.stringify({ claimId: "nope" }) })).status).toBe(409);
   expect((await app.request(`/api/welcome/jobs/${jobId}/delivered`, { method: "POST", headers: auth("owner-session"), body: JSON.stringify({ claimId, msgid: "m1" }) })).status).toBe(200);
   expect(jobs()[0]?.state).toBe("delivered");
@@ -183,7 +177,7 @@ test("disabling stops new enqueue and claims; delivered history stays", async ()
   welcome.enqueueWelcomeJob("ana");
   welcome.enqueueWelcomeJob("ben");
   expect(jobs()).toHaveLength(2);
-  // Deliver ana, leave ben claimed, then switch off.
+
   const ana = jobs().find((entry) => entry.recipient_nick === "ana")!;
   const ben = jobs().find((entry) => entry.recipient_nick === "ben")!;
   const anaClaim = welcome.claimWelcomeJob(owner!, ana.id)!;
@@ -195,7 +189,6 @@ test("disabling stops new enqueue and claims; delivered history stays", async ()
   welcome.enqueueWelcomeJob("later");
   expect(jobs().map((entry) => entry.recipient_nick)).toEqual(["ana", "ben"]);
 
-  // The disabled feed still reports `enabled` and the claimed row so the client can ack/protect it.
   const feed = await (await app.request("/api/welcome/jobs", { headers: auth("owner-session") })).json() as { enabled: boolean; jobs: { id: string; recipientNick: string; state: string }[] };
   expect(feed.enabled).toBe(false);
   expect(feed.jobs.map((entry) => entry.recipientNick)).toEqual(["ben"]);

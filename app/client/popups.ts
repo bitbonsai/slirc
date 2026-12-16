@@ -35,10 +35,6 @@ export function popupAnchorName(id: string): string {
   return `--slirc-popup-${encoded || "row"}`;
 }
 
-// WebKit reports full anchor support, but a fixed popup anchored to a button inside the scrolled
-// transcript lands as far below the button as the transcript has scrolled. Seen in the macOS 26.7 system
-// WebKit on 13 Nov 2026: menu 2355px under its button with `.chat` at scrollTop 2400. CSS.supports cannot
-// see that, so WebKit (Safari, the Mac and iOS apps, every iOS browser) takes the pixel path.
 export function supportsAnchorPositioning(
   css: { supports?: (property: string, value: string) => boolean } | undefined = globalThis.CSS as never,
   userAgent: string = globalThis.navigator?.userAgent ?? "",
@@ -55,12 +51,10 @@ export function anchorPopupStyle(anchorName: string, side: PopupSide, inline: "s
     ? "top: auto; bottom: calc(anchor(top) + 6px);"
     : "top: calc(anchor(bottom) + 6px); bottom: auto;";
   const inlineRule = inline === "end" ? "left: auto; right: anchor(right);" : "left: anchor(left); right: auto;";
-  // flip-inline/flip-block stay as a runtime net: the side and the inline edge are measured here, but a
-  // browser that lays the trigger out differently still gets a usable flip instead of an overflow.
+
   return `position: fixed; position-anchor: ${anchorName}; position-try-fallbacks: flip-inline, flip-block; ${block} ${inlineRule}`;
 }
 
-// A menu wider than the room right of its trigger opens leftwards from the trigger's right edge.
 export function popupInlineSide(trigger: PopupTrigger, size: PopupSize, viewport: PopupViewport, margin = 8): "start" | "end" {
   const overflowsRight = trigger.left + size.width > viewport.right - margin;
   const fitsLeft = trigger.right - size.width >= viewport.left + margin;
@@ -102,8 +96,7 @@ export function visualViewportRect(): { top: number; left: number; right: number
   const viewport = vv
     ? { top: vv.offsetTop, left: vv.offsetLeft, right: vv.offsetLeft + vv.width, bottom: vv.offsetTop + vv.height }
     : { top: 0, left: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight };
-  // The fixed composer covers the bottom of the chat and the fixed header covers the top: viewport
-  // bounds alone let a popup hide behind either. Both edges are usable boundaries.
+
   return usablePopupViewport(viewport, fixedEdge("#composer", "top"), fixedEdge("header", "bottom"));
 }
 
@@ -121,15 +114,11 @@ export function popupStyleFrom(placement: { left: number | null; right: number |
   return parts.join("; ");
 }
 
-// The + menu is teleported to <body> (a child of the blurred composer cannot blur what is behind it),
-// so it is placed by hand: left edge on the + button, bottom edge just above the composer.
 export function plusMenuPlacement(button: { left: number }, composerTop: number, viewport: { width: number; height: number }, menuWidth = 168): { left: number; bottom: number } {
   const left = Math.max(8, Math.min(button.left, viewport.width - menuWidth - 8));
   return { left: Math.round(left), bottom: Math.round(viewport.height - composerTop + 6) };
 }
 
-// The thread panel's More menu is teleported to <body> for the same reason: right edge on the button,
-// top edge just below it.
 export function menuUnderPlacement(button: { right: number; bottom: number }, viewport: { width: number }): { right: number; top: number } {
   return { right: Math.max(8, Math.round(viewport.width - button.right)), top: Math.round(button.bottom + 4) };
 }

@@ -1,20 +1,17 @@
-// "Scan to sign in": the installed phone app reads the desktop's pairing QR with its own camera.
-// On iOS a home-screen app has separate storage from Safari, so a Camera-app scan signs in Safari
-// only; this is how the installed app gets in.
 import { offerToken, otherWorkspacePairLink, redeemOffer } from "@client/phone-offer.ts";
 
 type Decoder = (data: Uint8ClampedArray, width: number, height: number, options?: { inversionAttempts?: string }) => { data: string } | null;
 
 export type QrScannerDeps = {
   origin: () => string;
-  // Called once the offer is redeemed and this browser holds a session.
+
   onSignedIn: () => void;
   redeem?: (token: string) => Promise<string>;
-  // Opens another workspace's pair link. Defaults to location.assign.
+
   navigate?: (url: string) => void;
   camera?: () => Promise<MediaStream>;
   decoder?: () => Promise<Decoder>;
-  // Pixels of the current video frame, or null while the camera warms up.
+
   frame?: (video: HTMLVideoElement) => { data: Uint8ClampedArray; width: number; height: number } | null;
   schedule?: (callback: () => void) => number;
   cancel?: (handle: number) => void;
@@ -22,12 +19,12 @@ export type QrScannerDeps = {
 
 const CAMERA_ERROR = "Camera unavailable. Link with a code instead.";
 const DECODER_URL = "/vendor/jsqr.js";
-// Decode about eight frames a second at reduced size: plenty for a QR, light on the battery.
+
 const DECODE_INTERVAL_MS = 120;
 const MAX_FRAME_SIDE = 720;
 
 let decoderLoad: Promise<Decoder> | null = null;
-// The decoder is a vendored same-origin script, fetched the first time the scanner opens.
+
 function loadDecoder(): Promise<Decoder> {
   const ready = () => (globalThis as { jsQR?: Decoder }).jsQR;
   if (ready()) return Promise.resolve(ready() as Decoder);
@@ -73,10 +70,9 @@ export function createQrScanner(reactive: <T extends object>(value: T) => T, dep
   let pending: number | null = null;
   let lastDecode = 0;
   const navigate = deps.navigate ?? ((url: string) => location.assign(url));
-  // elsewhere holds another workspace's pair link after one is scanned, so the panel can open it.
+
   const local = reactive({ open: false, starting: false, scanning: false, redeeming: false, error: "", elsewhere: "" });
 
-  // Releases the camera. Called the moment a code is accepted, the panel is left, or the page hides.
   function release(): void {
     epoch += 1;
     if (pending !== null) cancel(pending);
@@ -100,9 +96,6 @@ export function createQrScanner(reactive: <T extends object>(value: T) => T, dep
     navigate(target);
   }
 
-  // A decoded QR value. This origin's pair link signs in here. Another workspace's pair link stops
-  // the camera and names that workspace, since the code works only there. Anything else is ignored
-  // and scanning goes on.
   async function decoded(text: unknown): Promise<boolean> {
     if (!local.open || !local.scanning || local.redeeming) return false;
     const token = offerToken(text, deps.origin());

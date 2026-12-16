@@ -1,6 +1,3 @@
-// SLIRC_HELPERS picks which helpers an instance runs. A helper left out gets no account, never
-// connects, and is missing from lookups. help and remind are contacts and searchable for every
-// verified member where they run; poll and welcome never appear in Contacts or search.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -37,7 +34,7 @@ beforeEach(() => {
 
 test("unset runs every helper, a list picks some, the off switch wins, and a typo throws", () => {
   expect(enabledHelpers()).toEqual(HELPERS);
-  // links is retired with the library that it fed: an older env file still boots, and it never runs.
+
   expect(enabledHelpers()).not.toContain("links");
   expect(inactiveHelper("links")).toBe(true);
   process.env.SLIRC_HELPERS = "help,links";
@@ -84,7 +81,7 @@ test("a helper left out never connects, even with an account from an earlier boo
 
 test("help and remind are contacts for every verified member; poll and welcome never are", async () => {
   for (const nick of HELPERS) bot(nick);
-  // A private channel shared with poll and welcome must not make them contacts.
+
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES ('#design','ana','secret',1)").run();
   for (const nick of ["ana", "poll", "welcome"]) db.query("INSERT INTO channel_members (channel,nick) VALUES ('#design',?)").run(nick);
   expect(sharedContacts("ana").filter((nick) => HELPERS.includes(nick))).toEqual(["help", "remind"]);

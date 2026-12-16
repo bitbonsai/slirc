@@ -10,8 +10,6 @@ export interface IrcResetNotesDeps {
 export function createIrcResetNotes(deps: IrcResetNotesDeps) {
   const { ui, openIrc, openAdmin } = deps;
 
-  // After the derived-password migration, people with password IRC clients, and admins with
-  // managed bots, keep a sticky note until they make a new password or dismiss it.
   const IRC_RESET_NOTES = {
     "irc-reset-clients": { kind: "clients", text: "Your IRC password changed. Open IRC clients and copy the new one.", open: () => openIrc() },
     "irc-reset-bots": { kind: "bots", text: "Your bots' IRC passwords changed. Open Admin and press New password for each bot.", open: () => openAdmin() },
@@ -19,7 +17,6 @@ export function createIrcResetNotes(deps: IrcResetNotesDeps) {
 
   type IrcResetId = keyof typeof IRC_RESET_NOTES;
 
-  // Opened on this page: the note stays away until the next load, while the flag waits for a new password.
   const ircResetOpened = new Set<string>();
 
   function showIrcResetNotes(): void {

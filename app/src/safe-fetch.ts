@@ -5,21 +5,13 @@ import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { isPrivateIp } from "./og.ts";
 
-// Outbound fetches for link previews and proxied images. The non-public address check
-// runs inside the socket's DNS lookup, so the address that is validated is the address
-// the connection is opened to. A public-only preflight followed by a second lookup would
-// not survive a rebinding answer; this does because there is only ever one lookup, at
-// connect time. Redirects are followed by hand and every hop goes through the same guard.
-
 export type Resolver = (hostname: string) => Promise<string[]>;
 
 export const resolveAddresses: Resolver = async (hostname) => {
-  const records = await dnsLookup(hostname, { all: true }); // Bun returns one record without all:true
+  const records = await dnsLookup(hostname, { all: true });
   return records.map(({ address }) => address);
 };
 
-// Node's http/https call this with the connection's own hostname; the returned address is
-// used directly, so returning a validated address here is what binds the check to the socket.
 export type LookupFunction = (
   hostname: string,
   options: { family?: number; all?: boolean },
@@ -28,9 +20,7 @@ export type LookupFunction = (
 
 export function createGuardedLookup(resolve: Resolver, allowed: (address: string, hostname: string) => boolean): LookupFunction {
   return (hostname, options, callback) => {
-    // Some runtimes still call the lookup for a bracketed IPv6 literal, and a URL parser
-    // normalizes hex/octal IPv4 literals to dotted form. Validate the literal here rather
-    // than resolving it, so the address judged is the address connected to.
+
     const literal = hostname.replace(/^\[|\]$/g, "");
     if (isIP(literal)) {
       if (!allowed(literal, literal)) return callback(blocked());
@@ -42,8 +32,7 @@ export function createGuardedLookup(resolve: Resolver, allowed: (address: string
     resolve(hostname)
       .then((addresses) => {
         const family = typeof options === "number" ? options : options?.family || 0;
-        // Validate the whole answer before family selection; unusable records cannot hide
-        // beside a public candidate or in the other address family.
+
         if (!addresses.length || addresses.some((address) => !isIP(address) || !allowed(address, hostname))) return callback(blocked());
         const candidates = addresses.filter((address) => family === 0 || isIP(address) === family);
         if (!candidates.length) return callback(blocked());
@@ -68,11 +57,9 @@ function assertSafeUrl(url: URL, allowAnyPort: boolean): void {
 export interface FetchPublicOptions {
   accept?: string;
   maxHops?: number;
-  // Local development serves the stack on loopback/LAN addresses the guard blocks by
-  // design. This turns the check off for that stack only; production never sets it.
+
   allowPrivate?: boolean;
-  // Test seam. Defaults to the non-public classifier; the hostname is passed so a test can
-  // allow the first hop and keep guarding later ones.
+
   addressAllowed?: (address: string, hostname: string) => boolean;
   resolve?: Resolver;
   timeoutMs?: number;
@@ -86,8 +73,6 @@ export class ResponseTooLarge extends Error {
   }
 }
 
-// Reads at most `limit` bytes. `text` truncates at the limit; `bytes` reports an
-// oversized body instead of buffering all of it before the caller can refuse it.
 export class SafeResponse {
   constructor(
     private readonly message: IncomingMessage,
@@ -128,7 +113,7 @@ export class SafeResponse {
       };
       this.message.on("data", (chunk: Uint8Array) => {
         if (settled) return;
-        // Exactly `limit` bytes is allowed; one more is not.
+
         if (size + chunk.length > limit) {
           const room = limit - size;
           if (room > 0) chunks.push(chunk.subarray(0, room));
@@ -162,7 +147,7 @@ export async function fetchPublic(url: URL, options: FetchPublicOptions = {}): P
   let target = url;
   for (let hop = 0; hop <= maxHops; hop++) {
     assertSafeUrl(target, allowAnyPort);
-    // Node connects to an IP literal without calling the lookup, so guard that form here.
+
     const literal = target.hostname.replace(/^\[|\]$/g, "");
     if (isIP(literal) && !allowed(literal, literal)) throw blocked();
     const response = await requestOnce(target, { lookup, accept, timeoutMs, userAgent });

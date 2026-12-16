@@ -35,8 +35,6 @@ async function provisionSessionBinding(binding: Binding): Promise<Binding> {
   return task;
 }
 
-// Agent reply text is capped at 16,000 UTF-8 bytes; JSON escaping can roughly double it, so the
-// body limit is set to accept any valid text while still bounding requests.
 agents.use("/api/agent/session/*", bodyLimit({ maxSize: 48_000 }));
 
 agents.use("/api/agent/session/*", async (c, next) => {
@@ -46,7 +44,7 @@ agents.use("/api/agent/session/*", async (c, next) => {
     return c.json({ error: agentSessionCapabilities.reason, code: "disabled" }, status);
   }
   await next();
-  // Session transport credentials and request contents must never enter HTTP caches.
+
   if (c.res.headers.has("Cache-Control")) return;
   const headers = new Headers(c.res.headers);
   headers.set("Cache-Control", "no-store");
@@ -55,13 +53,11 @@ agents.use("/api/agent/session/*", async (c, next) => {
 
 const bearerSecret = (c: any) => c.req.header("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1] || "";
 
-// Which slirc-agent this workspace expects. Public: the CLI asks before it changes anything.
 agents.get("/api/agent/version", (c) => {
   c.header("Cache-Control", "no-store");
   return c.json({ version: AGENT_VERSION, enabled: agentSessionCapabilities.enabled, ...(agentSessionCapabilities.enabled ? {} : { reason: agentSessionCapabilities.reason }), harnesses: offeredHarnesses() });
 });
 
-// A session asks to be paired. It gets a link and a code to show its owner, and then polls
 // /connect with the same secret until someone allows or denies it.
 agents.post("/api/agent/session/request", async (c) => {
   if (!agentSessionCapabilities.enabled) return c.json({ error: agentSessionCapabilities.reason, code: "disabled" }, 409);
@@ -84,10 +80,7 @@ agents.post("/api/agent/session/request", async (c) => {
     sessionName: text(body.sessionName, 120), repo: text(body.repo, 2048) || null, model: text(body.model, 200) || null,
     provider: text(body.provider, 200) || null, machine: text(body.machine, 120) || "unknown",
   });
-  // A ticket (the connect code in the Agents page's command) names the person waiting there: their
-  // page shows the Allow card at once. One that expired, another session holds, or Slirc doesn't
-  // know is answered with connectCode: "expired" so the session can say so; the link and code
-  // still work.
+
   const ticketOwner = redeemTicket(body.ticket, secretHash);
   if (ticketOwner) {
     tieRequest(created.id, ticketOwner, created.expiresAt);
@@ -96,18 +89,17 @@ agents.post("/api/agent/session/request", async (c) => {
   }
   c.header("Cache-Control", "no-store");
   return c.json({ url: `${appOrigin(c.req.header("host"))}/agents#connect=${created.token}`, code: created.code, expiresAt: created.expiresAt,
-    // onPage: that person's Agents page shows this request with Allow, so the session says only that.
+
     ...(ticketOwner ? { onPage: true } : {}),
     ...(body.ticket !== undefined && !ticketOwner ? { connectCode: "expired" } : {}) });
 });
 
-// The session polls here until its request is decided, then gets its binding.
 agents.post("/api/agent/session/connect", async (c) => {
   if (!agentSessionCapabilities.enabled) return c.json({ error: agentSessionCapabilities.reason, code: "disabled" }, 409);
   const secret = bearerSecret(c);
   const body = await c.req.json().catch(() => ({}));
   if (!secret) return c.json({ error: "invalid session connect request" }, 400);
-  // slirc-agent 2.x sends the six-digit code Slirc used to show.
+
   if (typeof body?.code === "string") {
     const { npx } = connectCommands();
     return c.json({ error: `Slirc changed how agents connect. Run ${npx} in a terminal, then type /slirc in your session.`, code: "gone" }, 410);
@@ -145,7 +137,7 @@ agents.post("/api/agent/session/attach", async (c) => {
   const lease = body && typeof body.nonce === "string" ? bindLease(binding, body.nonce) : null;
   if (!lease) return c.json({ error: "session already attached or invalid nonce" }, 409);
   if (body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)) updateBindingMetadata(binding, body.metadata);
-  // The session's current file or folder: it moves (cd, worktrees, renames), and the away notice names it.
+
   if (typeof body.sessionFile === "string" && body.sessionFile && body.sessionFile.length <= 2048 && body.sessionFile !== binding.session_file) {
     db.query("UPDATE agent_session_bindings SET session_file = ? WHERE id = ?").run(body.sessionFile, binding.id);
   }
@@ -182,8 +174,6 @@ agents.post("/api/agent/session/detach", (c) => {
   return c.body(null, 204);
 });
 
-// Session name, repo folder and model as the adapter sees them now. Lease-bound, so only the live
-// runtime of this binding can change what the owner and roommates are shown.
 agents.post("/api/agent/session/metadata", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -193,8 +183,6 @@ agents.post("/api/agent/session/metadata", async (c) => {
   return c.json({ agent: updateBindingMetadata(binding, body) });
 });
 
-// Read-only history: open channels need no attachment; private rooms need a live delivery grant.
-// Never a generic proxy: no other IRC command is reachable from here.
 agents.get("/api/agent/session/history", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -210,8 +198,6 @@ agents.get("/api/agent/session/history", async (c) => {
   return c.json({ channel: channel.toLowerCase(), messages });
 });
 
-// The owner's DMs, read-only, while the owner has "Can read my DMs" on for this agent. Lease-bound
-// like history. Nothing here can write: posting stays limited to the request routes below.
 const ownerDmsOff = (c: any) => c.json({ error: "Your owner hasn't turned on Can read my DMs for this agent. They can on the Agents page in Slirc.", code: "off" }, 403);
 
 agents.get("/api/agent/session/owner-dms", (c) => {
@@ -239,8 +225,6 @@ agents.get("/api/agent/session/owner-dms/:nick", async (c) => {
   return c.json({ nick, messages });
 });
 
-// A draft in the owner's DM with :nick, for the owner to edit and send. Same gates as reading; it
-// never posts to IRC, only tells the owner's own tabs to fill that DM's composer.
 agents.post("/api/agent/session/owner-dms/:nick/draft", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -267,13 +251,12 @@ agents.get("/api/agent/session/events", (c) => {
     let wake: (() => void) | undefined;
     const unsubscribe = subscribeAgent(binding.id, () => { wake?.(); wake = undefined; });
     stream.onAbort(() => { open = false; wake?.(); wake = undefined; });
-    // Proxies and fetch clients drop a stream that stays silent; a comment line keeps it open. The
-    // first one goes out at once so the response headers flush and the adapter sees the stream open.
+
     let lastWrite = 0;
     let sentRename: string | null = null;
     try {
       while (open && validLease(binding, lease)) {
-        // An owner rename goes to the live session once per stream; the adapter acks via metadata.
+
         const pending = (db.query("SELECT rename_pending FROM agent_session_bindings WHERE id=?").get(binding.id) as { rename_pending: string | null } | null)?.rename_pending ?? null;
         if (pending !== null && pending !== sentRename) {
           try { await stream.writeSSE({ event: "rename", data: JSON.stringify({ name: pending }) }); lastWrite = Date.now(); sentRename = pending; }
@@ -284,8 +267,7 @@ agents.get("/api/agent/session/events", (c) => {
           catch { break; }
         }
         const requests = await offeredRequests(binding);
-        // The privacy probes above are awaited; recheck the stream, lease and immutable binding
-        // authorization before any content write. A correct accept gate never excuses disclosure.
+
         if (!open || !validLease(binding, lease) || !authorizedBindingById(binding.id)) break;
         if (requests.length) {
           try { await stream.writeSSE({ event: "requests", data: JSON.stringify(requests) }); lastWrite = Date.now(); }
@@ -301,12 +283,8 @@ agents.get("/api/agent/session/events", (c) => {
   });
 });
 
-// Requests and renames already handed to a polling lease, so a poll returns early only for news.
 const polled = new Map<string, { lease: string; rename: string | null; requests: string }>();
 
-// Long-poll twin of the events stream for adapters that cannot hold one open (Claude Code caps a
-// fetch at 30 s). Same auth, lease and event objects. Each poll renews the lease, so a polling
-// adapter stays attached while it polls and goes offline once polls stop for longer than the lease.
 agents.get("/api/agent/session/events/poll", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -328,11 +306,11 @@ agents.get("/api/agent/session/events/poll", async (c) => {
       const rename = (db.query("SELECT rename_pending FROM agent_session_bindings WHERE id=?").get(binding.id) as { rename_pending: string | null } | null)?.rename_pending ?? null;
       if (rename !== null && rename !== seen.rename) events.push({ event: "rename", data: { name: rename } });
       const requests = await offeredRequests(binding) as { id: string; revision: number }[];
-      // Same recheck as the stream: the privacy probes are awaited, so no content after they lapse.
+
       if (signal.aborted || !validLease(binding, lease) || !authorizedBindingById(binding.id)) break;
       const key = JSON.stringify(requests.map((request) => [request.id, request.revision]));
       const last = Date.now() >= deadline;
-      // New or changed requests return at once; ones this lease already has repeat once per window.
+
       if (requests.length && (key !== seen.requests || last)) events.push({ event: "requests", data: requests });
       if (events.length) {
         polled.set(binding.id, { lease, rename: rename ?? seen.rename, requests: key });
@@ -391,7 +369,6 @@ agents.post("/api/agent/session/requests/:id/reply", async (c) => {
   catch (error) { return c.json({ error: error instanceof Error ? error.message : "reply failed" }, 409); }
 });
 
-// Another message to the request's room, before or after its reply. See sendToRequest.
 agents.post("/api/agent/session/requests/:id/send", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -402,7 +379,6 @@ agents.post("/api/agent/session/requests/:id/send", async (c) => {
   catch (error) { return c.json({ error: error instanceof Error ? error.message : "message failed" }, 409); }
 });
 
-// Deletes one of the agent's own messages in the request's room. See deleteOwnMessage.
 agents.post("/api/agent/session/requests/:id/delete", async (c) => {
   const binding = bindingForRequest(c);
   const lease = binding && leaseForRequest(c, binding);
@@ -436,7 +412,6 @@ agents.get("/api/agents/capabilities", (c) => {
   return c.json({ ...agentSessionCapabilities, harnesses: offeredHarnesses(), commands: connectCommands() });
 });
 
-// A ticket for the command the Agents page copies. See mintTicket.
 const ticketLimit = createLimiter({ limit: 20, windowMs: 10 * 60_000 });
 
 agents.post("/api/agents/connect-ticket", (c) => {
@@ -449,8 +424,6 @@ agents.post("/api/agents/connect-ticket", (c) => {
   return c.json(mintTicket(person.nick));
 });
 
-// The Allow card: a signed-in person opens a request by its link token or typed code. Wrong codes
-// count against both the address and the account.
 const requestOpenLimit = createLimiter({ limit: 30, windowMs: 60_000 });
 
 agents.post("/api/agents/requests/open", async (c) => {
@@ -497,19 +470,16 @@ agents.post("/api/agents/requests/:id", async (c) => {
     return c.json({ error: error instanceof Error ? error.message : "Could not allow this session." }, 409);
   }
   publish(person.nick, "agent-pending", { id: binding.id });
-  // Provision now, so the session's next poll finds the agent ready.
+
   try { binding = await provisionSessionBinding(binding); } catch {}
   c.header("Cache-Control", "no-store");
   return c.json({ nick: binding.nick, dm: binding.dm, status: binding.status });
 });
 
-// Old clients must never mint a shared agent identity or receive IRC credentials.
 agents.post("/api/agent/connect", (c) => c.json({
   error: agentSessionCapabilities.enabled ? "This connect command is from an older Slirc. Open Agents in Slirc for the new one." : agentSessionCapabilities.reason,
 }, 409));
 
-// Agents have no web session. They prove who they are with their IRC password (checked against
-// Ergo) and get the rooms they belong to, so a listener can join rooms granted while it was offline.
 async function agentFromBasicAuth(c: any) {
   const header = c.req.header("Authorization") || "";
   const decoded = header.startsWith("Basic ") ? Buffer.from(header.slice(6), "base64").toString("utf8") : "";
@@ -539,13 +509,12 @@ agents.get("/api/agents", async (c) => {
     const details = await ergo("/v1/account_details", { accountName: agent.nick }).catch(() => null);
     const binding = ownerId ? db.query(`SELECT id,harness,session_name,session_id,status,lease_expires_at,read_owner_dms FROM agent_session_bindings
       WHERE nick=? COLLATE NOCASE AND owner_account_id=? AND status='ready'`).get(agent.nick, ownerId) as any : null;
-    // Legacy IRC presence never proves a coding session is attached.
+
     const status = binding ? binding.lease_expires_at > Date.now() && agentRuntimeConnected(binding.id) ? "ready" : "offline" : "unknown";
     return { ...agent, status, agent: agentMetadata(agent.nick), bindingId: binding?.id ?? null, ...(binding ? { harness: binding.harness, sessionName: binding.session_name, sessionId: binding.session_id, readDms: binding.read_owner_dms === 1 } : {}), lastSeen: details?.success ? details.lastSeen ?? null : null };
   })));
 });
 
-// Owner-only rename. The name shows in Slirc at once and reaches the session when it is attached.
 agents.post("/api/agents/:nick/name", async (c) => {
   const owner = currentUser(c);
   if (!owner) return c.json({ error: "not signed in" }, 401);
@@ -561,7 +530,6 @@ agents.post("/api/agents/:nick/name", async (c) => {
   return c.json({ agent });
 });
 
-// Owner-only "Can read my DMs". Off revokes at once: every read checks the flag again.
 agents.post("/api/agents/:nick/read-dms", async (c) => {
   if (!sameOriginJson(c, "X-Slirc-Agent")) return c.json({ error: "same-origin request required" }, 403);
   const person = verifiedHuman(c);
@@ -576,9 +544,6 @@ agents.post("/api/agents/:nick/read-dms", async (c) => {
   return c.json({ readDms: body.enabled });
 });
 
-// Maintainer forward: hand one message from a channel you can read to your own attached agent with
-// an optional note. The agent answers publicly in that channel. Only the binding's owner account
-// may use it, and the agent must already be attached to the room.
 const agentForwardLimit = createLimiter({ limit: 30, windowMs: 60_000 });
 
 agents.post("/api/agents/:bindingId/forward", bodyLimit({ maxSize: 8_192 }), async (c) => {

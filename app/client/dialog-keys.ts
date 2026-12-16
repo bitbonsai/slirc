@@ -1,7 +1,3 @@
-// Keyboard moves inside open modal dialogs. Safari and the Mac app's WebKit view only Tab between
-// text fields unless macOS keyboard navigation is turned on, so a confirm dialog's buttons were
-// mouse-only. Tab and Shift+Tab cycle every control in the dialog; Left and Right move between
-// the buttons of one action row.
 const FOCUSABLE = "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
 export function nextIndex(current: number, count: number, step: 1 | -1): number {

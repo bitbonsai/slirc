@@ -1,5 +1,3 @@
-// Inline Add / Dismiss prompt for /invite, helper mentions and people mentions: when it appears, what
-// Add sends, how Dismiss and errors read, and the transcript markup that renders it. No browser, no network.
 import { expect, test } from "bun:test";
 import { createAddPrompts, mentionedHelpers, mentionedPeople } from "@client/add-prompts.ts";
 
@@ -39,7 +37,7 @@ const invite = { conversationId: "c-1", channel: "#dev-test", place: "channel" a
 
 test("finds explicit helper mentions only", () => {
   expect(mentionedHelpers("@poll lunch? and @Poll? also @help")).toEqual(["poll", "help"]);
-  // remind never prompts: a leading @remind is a private /remind.
+
   expect(mentionedHelpers("@remind in 1m hi")).toEqual([]);
   expect(mentionedHelpers("remind me, mail@poll.test, @poller, @welcome")).toEqual([]);
 });
@@ -180,7 +178,7 @@ test("a person mention stays quiet for members, bots, other people's agents, unk
   await prompts.offer({ ...mention, nick: "ada", person: true });
   respond(() => Response.json({ channel: "#dev-open", nick: "welcome", kind: "bot", member: false }));
   await prompts.offer({ ...mention, nick: "welcome", person: true });
-  // The lookup answers 404 for an agent someone else owns.
+
   respond(() => Response.json({ error: "person not found" }, { status: 404 }));
   await prompts.offer({ ...mention, nick: "ada-agent", person: true });
   await prompts.offer({ ...mention, nick: "ghost", person: true });
@@ -189,7 +187,6 @@ test("a person mention stays quiet for members, bots, other people's agents, unk
   expect(calls).toHaveLength(4);
 }));
 
-// Regression: "@pi-d6a3 ping" in a channel the agent isn't in reached nobody and said nothing.
 test("your agent mentioned in an invite-only channel it isn't in gets Invite under that message", () => withFetch(async (calls, respond) => {
   const { prompts } = setup();
   respond(() => Response.json({ channel: "#ops", nick: "pi-d6a3", kind: "agent", member: false }));
@@ -259,14 +256,14 @@ test("an open Add note answers Enter and Escape from an empty composer", () => w
   const { prompts } = setup();
   expect(prompts.answer("c-1", "Enter")).toBe(false);
   await prompts.offer({ ...invite, nick: "ada2" });
-  // Another conversation's note and other keys are left alone.
+
   expect(prompts.answer("c-2", "Enter")).toBe(false);
   expect(prompts.answer("c-1", "a")).toBe(false);
   expect(prompts.answer("c-1", "Enter")).toBe(true);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(calls.at(-1)).toMatchObject({ method: "POST", path: "/api/channels/%23dev-test/members", body: { nick: "ada2" } });
   expect(prompts.forEnd("c-1")[0]).toMatchObject({ state: "done", text: "Added @ada2." });
-  // A finished note no longer takes the key, so Enter goes back to sending.
+
   expect(prompts.answer("c-1", "Enter")).toBe(false);
   await prompts.offer({ ...invite, nick: "ada2" });
   expect(prompts.answer("c-1", "Escape")).toBe(true);

@@ -1,5 +1,3 @@
-// Unread counts: the Dexie projection over read markers, the pure mark-read gate, and the runtime's
-// mute-aware dots. Browser APIs in the runtime case are shims; no real IRC or visible controls.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, type Message } from "../client/model.ts";
@@ -42,18 +40,18 @@ test("counts only confirmed foreign rows after the marker", async () => {
   const marker = row({ authorAccount: "alice" });
   await db.messages.bulkAdd([
     marker,
-    row(), // counts
-    row({ authorAccount: "ALICE", authorNick: "Alice" }), // own, case-folded
+    row(),
+    row({ authorAccount: "ALICE", authorNick: "Alice" }),
     row({ authorAccount: "HistServ", authorNick: "HistServ" }),
     row({ deleted: true, text: "" }),
-    row({ replaces: "s-2" }), // an edit replaces an existing row
+    row({ replaces: "s-2" }),
     row({ state: "queued", serverId: undefined, authorAccount: "alice" }),
-    row({ text: "line one\nline two" }), // multiline is one row
+    row({ text: "line one\nline two" }),
   ]);
   await db.reactions.put({ conversationId: ROOM, messageServerId: "s-2", account: "bob", emoji: "👍", active: true });
   const unread = createUnreadProjection(db);
   try {
-    await settled(unread, {}); // no marker yet: nothing counts
+    await settled(unread, {});
     await db.advanceReadMarker(ROOM, marker.time);
     await settled(unread, { [ROOM]: 2 });
     await db.messages.add(row());
@@ -128,7 +126,7 @@ test("muted channels, DMs and their threads show no count, dot or title count", 
     const dm = conversationId("dm", "ada-id");
     const threadId = client.ui.threads[0].conversationId;
     client.ui.unread = { [open]: 120, [dm]: 1, [threadId]: 2 };
-    // #open-chat starts muted, so only the thread lights Home.
+
     expect(client.ui.unreadCount(open)).toBe(0);
     expect(client.ui.badgeText(threadId)).toBe("2");
     expect(client.ui.homeDot()).toBe(true);

@@ -2,17 +2,15 @@ import { type ClientState } from "@client/client-state.ts";
 import { validSignInEmail } from "@client/pairing.ts";
 import { routeFromMount, signInNext } from "@client/presentation.ts";
 
-// Same rule as the server's isValidNext: a plain same-site path. A backslash or a second slash
-// would let the browser leave the site.
 const safeNext = (next: unknown): string =>
   typeof next === "string" && next.length <= 200 && /^\/[a-zA-Z0-9._/-]*$/.test(next) && !next.startsWith("//") ? next : "/";
 
 export function createSignIn(reactive: <T extends object>(value: T) => T, core: Pick<ClientState, "error">, navigate: (next: string) => void = (next) => location.assign(next)) {
   const local = reactive({
     email: "",
-    // When OAuth is shown, Email starts collapsed behind a button to avoid a double "or" divider.
+
     emailOpen: false,
-    // Public playground only: the nick a new address starts with. Ignored for an existing account.
+
     name: "",
     linkBusy: false,
     linkSent: false,
@@ -21,7 +19,7 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
     codeBusy: false,
     codeError: "",
   });
-  // Set by requestLink; /auth/code returns the same validated target.
+
   let codeNext = "/";
   async function requestLink(): Promise<void> {
     if (local.linkBusy) return;
@@ -37,8 +35,7 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
       return;
     }
     try {
-      // Local devLinks mode returns 200 { devLink }; production answers 204 with no body.
-      // The return target is the current canonical root route, never a hardcoded mount;
+
       // /auth/verify redirects the signed-in tab back here.
       const currentRoute = routeFromMount(location.pathname, location.hash, location.search);
       codeNext = signInNext(currentRoute, location.origin);
@@ -60,8 +57,7 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
       local.linkBusy = false;
     }
   }
-  // The email carries a 6-digit code next to the link. Typing it here signs in this tab, so nobody
-  // has to leave it for the mail app. The link keeps working for whoever taps it instead.
+
   function codeInput(): void {
     local.code = String(local.code || "").replace(/\D/g, "").slice(0, 6);
     local.codeError = "";
@@ -85,7 +81,7 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
       });
       const body = (await response.json().catch(() => ({}))) as { error?: string; next?: unknown };
       if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
-      // The session cookie is set; a full load boots the signed-in client at the return target.
+
       navigate(safeNext(body.next));
     } catch (error) {
       local.code = "";
@@ -100,8 +96,7 @@ export function createSignIn(reactive: <T extends object>(value: T) => T, core: 
     local.codeError = "";
     core.error = "";
   }
-  // A good code leaves the form busy until the page unloads. A page restored from the back/forward
-  // cache never unloaded, so free the form again.
+
   function restored(): void { local.codeBusy = false; }
   return Object.assign(local, { requestLink, codeInput, submitCode, reset, restored });
 }

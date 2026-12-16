@@ -25,7 +25,7 @@ beforeEach(() => {
   db.query("DELETE FROM magic_links").run();
   db.query("DELETE FROM used_magic_links").run();
   db.query("DELETE FROM accounts WHERE nick != 'bitbonsai'").run();
-  // The limiters are module-level in-memory maps; clear them so one test's attempts cannot 429 the next.
+
   resetRateLimits();
   db.query("INSERT INTO accounts (nick, email, role, verified_at, provisional_expires_at, created_at) VALUES ('igor', 'igor@example.com', 'member', NULL, ?, 1)").run(Date.now() + 60_000);
 });
@@ -45,15 +45,14 @@ test("the right code signs in, verifies the account, burns the link, and returns
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ next: "/open-chat" });
   expect(response.headers.get("set-cookie")).toContain("slirc_session=");
-  // Non-httpOnly slirc_acct rides along on every sign-in so the PWA can check a cached snapshot
-  // belongs to this account before painting it (shared-device leak, .plans/instant.md stage 1).
+
   const setCookie = response.headers.get("set-cookie") || "";
   expect(setCookie).toContain("slirc_acct=igor");
   expect(setCookie).not.toMatch(/slirc_acct=[^;]*;[^,]*HttpOnly/i);
   expect((db.query("SELECT verified_at FROM accounts WHERE nick = 'igor'").get() as { verified_at: number }).verified_at).toBeGreaterThan(0);
   expect(db.query("SELECT 1 FROM magic_links WHERE token_hash = ?").get(tokenHash)).toBeNull();
   expect(db.query("SELECT 1 FROM used_magic_links WHERE token_hash = ?").get(tokenHash)).not.toBeNull();
-  // The link that was mailed with the code reports itself used, so a phone polling it moves on.
+
   const status = await (await app.request(`/auth/link-status?token=tok-igor-042917`)).json();
   expect(status.used).toBe(true);
 });
@@ -105,7 +104,7 @@ test("unknown address, no live code and a wrong code get one answer", async () =
   mint("igor", "666666");
   const answers = [
     await post({ email: "nobody@example.com", code: "666666" }),
-    await post({ email: "owner@example.com", code: "666666" }), // account exists, no code requested
+    await post({ email: "owner@example.com", code: "666666" }),
     await post({ email: "igor@example.com", code: "000000" }),
     await post({ email: "igor@example.com", code: "66" }),
   ];

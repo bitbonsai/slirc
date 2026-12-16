@@ -59,8 +59,6 @@ irc.delete("/api/irc/devices/:id", async (c) => {
   }
 });
 
-// New password: the same rotation as adding a client, without adding one. Shown once, like every
-// password on this page; the old one stops working for every password client at once.
 irc.post("/api/irc/password", async (c) => {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
@@ -77,7 +75,6 @@ irc.post("/api/irc/password", async (c) => {
   }
 });
 
-// Dismissing the "your IRC password changed" note. kind is "clients" or "bots".
 irc.post("/api/irc/reset-notice", async (c) => {
   const account = verifiedHuman(c);
   if (!account) return c.json({ error: "not signed in" }, 401);

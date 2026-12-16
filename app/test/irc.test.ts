@@ -25,9 +25,6 @@ test("sanitizeLine leaves escaped tags and trailing spaces untouched", () => {
   expect(sanitizeLine("PRIVMSG #x :trailing  ")).toBe("PRIVMSG #x :trailing  ");
 });
 
-// The slirc bot never authenticates, so this is the only path that can negotiate account-tag /
-// message-tags. Without them Ergo strips the account and msgid tags and public-author evidence
-// never records. Offered-but-unrequested capabilities (sasl here) must not be asked for.
 test("IrcClient requests only offered capabilities when it does not authenticate", async () => {
   const seen: string[] = [];
   const server = Bun.listen({
@@ -52,8 +49,6 @@ test("IrcClient requests only offered capabilities when it does not authenticate
   expect([...client.enabledCapabilities].sort()).toEqual(["account-tag", "message-tags"]);
 });
 
-// The client's read path must decode incrementally: a per-chunk toString() turns a split emoji
-// into U+FFFD. Feed two chunks split at every byte boundary and require exactly one clean message.
 test("IrcClient decodes a UTF-8 line split at every byte offset", () => {
   const line = ":srv PRIVMSG #room :h\u00e9llo \u{1F600} \u{1F389}\r\n";
   const bytes = Buffer.from(line, "utf8");
@@ -70,8 +65,6 @@ test("IrcClient decodes a UTF-8 line split at every byte offset", () => {
   }
 });
 
-// Fragmented IRC frames: two lines in one payload, split at every offset (including between the
-// two), must both surface, in order, exactly once.
 test("IrcClient reassembles multiple fragmented frames in order", () => {
   const payload = ":srv PRIVMSG #room :one\r\n:srv PRIVMSG #room :two \u{1F600}\r\n";
   const bytes = Buffer.from(payload, "utf8");

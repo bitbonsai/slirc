@@ -2,8 +2,6 @@ import { pageHistoryResult } from "./history.ts";
 import { IrcClient, type ParsedMessage } from "./irc.ts";
 import { relayPassword } from "./slirc-bot.ts";
 
-// Read one page using the relay's existing channel membership, without joining as the agent.
-// Callers must authorize the channel before and after the read. Null means an incomplete page.
 export async function readRelayHistory(channel: string, before: string, limit: number): Promise<ParsedMessage[] | null> {
   const password = relayPassword();
   if (!password) return null;

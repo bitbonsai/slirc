@@ -1,5 +1,3 @@
-// Text emoticons people still type by hand. IRC keeps the typed form; the PWA shows the emoji.
-// Only whole tokens match: preceded by start or space, followed by end, space, or sentence punctuation.
 const EMOTICONS: Record<string, string> = {
   ":)": "\u{1F642}", ":-)": "\u{1F642}", "=)": "\u{1F642}",
   ":D": "\u{1F600}", ":-D": "\u{1F600}", "=D": "\u{1F600}", "xD": "\u{1F606}", "XD": "\u{1F606}",
@@ -13,9 +11,6 @@ const EMOTICONS: Record<string, string> = {
 };
 const EMOTICON_RE = new RegExp(`(^|\\s)(${Object.keys(EMOTICONS).map((k) => k.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).sort((a, b) => b.length - a.length).join("|")})(?=$|\\s|[.,!?])`, "g");
 
-// Shortcode table for :shortcode: rendering. Rows are [shortcode, emoji, ...keywords], built by
-// scripts/build-emoji.ts. null until the client calls setEmojiTable, so emojify() quietly skips
-// shortcode replacement until then.
 let emojiByCode: Map<string, string> | null = null;
 
 export function setEmojiTable(rows: string[][]): void {

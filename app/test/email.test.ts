@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { directInviteEmail, inviteEmail, magicLinkEmail } from "../src/email.ts";
 
-// The pre-launch wording belongs to the public playground; the private case is checked below.
 process.env.SLIRC_MODE = "public_playground";
 
 test("magic link email carries the link, logo, and escapes untrusted text", () => {

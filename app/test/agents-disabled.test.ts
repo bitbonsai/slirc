@@ -2,7 +2,6 @@ import "./fixture.ts";
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-// SLIRC_AGENTS_ENABLED=false must refuse pairing at the server, before a code is minted or redeemed.
 process.env.SLIRC_AGENTS_ENABLED = "false";
 const { db } = await import("../src/db.ts");
 const { accountByNick } = await import("../src/accounts.ts");

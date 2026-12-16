@@ -1,5 +1,3 @@
-// A local stack running as the public playground (MAGIC_LINK_LOG=true) still signs up through the
-// link: the new account stays unverified until the link is opened, and /auth/me never verifies it.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "http://localhost:9110";

@@ -1,7 +1,3 @@
-// Right members rail: grouping/labels/presence buckets, empty/error/loading states, self vs peer
-// clicks, toggle/dismiss state, visibility gating, the request-generation guard, and the
-// partial/header contract. The component is pure over injected accessors; the runtime owns the
-// single authorized member fetch (see client-members-runtime.test.ts for the lifecycle cases).
 import { expect, test } from "bun:test";
 import { createMembersPanel, memberResponseApplies, membersPanelVisible, type MembersPanelRow } from "@client/members-panel.ts";
 
@@ -86,7 +82,7 @@ test("the panel starts closed and opens only on toggle, including after reset", 
   expect(requests.length).toBe(1);
   members.close();
   expect(members.open).toBe(false);
-  expect(focused.length).toBe(0); // programmatic close does not steal focus
+  expect(focused.length).toBe(0);
   members.toggle();
   members.dismiss();
   expect(members.open).toBe(false);
@@ -98,7 +94,7 @@ test("the panel starts closed and opens only on toggle, including after reset", 
   expect(members.open).toBe(true);
   members.destroy();
   expect(members.open).toBe(false);
-  expect(setup().members.open).toBe(false); // a new session does not restore an open rail
+  expect(setup().members.open).toBe(false);
   const hidden = setup(() => false);
   hidden.members.toggle();
   expect(hidden.members.open).toBe(false);
@@ -124,9 +120,9 @@ test("a member response applies only for its current generation, room, scope and
   const current = { conversationId: "room-1", scope: "acct-1", generation: 7, stopped: false, authorized: true };
   const response = { conversationId: "room-1", scope: "acct-1", generation: 7 };
   expect(memberResponseApplies(response, current)).toBe(true);
-  expect(memberResponseApplies({ ...response, generation: 6 }, current)).toBe(false); // older request
-  expect(memberResponseApplies({ ...response, conversationId: "room-2" }, current)).toBe(false); // A -> B
-  expect(memberResponseApplies({ ...response, scope: "acct-2" }, current)).toBe(false); // account switch
-  expect(memberResponseApplies(response, { ...current, stopped: true })).toBe(false); // disconnect/teardown
-  expect(memberResponseApplies(response, { ...current, authorized: false })).toBe(false); // revoked grant
+  expect(memberResponseApplies({ ...response, generation: 6 }, current)).toBe(false);
+  expect(memberResponseApplies({ ...response, conversationId: "room-2" }, current)).toBe(false);
+  expect(memberResponseApplies({ ...response, scope: "acct-2" }, current)).toBe(false);
+  expect(memberResponseApplies(response, { ...current, stopped: true })).toBe(false);
+  expect(memberResponseApplies(response, { ...current, authorized: false })).toBe(false);
 });

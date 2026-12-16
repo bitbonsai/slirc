@@ -1,5 +1,3 @@
-// The app counts the mail it hands to Resend, per UTC day and kind, without storing who it went to,
-// logs once when a day reaches the warning and the limit, and never lets a count stop a mail.
 import "./fixture.ts";
 
 import { afterEach, expect, test } from "bun:test";
@@ -23,7 +21,7 @@ test("each send is counted by kind from its idempotency key, accepted or refused
   await client.emails.send({ to: "bad@example.test", subject: "Join" }, { idempotencyKey: "invite/2/def" });
   await client.emails.send({ to: "ana@example.test", subject: "Verify" }, { idempotencyKey: "invite-signup/a/b" });
   await client.emails.send({ to: "ana@example.test", subject: "Admitted" }, { idempotencyKey: "admission/1/1" });
-  // The real send happened every time, unchanged.
+
   expect(sent).toHaveLength(5);
   const rows = db.query("SELECT kind, accepted, count FROM mail_counts ORDER BY kind, accepted").all();
   expect(rows).toEqual([
@@ -52,7 +50,7 @@ test("one log line at the warning and one at the limit, with settings that raise
     "mail: 80 sent today (2026-11-11 UTC), warning at 80, limit 100",
     "mail: 100 sent today (2026-11-11 UTC), the daily limit of 100",
   ]);
-  // Refused mails do not count toward the limit; a new UTC day starts again.
+
   recordMail("invitation", false, DAY, (line) => lines.push(line));
   db.exec("DELETE FROM mail_counts");
   lines.length = 0;

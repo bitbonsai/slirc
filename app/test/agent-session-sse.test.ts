@@ -1,9 +1,6 @@
 import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 
-// SSE recheck proof: the transport's offeredRequests is blocked in a live privacy probe while the
-// lease is revoked. The route must recheck lease+stream+binding before writing, so no request
-// content may reach the client. Protocol-peer/local mock only; not live-Ergo or Pi evidence.
 process.env.AGENT_SSE_KEEPALIVE_MS = "50";
 const irc = await import("../src/irc.ts");
 let options: any;
@@ -65,9 +62,8 @@ test("SSE writes no content when the lease is revoked while a privacy probe wait
     });
     expect(response.status).toBe(200);
     const reader = response.body!.getReader();
-    await Bun.sleep(20); // let the loop reach the blocked privacy probe
-    // Revoke the lease without changing the request row, so only the route's pre-write recheck
-    // can stop the already-fetched offered content from being disclosed.
+    await Bun.sleep(20);
+
     db.query("UPDATE agent_session_bindings SET lease_id=NULL,lease_nonce=NULL,lease_expires_at=NULL WHERE id=?").run(binding.id);
     release();
     const decoder = new TextDecoder();

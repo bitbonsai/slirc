@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-// Rehearses ownership migration on a newly created disposable volume, never an existing one.
 test.skipIf(process.env.SLIRC_CONTAINER_TESTS !== "1")("non-root SQLite migration needs volume ownership; root rollback preserves rows", () => {
   const image = process.env.SLIRC_TEST_IMAGE;
   if (!image || !/^[a-f0-9]{64}$/.test(image)) throw new Error("Pin SLIRC_TEST_IMAGE to a local app image ID");
@@ -16,7 +15,7 @@ test.skipIf(process.env.SLIRC_CONTAINER_TESTS !== "1")("non-root SQLite migratio
     image, "bun", "-e", script);
   checked("podman", "volume", "create", volume);
   try {
-    // Old populated schema without account_id, matching the pre-Slirc 2 accounts table.
+
     const old = run("0", `import { Database } from 'bun:sqlite'; const db = new Database('/data/chat.sqlite'); db.exec(\`CREATE TABLE accounts (nick TEXT PRIMARY KEY COLLATE NOCASE, email TEXT UNIQUE COLLATE NOCASE, irc_password TEXT, role TEXT DEFAULT 'member', kind TEXT DEFAULT 'human', owner TEXT, machine TEXT, verified_at INTEGER, provisional_expires_at INTEGER, created_at INTEGER); INSERT INTO accounts (nick,email,created_at) VALUES ('fixture','fixture@example.test',1);\`);`);
     expect(old.exitCode, old.stderr.toString()).toBe(0);
     const denied = run("1000:1000", `await import('/app/src/db.ts');`);

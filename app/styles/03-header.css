@@ -1,4 +1,3 @@
-/* Every phone and desktop screen head shares one glass: content scrolls under it blurred, and no tint, so it never shows as a band over the page. */
 header, .mobile-screen-head { background: transparent; backdrop-filter: var(--head-glass); -webkit-backdrop-filter: var(--head-glass); }
 header .brand {
   border: 0;
@@ -14,7 +13,7 @@ header .brand svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--mut
 .room-heading { min-width: 0; margin-left: auto; display: grid; justify-items: end; }
 .room-heading-main { min-width: 0; display: flex; align-items: center; gap: .65rem; }
 .room-title { display: inline-flex; align-items: center; gap: .45rem; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
-/* A two-line agent title starts level with its avatar; one-line headers keep the old centring. */
+
 header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: flex-start; }
 .room-title.direct { color: var(--muted); }
 .room-title:disabled { opacity: 1; cursor: default; }

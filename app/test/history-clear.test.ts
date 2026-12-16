@@ -1,5 +1,3 @@
-// Wire-level tests for the shared channel-history clearer. A real IrcClient runs against a fake
-// IRC server, so this covers the exact operator sequence and channel targeting, not just wiring.
 import { expect, test } from "bun:test";
 import { IrcClient } from "../src/irc.ts";
 
@@ -16,8 +14,6 @@ interface ServerState {
   pages: Map<string, HistoryRow[]>;
 }
 
-// `event` replaces the default PRIVMSG, e.g. "NICK :newnick" or "QUIT :bye", as Ergo replays
-// stored events under draft/event-playback.
 type HistoryRow = { msgid: string; time: string; event?: string };
 
 function startServer(pages: Record<string, HistoryRow[]> = {}): { port: number; lines: string[]; stop: () => void } {
@@ -51,7 +47,7 @@ function startServer(pages: Record<string, HistoryRow[]> = {}): { port: number; 
           if (line.startsWith("CHATHISTORY BEFORE ")) {
             const [, , channel, before, count] = line.split(" ");
             const all = state.pages.get(channel) || [];
-            // Newest-first, honoring the timestamp cursor and page size for the test.
+
             const after = before === "*" ? all : all.filter((m) => m.time < before.slice("timestamp=".length));
             const page = after.slice(0, Number(count));
             const id = `b${state.lines.length}`;
@@ -68,7 +64,7 @@ function startServer(pages: Record<string, HistoryRow[]> = {}): { port: number; 
           if (line.startsWith("PRIVMSG HistServ :DELETE ")) {
             const channel = line.split(" ")[3];
             socket.write(`:HistServ!HistServ@localhost NOTICE ${state.nick} :Successfully deleted message\r\n`);
-            // Record only the target so a wrong-channel delete is visible.
+
             state.lines.push(`DELETE-TARGET ${channel}`);
             continue;
           }
@@ -185,7 +181,7 @@ test("purge leaves NICK and QUIT rows, whose msgid other channels share", async 
   } finally {
     server.stop();
   }
-  // m1, m2 and the purge's own PART go; the two shared events stay and do not make it partial.
+
   expect(result).toMatchObject({ scanned: 4, deleted: 3, failed: 0, skipped: 2, partial: false });
   expect(server.lines.some((line) => line.startsWith("CAP REQ ") && line.includes("draft/event-playback"))).toBe(true);
   expect(server.lines).toContain("PRIVMSG HistServ :DELETE #t-abc123 m1");

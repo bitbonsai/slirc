@@ -2,8 +2,6 @@ import "./fixture.ts";
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-// One list: the agent package's harness registry decides what the server accepts, what the Agents
-// page, /welcome and /api/agent/version offer, and which harnesses the docs may name as working.
 process.chdir(new URL("..", import.meta.url).pathname);
 const { db } = await import("../src/db.ts");
 const { accountByNick } = await import("../src/accounts.ts");

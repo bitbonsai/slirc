@@ -1,5 +1,3 @@
-// Channel lifecycle operations executed through one registered IRC oper account.
-
 import { randomBytes } from "node:crypto";
 import { ergoOperUser } from "./config.ts";
 import { SERVICE_BOT_NICKS } from "../shared/service-bots.ts";
@@ -10,9 +8,7 @@ import { clearChannelHistory, deleteHistoryMsgid, joinHistoryChannel, validHisto
 const host = () => process.env.ERGO_HOST || "127.0.0.1";
 const port = () => Number(process.env.ERGO_PORT || 6667);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-// A NAMES round trip is normally sub-second. After the REGISTER burst, Ergo can push the reply a
-// few seconds behind the +si/+I/REGISTER commands, so the post-registration proof gets a longer,
-// still bounded window (a local fakelag run saw 3.0s). Never wait forever: a timeout is uncertain.
+
 const NAMES_TIMEOUT_MS = 2_500;
 const NAMES_BURST_TIMEOUT_MS = 8_000;
 const serviceNick = ergoOperUser;
@@ -23,8 +19,6 @@ function operPassword(): string {
   return password;
 }
 
-// Accounts that hold permanent connections of their own (the relay and every room helper);
-// always-on would only keep ghosts of them.
 const SERVICE_ACCOUNTS = SERVICE_BOT_NICKS;
 let serviceAccountsOptedOut = false;
 
@@ -50,10 +44,7 @@ export async function operClient(capabilities?: string[], timeoutMs = NAMES_BURS
       }
       return false;
     });
-    // Service accounts must never be always-on: with Ergo's always-on default (opt-out), a SASL
-    // login reattaches to a lingering session and OPER goes unanswered, crash-looping the app.
-    // The account can switch itself off without oper rights, so do it before OPER; the next
-    // connection is then a plain one.
+
     client.send("NS SET ALWAYS-ON false");
     client.send(`OPER ${user} ${password}`);
     const result = await Promise.race([
@@ -76,9 +67,6 @@ export async function operClient(capabilities?: string[], timeoutMs = NAMES_BURS
   }
 }
 
-// Ergo processes a connection's commands in order but only if they arrive before QUIT. A PING round
-// trip before quitting guarantees every SAMODE above was applied, so two operations on separate
-// connections cannot land out of order.
 async function release(client: IrcClient): Promise<void> {
   try {
     const token = `flush-${randomBytes(3).toString("hex")}`;
@@ -91,10 +79,6 @@ async function release(client: IrcClient): Promise<void> {
 
 const serviceError = /\b(?:cannot|can't|could not|does not|failed|invalid|insufficient|not logged|no such|unknown|error)\b/i;
 
-// One long-lived oper connection for the app process. Every fresh connection used to join, op itself and
-// quit, and IRC clients replaying events saw an oper-nick-<hex> parade. The session joins a channel once,
-// serializes operations, and reconnects on the next call after a drop. OPER_PERSISTENT=0 restores the
-// one-shot client (tests, one-off scripts).
 const persistent = () => process.env.OPER_PERSISTENT !== "0";
 type Session = { client: IrcClient; joined: Set<string>; opped: Set<string>; alive: boolean };
 let session: Session | null = null;
@@ -106,10 +90,7 @@ async function openSession(): Promise<Session> {
   const password = operPassword();
   const state: Session = { client: null as unknown as IrcClient, joined: new Set(), opped: new Set(), alive: false };
   const client = new IrcClient({
-    // The nick must differ from the oper name: Ergo ignores OPER from a connection whose
-    // nick is the oper account's own name (the reply never arrives, so the session times
-    // out), while SASL as the same account is fine. Suffixed nicks also keep the oper's
-    // join/part churn greppable for history-prune.
+
     host: host(), port: port(), nick: `${user.slice(0, 24)}-${randomBytes(3).toString("hex")}`, realname: "Slirc app", saslUser: user, saslPass: password,
     onClose: () => { state.alive = false; if (session === state) session = null; },
   });
@@ -131,7 +112,6 @@ async function openSession(): Promise<Session> {
   return state;
 }
 
-// Run one operation against the shared oper session, or a throwaway client when persistence is off.
 async function withOper<T>(run: (client: IrcClient, join: (channel: string, op?: boolean) => void) => Promise<T>): Promise<T> {
   if (!persistent()) {
     const client = await operClient();
@@ -154,7 +134,7 @@ async function withOper<T>(run: (client: IrcClient, join: (channel: string, op?:
     try {
       return await run(client, join);
     } finally {
-      // Same ordering guarantee as release(): a PING round trip before the next caller proceeds.
+
       try {
         const token = `flush-${randomBytes(3).toString("hex")}`;
         const pong = client.waitFor((message) => message.command === "PONG" && message.params.at(-1) === token);
@@ -167,18 +147,11 @@ async function withOper<T>(run: (client: IrcClient, join: (channel: string, op?:
   return task;
 }
 
-// Channels the session left behind (deleted) must be joined again if recreated.
 function forgetChannel(channel: string): void {
   session?.joined.delete(channel);
   session?.opped.delete(channel);
 }
 
-// Live private-channel proof for the session transport. Reads +s and +i over a bounded, short-lived
-// management connection that is closed in `finally`, so a timed-out probe cannot accumulate waiters
-// under repeated calls. MODE is a read-only existence probe; it never SAJOINs (a SAJOIN to a
-// channel Ergo no longer has would create an empty foreign room). Returns null when the channel is
-// unknown, the reply is addressed to another client, or the reply times out: every caller treats
-// null as "not safe to join/deliver" (fail closed).
 export type PrivateChannelMode = { secret: boolean; inviteOnly: boolean };
 export async function readPrivateChannelMode(channel: string, timeoutMs = 2_500): Promise<PrivateChannelMode | null> {
   if (!/^#[a-z0-9][a-z0-9_-]{0,63}$/i.test(channel)) return null;
@@ -189,7 +162,7 @@ export async function readPrivateChannelMode(channel: string, timeoutMs = 2_500)
     const nick = client.nick.toLowerCase();
     let result: PrivateChannelMode | null = null;
     const reply = client.waitFor((message) => {
-      // RPL_CHANNELMODEIS/ERR_NOSUCHCHANNEL params are [recipient, channel, ...]; both must match.
+
       if ((message.params[0] || "").toLowerCase() !== nick) return false;
       if ((message.params[1] || "").toLowerCase() !== target) return false;
       if (message.command === "324") {
@@ -224,13 +197,9 @@ export async function serviceCommand(client: IrcClient, service: "ChanServ" | "N
   return notice;
 }
 
-// Agents are opted out of the account-wide always-on default (instant.md): they run their own
-// persistent connection already, so going always-on/away on a dropped socket would hide a real
-// disconnect from owner-side offline detection instead of surfacing it.
 export async function setAlwaysOn(nick: string, enabled: boolean): Promise<void> {
   await withOper(async (client) => {
-    // Ergo's exact NickServ SASET reply text isn't pinned down here; any reply at all confirms
-    // the command was processed (serviceCommand still throws on no reply or a known error phrase).
+
     await serviceCommand(client, "NickServ", `SASET ${nick} ALWAYS-ON ${enabled}`, /\S/);
   });
 }
@@ -242,14 +211,10 @@ export async function transferChannel(client: IrcClient, channel: string, owner:
   await serviceCommand(client, "ChanServ", `TRANSFER ${channel} ${owner} ${code}`, /Successfully transferred channel/i);
 }
 
-// +I only: the inviting member sends INVITE over their own connection so the invite is attributed to them.
 export async function allowChannelAccess(channel: string, nick: string): Promise<void> {
   await withOper(async (client) => { client.send(`SAMODE ${channel} +I ${nick}`); });
 }
 
-// Persistent channel operator through ChanServ AMODE: Ergo ops the account whenever it joins, and
-// at once if it is already there. The oper's chanreg capability may set it on any registered
-// channel; "No changes" means the account already had it, so a repeat is harmless.
 export async function grantChannelOps(channel: string, nicks: readonly string[]): Promise<void> {
   if (!nicks.length) return;
   await withOper(async (client) => {
@@ -268,9 +233,6 @@ export async function grantChannelAccess(channel: string, nick: string): Promise
   });
 }
 
-// Who is inside a channel, by account. WHOX answers an oper for a +s channel without joining it, and
-// the account field cannot be faked the way a nick like `<oper>-abc123` can ("0" means no account).
-// A channel that does not exist answers with an empty list. No end-of-list reply is a failure.
 const WHO_TOKEN = "152";
 export type Occupant = { nick: string; account: string };
 export async function channelOccupants(client: IrcClient, channel: string, timeoutMs = NAMES_TIMEOUT_MS): Promise<Occupant[]> {
@@ -291,15 +253,8 @@ export async function channelOccupants(client: IrcClient, channel: string, timeo
   return occupants;
 }
 
-// The app itself: any connection logged in as the oper account, and the relay account `slirc`,
-// which JOINs every channel that has member rows (slirc-bot.ts), sometimes before it is provisioned.
 const appAccounts = () => new Set([ergoOperUser().toLowerCase(), "slirc"]);
 
-// Creation of a channel nobody else has touched. It refuses a channel
-// someone already sits in (a squatter who JOINed a predictable `#dm-` name first) or one that is
-// already registered, then kicks anyone who slipped in between the check and the +si lock.
-// `adopt` keeps the old reconfigure-in-place behaviour for the seed scripts' own fixed rooms only;
-// never pass it for a name a user can predict.
 export async function createChannel(channel: string, owner: string, visibility: "workspace" | "secret", options: { adopt?: boolean } = {}): Promise<void> {
   const modes = visibility === "secret" ? "+si-Rt" : "+R-sit";
   await withOper(async (client, join) => {
@@ -340,7 +295,7 @@ export async function setChannelMode(channel: string, mode: string): Promise<voi
 export async function setChannelTopic(channel: string, topic: string): Promise<void> {
   await withOper(async (client, join) => {
     join(channel, false);
-    // Drop +t so members can set the topic themselves from now on; this oper path is the one-time fallback.
+
     client.send(`SAMODE ${channel} -t`);
     client.send(`TOPIC ${channel} :${topic}`);
   });
@@ -350,8 +305,6 @@ export async function revokeChannelAccess(channel: string, nick: string): Promis
   await withOper(async (client) => { client.send(`SAMODE ${channel} -I ${nick}`); });
 }
 
-// Reopening a DM that already passes the proof changes nothing. Anything else must be a fresh
-// channel: createChannel refuses one that exists, so a squatted or half-provisioned DM fails closed.
 export async function createDirectChannel(channel: string, owner: string, members: string[]): Promise<void> {
   if (await readDirectChannelReady(channel, members)) return;
   await createChannel(channel, owner, "secret");
@@ -359,13 +312,8 @@ export async function createDirectChannel(channel: string, owner: string, member
   if (!await readDirectChannelReady(channel, members)) throw new Error(`DM ${channel} provisioning was not confirmed`);
 }
 
-// PONG only proves command processing, not successful mode changes. Read back the registered
-// channel, +si, the complete +I list and everyone inside on a dedicated connection. SAMODE +I without
-// an argument lists invite exceptions with oper privileges; it neither joins nor creates a missing
-// channel. The proof holds only if the people inside and the invite exceptions are exactly the
-// members plus the app's own accounts: a squatter, or a mask a squatter left while holding op, fails it.
 export async function readDirectChannelReady(channel: string, members: string[], timeoutMs = NAMES_BURST_TIMEOUT_MS): Promise<boolean> {
-  // One budget includes TCP/TLS, CAP, SASL, welcome, OPER and the complete proof.
+
   const deadline = performance.now() + timeoutMs;
   if (!/^#[a-z0-9][a-z0-9_-]{0,63}$/i.test(channel)) return false;
   const target = fold(channel);
@@ -406,7 +354,7 @@ export async function readDirectChannelReady(channel: string, members: string[],
       reply.then(() => true),
       new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), Math.max(0, deadline - performance.now())); }),
     ]);
-    // Ergo canonicalizes bare nick invite exceptions to nick!*@*.
+
     const people = new Set(members.map((nick) => fold(nick)));
     const allowedAccounts = new Set([...people, ...appAccounts()]);
     const allowedMasks = new Set([...people, "slirc"].map((nick) => `${nick}!*@*`));
@@ -422,22 +370,10 @@ export async function readDirectChannelReady(channel: string, members: string[],
   }
 }
 
-// Thrown when a caller-supplied guard proves the requester lost moderation access mid-flight.
-// server.ts maps it to 403; every other redaction failure is an honest 500/uncertain outcome.
 export class NotAuthorizedError extends Error {}
 
-// Native moderation delete. The configured resident oper has either the `history` cap (delete any
-// message) or `samode` + channel op (`allow-individual-delete`), so no human credential is exposed.
-// Ergo only echoes REDACT to channel members that negotiated draft/message-redaction, so the oper
-// joins the channel first. MODE is a read-only existence probe: SAJOIN against a channel Ergo no
-// longer has would create an empty foreign room, which moderation must never do.
-//
-// Resolves only after Ergo echoes the exact (channel, msgid) back. Any other FAIL, a timeout, or a dropped
-// socket all reject, and the caller must report that honestly rather than claim the old message is
-// gone (the redaction may or may not have applied).
 const MSGID_SAFE = /^[A-Za-z0-9_-]{1,64}$/;
-// Resolves "gone" when Ergo no longer holds the message (FAIL REDACT UNKNOWN_MSGID): already deleted,
-// or its history was reset. The caller treats that as a completed delete.
+
 export async function redactMessage(channel: string, msgid: string, clientId?: string, guard?: () => boolean): Promise<"redacted" | "gone"> {
   if (!/^#[a-z0-9][a-z0-9_-]{0,62}$/i.test(channel)) throw new Error("invalid channel");
   if (!MSGID_SAFE.test(msgid)) throw new Error("invalid msgid");
@@ -457,7 +393,7 @@ export async function redactMessage(channel: string, msgid: string, clientId?: s
       if (m.command === "464" || m.command === "491") { failure = m.params.at(-1) || m.command; return true; }
       return false;
     });
-    // Mirror operClient: an always-on oper account would reattach and answer OPER with silence.
+
     client.send("NS SET ALWAYS-ON false");
     client.send(`OPER ${user} ${password}`);
     if (!await Promise.race([loggedIn.then(() => !failure), sleep(2_500).then(() => false)])) {
@@ -520,10 +456,6 @@ export async function kickChannelMember(channel: string, nick: string, reason: s
   });
 }
 
-// Removing a person: kick them from every channel they were in and drop their invite exception,
-// then try to suspend the Ergo account. Suspension disconnects every session, always-on included,
-// and refuses new logins; it needs the `ban` oper capability, so an oper class without it only gets
-// the kicks (the caller also rotates the password and drops certificates). NS SUSPEND DEL undoes it.
 export async function removeMemberFromIrc(nick: string, channels: string[], reason = "Removed by an admin"): Promise<{ suspended: boolean }> {
   return withOper(async (client, join) => {
     for (const channel of channels) {
@@ -549,7 +481,6 @@ export async function makeChannelSecret(channel: string, members: string[]): Pro
   });
 }
 
-// Reverse of makeChannelSecret. Invite exceptions stay; they are harmless once +i is gone.
 export async function makeChannelOpen(channel: string): Promise<void> {
   await withOper(async (client) => { client.send(`SAMODE ${channel} +R-si`); });
 }
@@ -584,14 +515,6 @@ export async function unregisterChannel(channel: string): Promise<void> {
   });
 }
 
-// Clear one channel's Ergo history while it still exists. Uses a throwaway oper connection with the
-// CHATHISTORY capabilities (the shared session is not negotiated for history and must not be left
-// on a channel we are about to destroy). Best effort: logs and returns a partial result, never
-// throws, so a history failure cannot block the teardown.
-//
-// The purge connection's own membership is the last source of rows: the JOIN is in the scan, and the
-// PART event is captured through echo-message and deleted after leaving (HistServ DELETE works
-// unjoined). A client that PARTs before QUIT leaves no channel QUIT row, so the channel ends empty.
 export async function purgeChannelHistory(channel: string): Promise<ChannelHistoryResult> {
   const failedResult: ChannelHistoryResult = { channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: true };
   if (!validHistoryChannel(channel)) { console.error(`history purge skipped for invalid channel ${JSON.stringify(channel)}`); return failedResult; }
@@ -601,7 +524,7 @@ export async function purgeChannelHistory(channel: string): Promise<ChannelHisto
     const joined = await joinHistoryChannel(client, channel);
     const result = await clearChannelHistory(client, channel, { deadlineMs: 15_000 });
     if (!joined) result.partial = true;
-    // Capture our own PART echo so its history row can be removed; then QUIT (no row after PART).
+
     let partMsgid = "";
     const self = client.nick.toLowerCase();
     const target = channel.toLowerCase();
@@ -628,8 +551,6 @@ export async function purgeChannelHistory(channel: string): Promise<ChannelHisto
   }
 }
 
-// Ergo refuses RENAME for channels with persistent history (every registered channel here), so a rename is
-// a fresh registration under the new name plus the old one torn down. Ergo-side history does not carry over.
 export async function renameChannel(from: string, to: string, owner: string, visibility: "workspace" | "secret", members: string[], topic: string): Promise<void> {
   await createChannel(to, owner, visibility);
   for (const nick of members) if (nick !== owner) await grantChannelAccess(to, nick);

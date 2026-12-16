@@ -16,8 +16,6 @@ import {
 
 export const webhooks = new Hono();
 
-// Management is admin-only, like Bots: a webhook URL can post into any channel it is bound to.
-// Writes need same Origin, JSON and the X-Slirc-Webhooks header, so a forged form cannot mint one.
 function admin(c: any, write: boolean): Response | null {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
@@ -37,8 +35,6 @@ webhooks.get("/api/webhooks", (c) => {
   return c.json({ webhooks: listWebhooks(), channels, joined: channels.filter((channel) => isMember(nick, channel)) });
 });
 
-// Open a webhook's channel: an admin not in it joins first, the same way anyone joins a workspace
-// channel. A secret channel gets the +I grant and invite that adding a member uses.
 webhooks.post("/api/webhooks/open", bodyLimit({ maxSize: 4_096 }), async (c) => {
   const refused = admin(c, true);
   if (refused) return refused;
@@ -87,8 +83,6 @@ webhooks.delete("/api/webhooks/:id", (c) => {
   return c.body(null, 204);
 });
 
-// Ingest: no session and no CSRF, the secret in the path is the credential. Every failure to match
-// is the same 404, and the per-address limit runs before the secret check so guessing is slow.
 const ipLimit = createLimiter({ limit: 60, windowMs: 60_000 });
 const hookLimit = createLimiter({ limit: 10, windowMs: 60_000 });
 const tooMany = (c: any) => { c.header("Retry-After", "60"); return c.json({ error: "Too many webhook posts. Try again in a minute." }, 429); };
@@ -103,7 +97,7 @@ webhooks.post("/api/hooks/:id/:secret", bodyLimit({ maxSize: MAX_BODY_BYTES, onE
   const text = payloadText(await c.req.text(), c.req.header("Content-Type") || "");
   if (!text) return c.json({ error: "Nothing to post. Send text/plain, or JSON with text, content, attachments, blocks or embeds." }, 400);
   try {
-    // A secret (+si) channel only lets in accounts on its +I list.
+
     if (info?.visibility === "secret") await allowChannelAccess(hook.channel, HOOK_NICK);
     await postNote(hook.channel, webhookMessage(hook.label, text), 30_000, HOOK_NICK);
     markUsed(hook.id);

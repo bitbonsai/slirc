@@ -1,5 +1,3 @@
-// IRCv3 typing indicators: tag parsing, per-authorized-conversation receiver state, expiry, bounds,
-// throttled local sending and cleanup. One file per process.
 import { expect, test } from "bun:test";
 import { createTypingIndicators, typingLine, typingValue } from "@client/typing.ts";
 import { type IrcMessage } from "@client/irc.ts";
@@ -38,12 +36,12 @@ test("typing tags parse in spec order and reject junk", () => {
 test("receiver state is per authorized conversation, deduped, and never shows self", () => {
   const { typing } = make();
   typing.observe("room-1", "bob", "active");
-  typing.observe("room-1", "BOB", "active"); // same account, folded
-  typing.observe("room-1", "alice", "active"); // self
-  typing.observe("room-2", "carol", "active"); // unauthorized target
+  typing.observe("room-1", "BOB", "active");
+  typing.observe("room-1", "alice", "active");
+  typing.observe("room-2", "carol", "active");
   expect(typing.accounts()).toEqual(["bob"]);
   expect(typing.statusText()).toBe("bob is typing");
-  // paused/done clear immediately.
+
   typing.observe("room-1", "bob", "paused");
   expect(typing.accounts()).toEqual([]);
   typing.reset();
@@ -58,7 +56,7 @@ test("observeMessage reads the account tag and typing value", () => {
 
 test("a helper bot types like a person: bot tag, no presence, cleared by its reply", () => {
   const { typing } = make();
-  // Ergo marks +B senders with the bot tag; helpers have an account but never a presence dot.
+
   typing.observeMessage("room-1", { command: "TAGMSG", tags: { account: "help", bot: "", "+typing": "active" } } as unknown as IrcMessage);
   expect(typing.accounts()).toEqual(["help"]);
   expect(typing.statusText()).toBe("help is typing");

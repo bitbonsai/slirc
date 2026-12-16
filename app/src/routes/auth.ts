@@ -99,29 +99,22 @@ auth.post("/auth/logout", (c) => {
   return c.body(null, 204);
 });
 
-// Sign-in abuse limits. In-memory and single-process, which matches the single app container;
-// move to shared storage if Slirc ever runs more than one app replica. Bounded and fail-closed.
 const requestLimit = createLimiter({ limit: 10 });
 
 const codeLimit = createLimiter({ limit: 20 });
 
 auth.post("/auth/request", async (c) => {
   const { email: rawEmail, name, next } = await c.req.json().catch(() => ({}));
-  // A pasted address keeps its outer whitespace on some clients; the address itself never has any.
+
   const email = typeof rawEmail === "string" ? rawEmail.trim() : rawEmail;
-  // One peer gets ten sign-in mails an hour; one mailbox gets a smaller independent bound so many
-  // peers cannot each send one and still flood that address. peerKey never reads a forwarded
-  // header unless the socket peer is a configured trusted proxy. The mailbox key drops +tags (and
-  // Gmail's dots), so spellings of one inbox share a bucket.
+
   if (!requestLimit.check(peerKey(c))) return c.json({ error: "Too many requests. Try again later." }, 429);
   const mailbox = typeof email === "string" ? canonicalMailbox(email) : "";
   if (mailbox && !mailLimit.check(mailbox)) return c.json({ error: "Too many requests. Try again later." }, 429);
   const valid = typeof email === "string" && validEmail(email);
   const host = c.req.header("Host");
   const run = () => valid ? signInMail(email, typeof name === "string" ? name : "", next, host, mailbox) : Promise.resolve(undefined);
-  // Local stacks hand the link back in the body. Everywhere else the answer is 204 before any
-  // account lookup, provisioning or mail (the work starts on a later tick), so a known and an
-  // unknown address take the same time.
+
   if (devLinks) {
     const devLink = await run();
     if (devLink) return c.json({ devLink });
@@ -131,7 +124,6 @@ auth.post("/auth/request", async (c) => {
   return c.body(null, 204);
 });
 
-// Sign-in work started by /auth/request after it has answered. Tests wait on it with settleSignIns().
 const signInsInFlight = new Set<Promise<unknown>>();
 
 function trackSignIn(work: Promise<unknown>): void {
@@ -144,8 +136,6 @@ export async function settleSignIns(): Promise<void> {
   while (signInsInFlight.size) await Promise.all([...signInsInFlight]);
 }
 
-// New-address signups per receiving domain per hour, so one domain cannot soak up the day's mail.
-// Silent like every other signup refusal: the visitor still gets 204 and no mail.
 const signupDomainLimit = createLimiter({ limit: Number(process.env.SIGNUP_DOMAIN_LIMIT) > 0 ? Number(process.env.SIGNUP_DOMAIN_LIMIT) : 30 });
 
 async function signInMail(email: string, name: string, next: unknown, host: string | undefined, mailbox: string): Promise<string | undefined> {
@@ -153,12 +143,7 @@ async function signInMail(email: string, name: string, next: unknown, host: stri
   const publicSignup = slircMode() === "public_playground";
   if (!account) {
     const expired = db.query("SELECT nick FROM accounts WHERE email = ? COLLATE NOCASE").get(email.trim().toLowerCase()) as { nick: string } | null;
-    // The public playground signs up an unknown address here: a provisional account that expires
-    // unverified like any other, with no session until the mailed link or code proves the mailbox.
-    // Its nick comes from the name typed beside the address, never from the address. It joins only
-    // the open channels, which every account sees. Each new signup takes a slot of the day's mail
-    // limit up front. An expired provisional account, in any mode, restarts under its old nick.
-    // A private local stack (MAGIC_LINK_LOG=true) also creates one so its link still signs in.
+
     const allowed = !!expired || (publicSignup
       ? signupDomainLimit.check(mailbox.split("@")[1] || "") && reserveSignup()
       : devLinks);
@@ -173,18 +158,6 @@ async function signInMail(email: string, name: string, next: unknown, host: stri
   return sendMagicLink(account, typeof next === "string" ? next : "/", host);
 }
 
-// Typing the code finishes sign-in in the tab that asked for it; the link in the same
-// email keeps working for people reading mail on the phone that owns the mailbox.
-//
-// The invitation page never learns the invited address, so it sends the invitation token instead
-// and the server derives the account, as /auth/invitation/request does. That form carries the
-// invitation CSRF check and only reaches the verified human account the invitation addresses.
-// It shares the peer limit and the per-account miss counter with the email form, and mints
-// nothing, so a token buys no extra guesses and no extra mail.
-//
-// Both forms start a session, so both refuse cross-site posts (a forged one would sign the visitor
-// in as the attacker). An unknown address, no live code and a wrong code all get one answer, so
-// the route never says whether an address has an account.
 const CODE_REJECTED = "That code is wrong or expired. Try again, or request a new one.";
 
 auth.post("/auth/code", async (c) => {
@@ -196,7 +169,7 @@ auth.post("/auth/code", async (c) => {
   const digits = typeof code === "string" ? code.replace(/\D/g, "") : "";
   let account: ReturnType<typeof accountByEmail> | null = null;
   if (invitation !== undefined) {
-    // Email and token together are refused rather than guessed at.
+
     const invite = email === undefined && typeof invitation === "string" && invitation.length >= 20 && invitation.length <= 100
       ? emailInviteByToken(invitation) : null;
     const invited = invite ? accountByEmail(invite.email) : null;
@@ -212,7 +185,7 @@ auth.post("/auth/code", async (c) => {
   if (!live.length) return c.json({ error: CODE_REJECTED }, 400);
   const match = live.find((row) => row.code_hash === codeHash(account.nick, digits));
   if (!match) {
-    // Five misses burn the row, link included, so a guessed code never outlives the email.
+
     db.query("UPDATE magic_links SET attempts = attempts + 1 WHERE nick = ? AND code_hash IS NOT NULL").run(account.nick);
     db.query("DELETE FROM magic_links WHERE nick = ? AND attempts >= 5").run(account.nick);
     return c.json({ error: CODE_REJECTED }, 400);
@@ -230,7 +203,7 @@ auth.get("/auth/link-status", (c) => {
   const tokenHash = hash(c.req.query("token") || "");
   const link = db.query("SELECT 1 FROM magic_links WHERE token_hash = ? AND expires_at >= ?").get(tokenHash, Date.now());
   const used = db.query("SELECT 1 FROM used_magic_links WHERE token_hash = ?").get(tokenHash);
-  // gone: expired or burned by wrong codes, never signed in. The dev poller stops without claiming a sign-in.
+
   return c.json({ used: Boolean(used), gone: !used && !link });
 });
 
@@ -322,16 +295,15 @@ auth.get("/auth/verify", async (c) => {
 auth.get("/auth/me", (c) => {
   const auth = devUser ? { nick: devUser.nick, token: "", kind: "dev" as const } : sessionOrBearer(c);
   const row = auth ? db.query("SELECT nick, email, verified_at, provisional_expires_at, theme, irc_reset_notice FROM accounts WHERE nick = ? COLLATE NOCASE").get(auth.nick) as { nick: string; email: string; verified_at: number | null; provisional_expires_at: number; theme: string | null; irc_reset_notice: string | null } | null : null;
-  // Local dev can't click email links; treat any provisional account as verified so testing never hits
-  // the expiry wall. Not on the public playground, where only the mailed link verifies an address.
+
   if (devLinks && slircMode() !== "public_playground" && row && !row.verified_at) { markVerified(row.nick); enqueueWelcomeJob(row.nick); }
   let account = auth && accountByNick(auth.nick);
   c.header("Cache-Control", "no-store");
   if (row && !account && row.provisional_expires_at <= Date.now()) {
-    // Provisional window closed without verification: tell the client to prompt for a new link.
+
     return c.json({ authenticated: false, expired: true, email: row.email, serviceNicks: serviceNicks() });
   }
-  // The public playground's sign-in form also asks a newcomer's name (it signs up new addresses).
+
   if (!account) return c.json({
     authenticated: false,
     serviceNicks: serviceNicks(),
@@ -339,7 +311,7 @@ auth.get("/auth/me", (c) => {
     ...(slircMode() === "public_playground" ? { signup: true, openRoom: openRoom() } : {}),
   });
   if (!devUser && auth?.kind === "cookie") { setCookie(c, "slirc_session", auth.token, sessionCookie); setCookie(c, "slirc_acct", account.nick, acctCookie); }
-  // A blocked person's DM is hidden from the blocker; the conversation itself is untouched.
+
   const blocked = blockedNicks(account.nick);
   const blockedSet = new Set(blocked.map((nick) => nick.toLowerCase()));
   const allDirects = directConversations(account.nick);
@@ -352,49 +324,46 @@ auth.get("/auth/me", (c) => {
     authenticated: true,
     serviceNicks: serviceNicks(),
     oauth: oauthProviders(),
-    // Stable identity for cache scoping and DM peer keys; the nick is display data and can change.
+
     accountId: account.id,
     theme: row?.theme ?? "system",
-    // Helpers this instance runs (SLIRC_HELPERS), so the client offers only those.
+
     helpers: enabledHelpers(),
-    // Where /call opens a room in DMs; enabled false hides the button and turns /call into a notice.
+
     calls: instanceCalls(),
-    // External companion apps: links in the sidebar and More menu, plus their slash commands.
+
     companions: instanceCompanions(),
-    // Set once by the derived-password migration; the client shows a note until it is cleared.
+
     ircReset: ircResetNotice(Number((row as { irc_reset_notice?: number } | null)?.irc_reset_notice) || 0),
     isFounder: isFounder(account),
-    // Drives the sidebar's "Add your phone" shortcut. Device names come from userAgentDetails.
+
     hasPhone: !!db.query("SELECT 1 FROM sessions WHERE nick = ? COLLATE NOCASE AND (device LIKE '% · iOS' OR device LIKE '% · Android') LIMIT 1").get(account.nick),
     nick: account.nick,
     email: account.email,
-    // The browser never holds the IRC password: the relay (relay.ts) logs it into Ergo on the
-    // socket's behalf. Was `ircPassword: account.ircPassword` before the relay existed.
+
     channels: joined,
-    // Configured open channels have no membership row, so their visibility is server metadata, not
-    // a client-side guess. Only public names are listed; secret names the caller cannot read never are.
+
     openChannels,
     ...(slircMode() === "public_playground" ? { openRoom: openRoom() } : {}),
-    // Where people land when the channel they had open is deleted.
+
     defaultChannel: defaultChannel() || null,
     irc: ircConnectionMeta(),
     directs,
     contacts,
     accountDetails: accountDetails([account.nick, ...contacts, ...directs.map((item) => item.nick)]),
     availableChannels: channelDetails.filter((item) => item.visibility === "workspace" && !item.archived && !joined.includes(item.channel)),
-    // Old #t- thread channels are retired; IRCv3 reply threads travel inside their channel.
+
     threads: [],
     channelDetails,
-    // Active channel groups: the sidebar's group headers, each channel's heading, and the join list.
-    // True when this instance has the GitHub App set up, so the Channels page offers to connect a repository.
+
     githubConnect: githubAppEnabled(),
     channelGroups: channelGroups("active").map((group) => ({ ...group, memberCount: groupMemberCount(group.slug), canManage: canManageGroup(group.slug, account) })),
     avatarUrl: profileJson(account.nick).avatarUrl,
     profile: { ...profileJson(account.nick), email: account.email },
     role: account.role,
-    // People this member blocked: the client folds their messages and hides their DM.
+
     blocked,
-    // Shown in Settings when the instance sets SLIRC_CONTACT_EMAIL.
+
     contactEmail: contactEmail(),
   });
 });

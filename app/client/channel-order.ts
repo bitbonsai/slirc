@@ -32,8 +32,6 @@ export function reorderChannelIds(
   return [...nextVisible, ...preserved];
 }
 
-// Directional midpoint check prevents oscillation when neighbouring items have different heights
-// (for example, a channel with expanded nested threads).
 export function targetDragIndex(clientY: number, fromIndex: number, rects: readonly VerticalRect[]): number {
   if (fromIndex < 0 || fromIndex >= rects.length) return fromIndex;
   for (let i = 0; i < fromIndex; i++) {

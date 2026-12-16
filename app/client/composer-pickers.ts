@@ -51,12 +51,12 @@ export function giphyPickerComponent(): Record<string, unknown> {
       this._onPick = null;
       this._results = null;
     },
-    // The fade is shown only while the one horizontal row still has content off-screen right.
+
     sync(this: any): void {
       const el: HTMLElement | null = this._results ?? this.$refs.results ?? null;
       this.moreRight = !!el && el.getClientRects().length > 0 && hasMoreRight(el.scrollLeft, el.scrollWidth, el.clientWidth);
     },
-    // Selection wraps, then keeps the highlighted row reachable without moving the shared list.
+
     move(this: any, delta: number): void {
       const list: unknown[] = Array.isArray(this.giphyResults) ? this.giphyResults : [];
       if (!list.length) return;
@@ -69,7 +69,7 @@ export function giphyPickerComponent(): Record<string, unknown> {
       this.index = 0;
       if (Array.isArray(results)) this.giphyResults = results;
     },
-    // Picking hands the chosen row back through a narrow event; the parent owns the durable send.
+
     pick(this: any): void {
       const list: unknown[] = Array.isArray(this.giphyResults) ? this.giphyResults : [];
       const item = list[this.index];
@@ -133,7 +133,7 @@ export function slashHelpPanelComponent(openPopup?: OpenPopup): Record<string, u
     scrollActive(this: any): void {
       this.$refs.list?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
     },
-    // Coordination only: the composer reads whether the list is open for its ArrowUp behavior.
+
     sync(this: any): void {
       const open = this.matches().length > 0;
       if (open && this._onDismiss) openPopup?.(this._onDismiss);
@@ -142,8 +142,6 @@ export function slashHelpPanelComponent(openPopup?: OpenPopup): Record<string, u
   };
 }
 
-// `/invite ev` searches people instead: whoever you invite is usually not in the room yet, so the
-// list comes from the server's people search, with its discoverability rule.
 export const INVITE_SEARCH_DELAY_MS = 200;
 
 export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, unknown> {
@@ -187,16 +185,16 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
       const text = String((inThread ? this.replyThreadDraft : this.composer) ?? "");
       const invite = inThread ? null : inviteToken(text);
       if (invite !== null) {
-        // A bare `@` has nothing to search yet: offer your own agents, direct peers and contacts.
+
         if (!invite) {
           if (!inviteAtOnly(text)) return [];
           const known = [...ownAgentNicks(this.agentProfiles, String(this.account ?? "")), ...(Array.isArray(this.directs) ? this.directs.map((direct: { nick?: string }) => direct?.nick ?? "") : []), ...(Array.isArray(this.contacts) ? this.contacts : [])]
             .filter((nick, i, all) => !!nick && all.findIndex((other) => foldIdentifier(other) === foldIdentifier(nick)) === i);
           return inviteCandidates(known, [String(this.account ?? ""), ...(Array.isArray(this.roomMembers) ? this.roomMembers : [])]);
         }
-        // People search never lists agents, so your own come first, straight from the local roster.
+
         const agents = agentInviteMatches(this.agentProfiles, String(this.account ?? ""), invite);
-        // Until the fresh answer lands, keep the last list narrowed to nicks that still fit.
+
         const fits = this.inviteFor === null ? [] : this.inviteFor === invite ? this.inviteResults : this.inviteResults.filter((nick: string) => matchRank(invite, nick, this.inviteNames[nick]) > 0);
         return inviteCandidates([...agents, ...fits].filter((nick, i, all) => all.findIndex((other) => foldIdentifier(other) === foldIdentifier(nick)) === i),
           [String(this.account ?? ""), ...(Array.isArray(this.roomMembers) ? this.roomMembers : [])]);
@@ -205,24 +203,22 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
       const token = mentionToken(text, caret);
       if (!token) return [];
       const members: string[] = Array.isArray(this.roomMembers) ? [...this.roomMembers] : [];
-      // Open channels hide their roster, so fall back to people who have spoken in the room. A room
-      // with a roster doesn't need it, and its history still names agents that were removed.
+
       if (Array.isArray(this.messages) && (this.roomMembersPublic || !members.length)) {
         for (const message of this.messages) if (message?.authorNick) members.push(message.authorNick);
       }
-      // Direct peers are a relationship I already have, safe to mention from any conversation.
-      // Members of other channels are deliberately never included, so a secret channel never leaks.
+
       if (Array.isArray(this.directs)) {
         for (const direct of this.directs) if (direct?.nick) members.push(direct.nick);
       }
-      // So are your own agents, DM or not.
+
       members.push(...ownAgentNicks(this.agentProfiles, String(this.account ?? "")));
       const self = foldIdentifier(String(this.account ?? ""));
       const without = (list: unknown): string[] => (Array.isArray(list) ? list : []).filter((nick) => foldIdentifier(String(nick)) !== self);
       const attached = (nick: string) => typeof this.agentAttached === "function" && this.agentAttached(nick) === true;
       return mentionCandidates(token.query, without(members), without(this.contacts), (nick) => mentionableNick(this.agentProfiles, nick, attached), (nick) => agentLabel(this.agentProfiles, nick));
     },
-    // An agent shows under its current display name; the nick is what the pick inserts.
+
     label(this: any, nick: string): string {
       return agentLabel(this.agentProfiles, nick);
     },
@@ -254,7 +250,7 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
       this._inviteAbort?.abort();
       this._inviteAbort = null;
     },
-    // Debounced; a newer query aborts the older request, and only the latest answer is kept.
+
     searchInvite(this: any, query: string): void {
       this.stopInviteSearch();
       this._inviteTimer = setTimeout(async () => {
@@ -271,13 +267,12 @@ export function mentionPickerComponent(openPopup?: OpenPopup): Record<string, un
           this.inviteFor = query;
           this.index = 0;
           this.sync();
-        } catch { /* aborted or offline: the list just stays as it was */ }
+        } catch { }
         finally { if (this._inviteAbort === abort) this._inviteAbort = null; }
       }, INVITE_SEARCH_DELAY_MS);
     },
     sync(this: any): void {
-      // Escape (or another popup opening) hides the list for the current token only; once that token
-      // is gone, the next `@` or `/invite` opens it again.
+
       const inThread = !!(this.replyThreadFocused && this.replyThreadRootId);
       const text = String((inThread ? this.replyThreadDraft : this.composer) ?? "");
       const caret = inThread ? (typeof this.replyThreadCaret === "number" ? this.replyThreadCaret : text.length) : (this.emoji?.caret ?? undefined);
@@ -327,7 +322,7 @@ export function channelPickerComponent(openPopup?: OpenPopup): Record<string, un
       if (!token) return [];
       const list: ChannelCandidate[] = typeof this.mentionableChannels === "function" ? this.mentionableChannels() : [];
       const found = channelCandidates(token.query, list);
-      // Once the typed token is already the only exact match, close so Enter sends instead of re-picking.
+
       if (found.length === 1 && foldIdentifier(found[0]!.wireTarget) === foldIdentifier(`#${token.query}`)) return [];
       return found;
     },

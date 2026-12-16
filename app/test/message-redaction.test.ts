@@ -1,7 +1,3 @@
-// Server-enforced native moderation delete: the grants helper over a fake IRC socket, and the
-// POST /api/messages/redact HTTP matrix. No live IRC, no real Ergo: the fake answers the capability
-// handshake, OPER, the MODE existence probe, SAJOIN, and the REDACT echo/FAIL itself.
-
 import "./fixture.ts";
 
 process.env.ERGO_OPER_USER = "slirc-org";
@@ -19,7 +15,6 @@ const { accountByNick } = await import("../src/accounts.ts");
 
 type Behavior = { missing?: Set<string>; redact?: (channel: string, msgid: string) => "ack" | "fail" | "gone" | "silent" };
 
-// One fake IRC server per scenario. `lines` records every post-handshake command it received.
 function startFakeIrc(behavior: Behavior = {}) {
   const lines: string[] = [];
   let clientNick = "";
@@ -41,7 +36,7 @@ function startFakeIrc(behavior: Behavior = {}) {
           else if (line === "AUTHENTICATE PLAIN") socket.write("AUTHENTICATE +\r\n");
           else if (line.startsWith("AUTHENTICATE ")) socket.write(":test 903 * :Authentication successful\r\n");
           else if (line === "CAP END") socket.write(`:test 001 ${clientNick} :Welcome\r\n`);
-          else if (line.startsWith("USER ")) { /* ignore */ }
+          else if (line.startsWith("USER ")) { }
           else if (line.startsWith("OPER ")) {
             lines.push(line);
             socket.write(`:test 381 ${clientNick} :You are now an IRC operator\r\n`);
@@ -64,7 +59,7 @@ function startFakeIrc(behavior: Behavior = {}) {
             if (outcome === "ack") socket.write(`@msgid=rd;time=2026-01-01T00:00:00.000Z;account=slirc-org :${clientNick}!u@h REDACT ${channel} ${msgid}\r\n`);
             else if (outcome === "fail") socket.write(`:test FAIL REDACT REDACT_FORBIDDEN ${channel} ${msgid} :You are not authorized to delete this message\r\n`);
             else if (outcome === "gone") socket.write(`:test FAIL REDACT UNKNOWN_MSGID ${channel} ${msgid} :This message does not exist or is too old\r\n`);
-            // "silent" leaves the client waiting for the timeout.
+
           }
         }
       },

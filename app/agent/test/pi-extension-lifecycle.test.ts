@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import slirc from "../src/harnesses/pi/extension.ts";
 
-// Local protocol/mock harness only. It does not prove live Ergo, Pi, or provisioning behavior.
-// Reattach and poll outcomes quickly so retry, cancel, and uncertain-reply cases finish fast.
 process.env.SLIRC_RETRY_MS = "200";
 process.env.SLIRC_OUTCOME_POLL_MS = "50";
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -245,7 +243,7 @@ test("a new bootstrap during an earlier readState cannot activate the old identi
     session.fire("session_shutdown");
     await pause(20);
     const attaches = h.state.attachCount;
-    // Two bootstraps in the same tick: the first awaits readState, the second invalidates its epoch.
+
     session.setIdentity("saved-a", fileA);
     session.fire("session_start");
     session.setIdentity("saved-b", fileB);
@@ -331,7 +329,7 @@ test("switch during a held accept injects nothing into either session", async ()
     await until(() => h.state.streams.has(h.state.connected[0].secret));
     h.push(h.state.connected[0].secret, [{ id: "r1", revision: 1, source_channel: "#private", reply_channel: "#private", text: "held" }]);
     await until(() => h.state.accepts.length === 1);
-    // Switch to an unbound saved session while the accept response is outstanding.
+
     session.setIdentity("saved-two", fileTwo);
     session.fire("session_before_switch");
     session.fire("session_start");
@@ -371,7 +369,7 @@ test("stale invocation context cannot reply; a fork during a held reply does not
     expect(await held).toContain("session changed");
     expect(session.messages).toHaveLength(1);
     expect(session.notifications.some((item) => item.message.includes("accepted the reply"))).toBe(false);
-    // The new context has no attachment, so the tool refuses.
+
     await expect(session.reply(session.ctx, "r1", "again")).rejects.toThrow("not attached");
   } finally {
     session.fire("session_shutdown");
@@ -409,7 +407,7 @@ test("accept intent is journaled before the HTTP call, including an offered retr
     mode = "hang";
     h.push(secret, frame);
     await until(() => journalStatus() === "accepting");
-    // The journal says accepting before the request reaches the server; wait for the held hook.
+
     await until(() => release !== undefined);
     release!();
     await until(() => journalStatus() === "injected");
@@ -463,11 +461,11 @@ test("replay and a lost accept response never execute twice", async () => {
     const frame = [{ id: "r1", revision: 1, source_channel: "#private", reply_channel: "#private", text: "once" }];
     h.push(secret, frame);
     await until(() => session.messages.length === 1);
-    h.push(secret, frame); // replay
+    h.push(secret, frame);
     await pause(40);
     expect(h.state.accepts.filter((item) => item.id === "r1")).toHaveLength(1);
     expect(session.messages).toHaveLength(1);
-    // Lost accept response: resolved through status as uncertain, not injected, not re-accepted.
+
     const lost = [{ id: "r2", revision: 1, source_channel: "#private", reply_channel: "#private", text: "lost" }];
     h.push(secret, lost);
     await until(() => h.state.statuses.includes("r2"));
@@ -591,10 +589,10 @@ test("an uncertain reply is announced, keeps its text, and a repeated reply rese
     h.push(h.state.connected[0].secret, [{ id: "r1", revision: 1, source_channel: "#private", reply_channel: "#private", text: "do it" }]);
     await until(() => session.messages.length === 1);
     expect(await session.reply(session.ctx, "r1", "done")).toContain("replying");
-    // The poll reports uncertainty: the owner sees it in the session, not only in the tool result.
+
     await until(() => session.notifications.some((item) => item.message.includes("could not confirm the reply to request r1")), 4_000);
     expect(session.notifications.find((item) => item.message.includes("could not confirm"))?.type).toBe("warning");
-    // No more "not active": the same reply resends the kept text.
+
     expect(await session.reply(session.ctx, "r1", "done")).toContain("replying");
     expect(h.state.replies.map((item) => item.text)).toEqual(["done", "done"]);
     await expect(session.reply(session.ctx, "r1", "different")).rejects.toThrow("different outcome");
@@ -620,7 +618,7 @@ test("an uncertain reply is resent automatically on reattach under the same repl
     await until(() => session.messages.length === 1);
     expect(await session.reply(session.ctx, "r1", "done")).toContain("replying");
     await until(() => session.notifications.some((item) => item.message.includes("could not confirm")), 4_000);
-    // The event stream drops; the reattach reconciles the uncertain reply with no agent call.
+
     h.drop(h.state.connected[0].secret);
     await until(() => h.state.replies.length === 2, 4_000);
     expect(h.state.replies.map((item) => item.text)).toEqual(["done", "done"]);
@@ -642,7 +640,7 @@ test("shutdown cancels a scheduled reattach", async () => {
     await session.connect("111111");
     await until(() => h.state.streams.has(h.state.connected[0].secret));
     const attaches = h.state.attachCount;
-    h.drop(h.state.connected[0].secret); // stream ends, schedules a reattach
+    h.drop(h.state.connected[0].secret);
     await pause(30);
     session.fire("session_shutdown");
     await pause(600);
@@ -665,7 +663,7 @@ test("an oversized SSE frame is rejected and reconnects instead of buffering for
     await until(() => h.state.streams.has(h.state.connected[0].secret));
     const attaches = h.state.attachCount;
     h.state.streams.get(h.state.connected[0].secret)!.enqueue(h.enc.encode(`event: requests\ndata: [${"x".repeat(140 * 1024)}`));
-    // The stream is dropped and reattached quietly; a short outage shows no notice.
+
     await until(() => h.state.attachCount > attaches, 7_000);
     expect(session.notifications.some((item) => item.message.includes("frame buffer"))).toBe(false);
     expect(session.messages).toHaveLength(0);
@@ -687,14 +685,13 @@ test("a conflicting duplicate never detaches the original lease, and retries aft
     await one.connect("111111");
     await until(() => h.state.streams.has(h.state.connected[0].secret));
     const original = [...h.state.leases.values()][0];
-    // A second runtime on the same saved session loads the persisted file, lease included.
+
     const two = makeSession(h.server.port, "saved-dup-lease", file);
     await two.fire("session_start");
     await until(() => two.notifications.some((item) => item.message.includes("already attached")));
     await two.fire("session_shutdown");
     expect(h.state.detached).not.toContain(original);
 
-    // A crashed incarnation stops heartbeating and its lease expires: a resumed runtime attaches.
     const three = makeSession(h.server.port, "saved-dup-lease", file);
     await three.fire("session_start");
     await until(() => three.notifications.some((item) => item.message.includes("already attached")));

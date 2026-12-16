@@ -2,11 +2,6 @@ import { errorText, serialQueue } from "../../adapter-core.ts";
 import { VERSION } from "../../version.ts";
 import { call, readLive, validId } from "./shared.ts";
 
-// Slirc's stdio MCP server for Codex: the slirc_reply, slirc_send, slirc_delete, slirc_fail, slirc_history, slirc_owner_dms and slirc_owner_dm_draft tools. Codex
-// starts one per thread before the thread is known, so every call finds its thread in
-// `_meta.threadId`, which Codex sets and the model can't, and goes to that thread's listener.
-// In a thread Slirc didn't connect the tools answer with an error and do nothing.
-
 type Env = Record<string, string | undefined>;
 
 export const TOOLS = [
@@ -54,8 +49,6 @@ export const TOOLS = [
   },
 ] as const;
 
-// Codex may run tool calls in parallel. Messages of one request go to the listener one at a time, in
-// call order, so they reach the room in that order.
 const ORDERED = new Set(["/reply", "/send", "/fail"]);
 const outbox = serialQueue();
 
@@ -78,7 +71,6 @@ export async function callTool(name: string, args: Record<string, unknown>, meta
   catch (error) { return text(`Slirc: ${errorText(error)}`, true); }
 }
 
-// JSON-RPC over newline-delimited stdio.
 export async function serve(env: Env = process.env, input: NodeJS.ReadableStream = process.stdin, output: NodeJS.WritableStream = process.stdout): Promise<void> {
   const send = (message: unknown) => output.write(`${JSON.stringify(message)}\n`);
   const answer = async (message: any) => {

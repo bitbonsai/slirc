@@ -1,8 +1,5 @@
 import { db } from "./db.ts";
 
-// Block and report, the tools Apple asks a chat app to give the person being harassed. A block
-// is per account and only changes what the blocker sees and who can open a DM with them; IRC
-// history stays as it is. Rows key on the immutable account ID, so a rename keeps the block.
 db.exec(`CREATE TABLE IF NOT EXISTS blocks (
   blocker_id TEXT NOT NULL,
   blocked_id TEXT NOT NULL,
@@ -10,8 +7,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS blocks (
   PRIMARY KEY (blocker_id, blocked_id)
 )`);
 
-// One row per report. The excerpt is the text as the reporter saw it, capped, so an admin can act
-// even after the message is deleted.
 db.exec(`CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   reporter_id TEXT NOT NULL,
@@ -23,7 +18,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS reports (
   created_at INTEGER NOT NULL
 )`);
 
-// True when blocker has blocked blocked. Both are nicks; the lookup goes through account IDs.
 export function hasBlocked(blocker: string, blocked: string): boolean {
   return !!db.query(`SELECT 1 FROM blocks b
     JOIN accounts x ON x.account_id = b.blocker_id

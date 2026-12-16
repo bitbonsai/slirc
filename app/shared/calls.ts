@@ -1,16 +1,13 @@
-// Calls in DMs: /call posts one plain link to a room on an outside provider. Slirc keeps no call
-// state and carries no media; the server stores only which provider the instance uses.
-
 import { companionUrl, type CompanionLink } from "./companions.ts";
 
 export interface CallProviderPreset {
   id: CallProviderId;
   label: string;
   note: string;
-  /** "" for custom (the admin's URL) and off. */
+
   template: string;
   recommended?: boolean;
-  /** Peer-to-peer: audio and video go straight between people. "pair": only while two are in the call. */
+
   p2p?: boolean | "pair";
 }
 
@@ -25,7 +22,6 @@ export const CALL_PROVIDERS: readonly CallProviderPreset[] = [
   { id: "off", label: "Off", note: "", template: "" },
 ];
 
-// The posted line from callMessage, read back so the transcript can show it as a call card.
 export function parseCallMessage(text: string): { topic: string; url: string } | null {
   const match = /^Started a call(?: \((.{1,100})\))?: (https:\/\/\S+)$/.exec(text.trim());
   return match ? { topic: match[1] ?? "", url: match[2] } : null;
@@ -33,8 +29,6 @@ export function parseCallMessage(text: string): { topic: string; url: string } |
 
 export const CALL_STALE_MS = 15 * 60 * 1000;
 
-// A call card is stale once a newer call is posted after it in the same conversation, or once it
-// is older than 15 minutes. Stale cards demote to a quiet Rejoin button rather than staying lime.
 export function isCallStale(
   messages: readonly { id: string; text: string; time: string }[],
   message: { id: string; text: string; time: string },
@@ -57,8 +51,6 @@ export const CALLS_OFF: CallsConfig = { enabled: false, provider: "off", label: 
 const preset = (id: unknown) => CALL_PROVIDERS.find((item) => item.id === id);
 const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
-// "" when the admin's URL is usable: https only, a plain host name, no user or password, no spaces or
-// control characters, at most 256 characters. {room} is optional.
 export function customCallUrlError(value: unknown): string {
   const url = typeof value === "string" ? value.trim() : "";
   if (!url) return "Enter the call URL.";
@@ -73,7 +65,6 @@ export function customCallUrlError(value: unknown): string {
   return "";
 }
 
-// Whatever is stored or sent, as settings the app can use. A bad value falls back to the default.
 export function cleanCallSettings(value: unknown): CallSettings {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const found = preset(raw.provider);
@@ -83,7 +74,6 @@ export function cleanCallSettings(value: unknown): CallSettings {
   return customCallUrlError(customUrl) ? { ...DEFAULT_CALL_SETTINGS } : { provider: "custom", customUrl };
 }
 
-// What /auth/me tells the client.
 export function callsConfig(settings: CallSettings): CallsConfig {
   const found = preset(settings.provider);
   if (!found || found.id === "off") return { ...CALLS_OFF };
@@ -92,7 +82,6 @@ export function callsConfig(settings: CallSettings): CallsConfig {
   return { enabled: true, provider: found.id, label: found.label, template };
 }
 
-// The client's copy of the /auth/me field. Anything odd turns calls off rather than opening a bad link.
 export function cleanCallsConfig(value: unknown): CallsConfig {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const found = preset(raw.provider);
@@ -101,8 +90,6 @@ export function cleanCallsConfig(value: unknown): CallsConfig {
   return { enabled: true, provider: found.id, label: typeof raw.label === "string" ? raw.label : found.label, template };
 }
 
-// `<workspace>-dm-<8 hex>`. Only the workspace name and randomness go in: never a nick, so the
-// provider's address bar and logs don't learn who is talking.
 export function callRoom(workspace: string, hex: string): string {
   const slug = workspace.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "") || "slirc";
   const tail = hex.toLowerCase().replace(/[^a-f0-9]/g, "").slice(0, 8).padEnd(8, "0");
@@ -120,8 +107,6 @@ export function callMessage(url: string, topic = ""): string {
 
 export type CallPlace = "dm" | "group" | "channel" | "agent" | "none";
 
-// What /call and the header button do: a notice to show, or the link to open and the line to post.
-// An admin's companion with the `call` command takes over the link; the preset is the fallback.
 export function startCall(calls: CallsConfig, place: CallPlace, workspace: string, hex: string, topic = "", callCompanion?: CompanionLink): { notice: string } | { url: string; text: string } {
   if (!calls.enabled && !callCompanion) return { notice: "Calls are turned off for this instance." };
   if (place === "agent") return { notice: "Agents can't take calls." };

@@ -1,4 +1,3 @@
-// x-modal opens and closes a dialog as its expression changes and focuses the named control once.
 import { expect, test } from "bun:test";
 import { modalDirective, syncModal } from "@client/modal.ts";
 

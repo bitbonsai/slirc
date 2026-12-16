@@ -13,7 +13,6 @@ export function knownAccount(value: string) {
   return accountByNick(value)?.nick;
 }
 
-// 0 means no photo (the generated initial). Photos stored before versions existed count as 1.
 export function avatarVersion(row: { avatar_path?: string | null; avatar_version?: number | null } | null | undefined) {
   return row?.avatar_path ? row.avatar_version || 1 : 0;
 }

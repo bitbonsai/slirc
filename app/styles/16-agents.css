@@ -1,13 +1,10 @@
-/* Agents off: a top-of-page empty state that says what agents are and who turns them on. */
 .agents-off { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-4); border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--panel-hi) 42%, transparent); }
 .agents-off h3 { margin: 0; font: 700 var(--text-lg)/1.3 var(--ui); }
 .agents-off p { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .agents-off .agents-off-action { color: var(--text); }
 .agents-off-line { justify-self: start; max-width: 100%; overflow-x: auto; padding: .35rem .55rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 55%, transparent); font: var(--text-xs)/1.4 var(--mono); white-space: nowrap; }
 .agents-off-link { justify-self: start; color: var(--brand); font-size: var(--text-sm); }
-/* Phone: read top-down, with the copy command as the main action and links big enough to tap. */
-/* Agents page: a one-line lede, a panel per step (paste the command, enter the code), then the agent list.
-   Panels take the phone glass tokens, so the page reads like the tab bar on top of the same glow. */
+
 .agents-page .agent-install, .agents-page .agent-panel, .agents-page .agent-list { grid-template-columns: minmax(0, 1fr); }
 .agents-page .agent-install { display: grid; gap: var(--space-3); margin: 0 0 var(--space-5); }
 .agents-page .agent-lede { margin: 0 0 0 var(--space-1); color: var(--text); font-size: var(--text-base); line-height: 1.45; }
@@ -24,13 +21,13 @@
 .agents-page .agent-list-title { margin: 0 0 0 var(--space-1); color: var(--muted); font: 650 var(--text-xs)/1.3 var(--ui); letter-spacing: .04em; text-transform: uppercase; }
 .agents-page .agent-rows { gap: 0; padding: var(--space-1); list-style: none; }
 .agents-page .agent-rows .agent-row { position: relative; align-items: center; gap: var(--space-1); min-height: 3.5rem; padding: .3rem .2rem .3rem .45rem; border: 0; border-radius: var(--radius-md); background: transparent; }
-/* A hairline between rows, starting under the names like an iOS list. */
+
 .agents-page .agent-rows .agent-row + .agent-row::before { content: ""; position: absolute; top: 0; left: 3.35rem; right: .45rem; height: 1px; background: color-mix(in srgb, var(--line) 55%, transparent); }
 @media (hover: hover) { .agents-page .agent-rows .agent-row:hover { background: color-mix(in srgb, var(--panel-hi) 45%, transparent); } }
 .agents-page .agent-open { gap: var(--space-3); min-height: 2.75rem; }
 .agents-page .agent-avatar { position: relative; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-round); background: var(--panel-hi); }
 .agents-page .agent-avatar img { width: 1.35rem; height: 1.35rem; object-fit: contain; }
-/* Online state as a dot on the harness icon; the label beside the name says it in words. */
+
 .agents-page .agent-avatar::after { content: ""; position: absolute; right: -.05rem; bottom: -.05rem; width: .7rem; height: .7rem; border-radius: var(--radius-round); background: var(--muted); box-shadow: 0 0 0 2px var(--panel); }
 .agents-page .agent-avatar[data-state="ready"]::after { background: var(--brand); }
 .agents-page .agent-avatar[data-state="working"]::after { background: var(--mine); }
@@ -50,7 +47,7 @@
 .agents-page .agent-icon-button .menu-icon, .agents-page .agent-icon-button svg { width: 1rem; height: 1rem; }
 .agents-page .agent-icon-button:hover, .agents-page .agent-icon-button:focus-visible { background: var(--panel-hi); color: var(--text); outline: none; }
 .agents-page .agent-icon-button.danger:hover, .agents-page .agent-icon-button.danger:focus-visible { color: var(--danger); }
-/* The DMs switch on the agent row: the shared switch, compact and without its frame. */
+
 .agents-page .agent-dm-switch { flex: 0 0 auto; width: auto; min-height: 2.25rem; padding: 0 .4rem; border: 0; background: transparent; gap: .5rem; }
 .agents-page.mobile-screen .agent-rows .agent-row { flex-wrap: wrap; }
 .agents-page.mobile-screen .agent-renaming { flex-basis: 100%; }
@@ -61,7 +58,7 @@
 .agents-page.mobile-screen .agent-pair { padding: .3rem .3rem .3rem .8rem; }
 .agents-page.mobile-screen .agent-pair code { font-size: var(--text-sm); }
 .agents-page.mobile-screen .agent-pair .copy-button, .agents-page.mobile-screen .agent-icon-button { width: 2.75rem; height: 2.75rem; }
-/* 44px tap targets for Use npx and Guide, pulled in so the panel stays tight. */
+
 .agents-page.mobile-screen .agent-quiet { flex-wrap: wrap; gap: 0 .6rem; }
 .agents-page.mobile-screen .agent-quiet:has(.link-button) { margin: -.55rem 0; }
 .agents-page.mobile-screen .agent-quiet .link-button, .agents-page.mobile-screen .agent-quiet a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--text-sm); }
@@ -119,7 +116,7 @@
 .settings-toggle small::before { content: "·"; margin-right: .5rem; }
 .settings-toggle strong { font: 700 var(--text-sm)/1.25 var(--ui); }
 .settings-toggle small { color: var(--muted); font-size: var(--text-xs); }
-/* The trailing span is drawn as a switch; aria-checked carries the state and aria-label the name. */
+
 .settings-toggle > span:last-child { position: relative; flex: 0 0 auto; width: 2.5rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--secondary-fill); color: transparent; font-size: 0; transition: background-color var(--dur-fast) var(--ease-standard); }
 .settings-toggle > span:last-child::after { content: ""; position: absolute; top: .1875rem; left: .1875rem; width: 1.125rem; height: 1.125rem; border-radius: var(--radius-round); background: var(--muted); transition: translate var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard); }
 .settings-toggle[aria-checked="true"] > span:last-child { background: var(--brand-fill); }

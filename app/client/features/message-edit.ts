@@ -45,8 +45,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
     ui.editAttachments = next ? next.split("\n") : [];
   }
 
-  // --- Delete (native REDACT) -----------------------------------------------------------------
-
   function redactFor(message: Message): { state: string; operationId: string } | null {
     return message.serverId ? ui.redactions[message.serverId] ?? null : null;
   }
@@ -57,9 +55,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
     return entry.state === "queued" ? "deleting…" : entry.state === "sending" ? "deleting…" : entry.state === "uncertain" ? "delete uncertain" : "delete failed";
   }
 
-  // Keyboard navigation inside the message menu. Handled keys stop propagation so the row's
-  // ArrowUp/Down/Escape/e/t handlers cannot steal them; Tab is left to the browser so focus can
-  // enter and leave the menu.
   function redactOperation(message: Message, reason: string): Operation {
     return {
       id: randomId(), messageId: "", conversationId: message.conversationId, kind: "redact", text: "",
@@ -69,7 +64,7 @@ export function createMessageEdit(deps: MessageEditDeps) {
 
   async function confirmDelete(message: Message | undefined): Promise<void> {
     if (!message || !rs.outbox || !rs.scope) return;
-    // Frozen ownership/target checks; the row itself stays until the server REDACT lands.
+
     if (!canDelete(message) || !rs.authorized.some((entry) => entry.conversationId === message.conversationId)) {
       hint("That message can no longer be deleted.");
       return;
@@ -90,8 +85,7 @@ export function createMessageEdit(deps: MessageEditDeps) {
         await rs.outbox.resendUncertain(entry.operationId, { duplicateRiskAccepted: true });
       } else if (entry.state === "failed") {
         const previous = rs.db ? await rs.db.operations.get(entry.operationId) : undefined;
-        // Someone else's message retries through the server's moderation route, which also covers an
-        // admin whose IRC operator grant has not landed yet.
+
         const operation: Operation = { ...redactOperation(message, previous?.reason ?? "deleted by author"), kind: isOwn(message) ? "redact" : "admin-redact" };
         await rs.outbox.enqueueRedact(operation);
       }
@@ -100,10 +94,6 @@ export function createMessageEdit(deps: MessageEditDeps) {
     }
   }
 
-  // --- Thread deletion -----------------------------------------------------------------------
-
-  // A deleted thread leaves this client: its grant and conversation go, and an open view returns
-  // to the parent. Runs for the person deleting and, through the KICK, for everyone else.
   function forgetThread(thread: ThreadGrant): void {
     const id = thread.conversationId;
     if (!ui.threads.some((item: ThreadGrant) => item.conversationId === id)) return;
@@ -117,14 +107,10 @@ export function createMessageEdit(deps: MessageEditDeps) {
     nav.open(direct ? { kind: "dm", nick: direct.nick } : { kind: "room", room: thread.parent });
   }
 
-  // --- Message editing -----------------------------------------------------------------------
-
   function isOwn(message: Message | null | undefined): boolean {
     return canEditMessage(message, ui.account);
   }
 
-  // Helpers and updates post from bot accounts everywhere; a managed bot shows as a bot member row.
-  // Agents are members of kind "agent", so they never match.
   const editableBotNicks: readonly string[] = [...HELPER_NICKS, UPDATES_NICK];
 
   function isEditableBot(nick: string): boolean {
@@ -143,16 +129,12 @@ export function createMessageEdit(deps: MessageEditDeps) {
     return canDeleteMessage(message, ui.account, !!ui.isAdmin);
   }
 
-  // The author deletes over IRC. So does an admin where they are a channel operator; elsewhere an
-  // admin's delete goes through the server's moderation route.
   function deleteKind(message: Message): "redact" | "admin-redact" {
     if (isOwn(message)) return "redact";
     const conversation = rs.authorized.find((entry) => entry.conversationId === message.conversationId);
     return adminDeletesOverIrc(conversation, ui.threads) ? "redact" : "admin-redact";
   }
 
-  // Quote uses the IRC-readable `> nick: text` shape, preserves the existing draft, and focuses
-  // the composer. The resulting multiline text sends through the validated durable path.
   function quoteMessage(message: Message): void {
     if (ui.editingMessageId) return;
     const line = (message.text || "").split("\n")[0]!.slice(0, 140);
@@ -169,7 +151,7 @@ export function createMessageEdit(deps: MessageEditDeps) {
   function startEdit(message: Message): void {
     if (!canEdit(message) || !message.serverId) return;
     if (ui.editingMessageId && ui.editServerId !== message.serverId) cancelEdit();
-    // Freeze the target and remember the draft this edit replaces so Escape can put it back.
+
     ui.editSavedText = String(ui.composer ?? "");
     ui.editSavedRevision = rs.composer?.revision ?? null;
     const split = splitInlineMedia(message.text, instance);
@@ -217,8 +199,7 @@ export function createMessageEdit(deps: MessageEditDeps) {
     const text = emojiText([...(body ? [body] : []), ...ui.editAttachments].join("\n"), emoji().custom);
     const check = validateMultiline(text.split("\n"));
     if (!check.ok) { hint(check.error ?? "Cannot save that edit."); return false; }
-    // Re-check against the live projection: the message may have been deleted, replaced, or the
-    // room/account may have changed while the user typed.
+
     const message = ui.messages.find((item: Message) => item.serverId === targetServerId);
     const asBot = !!message && isBotEdit(message);
     if (!rs.directories.has(targetId) || !message || !(canEditMessage(message, targetAccount) || asBot)) {
@@ -231,20 +212,18 @@ export function createMessageEdit(deps: MessageEditDeps) {
     try {
       await targetOutbox.enqueueText(queued);
     } catch {
-      // Durable commit failed: keep the edit text and editing state so it is not silently lost.
+
       ui.sendError = "Could not save the edit. Your text is still here.";
       return false;
     }
     if (rs.db !== targetDb || rs.currentScope !== targetScopeKey || rs.scope?.account !== targetAccount) return false;
-    // Restore the pre-edit draft so saving an edit never discards it.
+
     endEdit(true);
     editor().resizeComposer();
     transcript().scrollToBottom(true);
     return true;
   }
 
-  // An admin's edit of a bot message goes out from the bot's account on the server. The replacement
-  // and the original's REDACT then reach every client over IRC like any other edit.
   async function saveBotEdit(message: Message, text: string): Promise<boolean> {
     const conversation = rs.authorized.find((entry) => entry.conversationId === message.conversationId);
     if (!rs.scope || !conversation) { hint("That message can no longer be edited."); return false; }

@@ -1,5 +1,3 @@
-// First DM end to end through the routes: two people who share a room find each other in
-// people search, one opens the DM, and both sides see the same conversation. Oper IRC is faked.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -43,14 +41,12 @@ test("people who share a room find each other and open one DM both of them see",
   expect(provisioned[0][0]).toBe(direct.channel);
   expect(provisioned[0].slice(1).sort()).toEqual(["ada", "ben"]);
 
-  // Both sides see the same channel; opening it from the other side reuses it.
   expect(await directNicks("ada")).toContain("ben");
   expect(await directNicks("ben")).toContain("ada");
   const back = await (await app.request("/api/dms/ada", { method: "POST", headers: as("ben") })).json();
   expect(back.channel).toBe(direct.channel);
   expect(new Set(provisioned.map(([channel]) => channel))).toEqual(new Set([direct.channel]));
 
-  // Someone with no shared room cannot open a DM by guessing a nick.
   expect((await app.request("/api/dms/ada", { method: "POST", headers: as("cy") })).status).toBe(404);
   expect(await directNicks("cy")).toEqual([]);
 });

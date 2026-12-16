@@ -1,37 +1,20 @@
-// Native message-photo normalization and upload authorization.
-//
-
-// Bun.Image sniffs the real container from the bytes; we never trust the declared
-// MIME or a filename (untrusted strings are never used as paths or URLs). All
-// supported stills are re-encoded to WebP so EXIF/GPS and unknown chunks do not
-// survive the trip, alpha is retained, and orientation is applied before resize.
-
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { db } from "./db.ts";
 import { peekable } from "./peek.ts";
 import { channelInfo, isMember, isOpenChannel, normalized } from "./rooms.ts";
 
-// Chosen for a phone photo, not an unbounded upload: a modern JPEG is ~2–8 MiB,
-// so 12 MiB admits camera originals while bounding the pre-decode allocation.
-// 50 MP is reasoned, not measured: a 2×50 MP burst would be ~400 MB of native
-// buffers, so decode concurrency stays at 1 until the host is measured.
 export const IMAGE_LIMITS = {
   maxOriginalBytes: 12 * 1024 * 1024,
-  // Rejected after the header is read and before the pixel buffer is allocated.
+
   maxPixels: 50_000_000,
   maxEdge: 1600,
   quality: 82,
   fallbackQuality: 55,
   maxOutputBytes: 4 * 1024 * 1024,
-  // Decode/encode runs off-thread; one job at a time keeps native peak bounded.
+
   maxConcurrentDecodes: 1,
 } as const;
 
-// Whole-request upload slots. Acquired before the body is buffered and held
-// through read, normalize and write, so a burst of large/stalled requests cannot
-// stack several request buffers in JS memory. The body read is abandoned after
-// bodyReadTimeoutMs so a slow sender cannot hold a slot forever.
-// `bodyReadTimeoutMs` is mutable as a test seam; production uses the default.
 export const UPLOAD_LIMITS = {
   maxConcurrentUploads: 2,
   bodyReadTimeoutMs: 30_000,
@@ -62,11 +45,8 @@ export class PhotoError extends Error {
   }
 }
 
-// One global slot pool, matching the single-process app server.
 let activeDecodes = 0;
 
-// The same pool for work that can wait, such as link thumbnails made in the background: it
-// takes its turn behind uploads and other thumbnails and never fails for being busy.
 const decodeTurns: (() => void)[] = [];
 export async function withDecodeTurn<T>(work: () => Promise<T>): Promise<T> {
   while (activeDecodes >= IMAGE_LIMITS.maxConcurrentDecodes) await new Promise<void>((resolve) => decodeTurns.push(resolve));
@@ -98,9 +78,6 @@ function startsWith(bytes: Uint8Array, text: string): boolean {
   return true;
 }
 
-// PNG: APNG carries acTL plus fcTL/fdAT frame chunks. Walk the chunk list
-// instead of scanning raw bytes, so compressed image data can never be mistaken
-// for a marker, and reject any frame chunk even without a valid acTL.
 function pngAnimated(bytes: Uint8Array, view: DataView): boolean {
   let offset = 8;
   while (offset + 8 <= bytes.length) {
@@ -115,8 +92,6 @@ function pngAnimated(bytes: Uint8Array, view: DataView): boolean {
   return false;
 }
 
-// WebP: RIFF chunks; animation is VP8X's A flag plus ANIM/ANMF chunks. Keep
-// scanning past a non-animated VP8X so a crafted one cannot hide a later ANIM.
 function webpAnimated(bytes: Uint8Array, view: DataView): boolean {
   let offset = 12;
   while (offset + 8 <= bytes.length) {
@@ -131,8 +106,6 @@ function webpAnimated(bytes: Uint8Array, view: DataView): boolean {
   return false;
 }
 
-// GIF is not a supported photo input, so it is rejected before sniffing rather
-// than flattened to a frame. Animated custom emoji use sniffAnimatedEmoji instead.
 function hasAnimationMarker(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -141,17 +114,12 @@ function hasAnimationMarker(bytes: Uint8Array): boolean {
   return false;
 }
 
-// Custom emoji may animate. Those bytes are stored as sent, never re-encoded, so
-// this path admits only small animated files and reads size and frame count from
-// the bytes. Stills keep going through normalizeUploadImage, which strips metadata.
 export const ANIMATED_EMOJI_LIMITS = { maxBytes: 128 * 1024, maxEdge: 128, maxFrames: 50 } as const;
 
 type AnimatedEmoji = { mime: "image/gif" | "image/png" | "image/webp"; width: number; height: number; frames: number };
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-// GIF: walk the block list and count image descriptors. Returns -1 when a block is
-// unknown or cut off, so stray 0x2C bytes inside image data are never counted.
 function gifFrames(bytes: Uint8Array): number {
   if (bytes.length < 13) return -1;
   let offset = 13;
@@ -178,17 +146,16 @@ function gifFrames(bytes: Uint8Array): number {
       const packed = bytes[offset + 9];
       offset += 10;
       if (packed & 0x80) offset += 3 * (1 << ((packed & 0x07) + 1));
-      offset += 1; // LZW minimum code size
+      offset += 1;
       if (!skipSubBlocks()) return -1;
     } else {
       return -1;
     }
   }
-  // A missing trailer at a block boundary is common and harmless.
+
   return frames;
 }
 
-// APNG frames are fcTL chunks; animated WebP frames are ANMF chunks.
 function countPngChunks(bytes: Uint8Array, view: DataView, wanted: string): number {
   let offset = 8;
   let count = 0;
@@ -217,19 +184,18 @@ function countWebpChunks(bytes: Uint8Array, view: DataView, wanted: string): num
   return count;
 }
 
-/** Sniff an animated GIF, APNG or animated WebP from its bytes; the declared MIME is never used. */
 export function sniffAnimatedEmoji(bytes: Uint8Array): AnimatedEmoji {
   if (bytes.byteLength === 0) throw new PhotoError(400, "The image is empty.");
   if (bytes.byteLength > ANIMATED_EMOJI_LIMITS.maxBytes) throw new PhotoError(413, "Animated emoji must be under 128 KB.");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let found: AnimatedEmoji | null = null;
   if ((startsWith(bytes, "GIF87a") || startsWith(bytes, "GIF89a")) && bytes.length >= 13) {
-    // Logical screen size; browsers clip frames to it.
+
     found = { mime: "image/gif", width: view.getUint16(6, true), height: view.getUint16(8, true), frames: gifFrames(bytes) };
   } else if (bytes.length >= 24 && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte) && startsWith(bytes.subarray(12), "IHDR") && pngAnimated(bytes, view)) {
     found = { mime: "image/png", width: view.getUint32(16), height: view.getUint32(20), frames: countPngChunks(bytes, view, "fcTL") };
   } else if (bytes.length >= 30 && startsWith(bytes, "RIFF") && startsWith(bytes.subarray(8), "WEBP") && startsWith(bytes.subarray(12), "VP8X") && webpAnimated(bytes, view)) {
-    // VP8X canvas: 24-bit little-endian width and height, each stored minus one.
+
     found = {
       mime: "image/webp",
       width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
@@ -276,11 +242,6 @@ async function encodeWebp(bytes: Uint8Array, quality: number): Promise<{ bytes: 
   return { bytes: out, width, height };
 }
 
-/**
- * Normalize an untrusted still to a bounded WebP. Throws PhotoError with an HTTP
- * status: 400 malformed/unsupported/animated, 413 over the pixel or output bound,
- * 503 when decode slots are saturated.
- */
 export async function normalizeUploadImage(bytes: Uint8Array): Promise<NormalizedImage> {
   if (bytes.byteLength === 0) throw new PhotoError(400, "The image is empty.");
   if (bytes.byteLength > IMAGE_LIMITS.maxOriginalBytes) {
@@ -292,7 +253,7 @@ export async function normalizeUploadImage(bytes: Uint8Array): Promise<Normalize
   if (hasAnimationMarker(bytes)) {
     throw new PhotoError(400, "Animated images are not supported. Send a still JPEG, PNG, or WebP.");
   }
-  // The header read itself is bounded: Bun rejects over maxPixels before pixels allocate.
+
   let format: string;
   try {
     const meta = await withDecodeSlot(() => new Bun.Image(bytes, { maxPixels: IMAGE_LIMITS.maxPixels, autoOrient: true }).metadata());
@@ -312,7 +273,7 @@ export async function normalizeUploadImage(bytes: Uint8Array): Promise<Normalize
   let encoded: { bytes: Uint8Array; width: number; height: number };
   try {
     encoded = await withDecodeSlot(() => encodeWebp(bytes, IMAGE_LIMITS.quality));
-    // A 1600px still at q82 is normally well under the cap; one retry guarantees it.
+
     if (encoded.bytes.byteLength > IMAGE_LIMITS.maxOutputBytes) {
       encoded = await withDecodeSlot(() => encodeWebp(bytes, IMAGE_LIMITS.fallbackQuality));
     }
@@ -325,9 +286,6 @@ export async function normalizeUploadImage(bytes: Uint8Array): Promise<Normalize
   return { bytes: encoded.bytes, mime: "image/webp", width: encoded.width, height: encoded.height };
 }
 
-// The workspace icon: an admin's square picture, stored as fixed WebP renditions. The client crops
-// to a square before upload, so a non-square input is refused instead of being stretched. Each
-// rendition is a fresh WebP encode, so EXIF, GPS and other metadata never survive.
 export const WORKSPACE_ICON_LIMITS = { maxBytes: 2 * 1024 * 1024, sizes: [64, 256], quality: 85 } as const;
 
 export async function workspaceIconRenditions(bytes: Uint8Array): Promise<{ size: number; bytes: Uint8Array }[]> {
@@ -358,10 +316,6 @@ export async function workspaceIconRenditions(bytes: Uint8Array): Promise<{ size
   return out;
 }
 
-/**
- * Current read access to an upload's destination channel. Unknown associations and
- * non-channel strings fail closed.
- */
 export function canReadUploadChannel(nick: string | null, channel: string): boolean {
   const target = normalized(channel);
   if (!target.startsWith("#")) return false;

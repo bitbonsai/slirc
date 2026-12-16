@@ -2,7 +2,6 @@ import rows from "../public/vendor/emoji.json";
 import { emojify, setEmojiTable } from "../shared/history.ts";
 import { hasUnclosedCodeFence, textSegments, type TextSegment } from "@client/render.ts";
 
-// Reuse the legacy table and converter. Accept the requested plural as an alias.
 const standardRows = [...rows, ["claps", "👏"]];
 setEmojiTable(rows);
 const displayEmoji = (text: string): string => emojify(text).replace(/:claps:/gi, "👏");
@@ -17,7 +16,6 @@ export function emojiContext(text: string, caret = text.length): { start: number
   return match ? { start: caret - match[2]!.length - 1, end: caret, query: match[2]!.toLowerCase() } : null;
 }
 
-// Same ranking as the legacy composer and reaction search.
 export function emojiSuggestions(query: string, custom: CustomEmoji[] = [], limit = 8): EmojiSuggestion[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
@@ -35,8 +33,6 @@ export function emojiSuggestions(query: string, custom: CustomEmoji[] = [], limi
   return [...instance, ...scored].slice(0, limit);
 }
 
-// Add reaction search. Under two letters it shows the presets, popular picks, then custom emoji.
-// A custom emoji reacts with its `:name:` shortcode, the same text IRC clients read.
 const POPULAR_REACTIONS = ["🎉", "✅", "🙏", "💯", "🚀", "👌", "🤝", "💪", "😍", "🥳", "😎", "😊", "😅", "🤔", "😮", "😢", "😬", "🙈", "👋", "✨", "⭐", "☕", "➕", "❌"];
 const stripVariant = (emoji: string): string => emoji.replace(/\uFE0F/g, "");
 const codeByEmoji = new Map<string, string>();
@@ -50,7 +46,6 @@ export function reactionSearchRows(query: string, custom: CustomEmoji[], presets
   return [...standard, ...instance].slice(0, 48);
 }
 
-// Preserve Markdown, code, URLs and nicknames. Only human text becomes Unicode on the wire.
 export function emojiText(text: string, custom: CustomEmoji[] = []): string {
   const convert = custom.some((row) => row.name.toLowerCase() === "claps") ? emojify : displayEmoji;
   return textSegments(text).map((segment) => {

@@ -1,6 +1,3 @@
-// One-shot bootstrap: create IRC accounts while registration is closed.
-// Env: ACCOUNTS="nick:pass,nick:pass"
-
 import { operClient, serviceCommand } from "./grants.ts";
 
 const accounts = (process.env.ACCOUNTS || "").split(",").filter(Boolean);

@@ -1,7 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import { bindKeyboardDismiss } from "@client/keyboard-dismiss.ts";
 
-// A stand-in for the few DOM calls the helper makes: selectors are matched by id or class name.
 function element(selector: string, parent: FakeElement | null = null) {
   const blur = mock(() => {});
   const self: FakeElement = {

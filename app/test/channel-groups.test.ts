@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Channel groups: Ergo is stubbed. Channel creation and topics are recorded, so this proves the
-// gates, the grouping rows, the default headings and join/leave, not provisioning through Ergo.
 const created: string[] = [];
 const topics: Record<string, string> = {};
 const grants = await import("../src/grants.ts");
@@ -14,7 +12,7 @@ mock.module("../src/grants.ts", () => ({
   setChannelTopic: async (channel: string, topic: string) => { topics[channel] = topic; },
   makeChannelSecret: async () => {},
   unregisterChannel: async () => {}, purgeChannelHistory: async (channel: string) => ({ channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: false }),
-  // The public page's preview reads through the oper; reaching it at all proves the gate let the room through.
+
   operClient: async () => { throw new Error("no reader in tests"); },
 }));
 const adminOps = await import("../src/admin-ops.ts");
@@ -102,7 +100,6 @@ describe("admin", () => {
     expect((db.query("SELECT visibility FROM channels WHERE channel = '#halloy-general'").get() as any).visibility).toBe("workspace");
   });
 
-  // Deleting a group, with its channels, has its own file: group-delete.test.ts.
   test("a deleted channel leaves its group", async () => {
     await halloy();
     await deleteChannelTree("#halloy-prs", async () => {});
@@ -131,7 +128,7 @@ describe("public group page", () => {
 
     for (const channel of ["#halloy-general", "#halloy-feedback", "#halloy-issues", "#halloy-prs", "#halloy-discussions", "#halloy-releases"]) expect(peekable(channel)).toBe(true);
     for (const channel of ["#team", "#lobby"]) expect(peekable(channel)).toBe(false);
-    // 503 is the stubbed reader failing: the request got past the gate. Non-group rooms never reach it.
+
     expect((await app.request("/api/peek/halloy-general")).status).toBe(503);
     expect((await app.request("/api/peek/halloy-issues")).status).toBe(503);
     expect((await app.request("/api/peek/halloy-feedback")).status).toBe(503);
@@ -158,7 +155,7 @@ describe("public group page", () => {
     expect((await app.request("/api/groups/halloy/public")).status).toBe(404);
     expect((await app.request("/api/peek/halloy-general")).status).toBe(404);
     expect((await app.request("/api/peek/halloy-issues")).status).toBe(404);
-    // Removing #general from the group ends its preview too, while other group channels stay readable.
+
     await call("PATCH", "/api/admin/groups/halloy", { status: "active" });
     await call("PUT", "/api/groups/halloy/channels/general", { on: false }, "admin-session", "X-Slirc-Groups");
     expect((await app.request("/api/peek/halloy-general")).status).toBe(404);

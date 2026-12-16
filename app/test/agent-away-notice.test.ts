@@ -1,13 +1,9 @@
 import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 
-// When an agent's session goes away, the agent tells its owner once, in their DM, how to bring
-// that session back and where to delete the agent. Only after a grace period, never for a quick
-// reconnect, a lease renewal or an agent that never attached, and never once revoked. A notice owed
-// when the app restarts is still posted once.
 const irc = await import("../src/irc.ts");
 const clients: { options: any; sent: string[] }[] = [];
-// With no live runtime the notice goes out over a short-lived connection; this echoes its JOIN and line like Ergo.
+
 const echo = { on: false };
 mock.module("../src/irc.ts", () => ({
   ...irc,
@@ -108,12 +104,11 @@ test("a quick reconnect inside the grace period says nothing, and the next disco
 });
 
 test("brief hourly wakes after a notice add no more notices, and a steady return earns the next one", async () => {
-  // calango, 23 Nov 2026: a sleeping Mac's pi session reattached for a minute every hour, and each
-  // wake ended in a fresh offline notice, one line per hour all night.
+
   const { binding, notices } = await agent("pi", "/Users/ada/.pi/agent/sessions/wake.jsonl");
   let at = Date.now();
   let n = 0;
-  // Leases here follow the test clock, not the wall clock.
+
   const leaseUntil = (time: number) => db.query("UPDATE agent_session_bindings SET lease_expires_at=? WHERE id=?").run(time, binding.id);
   const attach = () => { bindLease(binding, `away-incarnation-00000001${String(++n).padStart(2, "0")}`); leaseUntil(at + 24 * 60 * 60_000); syncAgentPresence(at); };
   const drop = () => { leaseUntil(at); syncAgentPresence(at += 1_000); syncAgentPresence(at += GRACE + 1_000); };
@@ -127,7 +122,7 @@ test("brief hourly wakes after a notice add no more notices, and a steady return
     drop();
   }
   expect(notices().length).toBe(1);
-  // Back for longer than awaySteadyMs: the next drop is news again.
+
   at += 60_000;
   attach();
   at += transportTimers.awaySteadyMs + 1_000;
@@ -155,7 +150,6 @@ test("a revoked or removed agent says nothing, and one never seen attached here 
   syncAgentPresence(dropped + GRACE + 1_000);
   expect(removed.notices()).toEqual([]);
 
-  // Never attached: the first sweep finds it detached and owes nothing.
   const unseen = await agent("claude", "/tmp/c");
   syncAgentPresence(dropped);
   syncAgentPresence(dropped + GRACE + 1_000);

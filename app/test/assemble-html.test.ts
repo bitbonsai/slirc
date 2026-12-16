@@ -1,5 +1,3 @@
-// Build-time HTML partial resolver: nested includes, verbatim substitution, and cycle detection.
-// The browser still gets one document; this only decides how it is assembled from source.
 import { expect, test } from "bun:test";
 
 const { assemble, assembleStyles } = await import("../scripts/assemble-html.ts");
@@ -55,8 +53,6 @@ test("invitations partial has balanced HTML elements", async () => {
   expect(stack, "all opened elements must be closed").toEqual([]);
 });
 
-// public/index.html is generated. An edit made there and not in a partial is lost on the next
-// `bun run assemble`, so the committed shell must equal what the partials assemble to.
 test("public/index.html matches the partials", async () => {
   const root = new URL("../", import.meta.url);
   const shell = await Bun.file(new URL("./partials/index.html", root)).text();
@@ -64,7 +60,6 @@ test("public/index.html matches the partials", async () => {
   expect(html === await Bun.file(new URL("./public/index.html", root)).text()).toBe(true);
 });
 
-// public/style.css is generated the same way: edit app/styles/*.css, then `bun run assemble`.
 test("public/style.css matches the stylesheets", async () => {
   const dir = new URL("../styles/", import.meta.url);
   const names = [...new Bun.Glob("*.css").scanSync({ cwd: dir.pathname })];

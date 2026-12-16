@@ -1,7 +1,6 @@
-// Signed-out /open-chat: the real createClient runtime fills the shared transcript state from
 // /api/peek, never opens a WebSocket and fetches nothing beyond /auth/me, the peek and
 // /api/version. Signing in hands the same shell back to the normal app. Browser APIs are shims.
-// One file per process.
+
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -49,7 +48,7 @@ test("signed out at /open-chat, the shell shows the room read only from the peek
     expect(ui.peekRoom).toBe("#open-chat");
     expect(ui.peekPending).toBe(false);
     expect(ui.signupOpen).toBe(true);
-    // The transcript's own model: stable ids, actions as CTCP text, the room as the open conversation.
+
     expect(ui.channel).toBe("#open-chat");
     expect(ui.isOpenRoom("#open-chat")).toBe(true);
     expect(ui.messages.map((m: any) => [m.id, m.authorNick, m.text, m.state])).toEqual([
@@ -63,15 +62,14 @@ test("signed out at /open-chat, the shell shows the room read only from the peek
     expect(ui.reactionsReady()).toBe(true);
     expect(ui.embeds["https://example.com/x"]?.title).toBe("Example");
     expect(ui.avatarUrl("ada")).toBe("/avatars/ada?v=42");
-    // The payload's poll draws as a card with nothing marked as this visitor's; one without a view stays text.
+
     const card = client.ui.polls.card(ui.messages[2]);
     expect(card && card !== "loading" && [card.question, card.mine, card.canClose]).toEqual(["lunch?", [], false]);
     expect(client.ui.polls.card(ui.messages[3])).toBe(null);
-    // No IRC: no socket, and nothing fetched beyond who-am-I, the peek and the app's own update check.
+
     expect(sockets).toHaveLength(0);
     expect([...new Set(fetched)].sort()).toEqual(["/api/peek/open-chat", "/api/version", "/auth/me"]);
 
-    // Signing in: the normal app takes over and the peek stops.
     signedIn = true;
     await client.connect(); await settle();
     expect(ui.authenticated).toBe(true);

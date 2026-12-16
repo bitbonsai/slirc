@@ -51,29 +51,27 @@ export function createComposerSend(deps: ComposerSendDeps) {
   }
 
   async function send(): Promise<void> {
-    // Live chat first: the background search backfill steps aside for a couple of seconds.
+
     noteUserActivity();
     if (ui.threadCommandBusy) return;
-    // A thread still being created holds the reply; it sends from the thread once the server answers.
+
     if (ui.pendingThread) { if (String(ui.composer ?? "").trim()) ui.pendingThread.sendOnReady = true; return; }
     typing().stopTyping();
-    // An active edit saves the replacement; it is never routed as a new message or a slash command.
+
     if (ui.editingMessageId) { await saveEdit(); return; }
-    // Enter while a photo is still staging or uploading is kept and sends once it is ready.
+
     if (mediaSender.holdSend(() => { if (String(ui.composer ?? "").trim() || ui.media) void send(); })) return;
-    // Slash input never reaches the wire as literal text: a known command runs, an unknown one
-    // reports locally.
+
     const slash = parseSlash(String(ui.composer ?? ""));
     if (slash) {
-      // Running a command consumes the draft, exactly as pressing Enter on a message does.
+
       ui.composer = "";
       rs.composer?.edit("");
       editor().resizeComposer();
       await runSlash(slash);
       return;
     }
-    // A message that starts with @remind is a private reminder, the same as /remind: it is not posted
-    // in the conversation, and the confirmation shows as a notice.
+
     const remindAsk = /^@remind\b[\s,:]*([\s\S]*)$/i.exec(String(ui.composer ?? "").trim());
     if (remindAsk) {
       const request = remindAsk[1]!.trim();
@@ -84,7 +82,7 @@ export function createComposerSend(deps: ComposerSendDeps) {
       await runRemind(request);
       return;
     }
-    // `@poll 2` is a vote. It goes to the server, not the channel, so only the voter sees the pick.
+
     const pollVote = /^@poll[\s,:]+#?(\d{1,2})\.?$/i.exec(String(ui.composer ?? "").trim());
     const voteRoom = activeConversation();
     if (pollVote && ui.helpers.includes("poll") && voteRoom?.kind === "room") {
@@ -94,8 +92,7 @@ export function createComposerSend(deps: ComposerSendDeps) {
       await runPollVote(voteRoom.wireTarget, Number(pollVote[1]));
       return;
     }
-    // A new poll the helper would refuse ("@poll lunch") is not sent: the New poll dialog opens with
-    // what it said, at the first field to fix. Bare `@poll` opens it empty.
+
     const pollFix = ui.helpers.includes("poll") && polls().canCreate() ? pollPrefill(String(ui.composer ?? "")) : null;
     if (pollFix) {
       ui.composer = "";
@@ -121,8 +118,7 @@ export function createComposerSend(deps: ComposerSendDeps) {
     const targetComposer = rs.composer;
     const targetOutbox = rs.outbox;
     const rawText = String(ui.composer ?? "");
-    // A quote/caption is multiline; validate it as such so it reaches the durable multiline path
-    // instead of failing the single-line control-character check.
+
     const wireText = emojiText(rawText, emoji().custom);
     const check = wireText.includes("\n") ? validateMultiline(wireText.split("\n")) : validateText(wireText);
     if (!check.ok) {
@@ -163,8 +159,6 @@ export function createComposerSend(deps: ComposerSendDeps) {
     }
   }
 
-  // A helper mentioned where it isn't a member gets an inline Add under the message. Its own DM is
-  // where it already listens, so that never asks. A person gets the same note, in channels only.
   function offerMentionPrompts(conversationId: string, messageId: string, text: string): void {
     const item = rs.authorized.find((entry) => entry.conversationId === conversationId);
     if (!item) return;
@@ -172,7 +166,7 @@ export function createComposerSend(deps: ComposerSendDeps) {
     const place = item.kind === "dm" ? "dm" : item.kind === "thread" ? "thread" : isGroupRoom(item.wireTarget) ? "group" : "channel";
     const title = place === "group" ? ui.channelDetails.find((detail: { channel: string; topic?: string }) => detail.channel === item.wireTarget)?.topic : undefined;
     for (const nick of mentionedHelpers(text)) {
-      // A helper this instance does not run never gets a note.
+
       if (foldIdentifier(peer) === nick || !ui.helpers.includes(nick)) continue;
       void addPrompts().offer({ conversationId, channel: item.wireTarget, place, title, nick, messageId, announce: false });
     }

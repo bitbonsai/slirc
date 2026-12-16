@@ -35,8 +35,6 @@ export interface WindowEventsDeps {
 export function createWindowEvents(deps: WindowEventsDeps) {
   const { state: rs, ui, signal, transcript, editor, threadEditor, emoji, giphy, openJump, canSearchChannel, canSearchGlobal, openChannelSearch, openSearchHit, selectConversation, openRoom, openDirect, replaceComposerText, chooseCommandByName } = deps;
 
-  // Cmd+K on Apple keyboards, Ctrl+K elsewhere, from anywhere in the signed-in app. Another open
-  // dialog keeps the keyboard; the palette's own shortcut toggles it closed.
   const applePlatform = isApplePlatform();
 
   window.addEventListener("keydown", (event) => {
@@ -74,9 +72,6 @@ export function createWindowEvents(deps: WindowEventsDeps) {
     else selectConversation(detail.conversationId, detail.focusId);
   }, { signal });
 
-  // Cmd+Option+O (Ctrl+Alt+O off Apple) opens the Workspaces dialog, also from the composer. The
-  // Mac app's menu has the same key and calls SlircOpenWorkspaces, so there the page leaves it alone
-  // and the dialog opens once.
   const macApp = inMacApp();
 
   window.addEventListener("keydown", (event) => {
@@ -94,14 +89,11 @@ export function createWindowEvents(deps: WindowEventsDeps) {
     else void openDirect(row.target, true);
   }, { signal });
 
-  // Thread-picking is the one thing the dialog cannot do itself: the parent still owns routing.
   window.addEventListener("slirc:open-room", (event) => {
     const channel = (event as CustomEvent<{ channel?: unknown }>).detail?.channel;
     if (typeof channel === "string") openRoom(channel);
   }, { signal });
 
-  // Narrow coordination between the composer and the named panels. The panels own their selection,
-  // the parent owns command definitions/dispatch and the durable Giphy send.
   window.addEventListener("slirc:slash-open", (event) => {
     ui.slashOpen = !!(event as CustomEvent<{ open?: unknown }>).detail?.open;
   }, { signal });
@@ -154,13 +146,13 @@ export function createWindowEvents(deps: WindowEventsDeps) {
       return;
     }
     const text = String(ui.composer ?? "");
-    // An /invite pick fills in the command; Enter then runs it and shows the Add note.
+
     if (inviteToken(text) !== null) { replaceComposerText(`/invite @${nick} `); return; }
     const input = document.querySelector<HTMLElement>("#input");
     const caret = input ? editor().composerSelectionOffset(input) : text.length;
     const token = mentionToken(text, caret);
     if (!token) return;
-    // Replace only the token at the caret, so text after it survives, and leave the caret after the nick.
+
     const after = text.slice(caret);
     const insert = "@" + nick + (after.startsWith(" ") ? "" : " ");
     const updated = text.slice(0, token.start) + insert + after;

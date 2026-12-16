@@ -1,14 +1,3 @@
-// Signed-out read of the public room on the public playground: /open-chat shows recent
-// messages with a sign-in bar where the composer goes. Only text an IRC user in that channel would
-// already see leaves here (nick, time, text, reply and poll tags, reactions); no member list,
-// presence or other rooms.
-//
-// One long-lived oper connection joins each open channel once and reads CHATHISTORY from it, so a
-// visitor never opens an IRC connection and repeated views do not parade JOIN/PART lines. It uses
-// the oper's usual service nick (slirc-org-<hex>, like the app's management session) with +B. The
-// app never lists open-channel members, so only plain IRC clients see it in NAMES. Answers
-// are cached briefly per channel; the route also limits each peer.
-
 import { slircMode } from "./config.ts";
 import { operClient } from "./grants.ts";
 import { pageHistoryResult } from "./history.ts";
@@ -30,9 +19,6 @@ const PAGE_TIMEOUT_MS = 5_000;
 const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 const POLL_ID = /^\d{1,9}$/;
 
-// Only on the public playground, and only two kinds of room: the public room (#open-chat) while it
-// is a configured open channel, and any public, unarchived channel of an active channel group.
-// #help keeps its signed-in-only reading; any other channel row, a thread or a DM never qualifies.
 export function peekable(channel: string): boolean {
   const room = normalized(channel);
   if (slircMode() !== "public_playground") return false;
@@ -48,12 +34,6 @@ function pollOf(tags: Record<string, string>): PeekMessage["poll"] {
   return undefined;
 }
 
-// History rows to what the page shows, oldest first: PRIVMSG text from people and bots, with a
-// draft/multiline batch joined into one message, and the reactions (TAGMSG +draft/react) counted
-// onto the message they name. Ergo's replayed events (HistServ), CTCP other than ACTION, and empty
-// lines are dropped. An edit (+draft/edit) replaces the text of the message it names instead of
-// showing twice. Only what an IRC user in the room already sees leaves: nick, time, text, the
-// reply/poll tags and who reacted with what.
 export function peekMessages(items: ParsedMessage[], limit = PEEK_LIMIT): PeekMessage[] {
   type Line = { tags: Record<string, string>; nick: string; text: string };
   const batches = new Map<string, { opener: ParsedMessage; first?: ParsedMessage; last?: ParsedMessage; parts: { text: string; concat: boolean }[] }>();
@@ -74,9 +54,7 @@ export function peekMessages(items: ParsedMessage[], limit = PEEK_LIMIT): PeekMe
     if (m.command === "PRIVMSG") rows.push({ tags: m.tags, nick: nickOf(m), text: m.params.at(-1) || "" });
     else if (m.command === "TAGMSG") reacts.push({ tags: m.tags, nick: nickOf(m) });
   }
-  // Like the signed-in client (client/sync.ts): the sender comes from the batch's lines, and the
-  // opener's msgid and time fall back to the lines' when the server put them there instead. An
-  // opener without a sender or time otherwise dropped the whole note, or sorted it out of the page.
+
   for (const { opener, first, last, parts } of batches.values()) {
     if (!first || !last) continue;
     const tags = { ...first.tags, ...opener.tags };
@@ -120,7 +98,6 @@ export function peekMessages(items: ParsedMessage[], limit = PEEK_LIMIT): PeekMe
     ordered.push(message);
   }
 
-  // Reactions in server order: a react adds the account, an unreact takes it back.
   const tally = new Map<string, Map<string, Set<string>>>();
   reacts.sort((a, b) => (a.tags.time || "").localeCompare(b.tags.time || ""));
   for (const { tags, nick } of reacts) {
@@ -152,11 +129,10 @@ function dropReader(client?: IrcClient): void {
 }
 
 async function readHistory(channel: string): Promise<ParsedMessage[]> {
-  // event-playback replays reactions as TAGMSG instead of HistServ text; multiline keeps a
-  // multi-line message in one batch instead of a row per line.
+
   reader ??= operClient(["draft/chathistory", "batch", "message-tags", "server-time", "draft/event-playback", "draft/multiline"]).then((client) => {
     client.send(`MODE ${client.nick} +B`);
-    // Leaving a room (KICK, PART, SAPART) means the next read joins again. The watcher never resolves.
+
     const self = client.nick.toLowerCase();
     void client.waitFor((m) => {
       const target = (m.command === "KICK" ? m.params[1] : m.command === "PART" ? (m.prefix?.split("!")[0] || "") : "")?.toLowerCase();
@@ -167,7 +143,7 @@ async function readHistory(channel: string): Promise<ParsedMessage[]> {
   });
   let client: IrcClient;
   try { client = await reader; } catch (error) { reader = null; throw error; }
-  // A dropped connection (Ergo restart) refuses the write; open a fresh one on the next read.
+
   if (!client.send("PING peek")) { dropReader(client); throw new Error("peek reader disconnected"); }
   if (!joined.has(channel)) {
     const self = client.nick.toLowerCase();
@@ -177,7 +153,7 @@ async function readHistory(channel: string): Promise<ParsedMessage[]> {
     if (!ok) { dropReader(client); throw new Error(`peek reader could not join ${channel}`); }
     joined.add(channel);
   }
-  // A slow or cut-short page is a failure, never an empty room, so it is not cached as one.
+
   const page = await pageHistoryResult(client, channel, "*", PEEK_LIMIT * 4, PAGE_TIMEOUT_MS, true);
   if (!page.complete) { dropReader(client); throw new Error(`peek history timed out for ${channel}`); }
   return page.items;
@@ -190,7 +166,7 @@ export function createPeek(load: (channel: string) => Promise<ParsedMessage[]> =
     if (!peekable(channel)) return null;
     const hit = cache.get(channel);
     if (hit && now() - hit.at < PEEK_TTL_MS) return hit.messages;
-    // One read at a time on the shared connection; a failed read is not cached.
+
     const messages = queue.then(() => load(channel)).then((items) => peekMessages(items));
     queue = messages.catch(() => {});
     cache.set(channel, { at: now(), messages });

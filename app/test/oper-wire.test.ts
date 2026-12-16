@@ -1,9 +1,3 @@
-// SEC-02 behavioral proof: CR/LF/NUL in an interpolated oper field can never introduce a second
-// IRC command at the socket. Every case drives the public IrcClient.send or the public grants
-// topic/kick helpers over a real loopback TCP listener that plays a minimal Ergo handshake and
-// records each line it receives (so the assertion is about bytes on the wire, not a helper's
-// return value). Read grants.ts; it is not edited here.
-
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { describe, expect, test } from "bun:test";
@@ -15,8 +9,6 @@ process.env.OPER_PERSISTENT = "0";
 
 type FakeErgo = { port: number; lines: string[]; close: () => Promise<void> };
 
-// Minimal Ergo: answers CAP/SASL/OPER so operClient() connects, and echoes PING so grants' flush
-// round trip finishes. Only the line bytes matter to the test.
 async function startFakeErgo(): Promise<FakeErgo> {
   const lines: string[] = [];
   const conns = new Set<{ destroy: () => void }>();
@@ -79,7 +71,7 @@ describe("IrcClient.send over a real socket", () => {
     try {
       const client = await connectClient(ergo);
       expect(client.send("TOPIC #room :hello\r\nSAMODE #room +o attacker")).toBe(true);
-      // NUL is dropped, so the bytes around it join: c + d.
+
       expect(client.send("KICK #room victim :a\nb\rc\0d")).toBe(true);
       await waitForLine(ergo, "KICK #room victim :a b cd");
       expect(ergo.lines).toContain("TOPIC #room :hello SAMODE #room +o attacker");

@@ -7,8 +7,6 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { createGuardedLookup, fetchPublic, type LookupFunction, resolveAddresses, ResponseTooLarge } from "../src/safe-fetch.ts";
 import { isPrivateIp } from "../src/og.ts";
 
-// A local listener is enough to exercise every path: injected DNS points the test
-// hostnames at it, and the guard decides what is allowed to connect.
 const hits = new Set<string>();
 const server = createServer((req, res) => {
   hits.add(req.url || "");
@@ -30,7 +28,7 @@ const server = createServer((req, res) => {
     case "/exact":
       return void res.writeHead(200, { "content-type": "text/plain" }).end(Buffer.alloc(1000, "a"));
     case "/slow":
-      return; // never responds
+      return;
     case "/stream": {
       res.writeHead(200, { "content-type": "text/plain" });
       const timer = setInterval(() => res.write(Buffer.alloc(64, "a")), 1);
@@ -176,8 +174,6 @@ describe("fetchPublic", () => {
   });
 });
 
-// The route is the caller that matters in production; the private IP literal is
-// rejected by the same guard the direct tests exercise.
 process.chdir(new URL("..", import.meta.url).pathname);
 const { db } = await import("../src/db.ts");
 await import("../src/accounts.ts");

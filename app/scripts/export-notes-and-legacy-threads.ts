@@ -1,12 +1,3 @@
-// One-off: export the private Notes scratchpad and the legacy #t-* channel threads before those
-// tables leave the schema, so a tenant's own rows stay readable outside Slirc.
-//
-//   podman exec -w /app <app> bun scripts/export-notes-and-legacy-threads.ts
-//   podman exec -w /app <app> bun scripts/export-notes-and-legacy-threads.ts --out /tmp/notes.json
-//
-// Read-only: opens DB_PATH, reads a table only if it still exists, and writes one JSON document
-// (stdout without --out, a summary on stderr so stdout stays pipeable). Legacy threads keep the old
-// `#t-<6>` channel shape; reply threads live in reply_* tables and are untouched.
 import { Database } from "bun:sqlite";
 import { writeFileSync } from "node:fs";
 

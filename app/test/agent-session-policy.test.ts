@@ -73,7 +73,7 @@ test("agents attach to open and workspace channels only through an owner-only gr
   db.exec("DELETE FROM channel_members WHERE channel = '#garden' AND nick = 'pi-owner'");
   expect((await invite("garden")).status).toBe(200);
   expect(db.query("SELECT owner_only FROM channel_members WHERE channel = '#garden' AND nick = 'pi-owner'").get()).toEqual({ owner_only: 1 });
-  // Another person still cannot attach someone else's agent anywhere.
+
   db.exec("DELETE FROM channel_members WHERE channel = '#help' AND nick = 'pi-owner'");
   expect((await invite("help", "other-session")).status).toBe(403);
 });

@@ -1,22 +1,9 @@
-// Job cards. A jobs bot posts its daily digest as one multiline message in tidy text that every IRC
-// client reads, and tags it with the client-only tag +slirc/jobs=<day> (plus +slirc/jobs-logos, the
-// listed jobs' logo addresses in order). Slirc draws that message as a card, built from the text
-// itself. Anyone can put a client-only tag on their own line, so only a tagged message from a bot
-// account (kind "bot", never a person or an agent) in the channel becomes a card; anything else, or
-// text the card can't read, renders as the text it is.
-//
-// The text the card reads, one line each:
-//   **11 new remote jobs** open to Europe, via [Himalayas](https://himalayas.app)
-//   **Engineering**
-//   • 🇵🇹 [Senior Front-End Developer](https://…) · Imaginary Cloud · Portugal `EUR 35-54k`
-//   [170 more on Himalayas](https://…/jobs) · also lennysjobs.com and weworkremotely.com
-
 import { foldIdentifier, type Message } from "@client/model.ts";
 import { embedImageUrl } from "@client/render.ts";
 
 export const JOBS_TAG = "+slirc/jobs";
 export const JOBS_LOGOS_TAG = "+slirc/jobs-logos";
-// Rows the card shows before "Show N more".
+
 export const FIRST_ROWS = 6;
 const MAX_JOBS = 50;
 
@@ -24,7 +11,6 @@ export type JobItem = { group: string; flag: string; title: string; url: string;
 export type JobLink = { label: string; url: string };
 export type JobsView = { day: string; summary: string; jobs: JobItem[]; groups: { name: string; count: number }[]; more: JobLink | null; boards: JobLink[] };
 
-// The day a tagged message covers and its logos, from the opener's tags. Junk is no mark.
 export function jobsMark(tags: Record<string, string | undefined>): Message["jobs"] | undefined {
   const day = tags[JOBS_TAG];
   if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
@@ -43,7 +29,6 @@ const GROUP = /^\*\*([^*]{1,40})\*\*$/;
 const DOMAIN = /^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/i;
 const plainText = (markdown: string) => markdown.replace(new RegExp(LINK.source, "g"), "$1").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
 
-// The card a message's text makes, or null when any line is not in the shape above.
 export function parseJobs(text: string, mark: NonNullable<Message["jobs"]>): JobsView | null {
   const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
   if (lines.length < 3) return null;
@@ -72,24 +57,22 @@ export function parseJobs(text: string, mark: NonNullable<Message["jobs"]>): Job
   return { day: mark.day, summary, jobs, groups: names.map((name) => ({ name, count: jobs.filter((job) => job.group === name).length })), more, boards };
 }
 
-// "Thu 20 Nov" for the card's eyebrow; the day is the bot's UTC day.
 export function jobsDay(day: string): string {
   const date = new Date(`${day}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-// The rows a tab shows: all of them once expanded, else the first six.
 export function visibleJobs(view: JobsView, tab: string, expanded: boolean): { rows: JobItem[]; hidden: number } {
   const all = tab ? view.jobs.filter((job) => job.group === tab) : view.jobs;
   return expanded ? { rows: all, hidden: 0 } : { rows: all.slice(0, FIRST_ROWS), hidden: Math.max(0, all.length - FIRST_ROWS) };
 }
 
 export function createJobCards(reactive: <T extends object>(value: T) => T, deps: {
-  // True when `nick` is a bot account (kind "bot") in the conversation's channel.
+
   isBot: (nick: string, conversationId: string) => boolean;
 }) {
   const local = reactive({ tabs: {} as Record<string, string>, expanded: {} as Record<string, boolean> });
-  // Parsed once per message text; the text of a confirmed message doesn't change.
+
   const parsed = new Map<string, { text: string; view: JobsView | null }>();
 
   function card(message: Message): JobsView | null {

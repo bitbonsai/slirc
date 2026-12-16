@@ -13,12 +13,6 @@ export interface WelcomeDrainDeps {
 export function createWelcomeDrain(deps: WelcomeDrainDeps) {
   const { state: rs, ui, connect } = deps;
 
-  // --- Founder welcome drain (client-driven) ------------------------------------------------
-  // The server holds one job per newly verified human. This founder's own browser opens the real
-  // DM and sends through the durable outbox. It may refresh the connection and reselect the
-  // conversation behind Profile, but it never navigates to a route and never touches drafts. The
-  // server claim is the cross-device mutex; the stable operation id refuses a duplicate local row
-  // in the same browser.
   async function ensureWelcomeConversation(recipientNick: string, alive: () => boolean): Promise<string | null> {
     if (!alive()) return null;
     const find = () => {
@@ -34,8 +28,7 @@ export function createWelcomeDrain(deps: WelcomeDrainDeps) {
       const response = await fetch(`/api/dms/${encodeURIComponent(recipientNick)}`, { method: "POST", credentials: "same-origin" });
       if (!response.ok) return null;
     }
-    // Refresh grants (and, for a new pair, join the DM) without navigating. The next drain pass
-    // sees the authorized conversation; until then the claim is released for a safe retry.
+
     await connect();
     if (!alive()) return null;
     return find();
@@ -69,8 +62,6 @@ export function createWelcomeDrain(deps: WelcomeDrainDeps) {
     });
   }
 
-  // The exact local record of the claim this browser owns. Keyed only by the server job id, whose
-  // uniqueness comes from the one-per-recipient index.
   const welcomeClaimKey = (jobId: string) => `slirc2-fw-claim:${jobId}`;
 
   function readWelcomeClaim(jobId: string): string | null {
@@ -78,21 +69,19 @@ export function createWelcomeDrain(deps: WelcomeDrainDeps) {
   }
 
   function rememberWelcomeClaim(jobId: string, claimId: string): void {
-    try { globalThis.localStorage?.setItem(welcomeClaimKey(jobId), claimId); } catch { /* best effort */ }
+    try { globalThis.localStorage?.setItem(welcomeClaimKey(jobId), claimId); } catch { }
   }
 
   function forgetWelcomeClaim(jobId: string): void {
-    try { globalThis.localStorage?.removeItem(welcomeClaimKey(jobId)); } catch { /* best effort */ }
+    try { globalThis.localStorage?.removeItem(welcomeClaimKey(jobId)); } catch { }
   }
 
   let welcomeDraining = false;
 
-  // A signed-out or switched account abandons a drain that is still running.
   function stopWelcomeDrain(): void { welcomeDraining = false; }
 
   async function drainWelcome(): Promise<void> {
-    // Capture the starting account scope. Every closure refuses once the scope moves, so a drain
-    // that outlives an account switch can never queue into the new account's database.
+
     if (welcomeDraining || !rs.outbox || !rs.scope || !rs.db || rs.stopped || rs.signingOut) return;
     const startDb = rs.db;
     const startScope = rs.scope;
@@ -144,8 +133,7 @@ export function createWelcomeDrain(deps: WelcomeDrainDeps) {
         enqueue: async (conversationId, opId, text) => {
           if (!alive()) throw new Error("account scope changed");
           if (!rs.outbox || !rs.scope) throw new Error("sender not ready");
-          // The revision is a send token, never a real draft: clearsDraft cannot match, so a
-          // founder's open draft, selection or focus is untouched.
+
           const queued = queuedTextFor(conversationId, rs.scope.account, { text, revision: `welcome:${opId}` }, opId, Date.now());
           await rs.outbox.enqueueText(queued);
         },

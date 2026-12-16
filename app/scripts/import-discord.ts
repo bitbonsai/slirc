@@ -1,22 +1,3 @@
-// Bring one Discord channel's history from a DiscordChatExporter JSON file into Slirc, or drain
-// whatever is waiting in the queue.
-//
-//   bun scripts/import-discord.ts doctor <export.json> [--channel '#general']
-//       Reads the file and says what would happen. Changes nothing.
-//
-//   bun scripts/import-discord.ts stage <export.json> [--channel '#general']
-//       Checks the file and puts it in the queue. With the instance running.
-//
-//   bun scripts/import-discord.ts drain --history-db <ergo_history.db> --ergo-stopped
-//       With Ergo STOPPED, one staged file at a time: writes its messages into Ergo's history
-//       database with their original times, ids and replies, then moves the file to done/ (or to
-//       failed/ when it cannot be read). A file staged meanwhile is picked up in the same run.
-//
-//   bun scripts/import-discord.ts apply <export.json> --history-db <db> --ergo-stopped [--channel '#general']
-//       The same write for one file, without the queue.
-//
-// The destination channel must already exist. Create it in the app, import, then start Ergo again.
-
 import { readFileSync } from "node:fs";
 import { applyDiscord, drainStaged, parseDiscordExport, stageDiscord, doneDir, failedDir, stagedDir, type StagedImport } from "../src/discord-import.ts";
 

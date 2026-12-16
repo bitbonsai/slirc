@@ -1,6 +1,3 @@
-// Signed-out bare root: the peek reads #open-chat only when /auth/me says this is the public
-// playground. peek.ts reads the address when it loads, so each case sets it and imports a fresh copy.
-// One file per process.
 import { expect, test } from "bun:test";
 
 function at(url: string): void {
@@ -35,7 +32,7 @@ test("on the public playground the signed-out root reads the room; a private wor
   at("https://peek.test/");
   const open = await view(true);
   expect(open.fetched).toEqual(["/api/peek/open-chat"]);
-  // The root becomes the room's screen, so a phone leaves the account-only Home tab.
+
   expect(open.opened).toEqual(["#open-chat"]);
   const closed = await view(false);
   expect(closed.fetched).toEqual([]);
@@ -47,7 +44,7 @@ test("a root carrying a pairing code or a failed magic link keeps the sign-in ca
   for (const url of ["https://peek.test/?pair=123456", "https://peek.test/?login=invalid"]) {
     at(url);
     const { createPeekView } = await import(`../client/peek.ts?copy=${++copies}`);
-    // The router drops the code from the address before /auth/me answers; the load-time read still holds.
+
     at("https://peek.test/");
     const fetched: string[] = [];
     const ui: any = { peekRoom: "", authenticated: false, embeds: {} };
@@ -116,13 +113,11 @@ test("signed-out /#<slug>-general reads the group and switches between project c
   expect(ui.messages.map((m: any) => m.text)).toEqual(["feedback!"]);
   expect(ui.peekSignIn).toBe(false);
 
-  // Switching back uses the cached messages without another fetch right away.
   peek.selectChannel("#myarc-general");
   expect(ui.peekRoom).toBe("#myarc-general");
   expect(ui.messages.map((m: any) => m.text)).toEqual(["hi"]);
   expect(fetched).toEqual(["/api/groups/myarc/public", "/api/peek/myarc-general", "/api/peek/myarc-feedback"]);
 
-  // Trying to post opens sign-in.
   peek.signIn();
   expect(ui.peekSignIn).toBe(true);
   peek.stop();

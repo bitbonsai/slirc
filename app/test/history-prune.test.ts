@@ -1,5 +1,3 @@
-// scripts/history-prune.ts against the fake Ergo: it must OPER before SAJOIN, delete only what its
-// mode selects, and print Ergo's reason when a join is refused.
 import "./fixture.ts";
 
 import { afterEach, expect, test } from "bun:test";

@@ -1,5 +1,3 @@
-// Non-destructive local protocol check. Use disposable fixtures whose app membership was removed:
-// podman exec slirc2-app bun scripts/check-private-irc-access.ts '#secret-channel' outsider formermember
 import { strict as assert } from "node:assert";
 import { Database } from "bun:sqlite";
 import { IrcClient, type ParsedMessage } from "../src/irc.ts";

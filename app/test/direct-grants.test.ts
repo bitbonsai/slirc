@@ -5,8 +5,6 @@ process.env.ERGO_OPER_PASS = "test-only";
 process.env.OPER_PERSISTENT = "0";
 const { createDirectChannel, readDirectChannelReady } = await import("../src/grants.ts");
 
-// The channel does not exist until the app registers it, unless `preexisting` says it was already
-// provisioned. `occupants` are [nick, account] pairs inside once it exists (account "0": no login).
 type Options = { modes?: string; masks?: string[]; registered?: boolean; recipient?: string; replyChannel?: string; endList?: boolean; pong?: boolean; hold?: boolean; preexisting?: boolean; occupants?: [string, string][] };
 function fakeErgo(options: Options = {}) {
   const lines: string[] = [];
@@ -89,7 +87,7 @@ for (const [name, options] of Object.entries({
   "other recipient": { recipient: "someoneelse" },
   "other channel": { replyChannel: "#unrelated" },
   "incomplete invite list": { endList: false },
-  // C1: a squatter still inside, or an invite exception a squatter set while it held op.
+
   "an anonymous squatter inside": { occupants: [["alice", "alice"], ["squatter", "0"]] },
   "a logged-in stranger inside": { occupants: [["alice", "alice"], ["mallory", "mallory"]] },
   "an extra invite exception": { masks: ["alice!*@*", "bob!*@*", "slirc!*@*", "*!*@*"] },
@@ -132,7 +130,7 @@ test("reopening a DM with a stranger inside fails closed and never re-registers 
 test("legacy proof is read-only and requires a final response", async () => {
   const server = fakeErgo({ pong: false, preexisting: true });
   try {
-    // Short budget: without a PONG the proof can only time out, so the default wait proves nothing more.
+
     expect(await readDirectChannelReady("#dm-alice-bob", ["alice", "bob"], 500)).toBe(false);
     expect(server.lines.some((line) => /^(SAJOIN|SAMODE .* [+-][^I]|PRIVMSG ChanServ :(REGISTER|TRANSFER))/.test(line))).toBe(false);
     expect(server.lines).toContain("SAMODE #dm-alice-bob +I");

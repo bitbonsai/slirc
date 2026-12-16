@@ -5,11 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 
-// The operator's export command: its arguments, the file it writes and the file it will not replace.
 const { exportGroupToFile, parseExportArgs } = await import("../src/group-export-file.ts");
 const work = mkdtempSync(join(tmpdir(), "slirc-export-file-test-"));
 
-// Stands in for buildGroupExport: a small file in a temp place, and a note of how it was called.
 function fakeBuild(fail = false) {
   const calls: string[] = [];
   let cleaned = 0;
@@ -58,7 +56,7 @@ test("a failed export leaves no file, and an unwritable path cleans up", async (
   const fake = fakeBuild();
   await expect(exportGroupToFile({ slug: "halloy", out: join(work, "no-such-dir", "x.zip") }, { host: "h", build: fake.build })).rejects.toThrow("Could not write");
   expect(fake.cleaned()).toBe(1);
-  // The real builder refuses a group that does not exist.
+
   await expect(exportGroupToFile({ slug: "nope", out: join(work, "nope.zip") }, { host: "h" })).rejects.toThrow("project not found");
   expect(existsSync(join(work, "nope.zip"))).toBe(false);
 });

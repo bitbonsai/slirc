@@ -1,5 +1,3 @@
-// Routes that serve bytes chosen by a member or a remote site must never let those bytes
-// run as a document on the app origin.
 import "./fixture.ts";
 
 process.env.EMBED_ALLOW_PRIVATE = "true";

@@ -1,6 +1,3 @@
-// The 20 Nov redesign replaced the gradient play-button mark with the speech bubble, but the boot
-// screen, phone Home, service avatar and iOS launch screen kept showing the old one. Every mark
-// file now comes from scripts/icons/app-icon.svg through scripts/build-icons.ts.
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { marks } from "../../scripts/build-icons.ts";
@@ -26,7 +23,7 @@ test("the iOS launch screen shows the bare mark at the boot screen's size, in li
   for (const { filename, scale } of images) {
     const path = `${set}/${filename}`;
     expect(generated).toContain(path);
-    // A PNG states its width and height in the header: the mark is 7rem (112 pt) at every scale.
+
     const header = new DataView((await Bun.file(root + path).arrayBuffer()).slice(16, 24));
     const px = 112 * Number.parseInt(scale);
     expect([filename, header.getUint32(0), header.getUint32(4)]).toEqual([filename, px, px]);

@@ -50,8 +50,7 @@ export async function storeCredentials(credentials: Credentials, options: StoreO
   const env = options.env || process.env;
   const path = paths(env);
   if (platform === "darwin") {
-    // `-w` with no value prompts on the TTY and reads nothing from a pipe. `security -i` reads full commands
-    // from stdin instead, so the password never appears in argv or the process list.
+
     const quote = (value: string) => `"${value.replace(/[\\"]/g, (ch) => `\\${ch}`)}"`;
     await (options.security || runSecurity)(["-i"], `add-generic-password -U -s slirc -a ${quote(credentials.nick)} -w ${quote(credentials.password)}\n`);
     await writePrivate(path.config, { nick: credentials.nick, host: credentials.host });

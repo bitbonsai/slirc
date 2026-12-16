@@ -1,5 +1,3 @@
-// The left-edge swipe presses the screen's back arrow. It starts only within 20 px of the edge, gives
-// up on vertical or leftward moves, and leaves text fields, sheets and sideways-scrolled code alone.
 import { expect, test } from "bun:test";
 import { backControl, EDGE_PX, edgeSwipeWanted, moveSwipe, shouldCommit, startBlocked, startSwipe, type Swipe } from "../client/edge-swipe.ts";
 
@@ -22,7 +20,7 @@ test("a rightward drag locks on and follows the finger", () => {
   const s = drag([[5, 300], [9, 301], [40, 305], [160, 310]])!;
   expect(s.state).toBe("tracking");
   expect(s.dx).toBe(155);
-  // Dragging back past the start pins the page at the edge instead of sliding it left.
+
   expect(moveSwipe(s, 0, 310).dx).toBe(0);
 });
 
@@ -95,8 +93,6 @@ test("the visible back arrow wins, most specific first", () => {
   expect(backControl({ querySelectorAll: () => [hidden("x")] }, W)).toBeNull();
 });
 
-// Regression: More > Profile > swipe showed Profile again. The closed reply thread stays in the
-// page, slid offscreen and inert, and its "Back to channel" arrow won over Profile's "Back to More".
 test("a closed reply thread slid offscreen or inert does not take the swipe", () => {
   const page: Record<string, ReturnType<typeof control>[]> = {
     ".reply-thread-back": [control("thread", box(W + 8))],
@@ -106,13 +102,11 @@ test("a closed reply thread slid offscreen or inert does not take the swipe", ()
   expect(backControl<{ name: string }>(doc, W)?.name).toBe("profile");
   page[".reply-thread-back"] = [control("thread", box(8), true)];
   expect(backControl<{ name: string }>(doc, W)?.name).toBe("profile");
-  // Open, the thread sits over its channel and its arrow wins.
+
   page[".reply-thread-back"] = [control("thread", box(8))];
   expect(backControl<{ name: string }>(doc, W)?.name).toBe("thread");
 });
 
-// With the keyboard up the open thread's header scrolls above the visible area. The swipe still
-// closes the thread instead of skipping past the channel to Home.
 test("an open thread whose header sits above the keyboard-shrunk view still wins", () => {
   const page: Record<string, ReturnType<typeof control>[]> = {
     ".reply-thread-back": [control("thread", box(8, -120))],

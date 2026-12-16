@@ -1,4 +1,3 @@
-/* Buttons: btn-primary (brand), btn-secondary (neutral), btn-danger (red). No other button classes. */
 .btn-primary, .btn-secondary, .btn-danger {
   min-height: 2.5rem; padding: 0 .9rem; border: 0; border-radius: var(--radius-md); background: var(--secondary-fill); color: var(--text);
   font: 700 var(--text-sm)/1 var(--ui); cursor: pointer;
@@ -57,9 +56,7 @@
   padding: .35rem .45rem;
   border-radius: var(--radius-md);
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  /* backdrop-filter over message text does not visibly blur on Chromium (AGENTS.md); a low-alpha panel
-     tint carries readability instead, and it has to be there on the first frame, not faded in with the
-     rest of the panel, or message text shows through while the entrance animation runs. */
+
   background: var(--glass-tint);
   box-shadow: var(--shadow-md);
   backdrop-filter: var(--glass-filter);
@@ -76,7 +73,7 @@
 .reaction-picker-presets { display: contents; }
 .picker-reaction .pr-icon { display: grid; place-items: center; width: 1.15rem; height: 1.15rem; color: var(--muted); }
 .picker-reaction .pr-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-/* Add reaction: the picker grows into a search panel at the same anchor. */
+
 .reaction-picker.searching { display: block; width: 19rem; padding: .35rem; border-radius: var(--radius-lg); }
 .reaction-search-input { appearance: none; -webkit-appearance: none; }
 .reaction-search-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: .1rem; max-height: 12.5rem; margin-top: .35rem; overflow-y: auto; scrollbar-width: none; }
@@ -127,7 +124,7 @@
 .remind-form label { display: grid; gap: .35rem; color: var(--muted); font: var(--text-xs)/1.2 var(--ui); }
 .remind-form input { min-height: 2.25rem; padding: 0 .5rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: var(--text-sm)/1.2 var(--ui); }
 .remind-form-actions { display: flex; justify-content: flex-end; gap: .4rem; }
-/* The menu's own button look would flatten the form buttons. */
+
 .message-menu .remind-form button { width: auto; justify-content: center; padding: 0 .8rem; font-weight: 700; }
 .message-menu .remind-form .btn-primary { background: var(--brand-fill); color: var(--on-brand); }
 .message-menu .remind-form .btn-secondary { background: var(--secondary-fill); }
@@ -186,7 +183,7 @@
   gap: .375rem;
   padding: .375rem;
   border-radius: calc(1.075rem + .375rem + 1px);
-  /* Native feel: taps never start a double-tap zoom or a delayed click. */
+
   touch-action: manipulation;
   border: 1px solid var(--composer-border);
   background: var(--composer-surface);
@@ -197,10 +194,6 @@
 }
 .composer:focus-within { border-color: var(--composer-focus-border); }
 
-/* A bot's answer takes a moment (docs search, then the model), so the wait gets a label above the
-   composer. It floats: no layout shift, and it lives out its short life without touching the list.
-   The left offset lines it up with the message avatars: the messages column's 1rem padding, the row's
-   .25rem padding and 2rem leading grid column, and the column gap. */
 .bot-thinking { position: absolute; bottom: 100%; left: calc(1rem + .25rem + 2rem + 9px); display: flex; align-items: center; gap: .35rem; margin-bottom: .3rem; padding: .3rem .45rem; border-radius: var(--radius-pill); background: var(--glass-tint); color: var(--muted); font: 500 var(--text-xs)/1 var(--ui); pointer-events: none; animation: thinking-in var(--dur-fast) ease-out; }
 .thinking-dots { display: inline-flex; gap: .15rem; }
 .thinking-dots i { width: .2rem; height: .2rem; border-radius: var(--radius-round); background: currentColor; animation: thinking 1.2s ease-in-out infinite; }
@@ -208,7 +201,7 @@
 .thinking-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes thinking { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
 @keyframes thinking-in { from { opacity: 0; } }
-/* A status line whose text is only for screen readers; the dots carry it visually. */
+
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { .bot-thinking { animation: none; } .thinking-dots i { animation: none; opacity: .6; } }
 

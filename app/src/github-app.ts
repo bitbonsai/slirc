@@ -1,20 +1,3 @@
-// GitHub App onboarding: every call Slirc makes to GitHub goes through here, and nothing else in
-// the app talks to GitHub. A member installs the App on a repository; the callback exchanges the
-// one-time code for a user token, which is used for the checks below and then dropped. It is
-// never stored, logged or returned.
-//
-// Configuration is read from the environment at call time. With GITHUB_APP_SLUG,
-// GITHUB_APP_CLIENT_ID or GITHUB_APP_CLIENT_SECRET unset the feature is off: no button, and the
-// routes answer 404. GITHUB_APP_WEBHOOK_SECRET turns the webhook on. GITHUB_APP_ID and
-// GITHUB_APP_PRIVATE_KEY are not needed yet: nothing here acts as the App itself.
-//
-// GitHub endpoints used, as GitHub documents them (read 29 Nov 2026, API version 2026-03-10):
-// github.com/login/oauth/authorize with state, the code exchange at
-// github.com/login/oauth/access_token, GET /user, GET /user/installations,
-// GET /user/installations/{installation_id}/repositories and GET /repos/{owner}/{repo}/readme.
-// Not documented, so nothing depends on them: the install page address carrying a state, and
-// installation_id or setup_action arriving at the callback.
-
 import { parseRepo, repoLabel } from "./github-projects.ts";
 import { configuredAppOrigin } from "./request-security.ts";
 
@@ -23,7 +6,7 @@ export type GithubUser = { id: string; login: string; createdAt: number };
 export type GithubRepo = {
   fullName: string; name: string; description: string; isPrivate: boolean; fork: boolean; admin: boolean;
   license: boolean; avatarUrl: string;
-  // When something was last pushed, for sorting the picker; 0 when GitHub doesn't say.
+
   pushedAt: number;
 };
 
@@ -34,7 +17,7 @@ const AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
 const MAX_INSTALLATIONS = 20;
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-// The repositories of an installation come 100 to a page; past 10 pages (1,000) the rest are left out.
+
 const REPOS_PER_PAGE = 100;
 const MAX_REPO_PAGES = 10;
 export const README_INTRO_LENGTH = 400;
@@ -52,16 +35,8 @@ export function githubApp(): { slug: string; clientId: string; clientSecret: str
 export const githubAppEnabled = () => githubApp() !== null;
 export const githubWebhookSecret = () => env("GITHUB_APP_WEBHOOK_SECRET");
 
-// Where GitHub sends the browser back: this instance's own callback. Without it GitHub uses the
-// first callback URL on the App, so every instance sharing one App would land on that one. The
-// origin comes from configuration, never from the request's Host header, which anyone can set.
-// The address must also be listed as a callback URL on the App.
 export const callbackUrl = (): string => `${configuredAppOrigin()}/api/github/callback`;
 
-// Where a member starts: GitHub's authorize page, the one place GitHub documents handing `state`
-// back. No PKCE: GitHub refused a valid S256 challenge for this App (30 Nov 2026), and PKCE guards
-// public clients. Slirc is a confidential one: the code is spent only here, with the client
-// secret, and only with a one-use state bound to the session or browser that started the trip.
 export function authorizeUrl(state: string): string | null {
   const app = githubApp();
   if (!app) return null;
@@ -69,14 +44,11 @@ export function authorizeUrl(state: string): string | null {
   return `${AUTHORIZE_URL}?${query}`;
 }
 
-// Where a member goes when the App is not on a repository yet. GitHub is not documented to
-// carry a state through an install, so nothing depends on one coming back from here.
 export function installUrl(): string | null {
   const app = githubApp();
   return app ? `https://github.com/apps/${app.slug}/installations/new` : null;
 }
 
-// One request to GitHub: a fixed host, a time limit, no redirects followed, a bounded body.
 async function call(fetcher: GithubFetch, url: string, init: RequestInit): Promise<{ status: number; text: string }> {
   const host = new URL(url).host;
   if (host !== "api.github.com" && host !== "github.com") throw new GithubError("unexpected GitHub host");
@@ -103,18 +75,15 @@ async function call(fetcher: GithubFetch, url: string, init: RequestInit): Promi
 const json = (text: string): any => { try { return JSON.parse(text); } catch { return null; } };
 const apiHeaders = (token: string, accept = "application/vnd.github+json") => ({ Accept: accept, Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": API_VERSION, "User-Agent": "slirc" });
 
-// The one-time code from the callback for a user token. The token leaves this module only as
-// the argument of the calls below.
 export async function exchangeCode(code: string, fetcher: GithubFetch = fetch): Promise<string> {
   const app = githubApp();
   if (!app) throw new GithubError("GitHub is not set up here.");
   const { status, text } = await call(fetcher, TOKEN_URL, {
     method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "slirc" },
-    // The same callback as the authorize step, so GitHub can check they match.
+
     body: JSON.stringify({ client_id: app.clientId, client_secret: app.clientSecret, code, redirect_uri: callbackUrl() }),
   });
-  // GitHub answers in JSON when asked; the shape of a refusal is not documented, so a
-  // form-encoded answer is read too. Anything without a token is a refusal.
+
   const body = json(text);
   const token = status !== 200 ? "" : typeof body?.access_token === "string" ? body.access_token : body ? "" : new URLSearchParams(text).get("access_token") ?? "";
   if (!/^[A-Za-z0-9_.-]{20,512}$/.test(token)) throw new GithubError("GitHub did not accept the sign-in. Try connecting again.");
@@ -131,7 +100,6 @@ export async function githubUser(token: string, fetcher: GithubFetch = fetch): P
   return { id: String(body.id), login: body.login, createdAt };
 }
 
-// The installations of this App that this person can reach, as ids.
 export async function userInstallations(token: string, fetcher: GithubFetch = fetch): Promise<string[]> {
   const { status, text } = await call(fetcher, `${API}/user/installations?per_page=100`, { headers: apiHeaders(token) });
   const body = json(text);
@@ -139,9 +107,6 @@ export async function userInstallations(token: string, fetcher: GithubFetch = fe
   return body.installations.map((item: any) => item?.id).filter((id: unknown) => Number.isSafeInteger(id) && (id as number) > 0).slice(0, MAX_INSTALLATIONS).map(String);
 }
 
-// The repositories of one installation that this person can reach, every page of them up to
-// MAX_REPO_PAGES. GitHub answers 404 for an installation the token's owner has no access to, so
-// someone else's installation id gets nothing.
 export async function installationRepos(token: string, installationId: string, fetcher: GithubFetch = fetch): Promise<GithubRepo[]> {
   if (!/^[0-9]{1,20}$/.test(installationId)) throw new GithubError("GitHub sent no installation.");
   const items: any[] = [];
@@ -150,7 +115,7 @@ export async function installationRepos(token: string, installationId: string, f
     const body = json(text);
     if (status !== 200 || !Array.isArray(body?.repositories)) throw new GithubError("GitHub did not list the repositories of that installation.");
     items.push(...body.repositories.slice(0, REPOS_PER_PAGE));
-    // A short page is the last one, and so is reaching the count GitHub gave.
+
     if (body.repositories.length < REPOS_PER_PAGE || (Number.isSafeInteger(body.total_count) && items.length >= body.total_count)) break;
   }
   const repos: GithubRepo[] = [];
@@ -160,7 +125,7 @@ export async function installationRepos(token: string, installationId: string, f
     const avatar = typeof item.owner?.avatar_url === "string" && /^https:\/\/avatars[0-9]*\.githubusercontent\.com\/[A-Za-z0-9/_.?=&%-]{1,200}$/.test(item.owner.avatar_url) ? item.owner.avatar_url : "";
     repos.push({
       fullName: repoLabel(repo), name: repo.name, description: typeof item.description === "string" ? item.description : "",
-      // Anything not plainly public counts as private.
+
       isPrivate: item.private !== false || (item.visibility !== undefined && item.visibility !== "public"),
       fork: item.fork !== false, admin: item.permissions?.admin === true,
       license: !!item.license && typeof item.license === "object", avatarUrl: avatar,
@@ -170,8 +135,6 @@ export async function installationRepos(token: string, installationId: string, f
   return repos;
 }
 
-// The homepage a public repository names, read without signing in, or null. GitHub limits these
-// calls per address, so a refusal is simply no homepage.
 export async function repoHomepage(fullName: string, fetcher: GithubFetch = fetch): Promise<string | null> {
   const repo = parseRepo(fullName);
   if (!repo) return null;
@@ -180,7 +143,7 @@ export async function repoHomepage(fullName: string, fetcher: GithubFetch = fetc
     const homepage = status === 200 ? json(text)?.homepage : null;
     if (typeof homepage !== "string" || homepage.length > 300 || /[\s\x00-\x1f]/.test(homepage)) return null;
     const url = new URL(homepage);
-    // The repository's own page on GitHub is not a project site.
+
     return url.protocol === "https:" && !url.username && !url.password && !/(^|\.)github\.com$/i.test(url.hostname) ? url.href : null;
   } catch {
     return null;
@@ -189,9 +152,6 @@ export async function repoHomepage(fullName: string, fetcher: GithubFetch = fetc
 
 export const README_MAX_BYTES = 200 * 1024;
 
-// A public repository's README as its raw text, read without signing in, or null: no README, a
-// refusal (these calls are limited per address), or one larger than README_MAX_BYTES. A README
-// is never cut short, since half a document could end in the middle of a code block.
 export async function repoReadme(fullName: string, fetcher: GithubFetch = fetch): Promise<string | null> {
   const repo = parseRepo(fullName);
   if (!repo) return null;
@@ -204,7 +164,6 @@ export async function repoReadme(fullName: string, fetcher: GithubFetch = fetch)
   }
 }
 
-// Markdown and HTML down to one plain paragraph: the first words of the README, for the group.
 export function plainIntro(readme: string, max = README_INTRO_LENGTH): string {
   const text = readme
     .replace(/<!--[\s\S]*?-->/g, " ")
@@ -222,7 +181,6 @@ export function plainIntro(readme: string, max = README_INTRO_LENGTH): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-// The README's opening as plain text, or null when the repository has none.
 export async function readmeIntro(token: string, fullName: string, fetcher: GithubFetch = fetch): Promise<string | null> {
   const repo = parseRepo(fullName);
   if (!repo) throw new GithubError("That is not a repository.");

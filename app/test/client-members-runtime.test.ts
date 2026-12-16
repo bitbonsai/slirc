@@ -1,6 +1,3 @@
-// Real createClient runtime shim for the members rail lifecycle: the authorized fetch, and the
-// request-generation guard against disconnect, revocation and A->B->A races. Browser APIs are shims;
-// this is not a visible-control or real IRC acceptance test. One file per process.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -88,15 +85,15 @@ test("an older same-room reply from an A->B->A navigation is dropped", async () 
     await client.connect(); await settle();
     resolveMember(0, rows("#dev-test", ["alice"])); await settle();
     const base = memberCalls.length;
-    client.ui.members.request(); // A1
-    client.ui.openRoom("#other"); await settle(); // B
-    client.ui.openRoom("#dev-test"); await settle(); // A2
+    client.ui.members.request();
+    client.ui.openRoom("#other"); await settle();
+    client.ui.openRoom("#dev-test"); await settle();
     expect(memberCalls[base]!.channel).toBe("#dev-test");
     expect(memberCalls[base + 1]!.channel).toBe("#other");
     expect(memberCalls[base + 2]!.channel).toBe("#dev-test");
-    resolveMember(base + 1, rows("#other", ["alice", "bob"])); await settle(); // B reply, no longer current
-    resolveMember(base + 2, rows("#dev-test", ["alice", "carol"])); await settle(); // newest A
-    resolveMember(base, rows("#dev-test", ["alice", "stale"])); await settle(); // older A -> dropped
+    resolveMember(base + 1, rows("#other", ["alice", "bob"])); await settle();
+    resolveMember(base + 2, rows("#dev-test", ["alice", "carol"])); await settle();
+    resolveMember(base, rows("#dev-test", ["alice", "stale"])); await settle();
     expect(nicks(client)).toEqual(["alice", "carol"]);
   } finally { client.ui.destroy(); }
 });
@@ -122,8 +119,8 @@ test("a delayed reply after a socket disconnect cannot repopulate the rail", asy
     await client.connect(); await settle();
     resolveMember(0, rows("#dev-test", ["alice"])); await settle();
     const base = memberCalls.length;
-    client.ui.members.request(); await settle(); // pending on a later generation
-    sockets.at(-1)?.onclose?.(); await settle(); // socket drops: rows cleared, generation bumped
+    client.ui.members.request(); await settle();
+    sockets.at(-1)?.onclose?.(); await settle();
     expect(nicks(client)).toEqual([]);
     resolveMember(base, rows("#dev-test", ["alice", "stale"])); await settle();
     expect(nicks(client)).toEqual([]);
@@ -137,18 +134,18 @@ test("a newer same-room reply wins over an older one, for success and error", as
     await client.connect(); await settle();
     resolveMember(0, rows("#dev-test", ["alice"])); await settle();
     let base = memberCalls.length;
-    client.ui.members.request(); // newer
-    client.ui.members.request(); // newest
-    resolveMember(base + 1, rows("#dev-test", ["alice", "bob"])); await settle(); // newest succeeds
-    resolveMember(base, { error: "stale failure" }, 502); await settle(); // older failure must not win
+    client.ui.members.request();
+    client.ui.members.request();
+    resolveMember(base + 1, rows("#dev-test", ["alice", "bob"])); await settle();
+    resolveMember(base, { error: "stale failure" }, 502); await settle();
     expect(nicks(client)).toEqual(["alice", "bob"]);
     expect(client.ui.roomMembersError).toBe("");
 
     base = memberCalls.length;
-    client.ui.members.request(); // older
-    client.ui.members.request(); // newest, will fail
+    client.ui.members.request();
+    client.ui.members.request();
     resolveMember(base + 1, { error: "fresh failure" }, 502); await settle();
-    resolveMember(base, rows("#dev-test", ["alice", "carol"])); await settle(); // older success must not win
+    resolveMember(base, rows("#dev-test", ["alice", "carol"])); await settle();
     expect(client.ui.roomMembersError).toBe("fresh failure");
     expect(nicks(client)).toEqual([]);
   } finally { client.ui.destroy(); }
@@ -158,14 +155,14 @@ test("open/secret icons come from /auth/me metadata before any member fetch", as
   const client = await boot(["#dev-open", "#dev-test"], ["#dev-open"], [{ channel: "#dev-test", owner: "alice", visibility: "secret", topic: "", isGroup: false }]);
   try {
     await client.connect(); await settle();
-    expect(client.ui.isOpenRoom("#dev-open")).toBe(true); // configured open, no SQLite channel row
-    expect(client.ui.isOpenRoom("#dev-test")).toBe(false); // secret stays locked
+    expect(client.ui.isOpenRoom("#dev-open")).toBe(true);
+    expect(client.ui.isOpenRoom("#dev-test")).toBe(false);
     const base = memberCalls.length;
     client.ui.openRoom("#dev-open"); await settle();
     resolveMember(base, { channel: "#dev-open", owner: null, public: true, members: [] }); await settle();
-    expect(client.ui.isOpenRoom("#dev-open")).toBe(true); // a member fetch never flips visibility
+    expect(client.ui.isOpenRoom("#dev-open")).toBe(true);
     expect(client.ui.isOpenRoom("#dev-test")).toBe(false);
-    // A refreshed /auth/me without the open list removes the stale marking.
+
     openChannels = [];
     await client.connect(); await settle();
     expect(client.ui.isOpenRoom("#dev-open")).toBe(false);
@@ -204,9 +201,9 @@ test("a stored secret channel stays locked even when the configured open list na
   const client = await boot(["#dev-open", "#dev-test"], ["#dev-open", "#dev-test"], [{ channel: "#dev-test", owner: "alice", visibility: "secret", topic: "", isGroup: false }]);
   try {
     await client.connect(); await settle();
-    expect(client.ui.isOpenRoom("#dev-test")).toBe(false); // row says secret; the open list cannot override it
-    expect(client.ui.isOpenRoom("#dev-open")).toBe(true); // no row, configured open
-    // Only a settings change (channelDetails update) opens it.
+    expect(client.ui.isOpenRoom("#dev-test")).toBe(false);
+    expect(client.ui.isOpenRoom("#dev-open")).toBe(true);
+
     client.ui.channelDetails = client.ui.channelDetails.map((detail: any) => detail.channel === "#dev-test" ? { ...detail, visibility: "workspace" } : detail);
     expect(client.ui.isOpenRoom("#dev-test")).toBe(true);
   } finally { client.ui.destroy(); }

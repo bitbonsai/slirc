@@ -102,7 +102,7 @@ test("local isolated metadata yields 127.0.0.1:6797 and the Halloy self-signed e
   expect(configs.Halloy).toContain("use_tls = true");
   expect(configs.Halloy).toContain("dangerously_accept_invalid_certs = true");
   expect(configs.Halloy).toContain("Do not use this config for production");
-  // Correct advertised host/port elsewhere, and no invented certificate bypass for other clients.
+
   expect(configs.Senpai).toContain("address 127.0.0.1:6797");
   expect(configs.WeeChat).toContain("slirc 127.0.0.1:6797 -ssl");
   expect(configs.Textual).toContain("Port: 6797");

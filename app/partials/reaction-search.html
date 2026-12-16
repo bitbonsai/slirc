@@ -1,4 +1,3 @@
-  <!-- Add reaction search, shared by the desktop picker and the phone sheet. -->
   <input type="search" class="picker-search-input reaction-search-input" x-model="actions.reactionQuery" x-on:input="actions.reactionQueryChanged()" x-on:keydown="actions.reactionSearchKeydown($event)" placeholder="Find an emoji…" aria-label="Find an emoji" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />
   <div class="reaction-search-grid" role="listbox" aria-label="Emoji" x-show="actions.reactionRows().length">
     <template x-for="(row, i) in actions.reactionRows()" :key="row.code + row.emoji">

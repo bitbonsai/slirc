@@ -2,8 +2,7 @@ import { Database } from "bun:sqlite";
 import webpush from "web-push";
 
 export const db = new Database(process.env.DB_PATH || "/data/chat.sqlite", { create: true });
-// The seed and the server open this file at the same time on boot. Without a busy timeout the
-// loser throws SQLITE_BUSY at once, and the dev server (bun --watch) then sits dead until a file changes.
+
 db.exec("PRAGMA busy_timeout = 5000");
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -262,8 +261,7 @@ db.exec(`
     UNIQUE(account, fingerprint)
   );
 `);
-// Cache scope survives sign-in and nick changes, but not deletion/recreation of an account.
-// Keep inserts from older app versions working during the additive-schema overlap.
+
 if (!(db.query("PRAGMA table_info(accounts)").all() as { name: string }[]).some((column) => column.name === "account_id")) {
   db.exec("ALTER TABLE accounts ADD COLUMN account_id TEXT");
 }
@@ -276,37 +274,27 @@ db.exec(`
   END;
 `);
 try { db.exec("ALTER TABLE accounts ADD COLUMN provisional_expires_at INTEGER"); } catch {}
-// IRC passwords are derived from account_id and this counter (irc-key.ts); NULL counts as 0.
+
 try { db.exec("ALTER TABLE accounts ADD COLUMN irc_password_gen INTEGER"); } catch {}
-// Set by the deploy A migration for people whose plain IRC clients or managed bots need the new password:
-// 1 = their own clients, 2 = bots they own. Cleared by a new password or by dismissing the note.
+
 try { db.exec("ALTER TABLE accounts ADD COLUMN irc_reset_notice INTEGER NOT NULL DEFAULT 0"); } catch {}
 try { db.exec("ALTER TABLE accounts ADD COLUMN theme TEXT"); } catch {}
-// Pixel size of a stored photo, known after the WebP re-encode. The transcript reserves the
-// picture's box from it before the bytes arrive, so a channel of photos does not jump.
+
 try { db.exec("ALTER TABLE uploads ADD COLUMN width INTEGER"); } catch {}
 try { db.exec("ALTER TABLE uploads ADD COLUMN height INTEGER"); } catch {}
-// Set when an admin removes a person. The row stays so their nick, name and past messages keep
-// resolving, and so the same email cannot sign up again. Undo: clear it, restore verified_at, and
-// run NS SUSPEND DEL <nick> as the oper.
+
 try { db.exec("ALTER TABLE accounts ADD COLUMN removed_at INTEGER"); } catch {}
-// Bumped on every new photo so /avatars/<nick>?v=<version> can be cached for good.
+
 try { db.exec("ALTER TABLE profiles ADD COLUMN avatar_version INTEGER"); } catch {}
-// NULL is legacy/unverified, 0 is a reservation, 1 follows confirmed Ergo provisioning.
-// Never backfill readiness from the mapping alone.
+
 try { db.exec("ALTER TABLE direct_conversations ADD COLUMN provision_ready INTEGER"); } catch {}
 try { db.exec("ALTER TABLE native_devices ADD COLUMN platform TEXT NOT NULL DEFAULT 'apns'"); } catch {}
-// Session-bound agents are additive; legacy connect records stay readable but cannot authorize bindings.
-// Codes minted by Slirc (slirc-agent 2.x) are gone; sessions now ask and the owner allows.
+
 db.exec("DROP TABLE IF EXISTS agent_connect_codes");
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN agent_account_id TEXT"); } catch {}
-// 1 when the reserved identity is a new account (its password derives from reserved_account_id at
-// counter 0), 0 when it is an existing one. Replaced reserved_password.
+
 try { db.exec("ALTER TABLE admissions ADD COLUMN reserved_new_account INTEGER"); } catch {}
-// Deploy B: the stored IRC passwords go. A row deploy A's migration (irc-migration.ts) has not
-// moved would lose its only working password, so the columns drop only once none is left.
-// migrate-founder.ts runs that migration on boot for databases that skipped deploy A (dev stacks);
-// it sets SLIRC_IRC_MIGRATION so this import does not refuse first. Every other process refuses.
+
 export function dropStoredIrcPasswords(): number {
   const has = (table: string, column: string) => (db.query(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((item) => item.name === column);
   const stored = [
@@ -331,39 +319,35 @@ try { db.exec("ALTER TABLE agent_session_requests ADD COLUMN started_at INTEGER"
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN intro_text TEXT"); } catch {}
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN intro_cid TEXT"); } catch {}
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN intro_msgid TEXT"); } catch {}
-// Display metadata the adapter reports: repo folder name and current model, never a full path.
+
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN repo TEXT"); } catch {}
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN model TEXT"); } catch {}
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN provider TEXT"); } catch {}
-// Owner setting "Can read my DMs": off until the owner turns it on for this agent.
+
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN read_owner_dms INTEGER NOT NULL DEFAULT 0"); } catch {}
-// Epoch ms when an attached session went away and its offline notice is still owed. Persisted so a restart keeps it.
+
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN away_since INTEGER"); } catch {}
-// An owner rename the adapter has not applied yet; NULL when there is none.
+
 try { db.exec("ALTER TABLE agent_session_bindings ADD COLUMN rename_pending TEXT"); } catch {}
-// An agent attached to an open/workspace channel is owner-only: only its owner's messages wake it.
-// Secret-room grants keep 0 and their existing private-mode proof.
+
 try { db.exec("ALTER TABLE channel_members ADD COLUMN owner_only INTEGER NOT NULL DEFAULT 0"); } catch {}
-// When the owner allowed this session in Slirc. NULL is a pending pairing, never provisioned.
-// Bindings made before owner confirmation existed count as allowed when they were created.
+
 try {
   db.exec("ALTER TABLE agent_session_bindings ADD COLUMN confirmed_at INTEGER");
   db.exec("UPDATE agent_session_bindings SET confirmed_at = created_at");
 } catch {}
 
-// Sign-in codes ride the same row as the link they were mailed with.
 try { db.exec("ALTER TABLE magic_links ADD COLUMN code_hash TEXT"); } catch {}
 try { db.exec("ALTER TABLE magic_links ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"); } catch {}
-// Invite backfill resolves verified human identities before the older additive account migrations below.
+
 try { db.exec("ALTER TABLE accounts ADD COLUMN kind TEXT NOT NULL DEFAULT 'human'"); } catch {}
-// Email invitations ride on the same invite rows as copied links; these columns
-// are set only when one was mailed to an address.
+
 try { db.exec("ALTER TABLE invites ADD COLUMN email TEXT"); } catch {}
 try { db.exec("ALTER TABLE invites ADD COLUMN sent_at INTEGER"); } catch {}
 try { db.exec("ALTER TABLE invites ADD COLUMN accepted_at INTEGER"); } catch {}
 try { db.exec("ALTER TABLE invites ADD COLUMN accepted_by TEXT"); } catch {}
 try { db.exec("ALTER TABLE invites ADD COLUMN sends INTEGER NOT NULL DEFAULT 0"); } catch {}
-// Preserve reusable channel links while allowing explicit DM destinations with NULL channel.
+
 if ((db.query("PRAGMA table_info(invites)").all() as { name: string; notnull: number }[]).some((column) => column.name === "channel" && column.notnull)) {
   db.transaction(() => {
     db.exec("DROP TABLE IF EXISTS invites_migration");
@@ -411,7 +395,7 @@ try { db.exec("DROP TABLE IF EXISTS reactions"); } catch {}
 try { db.exec("ALTER TABLE accounts ADD COLUMN kind TEXT NOT NULL DEFAULT 'human'"); } catch {}
 try { db.exec("ALTER TABLE accounts ADD COLUMN owner TEXT"); } catch {}
 try { db.exec("ALTER TABLE accounts ADD COLUMN machine TEXT"); } catch {}
-// Session agents once stored their harness as the machine; take the host name from the binding.
+
 try { db.exec("UPDATE accounts SET machine = (SELECT b.machine FROM agent_session_bindings b WHERE b.nick = accounts.nick COLLATE NOCASE ORDER BY b.created_at DESC LIMIT 1) WHERE kind = 'agent' AND machine IN (SELECT harness FROM agent_session_bindings b WHERE b.nick = accounts.nick COLLATE NOCASE)"); } catch {}
 try { db.exec("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT 'Unknown device'"); } catch {}
 try { db.exec("ALTER TABLE client_tokens ADD COLUMN expires_at INTEGER"); } catch {}
@@ -420,8 +404,7 @@ try { db.exec("ALTER TABLE admissions ADD COLUMN generation INTEGER NOT NULL DEF
 try { db.exec("ALTER TABLE pair_requests ADD COLUMN browser TEXT"); } catch {}
 try { db.exec("ALTER TABLE pair_requests ADD COLUMN os TEXT"); } catch {}
 try { db.exec("ALTER TABLE channels ADD COLUMN topic TEXT NOT NULL DEFAULT ''"); } catch {}
-// Help and remind answer from the guides and their own parser: no model, so no answer cache and no
-// usage ledger to keep. An instance upgraded from an older build drops both tables here.
+
 try { db.exec("DROP TABLE IF EXISTS help_answer_cache"); } catch {}
 try { db.exec("DROP TABLE IF EXISTS help_usage"); } catch {}
 db.exec(`
@@ -445,16 +428,9 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS reply_thread_people_nick ON reply_thread_people (nick);
 `);
-// Room helpers (@remind) keep their schedule here; delivery is one message in the channel where it was asked.
-// Delivery withholds an unconfirmed attempt rather than resending it: state persists a stable CID, a
-// frozen target/body and a sending claim before the socket write, and settles only on a validated self
-// echo or matching history (see reminders.ts). It is not at-least-once.
-// The schema detection, additive columns and old-row classification share one transaction. A crash or
-// backfill failure rolls the whole reminder upgrade back, so the next boot retries instead of seeing a
-// state column and assuming an upgrade that never ran.
+
 db.transaction(() => {
-  // A database created before this state machine lacks `state`. A past-due, unstamped row from the old
-  // loop may already have been sent, so its one-time upgrade marks it uncertain instead of resending it.
+
   const reminderHadState = (db.query("PRAGMA table_info(reminders)").all() as { name: string }[]).some((column) => column.name === "state");
   db.exec(`CREATE TABLE IF NOT EXISTS reminders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -473,8 +449,7 @@ db.transaction(() => {
     server_time TEXT,
     acked_at INTEGER
   )`);
-  // Additive columns. A duplicate-column error is expected on every later boot and is caught here;
-  // only the classification below is allowed to abort the transaction.
+
   try { db.exec("ALTER TABLE reminders ADD COLUMN state TEXT NOT NULL DEFAULT 'pending'"); } catch {}
   try { db.exec("ALTER TABLE reminders ADD COLUMN cid TEXT"); } catch {}
   try { db.exec("ALTER TABLE reminders ADD COLUMN target TEXT"); } catch {}
@@ -483,20 +458,19 @@ db.transaction(() => {
   try { db.exec("ALTER TABLE reminders ADD COLUMN msgid TEXT"); } catch {}
   try { db.exec("ALTER TABLE reminders ADD COLUMN server_time TEXT"); } catch {}
   try { db.exec("ALTER TABLE reminders ADD COLUMN acked_at INTEGER"); } catch {}
-  // Evidence for the one automatic resend of an uncertain attempt (helper-bot.ts mayAutoResend).
+
   try { db.exec("ALTER TABLE reminders ADD COLUMN ergo_started TEXT"); } catch {}
   try { db.exec("ALTER TABLE reminders ADD COLUMN attempt_conn TEXT"); } catch {}
   try { db.exec("ALTER TABLE reminders ADD COLUMN resent_at INTEGER"); } catch {}
   if (!reminderHadState) {
-    // One-time upgrade only. A stamped row is delivered; a past-due unstamped row is uncertain because
-    // the old loop may have sent it; a future row is still safely pending. No CID is fabricated.
+
     const upgradedAt = Date.now();
     db.query("UPDATE reminders SET state='delivered' WHERE delivered_at IS NOT NULL").run();
     db.query("UPDATE reminders SET state='uncertain' WHERE delivered_at IS NULL AND fire_at <= ?").run(upgradedAt);
     db.query("UPDATE reminders SET state='pending' WHERE delivered_at IS NULL AND fire_at > ?").run(upgradedAt);
   }
 })();
-// Room polls (@poll): one open poll per channel. Options are a JSON array; multi allows several picks per account.
+
 db.exec(`CREATE TABLE IF NOT EXISTS polls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel TEXT NOT NULL,
@@ -508,7 +482,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS polls (
   closes_at INTEGER,
   closed_at INTEGER
 )`);
-// One row per picked option: a poll with multiple answers holds several rows per account.
+
 db.exec(`CREATE TABLE IF NOT EXISTS poll_votes (
   poll_id INTEGER NOT NULL,
   nick TEXT NOT NULL COLLATE NOCASE,
@@ -517,7 +491,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS poll_votes (
   PRIMARY KEY (poll_id, nick, option)
 )`);
 try { db.exec("ALTER TABLE polls ADD COLUMN multi INTEGER NOT NULL DEFAULT 0"); } catch {}
-// Tables made before multiple answers keyed votes by (poll_id, nick); rebuild them with the option in the key.
+
 if ((db.query("SELECT COUNT(*) AS n FROM pragma_table_info('poll_votes') WHERE pk > 0").get() as { n: number }).n === 2) {
   db.transaction(() => {
     db.exec("ALTER TABLE poll_votes RENAME TO poll_votes_old");
@@ -532,8 +506,7 @@ if ((db.query("SELECT COUNT(*) AS n FROM pragma_table_info('poll_votes') WHERE p
     db.exec("DROP TABLE poll_votes_old");
   })();
 }
-// A helper added from the inline prompt answers the message that mentioned it. One row per helper
-// and msgid; handled_at is stamped before the answer, so it never runs twice.
+
 db.exec(`CREATE TABLE IF NOT EXISTS helper_catchups (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   helper TEXT NOT NULL,
@@ -544,8 +517,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS helper_catchups (
   handled_at INTEGER,
   UNIQUE (helper, msgid)
 )`);
-// Founder welcome: opt-in is per immutable founder account id, jobs are one per recipient and
-// survive restarts until the founder's own browser delivers them. See founder-welcome.ts.
+
 db.exec(`CREATE TABLE IF NOT EXISTS founder_welcome_optin (
   founder_account_id TEXT PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 0,
@@ -562,11 +534,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS founder_welcome_jobs (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 )`);
-// One job per recipient, ever: a person verifies once, so a repeat enqueue is a no-op.
+
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS founder_welcome_jobs_recipient ON founder_welcome_jobs(recipient_account_id)`);
 
-// OSS project channels: one Slirc channel per GitHub repository, fed by that repository's
-// webhooks. The secret is stored once and only returned when the binding is created.
 db.exec(`CREATE TABLE IF NOT EXISTS project_repos (
   channel TEXT PRIMARY KEY,
   repo_owner TEXT NOT NULL,
@@ -577,9 +547,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS project_repos (
 )`);
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS project_repos_repo ON project_repos(lower(repo_owner), lower(repo_name))`);
 
-// Channel groups: a project's channels under one collapsible sidebar header. IRC channels stay
-// flat (#<slug>-general); the group, its repo and each channel's heading are metadata only. An
-// empty heading and link mean the default for that channel name. See channel-groups.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS channel_groups (
   slug TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -603,21 +570,16 @@ db.exec(`CREATE TABLE IF NOT EXISTS channel_group_members (
   PRIMARY KEY (group_slug, channel)
 )`);
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS channel_group_members_channel ON channel_group_members(channel)`);
-// The GitHub login that connected a group, beside github_owner_id, so an admin can see who it is.
+
 try { db.exec("ALTER TABLE channel_groups ADD COLUMN github_login TEXT NOT NULL DEFAULT ''"); } catch {}
-// The project's own site, from the repository's homepage on GitHub or typed by an admin.
+
 try { db.exec("ALTER TABLE channel_groups ADD COLUMN website TEXT NOT NULL DEFAULT ''"); } catch {}
-// A group has one description. It used to have a second text, readme_intro, shown beside it.
-// A group with no description takes its intro as the description (cut to fit); a group that has
-// both keeps its description. The readme_intro column stays so an older build still starts on
-// this database, but nothing reads it any more.
+
 for (const row of db.query("SELECT slug, readme_intro FROM channel_groups WHERE description = '' AND readme_intro <> ''").all() as { slug: string; readme_intro: string }[]) {
   const text = row.readme_intro.replace(/\s+/g, " ").trim();
   db.query("UPDATE channel_groups SET description = ? WHERE slug = ? AND description = ''").run(text.length > 200 ? `${text.slice(0, 199).trimEnd()}…` : text, row.slug);
 }
-// A group's README for the intro card in #<slug>-general: the source as GitHub returned it, and
-// the safe HTML this server rendered from it (readme-render.ts), which is all a browser ever gets.
-// See group-readme.ts.
+
 db.exec(`CREATE TABLE IF NOT EXISTS group_readmes (
   slug TEXT PRIMARY KEY,
   repo TEXT NOT NULL,
@@ -627,17 +589,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS group_readmes (
   more INTEGER NOT NULL DEFAULT 0,
   fetched_at INTEGER NOT NULL
 )`);
-// Repositories and GitHub accounts an admin has barred from connecting a group. kind is 'repo'
-// (lowercase owner/name) or 'github_user' (the numeric id, which survives a rename).
+
 db.exec(`CREATE TABLE IF NOT EXISTS group_blocklist (
   kind TEXT NOT NULL,
   value TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (kind, value)
 )`);
-// One row per started "Connect a GitHub repo": the hash of the state sent to GitHub, bound to the
-// account and session that started it. verifier held the PKCE secret until Slirc stopped sending
-// GitHub PKCE; new rows leave it empty. A row is deleted when its state comes back, so it works once.
+
 db.exec(`CREATE TABLE IF NOT EXISTS github_connect_states (
   state_hash TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
@@ -646,8 +605,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS github_connect_states (
   expires_at INTEGER NOT NULL
 )`);
 
-// Incoming webhooks: one secret URL per row posts into one channel. Only the SHA-256 of the secret
-// is kept; the URL is shown once on create or rotate. See webhooks.ts.
 db.exec(`CREATE TABLE IF NOT EXISTS webhooks (
   id TEXT PRIMARY KEY,
   channel TEXT NOT NULL,
@@ -660,8 +617,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS webhooks (
 )`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_webhooks_channel ON webhooks(channel)`);
 
-// Search moved to the client's account-scoped IndexedDB index, so an upgraded database drops the
-// server-side FTS tables here. DROP, never CREATE: the tables stay gone.
 db.exec(`DROP TABLE IF EXISTS messages_fts`);
 db.exec(`DROP TABLE IF EXISTS messages_index`);
 db.exec(`DELETE FROM meta WHERE key LIKE 'search:backfilled:%'`);

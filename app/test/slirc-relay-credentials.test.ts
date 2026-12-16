@@ -1,7 +1,6 @@
 import "./fixture.ts";
 import { expect, test } from "bun:test";
 
-// The notification relay must sign in with SASL so a SASL-only (private) Ergo admits it.
 const { relayCredentials } = await import("../src/slirc-bot.ts");
 
 test("the relay gets a stable SASL login derived from, but not equal to, the oper secret", async () => {

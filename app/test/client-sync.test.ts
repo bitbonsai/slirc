@@ -1,6 +1,3 @@
-// D2 independent checks: IRC parsing/batch assembly and the paged recovery sync engine over a real
-// (fake-indexeddb) ClientDatabase. Protocol shapes come from .plans/instant-checks.md C1/C6 and are
-// exercised against a runnable fake; live Ergo behavior is not verified here. One file per process.
 import { afterEach, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 
@@ -39,7 +36,7 @@ function harness(db: InstanceType<typeof ClientDatabase>, { hooks: extraHooks = 
       onError: (_conversation, error) => errors.push(error),
       ...extraHooks,
     },
-    namesProbeMs: 0, // tests drive NAMES explicitly unless they opt into the probe timer
+    namesProbeMs: 0,
     ...extra,
   });
   return { engine, sent, errors, ready, unready };
@@ -65,7 +62,6 @@ function multilineBatch(target: string, cid: string, msgid: string, lines: strin
   return out;
 }
 
-// A CHATHISTORY reply whose multiline message replays as a nested draft/multiline batch (C1).
 function historyWithMultiline(target: string, cid: string, msgid: string, lines: string[], id = "h9"): string {
   let out = `BATCH +${id} chathistory ${target}\r\n`;
   out += `@batch=${id};+slirc/cid=${cid};msgid=${msgid};time=${T};account=alice :alice!u@h BATCH +n1 draft/multiline ${target}\r\n`;
@@ -133,8 +129,6 @@ test("an old page finishing its transaction after reconnect cannot ready the new
   engine.recover([{ conversationId: cid, wireTarget: "#race" }]);
   expect(engine.isReady(cid)).toBe(false);
 });
-
-// --- irc.ts ------------------------------------------------------------------------------------
 
 test("parseIrcLine unescapes IRCv3 tags and splits prefix, command, and trailing params", () => {
   const message = parseIrcLine(
@@ -236,8 +230,6 @@ test("reset drops an unfinished batch without delivery", () => {
   expect(batches).toHaveLength(0);
 });
 
-// --- sync.ts -----------------------------------------------------------------------------------
-
 test("001 joins every conversation in one comma-list line, not one fakelagged line each", async () => {
   const db = open("sync-join-batch");
   const { engine, sent } = harness(db);
@@ -245,7 +237,7 @@ test("001 joins every conversation in one comma-list line, not one fakelagged li
   engine.recover(rooms);
   engine.push(WELCOME);
   expect(sent).toEqual(["JOIN #a,#b,#c"]);
-  // Each echo still starts that room's history on its own.
+
   engine.push(join("#b"));
   await engine.whenIdle();
   expect(sent.some((line) => line.startsWith("CHATHISTORY") && line.includes(" #b "))).toBe(true);
@@ -328,11 +320,11 @@ test("reaction targets follow reply precedence and reject malformed values", () 
   const batchFor = (tags: string) => eventsFromBatch("#r", { id: "h", type: "chathistory", params: ["#r"], tags: {}, complete: true, items: [
     { kind: "line", message: parseIrcLine(`@msgid=x;time=${T};account=bob;${tags} :bob!u@h TAGMSG #r`)! },
   ] });
-  // +reply wins over +draft/reply, exactly like PRIVMSG.
+
   expect(batchFor("+reply=root-1;+draft/reply=root-2;+draft/react=👍")[0]).toMatchObject({ type: "reaction", reaction: { messageServerId: "root-1" } });
-  // The legacy tag still works on its own.
+
   expect(batchFor("+draft/reply=root-2;+draft/react=👍")[0]).toMatchObject({ type: "reaction", reaction: { messageServerId: "root-2" } });
-  // A missing or malformed target invents no reaction.
+
   expect(batchFor("+draft/react=👍")).toEqual([]);
   expect(batchFor("+reply=a b;+draft/react=👍")).toEqual([]);
 });
@@ -361,11 +353,11 @@ test("a live TAGMSG typing tag reaches the live hook; a history page never does"
   } } });
   const room = conversationId("room", "#r");
   await readyRoom(engine, db, "#r", room);
-  // A typing tag replayed inside the awaited chathistory page is ignored: the hook is live-only.
+
   engine.push(`BATCH +h chathistory #r\r\n@batch=h;time=${T};account=bob;+typing=active :bob!u@h TAGMSG #r\r\nBATCH -h\r\n`);
   await engine.whenIdle();
   expect(live).toEqual([]);
-  // Live lines do reach it, on both the final tag and the draft-era alias.
+
   engine.push(`@time=${T};account=bob;+typing=active :bob!u@h TAGMSG #r\r\n`);
   engine.push(`@time=${T};account=bob;+draft/typing=done :bob!u@h TAGMSG #r\r\n`);
   await engine.whenIdle();
@@ -393,7 +385,7 @@ test("a checkpoint older than stored progress does not regress it", async () => 
   await readyRoom(engine, db, "#r", room);
   engine.push(historyBatch("#r", [{ id: "old1", time: "2026-09-27T09:00:00.000Z" }]));
   await engine.whenIdle();
-  // The resume page lacked the checkpoint message, so one LATEST page re-checks before ready.
+
   engine.push(historyBatch("#r", [{ id: "old1", time: "2026-09-27T09:00:00.000Z" }], "h2"));
   await engine.whenIdle();
   expect(engine.isReady(room)).toBe(true);
@@ -402,7 +394,7 @@ test("a checkpoint older than stored progress does not regress it", async () => 
 
 test("a full page pages forward by the final applied msgid, then a short page completes", async () => {
   const db = open("sync-pages");
-  // ponytail: three rows exercise the page boundary without a production-sized fixture.
+
   const { engine, sent } = harness(db, { pageLimit: 3 });
   const room = conversationId("room", "#r");
   const equal = Array.from({ length: 3 }, (_, i) => ({ id: `m${i}`, time: T }));
@@ -458,7 +450,7 @@ test("a cycling msgid cursor is rejected instead of paging forever", async () =>
   engine.push(WELCOME);
   engine.push(join("#r"));
   await engine.whenIdle();
-  // The resume anchors on time; paging from there is by msgid, which is where a cycle shows.
+
   expect(sent).toContain("CHATHISTORY AFTER #r timestamp=2026-09-27T09:59:59.999Z 3");
   const page = () => historyBatch("#r", Array.from({ length: 3 }, (_, i) => ({ id: `c${i}`, time: T })));
   engine.push(page());
@@ -502,8 +494,6 @@ test("a rejected Dexie transaction advances neither progress nor readiness", asy
   const room = conversationId("room", "#r");
   await readyRoom(engine, db, "#r", room);
 
-  // Two messages with the same server msgid but different accounts: db.applyBatch rejects the
-  // conflict, so the first page and its checkpoint never commit and the room stays unready.
   engine.push(
     `BATCH +bad chathistory #r\r\n` +
       `@batch=bad;msgid=dup;time=${T};account=alice :alice!u@h PRIVMSG #r :first\r\n` +
@@ -591,10 +581,9 @@ test("ensure adds a new conversation without rejoining a ready one", async () =>
   engine.ensure([{ conversationId: a, wireTarget: "#a" }, { conversationId: b, wireTarget: "#b" }]);
   expect(sent.filter((line) => line === "JOIN #a")).toHaveLength(1);
   expect(sent.filter((line) => line === "JOIN #b")).toHaveLength(1);
-  expect(engine.isReady(a)).toBe(true); // an existing ready room is untouched
+  expect(engine.isReady(a)).toBe(true);
   expect(engine.isReady(b)).toBe(false);
 
-  // A second identity sync must not re-issue JOIN or history for either conversation.
   engine.ensure([{ conversationId: a, wireTarget: "#a" }, { conversationId: b, wireTarget: "#b" }]);
   expect(sent.filter((line) => line === "JOIN #a")).toHaveLength(1);
   expect(sent.filter((line) => line === "JOIN #b")).toHaveLength(1);
@@ -616,12 +605,11 @@ test("ensure recovers fresh when the server-owned target changes", async () => {
   expect(engine.isReady(a)).toBe(true);
 
   engine.ensure([{ conversationId: a, wireTarget: "#a-renamed" }]);
-  // The old target no longer describes the conversation: readiness drops and it re-joins.
+
   expect(engine.isReady(a)).toBe(false);
   expect(unready).toContain(a);
   expect(sent.filter((line) => line === "JOIN #a-renamed")).toHaveLength(1);
 
-  // A repeat identity update for the same new target is a no-op.
   engine.ensure([{ conversationId: a, wireTarget: "#a-renamed" }]);
   expect(sent.filter((line) => line === "JOIN #a-renamed")).toHaveLength(1);
 
@@ -643,8 +631,6 @@ test("a self-JOIN seen before authorization never readies or skips the membershi
   await engine.whenIdle();
   expect(sent).toContain("JOIN #a");
 
-  // Ergo multiclient joins this connection to #b before the client knows #b is authorized. That
-  // JOIN is not metadata and is ignored; the later JOIN + NAMES probe is the actual proof.
   engine.push(":alice!u@h JOIN #b\r\n");
   await engine.whenIdle();
   expect(engine.isReady(b)).toBe(false);
@@ -654,7 +640,7 @@ test("a self-JOIN seen before authorization never readies or skips the membershi
   expect(sent).toContain("JOIN #b");
   await new Promise((resolve) => setTimeout(resolve, 40));
   expect(sent).toContain("NAMES #b");
-  expect(engine.isReady(b)).toBe(false); // NAMES is only sent; it has not proven anything yet
+  expect(engine.isReady(b)).toBe(false);
 
   engine.push(":srv 353 alice = #b :~alice\r\n");
   await engine.whenIdle();
@@ -666,7 +652,7 @@ test("a self-JOIN seen before authorization never readies or skips the membershi
 
 test("without a known nick a 353/366 never proves membership", async () => {
   const db = open("sync-nick-missing");
-  const { engine, sent } = harness(db); // no nick
+  const { engine, sent } = harness(db);
   const room = conversationId("room", "#r");
   engine.recover([{ conversationId: room, wireTarget: "#r" }]);
   engine.push(WELCOME);
@@ -675,8 +661,6 @@ test("without a known nick a 353/366 never proves membership", async () => {
   expect(sent).not.toContain("CHATHISTORY LATEST #r * 250");
   expect(engine.isReady(room)).toBe(false);
 
-  // The ordinary JOIN echo is still proof, so conversations do not stall merely because the
-  // bridge has not reported our nick yet.
   engine.push(join("#r"));
   await engine.whenIdle();
   expect(sent).toContain("CHATHISTORY LATEST #r * 250");
@@ -690,8 +674,6 @@ test("a 353 listing our own nick stands in for a suppressed JOIN echo", async ()
   engine.push(WELCOME);
   expect(sent).toEqual(["JOIN #r"]);
 
-  // The server already holds the membership, so it answers the JOIN with NAMES, not JOIN. Owner
-  // prefixes must not hide our nick.
   engine.push(":srv 353 eve @ #r :~slirc-org ~eve\r\n:srv 366 eve #r :End of /NAMES list\r\n");
   await engine.whenIdle();
   expect(sent).toContain("CHATHISTORY LATEST #r * 250");
@@ -708,7 +690,7 @@ test("a 353 without our nick, and 366 alone, never start history", async () => {
   const room = conversationId("room", "#r");
   engine.recover([{ conversationId: room, wireTarget: "#r" }]);
   engine.push(WELCOME);
-  // A NAMES reply for a room we are not in lists someone else; a bare 366 proves nothing.
+
   engine.push(":srv 353 eve = #r :~ada\r\n:srv 366 eve #r :End of /NAMES list\r\n");
   await engine.whenIdle();
   expect(sent).not.toContain("CHATHISTORY LATEST #r * 250");
@@ -723,7 +705,6 @@ test("a silent JOIN is recovered by a NAMES probe listing our nick", async () =>
   engine.push(WELCOME);
   expect(sent).toEqual(["JOIN #r"]);
 
-  // The JOIN gets no reply at all; the probe must ask NAMES and then history must still gate.
   await new Promise((resolve) => setTimeout(resolve, 40));
   expect(sent).toContain("NAMES #r");
   engine.push(":srv 353 eve = #r :~eve\r\n");
@@ -762,8 +743,6 @@ test("an empty complete page is caught up, not a failure", async () => {
   expect(await db.progress.get(room)).toBeUndefined();
 });
 
-// Ergo answers `AFTER msgid=<unknown>` with an empty batch, no FAIL (sqliteHistorySequence.Between).
-// A checkpoint on a message deleted or edited later froze the room at that message for good.
 test("a resume anchors on the checkpoint time, so a deleted checkpoint message cannot freeze the room", async () => {
   const db = open("sync-stale-checkpoint");
   const room = conversationId("room", "#r");
@@ -773,7 +752,6 @@ test("a resume anchors on the checkpoint time, so a deleted checkpoint message c
   await engine.whenIdle();
   expect(await db.progress.get(room)).toEqual({ conversationId: room, serverId: "gone", time: T });
 
-  // Reconnect after "gone" was redacted on the server and newer messages arrived.
   engine.push(WELCOME + join("#r"));
   await engine.whenIdle();
   expect(sent.at(-1)).toBe("CHATHISTORY AFTER #r timestamp=2026-09-27T09:59:59.999Z 250");
@@ -783,7 +761,7 @@ test("a resume anchors on the checkpoint time, so a deleted checkpoint message c
     { id: "newer", time: "2026-09-27T10:05:00.000Z" },
   ], "h2"));
   await engine.whenIdle();
-  // "gone" was not replayed, so the room re-checks with LATEST before it is ready.
+
   expect(sent.at(-1)).toBe("CHATHISTORY LATEST #r * 250");
   expect(engine.isReady(room)).toBe(false);
   engine.push(historyBatch("#r", [
@@ -796,8 +774,6 @@ test("a resume anchors on the checkpoint time, so a deleted checkpoint message c
   const rows = await db.messages.where("conversationId").equals(room).toArray();
   expect(rows.map((row) => row.serverId).sort()).toEqual(["newer", "same-ms"]);
 });
-
-// --- history reset: cached rows the server no longer has ---------------------------------------
 
 const H = (minute: number) => `2026-09-27T10:${String(minute).padStart(2, "0")}:00.000Z`;
 
@@ -817,7 +793,7 @@ const serverIds = async (db: InstanceType<typeof ClientDatabase>, room: string) 
 test("after a history reset, a reload drops cached messages the server no longer has", async () => {
   const { db, room, engine, sent, errors } = await seeded("reset-empty", ["poll", "m1"]);
   expect(await serverIds(db, room)).toEqual(["m1", "poll"]);
-  // Reset: Ergo now has nothing. Resume AFTER comes back empty, then LATEST comes back empty.
+
   engine.push(WELCOME + join("#r"));
   await engine.whenIdle();
   expect(sent.at(-1)).toStartWith("CHATHISTORY AFTER #r timestamp=");
@@ -845,7 +821,7 @@ test("after a reset with new messages, old cached rows go and new ones stay", as
 
 test("a full LATEST page prunes only from its oldest message on, never older cache", async () => {
   const { db, room, engine } = await seeded("reset-full-latest", ["a", "b"]);
-  // Reset, then three new messages fill the page; the cache before H(10) was not asked about.
+
   await db.messages.put({ id: "early", conversationId: room, serverId: "early", authorAccount: "alice", authorNick: "alice", text: "early", time: "2026-09-27T09:00:00.000Z", state: "confirmed" });
   engine.push(WELCOME + join("#r"));
   await engine.whenIdle();
@@ -853,14 +829,13 @@ test("a full LATEST page prunes only from its oldest message on, never older cac
   await engine.whenIdle();
   engine.push(historyBatch("#r", [{ id: "n1", time: H(10) }, { id: "n2", time: H(11) }, { id: "n3", time: H(12) }], "r2"));
   await engine.whenIdle();
-  // The empty AFTER page covered the checkpoint b, so b goes. a and "early" are older than the
-  // full LATEST page's first message: nothing was asked about them, so they stay.
+
   expect(await serverIds(db, room)).toEqual(["a", "early", "n1", "n2", "n3"]);
 });
 
 test("a message deleted elsewhere inside the fetched AFTER window is dropped", async () => {
   const { db, room, engine } = await seeded("window-after", ["a", "b"]);
-  // Cached c sits after the checkpoint but the server no longer has it.
+
   await db.messages.put({ id: "c", conversationId: room, serverId: "c", authorAccount: "bob", authorNick: "bob", text: "c", time: H(5), state: "confirmed" });
   engine.push(WELCOME + join("#r"));
   await engine.whenIdle();
@@ -874,11 +849,11 @@ test("a partial or refused fetch prunes nothing", async () => {
   const { db, room, engine, sent } = await seeded("no-prune-partial", ["a", "b"]);
   engine.push(WELCOME + join("#r"));
   await engine.whenIdle();
-  // An unterminated batch is dropped on disconnect and never applied.
+
   engine.push("BATCH +p1 chathistory #r\r\n");
   engine.onDisconnect();
   expect(await serverIds(db, room)).toEqual(["a", "b"]);
-  // A refused page fails the room and leaves the cache alone.
+
   engine.push(WELCOME + join("#r"));
   await engine.whenIdle();
   engine.push("FAIL CHATHISTORY MESSAGE_ERROR #r :Messages could not be retrieved\r\n");
@@ -896,7 +871,7 @@ test("a full page bounds its window at its last message, so later cache waits fo
   engine.push(historyBatch("#r", [{ id: "a", time: H(0) }, { id: "x", time: H(1) }, { id: "y", time: H(2) }], "r1"));
   await engine.whenIdle();
   expect(await serverIds(db, room)).toEqual(["a", "late", "x", "y"]);
-  // The next page still lacks "late": now it is inside a returned window and goes.
+
   engine.push(historyBatch("#r", [{ id: "z", time: H(21) }], "r2"));
   await engine.whenIdle();
   expect(await serverIds(db, room)).toEqual(["a", "x", "y", "z"]);
@@ -922,7 +897,7 @@ test("a live message that lands while a page is in flight is not pruned by that 
   await engine.whenIdle();
   engine.push(historyBatch("#r", [], "r1"));
   await engine.whenIdle();
-  // LATEST is in flight; a live line arrives first and the server snapshot predates it.
+
   engine.push(`@msgid=live1;time=${H(40)};account=bob :bob!u@h PRIVMSG #r :hi\r\n`);
   await engine.whenIdle();
   engine.push(historyBatch("#r", [], "r2"));
@@ -963,8 +938,6 @@ test("FAIL REDACT with any other code still reports a refusal", async () => {
   expect((await db.messages.toArray())[0]!.deleted).toBeFalsy();
 });
 
-// WHOIS numerics carry our nick as params[0], so they never map to a conversation. The hook is the
-// only route the page has to render a lookup.
 test("routes WHOIS numerics to the onWhois hook", () => {
   const db = open("whois");
   const seen: string[] = [];
@@ -1020,8 +993,6 @@ test("being kicked from a conversation is reported once, and someone else's KICK
   expect(kicked).toEqual([cid]);
 });
 
-// --- message links: CHATHISTORY AROUND ---------------------------------------------------------
-
 test("a link lookup loads history around an old message without moving the sync checkpoint", async () => {
   const db = open("around-found");
   const { engine, sent, errors } = harness(db);
@@ -1074,7 +1045,7 @@ test("a link lookup never asks for a conversation that is not ready or not autho
   engine.recover([{ conversationId: cid, wireTarget: "#links" }]);
   engine.push(WELCOME + join("#links"));
   await engine.whenIdle();
-  expect(engine.isReady(cid)).toBe(false); // its first page is still in flight
+  expect(engine.isReady(cid)).toBe(false);
   const before = sent.length;
   expect(await engine.around(cid, "m1")).toBeNull();
   expect(await engine.around(conversationId("room", "#secret"), "m1")).toBeNull();
@@ -1139,7 +1110,6 @@ test("a refresh page asked behind a link lookup still gets its own answer", asyn
   expect((await db.messages.where("conversationId").equals(cid).toArray()).map((row) => row.serverId).sort()).toEqual(["new-1", "new-2", "old-1"]);
   expect((await db.progress.get(cid))?.serverId).toBe("new-2");
 });
-
 
 test("FAIL PRIVMSG CONTENT_REFUSED reaches onSendRefused with the cid and reason", async () => {
   const db = open("sync-send-refused");

@@ -1,6 +1,3 @@
-// Direct images render as inline photos, not link cards. The discriminator is the server's
-// validated `kind: "image"` marker; a webpage with an og:image stays a card. Giphy's wire text
-// keeps its raw URL in IRC and storage, but the body shows only the bracketed label as a link.
 import { describe, expect, test } from "bun:test";
 import { collapsesOlderGiphy, directImageMedia, giphyWireText, hideDirectImageUrls, isOlderGiphy, messageBodyText, stripGiphyWire } from "@client/media.ts";
 import { createMediaView } from "@client/media-view.ts";
@@ -78,7 +75,7 @@ describe("message body text hides links that render as images", () => {
   });
 
   test("an upload link that does not render as an image stays visible", () => {
-    // Only a line that is the upload URL becomes media; one inside prose stays a link.
+
     expect(body(`shared ${UPLOAD} earlier`)).toBe(`shared ${UPLOAD} earlier`);
     expect(body("https://other.test/uploads/abc123")).toBe("https://other.test/uploads/abc123");
   });
@@ -122,7 +119,7 @@ describe("older GIFs in an open channel on a phone", () => {
     view.setMediaCollapsed(list[0]!, false);
     expect(view.isMediaCollapsed(list[0]!)).toBe(false);
     list.push(gif("e", "dogs"));
-    // <details> fires toggle when its default flips; that must not become a stored choice.
+
     view.setMediaCollapsed(list[2]!, true);
     expect(view.collapsedMedia).toEqual({});
     expect(view.isMediaCollapsed(list[2]!)).toBe(true);
@@ -132,8 +129,7 @@ describe("older GIFs in an open channel on a phone", () => {
 
 describe("older GIFs rendered before the room is known to be open", () => {
   const gif = (id: string, query: string) => ({ id, text: giphyWireText(query, `https://media.giphy.com/${query}.gif`) }) as Message;
-  // A tiny stand-in for the transcript: `render` is Alpine's flush applying `:open`, a changed
-  // `open` queues one coalesced `toggle`, and `fire` is the later task that runs x-on:toggle.
+
   function setup(sync: boolean) {
     const list = [gif("a", "gday"), { id: "b", text: "morning" } as Message, gif("c", "cats"), gif("e", "dogs")];
     const room = { open: false };
@@ -194,8 +190,6 @@ describe("where older GIFs start collapsed", () => {
   });
 });
 
-// Opening a channel full of links: every thumbnail's box is reserved before its bytes arrive, so
-// the rows do not grow under the reader as pictures load.
 describe("reserved thumbnail space", () => {
   const ORIGIN = "https://app.test";
   const mediaView = (embeds: Record<string, unknown> = {}) => createMediaView((value) => value, {
@@ -219,7 +213,7 @@ describe("reserved thumbnail space", () => {
       const media = view.messageMedia(text)[0]!;
       expect([media.width, media.height]).toEqual([900, 1600]);
       expect(view.mediaAspectStyle(media.href, media.width, media.height)).toContain("aspect-ratio: 900 / 1600");
-      // One request per upload id, however often the rows repaint.
+
       await view.loadUploadDims([{ id: "m1", text } as Message]);
       expect(asked.length).toBe(1);
     } finally { globalThis.fetch = realFetch; }

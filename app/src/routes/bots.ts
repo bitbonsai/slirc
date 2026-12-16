@@ -10,11 +10,6 @@ import { Hono } from "hono";
 
 export const bots = new Hono();
 
-// Bots are instance-managed IRC accounts: an admin mints the credentials, and
-// talking to a bot happens over IRC like anyone else. Personal agents
-// (`/api/agents`) are unaffected and remain owner-scoped.
-// Writes mint or revoke a credential, so they refuse cross-site requests the way sign-in does:
-// same Origin, a JSON body and a header a plain form cannot send. The admin check runs first.
 const botsCsrf = (c: any) => sameOriginJson(c, "X-Slirc-Bots");
 
 bots.get("/api/bots", async (c) => {
@@ -22,7 +17,7 @@ bots.get("/api/bots", async (c) => {
   const admin = verifiedHuman(c);
   if (!admin) return c.json({ error: "not signed in" }, 401);
   if (admin.role !== "admin") return c.json({ error: "admin required" }, 403);
-  // Instance helpers (`owner IS NULL`) are not part of managed bots; list user-created bots only.
+
   const bots = db.query("SELECT nick, created_at FROM accounts WHERE kind = 'bot' AND owner IS NOT NULL ORDER BY nick").all() as { nick: string; created_at: number }[];
   return c.json({
     bots: await Promise.all(bots.map(async (bot) => {
@@ -30,7 +25,7 @@ bots.get("/api/bots", async (c) => {
       return { nick: bot.nick, createdAt: bot.created_at, lastSeen: details?.success ? details.lastSeen ?? null : null };
     })),
     limit: botLimit(),
-    // The list spans every admin's bots; the per-admin quota comes from botCount on the caller.
+
     used: botCount(admin.nick),
   });
 });
@@ -42,7 +37,7 @@ bots.post("/api/bots", async (c) => {
   if (!botsCsrf(c)) return c.json({ error: "same-origin request required" }, 403);
   const body = await c.req.json().catch(() => null) as { name?: unknown } | null;
   try {
-    // Admin gate runs inside createBotAccount before any Ergo saregister or DB write.
+
     return c.json(await createBotAccount(admin.nick, typeof body?.name === "string" ? body.name : ""), 201);
   } catch (error) {
     if (error instanceof BotError) return c.json({ error: error.message }, error.status as 400);
@@ -55,7 +50,7 @@ bots.post("/api/bots/:nick/rotate", async (c) => {
   if (!admin) return c.json({ error: "not signed in" }, 401);
   if (admin.role !== "admin") return c.json({ error: "admin required" }, 403);
   if (!botsCsrf(c)) return c.json({ error: "same-origin request required" }, 403);
-  // owner IS NOT NULL excludes instance helpers from the managed-bot APIs.
+
   const bot = db.query("SELECT nick FROM accounts WHERE nick = ? COLLATE NOCASE AND kind = 'bot' AND owner IS NOT NULL").get(c.req.param("nick")) as { nick: string } | null;
   if (!bot) return c.json({ error: "bot not found" }, 404);
   try {

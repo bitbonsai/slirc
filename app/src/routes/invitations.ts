@@ -33,8 +33,6 @@ function admissionName(value: unknown): string | null {
   return name.length > 0 && name.length <= 80 && !/[\x00-\x1f\x7f]/.test(name) ? name : null;
 }
 
-// An invitation token is personal and unguessable, so its sign-in is limited per token. A per-IP
-// bucket would lock out everyone behind one proxy address (a tenant without SLIRC_TRUSTED_PROXIES).
 const invitationTokenLimit = createLimiter({ limit: 10 });
 
 invitations.post("/auth/invitation/request", async (c) => {
@@ -52,18 +50,17 @@ invitations.post("/auth/invitation/request", async (c) => {
     if (!info || info.archived || (invite.destination === "group" && !info.isGroup) || !isMember(inviter.nick, info.channel)) return c.json({ error: "invitation unavailable" }, 409);
   }
   if (!invitationTokenLimit.check(hash(token))) return c.json({ error: "Too many requests. Try again later." }, 429);
-  // An invitation made by a join link closes with its link, and a new member takes one of its places.
+
   const linkId = joinLinkIdForInvite(token);
   const link = linkId ? joinLinkById(linkId) : null;
   if (linkId && joinLinkState(link) === "closed") return c.json({ error: "This join link is closed." }, 410);
   let account = accountByEmail(invite.email);
   if (account && account.kind !== "human") return c.json({ error: "invitation unavailable" }, 404);
-  // New or never-verified address: the invitation link was mailed to it, which proves the mailbox
-  // the same way an admission link does. Take the name and sign in here; no second email.
+
   if (!account?.verifiedAt) {
     const displayName = typeof name === "string" ? name.trim().slice(0, 80) : "";
     if (!account && !displayName) return c.json({ error: "name required" }, 400);
-    // Only a new account takes a place; a retry for an account the link already made takes none.
+
     const reserved = !!linkId && !account;
     if (reserved && !reserveJoin(linkId!)) return c.json({ error: "This join link is full." }, 409);
     try {
@@ -74,14 +71,12 @@ invitations.post("/auth/invitation/request", async (c) => {
     }
     completeFirstVerification(account.nick);
     startSession(c, account.nick);
-    // Opening the help DM takes seconds (a fresh operator connection proves it private) and this
-    // path lands in the invited channel, so it runs in the background.
+
     const newNick = account.nick;
     void sendOnboarding(newNick).catch((error) => console.error(`onboarding failed for ${newNick}:`, error));
     return c.json({ signedIn: true, accountId: account.id, nick: account.nick });
   }
-  // Existing verified account: an invitation link alone must not open it (it may have been
-  // forwarded), so mail a sign-in link that returns here.
+
   if (!mailLimit.check(invite.email)) return c.json({ error: "Too many requests. Try again later." }, 429);
   if (!devLinks && (!resend || !process.env.RESEND_FROM)) return c.json({ error: "Email delivery is unavailable." }, 503);
   const result = await sendInvitationVerification(account, token, c.req.header("Host"));
@@ -117,8 +112,7 @@ async function sendAdmission(issue: { id: string; generation: number; token: str
 invitations.get("/api/admissions", async (c) => {
   const owner = verifiedHuman(c);
   if (!isFounder(owner)) return c.json({ error: "not found" }, 404);
-  // No waitlist config means this instance has no waiting list to review (every hosted or
-  // self-hosted private workspace). 404 makes the client drop the section instead of erroring.
+
   if (!waitlistConfigured()) return c.json({ error: "not found" }, 404);
   c.header("Cache-Control", "no-store");
   try { return c.json({ applications: await waitlistApplications(), admissions: admissionList() }); }
@@ -229,8 +223,6 @@ invitations.post("/api/admission/destination", async (c) => {
   }
 });
 
-// Reusable membership-granting channel links are disabled: they cannot expire or be revoked.
-// Bounded, email-specific invitations remain the way to add people to a channel.
 invitations.post("/api/invites", (c) => c.json({ error: "Reusable channel invite links are turned off. Invite people by email instead." }, 410));
 
 const peopleSearchLimit = createLimiter({ limit: 30, windowMs: 60_000 });
@@ -248,7 +240,7 @@ invitations.get("/api/people", (c) => {
   c.header("Cache-Control", "no-store");
   const wanted = query.replace(/^@/, "");
   const escaped = query.replace(/[\\%_]/g, "\\$&");
-  // Shared discovery gate includes public admin contacts and the admin human directory.
+
   const discovery = humanDiscovery(account.nick);
   const found = db.query(`SELECT a.account_id, a.nick, p.full_name, p.avatar_path, p.avatar_version FROM accounts a
     LEFT JOIN profiles p ON p.account = a.nick COLLATE NOCASE
@@ -257,9 +249,9 @@ invitations.get("/api/people", (c) => {
       AND ${discovery.sql}
     ORDER BY CASE WHEN a.nick = ? COLLATE NOCASE THEN 0 ELSE 1 END, a.nick LIMIT 200`)
     .all(account.id, `%${escaped}%`, `%${escaped}%`, ...discovery.params, query) as Array<{ account_id: string; nick: string; full_name: string | null; avatar_path: string | null; avatar_version: number | null }>;
-  // The query has to start the nick or full name, or a word in either, like every other picker; the SQL above only narrows.
+
   const people = rankMatches(found, wanted, (person) => [person.nick, person.full_name]).slice(0, 20);
-  // help and remind come first when they run here; the client draws their bot mark.
+
   const helpers = rankMatches(contactHelpers(), wanted, (helper) => [helper]).flatMap((helper) => {
     const row = db.query("SELECT account_id, nick FROM accounts WHERE nick = ? COLLATE NOCASE AND kind = 'bot'").get(helper) as { account_id: string; nick: string } | null;
     return row ? [{ accountId: row.account_id, nick: row.nick, displayName: row.nick, avatarUrl: "", avatarVersion: 0, kind: "bot" }] : [];
@@ -276,7 +268,6 @@ invitations.get("/api/invites/email", (c) => {
   return c.json(emailInviteAllowance(account.id));
 });
 
-// Backward-compatible email invitation for existing channel controls.
 invitations.post("/api/invites/email", async (c) => {
   const sender = verifiedHuman(c);
   if (!sender) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
@@ -345,12 +336,11 @@ function pendingInviteOutcome(row: NonNullable<ReturnType<typeof pendingEmailInv
     status: row.deliveryState === "sent" ? "invited" : "uncertain", reused: true };
 }
 
-// settle: false for callers that reserved no allowance (bulk invites), so nothing is released or counted.
 async function sendNewInvitation(sender: NonNullable<ReturnType<typeof accountByNick>>, email: string,
   destination: { type: "dm"; channel: null } | { type: "channel" | "group"; channel: string }, host?: string, settle = true) {
   const existing = pendingEmailInvite(sender.id, email, destination);
   if (existing) {
-    if (settle) settleEmailInvite(sender.id, "failed"); // Release this request's unused reservation.
+    if (settle) settleEmailInvite(sender.id, "failed");
     return pendingInviteOutcome(existing);
   }
   const row = createEmailInvite({ inviter: sender.nick, inviterAccountId: sender.id, email, destination });
@@ -380,8 +370,7 @@ invitations.post("/api/conversations", async (c) => {
   const resolved: Array<{ account: NonNullable<ReturnType<typeof accountByNick>> | null; email: string | null }> = [];
   for (const item of body.recipients) {
     if (item && typeof item.accountId === "string" && Object.keys(item).length === 1) {
-      // A guessed ID that is not discoverable gets the same generic 404 as an unknown one, before
-      // any idempotency reservation, invite quota, grant or DM write.
+
       const person = discoverableHuman(sender.nick, item.accountId);
       if (!person) return c.json({ error: "verified person not found" }, 404);
       resolved.push({ account: accountByNick(person.nick), email: null });
@@ -399,7 +388,7 @@ invitations.post("/api/conversations", async (c) => {
   }
   const recipients = [...unique.values()];
   if (!recipients.length) return c.json({ error: "at least one other person required" }, 400);
-  // No new DM or group DM with someone who blocked the sender, or whom the sender blocked.
+
   if ((!channel || channelInfo(channel)?.isGroup) && recipients.some((person) => person.account && eitherBlocked(sender.nick, person.account.nick))) return c.json({ error: "You can't message this person." }, 403);
   const canonicalBody = JSON.stringify({ recipients: body.recipients, destination: dest || null });
   const operation = beginConversationOperation(sender.id, key, hash(canonicalBody));
@@ -493,17 +482,12 @@ invitations.post("/api/conversations", async (c) => {
   }
 });
 
-// Bulk email invitations, for admins only. The client sends the whole list once with preview: true
-// to show what each row will do, then sends it again in batches of 25 with an Idempotency-Key each.
-// New addresses go out one at a time, spaced for Resend's request limit, and stop at the bulk share
-// of today's mail limit: the rest come back "held" and nothing is created for them.
 const bulkPreviewLimit = createLimiter({ limit: 30, windowMs: 10 * 60_000 });
 
 const bulkSendLimit = createLimiter({ limit: 80 });
 
 const bulkGapMs = () => Math.max(0, Number(process.env.BULK_INVITE_GAP_MS ?? 500) || 0);
 
-// One bulk batch at a time in this process, so two runs can't each spend the same mail room.
 let bulkSends = Promise.resolve();
 
 function oneBulkSendAtATime<T>(work: () => Promise<T>): Promise<T> {
@@ -539,7 +523,7 @@ invitations.post("/api/invites/bulk", async (c) => {
   if (operation.status === "replay") return c.json(operation.response, operation.httpStatus as ContentfulStatusCode);
   if (operation.status === "busy") return c.json({ error: "request outcome is still being recovered; retry with the same key" }, 409);
   const response = await oneBulkSendAtATime(async () => {
-    // Sorted and counted again inside the queue: an earlier batch may have invited the same address.
+
     let room = bulkMailRoom();
     let sentAny = false;
     const results: Array<Record<string, unknown>> = [];
@@ -559,7 +543,7 @@ invitations.post("/api/invites/bulk", async (c) => {
         const outcome = await sendNewInvitation(sender, row.email, destination, c.req.header("Host"), false);
         if ("reused" in outcome) { results.push({ ...view, status: "pending" }); continue; }
         sentAny = true;
-        // "uncertain" may have gone out, so only a confirmed failure gives the room back.
+
         if (outcome.status !== "failed") room -= 1;
         results.push({ ...view, status: outcome.status });
       } else results.push(view);
@@ -578,7 +562,7 @@ invitations.post("/api/invitations/:id/resend", async (c) => {
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) return c.json({ error: "Idempotency-Key header required" }, 400);
   const invite = inviteById(c.req.param("id"), sender.id);
   if (!invite) return c.json({ error: "invitation not found" }, 404);
-  // A join link's invitation lives and dies with its link; the visitor asks the link again.
+
   if (joinLinkIdForInviteId(invite.id)) return c.json({ error: "This invitation came from a join link and can't be resent." }, 409);
   const bodyHash = hash(JSON.stringify({ action: "resend", id: invite.id }));
   const operation = beginConversationOperation(sender.id, key, bodyHash);

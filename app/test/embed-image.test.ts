@@ -1,6 +1,3 @@
-// A URL that serves an image must become an inline image embed, not a raw link. This is
-// the route-level check for the content-type decision in og.ts; the fetch is local, so
-// the production SSRF guard is only relaxed the same way the local dev stack relaxes it.
 import "./fixture.ts";
 process.env.EMBED_ALLOW_PRIVATE = "true";
 

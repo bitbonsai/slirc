@@ -22,9 +22,6 @@
     </template>
   </div>
 
-  <!-- Giphy picker (composer tray). Separate from a sent message's Giphy URL: this only searches
-       /giphy results and queues the `[Giphy: query] url` line on pick. See isGiphyUrl for message
-       rendering. -->
   <div class="giphy-panel" x-data="giphyPicker" x-effect="giphy.giphyOpen; giphy.giphyResults.length; giphy.giphyBusy; $nextTick(() => sync())" x-cloak x-show="giphy.giphyOpen" :style="giphy.giphyOpen ? giphyPanelStyle() : 'display:none'" role="dialog" aria-label="GIF search">
     <div class="giphy-head">
       <strong x-text="'GIFs: ' + giphy.giphyQuery"></strong>

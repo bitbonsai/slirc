@@ -22,7 +22,7 @@
           <p class="profile-error" role="alert" x-show="channelCreate.connectError" x-text="channelCreate.connectError"></p>
           <p class="profile-note" role="status" x-show="channelCreate.connectLoading || (channelCreate.connectNote && !channelCreate.connectLive)" x-text="channelCreate.connectLoading || channelCreate.connectNote"></p>
           <p class="profile-note" x-show="channelCreate.connectInstall"><a :href="channelCreate.connectInstall || null" target="_blank" rel="noopener noreferrer">Install the Slirc app on GitHub</a>, then press Connect a GitHub repo again.</p>
-          <!-- The project just connected is live: where to go next, then its README badge. -->
+
           <template x-if="channelCreate.connectLive">
             <div class="connect-live">
               <div class="connect-live-head" role="status">
@@ -37,7 +37,7 @@
               <button type="button" class="link-button connect-live-again" :disabled="channelCreate.connectBusy" x-on:click="channelCreate.connectRepo()">Connect another repo</button>
             </div>
           </template>
-          <!-- The repository to connect: one search field, a short list of matches, then Connect (repo-picker.ts). -->
+
           <div class="repo-combo" x-data="repoPicker" x-show="repos.length">
             <label for="repo-picker-input">Repository</label>
             <input id="repo-picker-input" type="text" role="combobox" aria-autocomplete="list" aria-controls="repo-picker-list" autocomplete="off" spellcheck="false" placeholder="Type to find your repository" x-model="query" x-bind="field" />
@@ -67,7 +67,7 @@
             </template>
           </div>
         </section>
-        <!-- Manage: the maintainer's five channels, each one a switch, and one form for their headings. -->
+
         <template x-if="channelCreate.manage">
           <section class="channel-groups group-manage" aria-labelledby="group-manage-title" x-init="$nextTick(() => $el.scrollIntoView({ block: 'nearest' }))">
             <div class="admin-status-head"><h3 id="group-manage-title" x-text="channelCreate.manage.name + ' channels'"></h3><button type="button" class="link-button" x-on:click="channelCreate.closeManage()">Done</button></div>

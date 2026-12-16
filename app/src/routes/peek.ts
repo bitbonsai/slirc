@@ -12,15 +12,10 @@ import { Hono } from "hono";
 
 export const peekRoutes = new Hono();
 
-// Signed-out preview of #open-chat on the public playground (peek.ts). Any other channel, and
-// every channel on a private workspace, is not found, signed in or not.
 const peekLimit = createLimiter({ limit: 120, windowMs: 10 * 60_000 });
 
 const peek = createPeek();
 
-// Folded nicks of the authors in each room's last peek answer: a signed-out visitor may load their
-// avatars and nobody else's, so /avatars never becomes a directory of the instance. A room that
-// stops being peekable (a suspended group) stops counting at once.
 const peekAuthors = new Map<string, Set<string>>();
 export function isPeekAuthor(nick: string): boolean {
   const folded = nick.toLowerCase();
@@ -30,9 +25,6 @@ export function isPeekAuthor(nick: string): boolean {
 
 const PEEK_URL = /https?:\/\/[^\s<>"]+/g;
 
-// What the transcript needs beyond the text, read only from what the server already holds: the
-// poll cards' counts (no voter names, no "mine"), link previews a member already fetched, and the
-// photo version of each author who has one.
 function peekExtras(channel: string, messages: PeekMessage[]) {
   const polls: Record<number, unknown> = {};
   if (enabledHelpers().includes("poll")) {

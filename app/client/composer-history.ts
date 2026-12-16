@@ -1,12 +1,7 @@
 import { type Message } from "@client/model.ts";
 
-// Alt+Up / Alt+Down in the composer: step through what you sent in this conversation, like a
-// shell. Plain Up in an empty composer is different: it selects the newest message (E edits it).
-
 export const RECALL_LIMIT = 50;
 
-// Your own sent lines, oldest first, without deleted ones, edited-away originals, helper cards
-// or repeats in a row.
 export function sentTexts(messages: readonly Message[], account: string): string[] {
   const me = account.toLowerCase();
   const replaced = new Set(messages.map((message) => message.replaces).filter(Boolean));
@@ -20,11 +15,8 @@ export function sentTexts(messages: readonly Message[], account: string): string
   return texts.slice(-RECALL_LIMIT);
 }
 
-// `index` points into the entries; `saved` is the draft to give back after the newest one.
 export interface Recall { index: number; saved: string }
 
-// One step. Up from no recall saves the draft and shows the newest entry; Down past the newest
-// restores the draft and ends the recall. Null means nothing to do.
 export function recallStep(entries: readonly string[], state: Recall | null, direction: -1 | 1, current: string): { state: Recall | null; text: string } | null {
   if (!entries.length) return null;
   if (!state) {

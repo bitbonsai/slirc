@@ -1,6 +1,3 @@
-// Owner control over personal agents (pairing and Allow are in agent-connect.test.ts): removal of an owner taking their agents with them, the admin agent list, agents leaving with
-// their owner.
-// IRC-side helpers are replaced with recorders; SQLite and the routes are real.
 import "./fixture.ts";
 import { beforeEach, expect, mock, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
@@ -98,7 +95,7 @@ test("an admin removes every agent in one request, and only from the page itself
   const bulk = (headers: Record<string, string>) => app.request("/api/admin/agents", { method: "DELETE", headers });
   const write = { ...admin, Origin: "https://app.example.test", "X-Slirc-Admin": "1" };
   expect((await bulk(ada)).status).toBe(403);
-  // A cross-site form cannot send the header, and one from another origin is refused.
+
   expect((await bulk({ ...admin, Origin: "https://app.example.test" })).status).toBe(403);
   expect((await bulk({ ...admin, Origin: "https://evil.test", "X-Slirc-Admin": "1" })).status).toBe(403);
   expect(calls.removed).toEqual([]);
@@ -115,7 +112,7 @@ test("when the owner leaves a channel, their agent leaves it", async () => {
   expect(members("#vault")).toEqual(["bitbonsai"]);
   expect(calls.evict.sort()).toEqual(["pi-ada #vault"]);
   expect(calls.revoke).toEqual(expect.arrayContaining(["pi-ada #vault"]));
-  // The agent keeps its DM with the owner.
+
   expect(members("#dm-ada-pi")).toEqual(["ada", "pi-ada"]);
 });
 

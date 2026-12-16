@@ -17,7 +17,6 @@ describe("instance config", () => {
   });
 });
 
-// Set exact values, keep `undefined` meaning "not in the environment", then restore.
 function withEnv<T>(values: Record<string, string | undefined>, run: () => T): T {
   const saved = Object.keys(values).map((key) => [key, process.env[key]] as const);
   try {
@@ -65,8 +64,6 @@ describe("instance mode", () => {
   });
 });
 
-// The mode wiring lives at rooms.ts module load, so prove it there: a helper-only check
-// would pass even if the app still read OPEN_CHANNELS directly.
 describe("rooms module load", () => {
   const appDir = new URL("..", import.meta.url).pathname;
 

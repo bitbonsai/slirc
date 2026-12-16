@@ -1,11 +1,3 @@
-// Build the static docs site from markdown sources.
-//
-//   Edit app/docs/*.md   →   bun run docs   →   app/public/docs/
-//
-// The app server serves the generated HTML as plain static files; nothing
-// here runs in production. Rendering uses Bun.markdown (built into Bun), so
-// there is no dependency for the docs.
-
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,13 +5,12 @@ import { escapeHtml } from "../shared/escape-html.ts";
 
 const SRC_DIR = join(import.meta.dir, "..", "docs");
 const OUT_DIR = join(import.meta.dir, "..", "public", "docs");
-// Docs share the app's appearance script; its content hash busts caches when it changes.
+
 const hash = (data: string | Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 8);
 const THEME_JS_V = hash(readFileSync(join(import.meta.dir, "..", "public", "theme.js")));
 const SEARCH_JS_V = hash(readFileSync(join(OUT_DIR, "search.js")));
 const APP_BACK_JS_V = hash(readFileSync(join(OUT_DIR, "app-back.js")));
 
-// page key -> source markdown file; output path is derived (home → index.html).
 const PAGES: Record<string, string> = {
   home: "home.md",
   "getting-started": "getting-started.md",
@@ -40,7 +31,6 @@ const PAGES: Record<string, string> = {
   design: "design.md",
 };
 
-// Old page keys that moved. Each gets a stub page that forwards, keeping any #section.
 const REDIRECTS: Record<string, string> = { install: "download" };
 
 const NAV: { href: string; label: string; sub?: boolean; section?: string }[] = [
@@ -86,7 +76,6 @@ export function docsConfig(env: NodeJS.ProcessEnv = process.env): DocsConfig {
   return { appOrigin, docsOrigin, host, openChatHref, docsBase };
 }
 
-
 function navHtml(activeKey: string, openChatHref: string): string {
   let out = `      <p class="nav-section">Guides</p>\n`;
   let section = "";
@@ -103,7 +92,6 @@ function navHtml(activeKey: string, openChatHref: string): string {
   return out.trimEnd();
 }
 
-// GitHub-style slugs so in-app links can point at a section (e.g. /docs/getting-started#your-name-and-nick).
 function addHeadingIds(html: string): string {
   const seen = new Map<string, number>();
   return html.replace(/<h([2-4])>([\s\S]*?)<\/h\1>/g, (_match, level, inner) => {
@@ -115,7 +103,6 @@ function addHeadingIds(html: string): string {
   });
 }
 
-// A labelled combobox driving a listbox; search.js wires every [data-docs-search] block.
 function searchBox(id: string, placeholder: string, indent: string): string {
   return [
     `<div class="docs-search" id="${id}" role="search" data-docs-search>`,
@@ -193,7 +180,6 @@ ${opts.pager}
 `;
 }
 
-// Front matter: `key: value` lines until the first blank line.
 function parseFrontMatter(source: string): { fm: Record<string, string>; body: string } {
   const lines = source.split("\n");
   const fm: Record<string, string> = {};
@@ -227,15 +213,13 @@ function decodeEntities(text: string): string {
 }
 
 function plainText(html: string): string {
-  // Block tags break words; inline tags (strong, code, a) sit inside them.
+
   const block = /<\/?(p|li|ul|ol|h[1-6]|div|pre|br|tr|td|th|table|thead|tbody|blockquote|details|summary|figure|figcaption|section|hr)\b[^>]*>/gi;
   return decodeEntities(html.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(block, " ").replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
 }
 
 export type SearchEntry = { page: string; title: string; heading: string; anchor: string; text: string; crumb?: string };
 
-// One entry per section: the text before the first heading, then each h2-h4 with its text.
-// `page` is relative to the docs root ("" is home), so the client resolves it under any prefix.
 export function sectionsOf(page: string, title: string, html: string): SearchEntry[] {
   const parts = html.split(/(?=<h[2-4] id=")/);
   const entries: SearchEntry[] = [];
@@ -310,8 +294,6 @@ export function searchIndex(env: NodeJS.ProcessEnv = process.env): SearchEntry[]
   return render(env).index;
 }
 
-// Markdown copies served alongside the HTML so agents can `read` a page and
-// get the plain source back, not the styled page.
 export function mdAssets(): Record<string, string> {
   const assets: Record<string, string> = {};
   for (const file of Object.values(PAGES)) assets[file] = join(SRC_DIR, file);

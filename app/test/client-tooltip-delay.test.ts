@@ -1,4 +1,3 @@
-// Hovering waits before a tip shows; moving between triggers while one shows, or right after, doesn't.
 import { expect, test } from "bun:test";
 import { hoverDelay, TOOLTIP_DELAY_MS } from "@client/tooltips.ts";
 

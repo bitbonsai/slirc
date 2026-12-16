@@ -1,8 +1,5 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
-// One owner-scoped page of sent email invitations. Read/resend/cancel only; membership and
-// conversations are never torn down here. A transport failure on resend keeps its idempotency key
-// so a retry replays the stored outcome rather than sending another email.
 export interface InvitationRow {
   id: string;
   recipientEmail: string;
@@ -33,7 +30,7 @@ export function invitationDestinationLabel(row: Pick<InvitationRow, "destination
 }
 
 export function canResendInvitation(status: string): boolean {
-  // Sending/uncertain delivery must not be resent blindly; the server refuses and the UI hides it.
+
   return status !== "accepted" && status !== "cancelled" && status !== "sending" && status !== "uncertain";
 }
 
@@ -41,8 +38,6 @@ export function canCancelInvitation(status: string): boolean {
   return status !== "accepted" && status !== "cancelled";
 }
 
-// A processing 409, malformed body or 5xx is ambiguous: keep the idempotency key so a retry only
-// retrieves the original operation instead of sending a fresh invitation email.
 export function resendOutcomeIsRecorded(status: number, body: unknown): boolean {
   const parsed = body && typeof body === "object" ? body as Record<string, unknown> : null;
   if (!parsed) return false;
@@ -59,13 +54,9 @@ export function invitationDate(value: number | undefined): string {
   } catch { return ""; }
 }
 
-// A join link, as the server lists it. url is null for links made before their token was kept,
-// and once a link is revoked or expires.
 export interface JoinLinkRow { id: string; channel: string; joins: number; maxJoins: number; expiresAt: number; revoked: boolean; state: "open" | "full" | "spent" | "closed"; url?: string | null }
 const JOIN_HEADERS = { "Content-Type": "application/json", "X-Slirc-Join": "1" };
 
-// Past items fold away behind "Show past": revoked or expired links, and invitations that were
-// accepted, cancelled or expired (an expired one keeps its Resend and Cancel).
 export function isPastJoinLink(link: JoinLinkRow): boolean { return link.revoked || link.state === "closed"; }
 export function isPastInvitation(row: { status: string }): boolean { return row.status === "accepted" || row.status === "cancelled" || row.status === "expired"; }
 
@@ -80,13 +71,10 @@ export function joinLinkDetail(link: JoinLinkRow): string {
   return `${joined} · closes ${shortDate(link.expiresAt)}`;
 }
 
-// Width of the places-taken bar, in percent.
 export function joinLinkProgress(link: JoinLinkRow): number {
   return link.maxJoins > 0 ? Math.min(100, Math.round((link.joins / link.maxJoins) * 100)) : 0;
 }
 
-// What the fresh link reads as: the workspace and the start of the token, never cut mid-word.
-// Copy puts the whole URL on the clipboard.
 export function joinLinkDisplay(url: string): string {
   try {
     const parsed = new URL(url);
@@ -94,7 +82,7 @@ export function joinLinkDisplay(url: string): string {
     return `${parsed.host}/j/${token.slice(0, 8)}…`;
   } catch { return url; }
 }
-// An open link from before tokens were kept: no Copy, and a hint to make a new one.
+
 export function joinLinkUncopyable(link: JoinLinkRow): boolean { return !isPastJoinLink(link) && !link.url; }
 export function joinLinkPill(link: JoinLinkRow): string { return link.revoked ? "Revoked" : link.state === "closed" ? "Expired" : ""; }
 
@@ -118,14 +106,14 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
     joinChannel: "",
     joinBusy: false,
     joinError: "",
-    // The fresh link's URL, shown in full under its row.
+
     joinUrl: "",
-    // The row the fresh URL belongs to.
+
     joinNewId: "",
     joinCopied: false,
-    // The clipboard refused: show the whole URL in a field to select by hand.
+
     joinCopyFailed: false,
-    // The listed row whose Copy link just worked, for the short "Copied".
+
     joinCopiedId: "",
     showPastInvitations: false,
     showPastLinks: false,
@@ -150,7 +138,7 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
       const response = await fetch("/api/join-links", { credentials: "same-origin" });
       const body = await response.json().catch(() => ({}));
       if (inScope(key) && response.ok && Array.isArray(body.links)) local.joinLinks = body.links;
-    } catch { /* the section stays as it was */ }
+    } catch { }
   }
 
   async function makeJoinLink(): Promise<void> {
@@ -205,7 +193,7 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
       clearTimeout(copiedTimer);
       copiedTimer = setTimeout(() => { if (local.joinCopiedId === link.id) local.joinCopiedId = ""; }, 2000);
     } catch {
-      // The clipboard refused: open the row's full URL to select by hand.
+
       local.joinUrl = link.url; local.joinNewId = link.id; local.joinCopied = false; local.joinCopyFailed = true;
     }
   }
@@ -234,7 +222,6 @@ export function createInvitationsPage(reactive: <T extends object>(value: T) => 
 
   function open(): void { local.confirmId = ""; void load(); void loadJoinLinks(); }
 
-  // Current items first; past ones join the list only when asked.
   function visibleInvitations(): InvitationRow[] {
     const current = local.invitations.filter((row) => !isPastInvitation(row));
     return local.showPastInvitations ? [...current, ...local.invitations.filter(isPastInvitation)] : current;

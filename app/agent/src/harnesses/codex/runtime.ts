@@ -5,17 +5,12 @@ import { main, type Config } from "./listener.ts";
 import { serve } from "./mcp.ts";
 import { forCodex } from "./shared.ts";
 
-// The one file the Slirc Codex plugin runs, built to dist/codex/slirc/slirc-codex.js:
-//   slirc-codex.js hook <Event>   a Codex hook, event JSON on stdin, answer on stdout
-//   slirc-codex.js mcp            the stdio MCP server
-//   slirc-codex.js listen <json>  the listener for one thread, started by a hook
-
 const [mode, arg] = process.argv.slice(2);
 
 if (mode === "hook") {
   let payload = {};
   try { payload = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch {}
-  // A hook never stops Codex: anything unexpected answers nothing.
+
   hook(String(arg), payload).then(
     (output) => {
       for (const key of ["reason", "systemMessage"] as const) if (output[key]) output[key] = forCodex(output[key]!);

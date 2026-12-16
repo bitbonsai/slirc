@@ -14,26 +14,24 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
   stopped: () => boolean;
   linkOpen: () => boolean;
   closeLink: () => void;
-  // The id of the message whose action menu is open, or empty.
+
   menuOpenId?: () => string;
   onPinChange?: (pinned: boolean) => void;
-  // Rows the transcript leaves out, such as a poll tally its live card already shows.
+
   hidden?: (message: Message) => boolean;
-  // Keeps a fetched card so the next open of this conversation paints it with the rows.
+
   rememberEmbed?: (url: string, meta: EmbedMeta) => void;
 }) {
   let pinnedToBottom = true;
-  // scrollTop at the last scroll event or programmatic jump; tells a move up from a move down.
+
   let lastScrollTop = 0;
-  // Only the person leaves the bottom. In WebKit, images that finish loading and rows leaving the
-  // history window also fire scroll events that move scrollTop up. A move up unpins only shortly
-  // after touch, wheel, pointer or key input.
+
   let lastInput = -Infinity;
   const noteInput = (): void => { lastInput = Date.now(); };
   const noteKey = (event: KeyboardEvent): void => {
     if (!(event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable]")) noteInput();
   };
-  // A conversation left at the bottom reopens at the bottom, so only an unpinned position is kept.
+
   const rememberScroll = (id: string, top: number): void => {
     if (pinnedToBottom) scrollByConversation.delete(id); else scrollByConversation.set(id, top);
   };
@@ -71,14 +69,12 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
         if (!response.ok) throw new Error(`Embed request failed (${response.status})`);
         const raw = await response.json() as Record<string, unknown>;
         if (epoch !== embedEpoch || stopped()) return;
-        // Preserve title/image/site plus a sanitized oEmbed player, so supported providers can
-        // be framed and unsupported ones fall back to the ordinary link.
+
         const meta = embedMetaFromResponse(raw);
         if (meta) {
           core.embeds = { ...core.embeds, [url]: meta };
           rememberEmbed?.(url, meta);
-          // The preview card lands a paint later; a reader at the bottom would be left behind by
-          // the row it grows, so the pinned view follows it down.
+
           if (pinnedToBottom) void nextTick(() => scrollToBottom(false));
         }
       } catch {
@@ -94,9 +90,7 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
     const chat = document.querySelector<HTMLElement>("#chat");
     if (!chat) return;
     if (linkOpen()) closeLink();
-    // Our own jump to the bottom reports its scroll event a frame later, often after the next row
-    // has rendered, so the event sees a gap that nobody scrolled. Only a move up by the person that
-    // leaves the bottom unpins; reaching the bottom pins again.
+
     const top = chat.scrollTop;
     const byPerson = Date.now() - lastInput < 1000;
     setPinned(nearBottom(chat.scrollHeight, top, chat.clientHeight) || (pinnedToBottom && (top >= lastScrollTop || !byPerson)));
@@ -122,8 +116,6 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
     return groupsWithPrevious(displayedMessages(), index, message);
   }
 
-  // The classes of one message row: grouped with the one above, still sending, menu or thread open,
-  // an action line or a note.
   function messageClass(message: Message, index: number): (string | false)[] {
     const threadOpen = !!core.replyThreadRootId && message.serverId === core.replyThreadRootId;
     return [
@@ -148,9 +140,6 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
     for (const row of document.querySelectorAll<HTMLElement>("[data-message-id].focus-flash")) row.classList.remove("focus-flash");
   }
 
-  // Jump to one message after the rows for its conversation have rendered. Retries are cancelled by
-  // navigation/teardown via cancelFocus, so a stale jump never scrolls the next conversation.
-  // flash: false only scrolls; a row whose thread opens is already marked by its .thread-open tint.
   function focus(serverId: string, { flash = true }: { flash?: boolean } = {}): void {
     cancelFocus();
     focusServerId = serverId;
@@ -166,7 +155,7 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
         return;
       }
       focusServerId = null;
-      // The jump is ours, not a scroll by the person, so leave the bottom explicitly.
+
       setPinned(false);
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       row.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
@@ -189,8 +178,7 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
   function beforePaint(view: { loading: boolean; conversationId: string | null }): void {
       if (!view.loading && fadeFor && fadeFor === view.conversationId && !conversationAnimation
         && document.visibilityState === "visible" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        // Hold at zero before Alpine can paint the incoming rows. Starting after nextTick
-        // otherwise shows one full-opacity frame, then blanks it to begin the fade.
+
         const chat = document.querySelector<HTMLElement>("#chat");
         conversationAnimation = chat?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: "ease-out" }) ?? null;
         if (conversationAnimation) { conversationAnimation.pause(); conversationAnimation.currentTime = 0; }
@@ -203,7 +191,7 @@ export function createTranscript({ core, nextTick, authorized, stopped, linkOpen
           if (paintVersion !== switchVersion || !current()) return;
           const chat = document.querySelector<HTMLElement>("#chat");
           if (focusServerId) {
-            // focus() owns this jump; drop the remembered anchor so normal scrolling resumes.
+
             restoreScrollFor = null;
           } else if (chat && restoreScrollFor === core.currentConversationId) {
             chat.scrollTop = scrollByConversation.get(core.currentConversationId!) ?? chat.scrollHeight;

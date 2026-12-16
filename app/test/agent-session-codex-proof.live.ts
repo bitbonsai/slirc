@@ -5,20 +5,11 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// End-to-end proof for session-bound Codex agents. Real pieces: the app (routes, SQLite, transport
-// IrcClient), the real Codex TUI in a private tmux server with the Slirc plugin that slirc-agent
-// installs, its app-server daemon, hooks and MCP server, a deterministic local Responses API
-// model, and a TCP IRC protocol peer standing in for Ergo. Only the oper management helpers are
-// replaced, as in the Pi proof. Everything Codex keeps lives in a temporary CODEX_HOME. Skips
-// when `codex` or `tmux` is missing; SLIRC_REQUIRE_CODEX=true makes that a failure.
 const codexBin = Bun.which("codex");
 const tmuxBin = Bun.which("tmux");
 if ((!codexBin || !tmuxBin) && process.env.SLIRC_REQUIRE_CODEX === "true") throw new Error("Codex and tmux are required for the Codex agent proof. Install them, then rerun.");
 const run = codexBin && tmuxBin ? test : test.skip;
-// SLIRC_CODEX_REAL=1: the real model this machine's Codex is logged in to, from its own CODEX_HOME.
-// The plugin's marketplace copy and Slirc's state still go to the temporary folder, and the plugin
-// is uninstalled at the end. Codex itself still records the folder and hook trust in that
-// config.toml, so back it up first and restore it after.
+
 const real = process.env.SLIRC_CODEX_REAL === "1";
 const patience = real ? 180_000 : 60_000;
 const cli = resolve(import.meta.dir, "../agent/dist/slirc-agent.js");
@@ -26,7 +17,6 @@ const cli = resolve(import.meta.dir, "../agent/dist/slirc-agent.js");
 process.env.ERGO_HOST = "127.0.0.1";
 process.env.ERGO_OPER_PASS = "oper-pass";
 
-// ---- IRC protocol peer -----------------------------------------------------------------------
 type Conn = { socket: any; buffer: string; nick: string; account: string; caps: Set<string>; authed: boolean };
 type Channel = { modes: Set<string>; invited: Set<string>; joined: Set<Conn> };
 const channels = new Map<string, Channel>();
@@ -79,7 +69,7 @@ function handle(conn: Conn, raw: string) {
   else if (command === "OPER") write(conn, `:peer 381 ${conn.nick} :You are now an IRC operator`);
   else if (command === "JOIN") {
     const room = channel(params[0]);
-    // Ergo semantics: +i needs an invite exception; anything else (including +s alone) admits.
+
     const ok = !!room && (!room.modes.has("i") || room.invited.has(lower(conn.account)));
     joins.push({ nick: conn.nick, channel: lower(params[0]), ok });
     if (!room || !ok) { write(conn, `:peer 473 ${conn.nick} ${params[0]} :Cannot join channel (+i)`); return; }
@@ -111,7 +101,6 @@ const peer = Bun.listen<Conn>({
 });
 process.env.ERGO_PORT = String(peer.port);
 
-// Authoritative owner traffic: the peer stamps the server-verified account tag, like Ergo.
 function say(from: string, target: string, text: string, extra: Record<string, string> = {}): string {
   const id = msgid();
   const tags = tagString({ ...extra, account: from, msgid: id, time: new Date().toISOString() });
@@ -123,7 +112,6 @@ function redact(from: string, target: string, id: string) {
 }
 const connFor = (nick: string) => [...conns].find((conn) => lower(conn.nick) === lower(nick));
 
-// Oper management helpers backed by the peer's channel state.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({
   ...grants,
@@ -139,8 +127,6 @@ mock.module("../src/grants.ts", () => ({
   },
 }));
 
-// ---- Deterministic model ---------------------------------------------------------------------
-// A Responses API stand-in. A Slirc request gets one slirc_reply call; anything else a short answer.
 const modelCalls: { kind: "local" | "request" | "after-tool" | "title"; requestId?: string; text: string }[] = [];
 const userText = (item: any) => (item?.content || []).map((part: any) => part.text || "").join("");
 const model = Bun.serve({
@@ -171,7 +157,6 @@ const model = Bun.serve({
   },
 });
 
-// ---- App -------------------------------------------------------------------------------------
 const { app, agentSessionCapabilities } = await import("../src/server.ts");
 Object.assign(agentSessionCapabilities, { enabled: true });
 const { transportTimers } = await import("../src/agent-session-transport.ts");
@@ -184,7 +169,6 @@ const json = { Cookie: `slirc_session=${ownerToken}`, "Content-Type": "applicati
 const bindings = () => db.query("SELECT * FROM agent_session_bindings ORDER BY created_at").all() as any[];
 const requests = () => db.query("SELECT * FROM agent_session_requests ORDER BY created_at").all() as any[];
 
-// ---- Codex in tmux ---------------------------------------------------------------------------
 const root = mkdtempSync("/tmp/slirc-codex-proof-");
 const repo = join(root, "repo");
 const codexHome = real ? process.env.CODEX_HOME || join(process.env.HOME!, ".codex") : join(root, "codex");
@@ -208,7 +192,7 @@ requires_openai_auth = false
 trust_level = "trusted"
 `);
 const runtime = Bun.which("node") ?? process.execPath;
-// No -c flags in the real run: any command-line override makes Codex skip its shared daemon.
+
 const flags = "";
 const codexEnv = { CODEX_HOME: codexHome, XDG_DATA_HOME: join(root, "data"), XDG_STATE_HOME: join(root, "state"), SLIRC_CODEX_OWNER_POLL_MS: "1000", SLIRC_CODEX_OFFLINE_MS: "3000" };
 const envPrefix = `env ${Object.entries(codexEnv).map(([key, value]) => `${key}='${value}'`).join(" ")}`;
@@ -217,7 +201,7 @@ const tmux = (...args: string[]) => spawnSync(tmuxBin!, ["-L", socket, ...args],
 const screen = (name = "main") => tmux("capture-pane", "-p", "-J", "-S", "-300", "-t", name).stdout ?? "";
 const keys = (name: string, text: string) => { tmux("send-keys", "-t", name, "-l", text); tmux("send-keys", "-t", name, "Enter"); };
 function window(name: string, command: string) {
-  // Variables of the agent this test may run under don't leak into Codex.
+
   tmux("new-session", "-d", "-s", name, "-x", "220", "-y", "60", "-c", repo, `${envPrefix.replace("env ", "env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID ")} ${command}; sleep 600`);
 }
 async function until<T>(check: () => T | undefined | false | null, label: string, ms = patience): Promise<T> {
@@ -229,15 +213,13 @@ async function until<T>(check: () => T | undefined | false | null, label: string
   }
   throw new Error(`timed out waiting for ${label}\n${screen()}\n----\n${screen("again")}\n${JSON.stringify(modelCalls.slice(-4)).slice(0, 1500)}`);
 }
-// The first launch with new hooks asks to trust them once; the proof says yes, as a person would.
-// The dialog can draw before it takes keys, so it presses again until Codex is past it.
-// The TUI draws its composer before the dialog, so `done` says when the start is really over.
+
 async function trustHooks(name: string, done: () => boolean) {
   const visible = () => tmux("capture-pane", "-p", "-J", "-t", name).stdout ?? "";
   const deadline = Date.now() + patience;
   while (Date.now() < deadline) {
     if (/Hooks need review/.test(visible())) tmux("send-keys", "-t", name, "2", "Enter");
-    // The real run's own Codex may ask about the temporary folder first.
+
     else if (/Trust this folder\?/.test(visible())) tmux("send-keys", "-t", name, "1", "Enter");
     else if (/Update available/.test(visible()) && /Skip/.test(visible())) tmux("send-keys", "-t", name, "2", "Enter");
     else if (done()) return;
@@ -246,8 +228,7 @@ async function trustHooks(name: string, done: () => boolean) {
   const log = spawnSync("sh", ["-c", `cat '${join(root, "state")}'/slirc-agent/codex/listener.log 2>/dev/null; ps -xo pid=,command= | grep -i codex | grep -v grep`], { encoding: "utf8" }).stdout;
   throw new Error(`${name} never got past the hook review\n${visible()}\n${log}`);
 }
-// The owner, as the Agents page acts: the link the TUI shows is opened by its token and allowed.
-// The card must show the same code the TUI showed.
+
 async function allowShown(name: string) {
   const shown = await until(() => /#connect=([A-Za-z0-9_-]{43})/.exec(screen(name)), "link in the TUI");
   const opened = await app.request("/api/agents/requests/open", { method: "POST", headers: json, body: JSON.stringify({ token: shown[1] }) });
@@ -260,7 +241,7 @@ async function allowShown(name: string) {
 const online = () => !!bindings()[0]?.lease_id;
 
 beforeAll(() => { if (!codexBin || !tmuxBin) console.warn("codex or tmux not installed; skipping live Codex proof"); });
-// Processes still running from inside root: the daemon's pid helper and Slirc's dormant listener.
+
 const leftovers = () => (spawnSync("ps", ["-xo", "pid=,command="], { encoding: "utf8" }).stdout ?? "").split("\n")
   .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line)).filter((match) => match && match[2].includes(root) && Number(match[1]) !== process.pid)
   .map((match) => Number(match![1]));
@@ -274,7 +255,7 @@ afterAll(async () => {
     for (const pid of leftovers()) try { process.kill(pid, "SIGKILL"); } catch {}
     server.stop(true); model.stop(true); peer.stop(true);
   } finally {
-    // Each run's folder holds about 540 MB (Codex, its plugin and node_modules), so it goes now.
+
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }, 90_000);
@@ -284,14 +265,14 @@ let binding: any;
 run("slirc-agent sets up Codex and starts it; the link pairs that session only; local turns post nothing", async () => {
   window("main", `${runtime} '${cli}' ${host} --harness codex${flags ? ` -- ${flags}` : ""}`);
   await trustHooks("main", () => /#connect=/.test(screen("main")));
-  // The launch typed `slirc <host>` as the first prompt: blocked, with the link, before any model call.
+
   await allowShown("main");
   binding = await until(() => bindings()[0]?.lease_id && bindings()[0], "attached binding");
   expect(bindings()).toHaveLength(1);
   expect(binding.harness).toBe("codex");
   expect(binding.nick).toMatch(/^codex-[0-9a-f]{4}$/);
   if (!real) expect(modelCalls.filter((call) => call.kind !== "title")).toEqual([]);
-  // Neither the pairing prompt nor the link is in the transcript Codex keeps for the model.
+
   const rollouts = spawnSync("grep", ["-rl", "#connect=", join(codexHome, "sessions")], { encoding: "utf8" }).stdout.trim();
   expect(rollouts).toBe("");
   if (real) expect(spawnSync("grep", ["-rl", binding.session_id, join(codexHome, "sessions")], { encoding: "utf8" }).stdout).toContain(binding.session_id);
@@ -322,7 +303,7 @@ run("closing the TUI takes the agent offline; codex resume brings it back and it
   tmux("kill-session", "-t", "main");
   await until(() => !online(), "offline after the TUI closed");
   window("again", `codex resume ${binding.session_id} ${flags}`);
-  // A resumed thread reconnects by itself once its window names it; no prompt needed.
+
   await trustHooks("again", online);
   await until(online, "online after resume");
   const id = say("bitbonsai", binding.dm, real ? "And three plus three? Answer with the number only." : "and three plus three");

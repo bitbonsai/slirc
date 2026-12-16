@@ -1,5 +1,3 @@
-// Channel search (v1) tests: query parsing, matching, safe snippet segments, Dexie & Notes search,
-// sync loadOlder (CHATHISTORY BEFORE), and shortcuts.
 import { afterEach, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 
@@ -60,7 +58,6 @@ test("buildSnippetSegments builds plain-text segments centered on first match wi
     { text: " status", hit: false },
   ]);
 
-  // Long message centers around the first match with ellipses.
   const prefix = "a ".repeat(60);
   const suffix = "b ".repeat(60);
   const centered = buildSnippetSegments(`${prefix}needle${suffix}`, ["needle"], 60);
@@ -68,14 +65,12 @@ test("buildSnippetSegments builds plain-text segments centered on first match wi
   expect(centered[0]!.text.startsWith("…")).toBe(true);
   expect(centered[centered.length - 1]!.text.endsWith("…")).toBe(true);
 
-  // Overlapping terms merge cleanly.
   const merged = buildSnippetSegments("foobar baz", ["foo", "oobar"]);
   expect(merged).toEqual([
     { text: "foobar", hit: true },
     { text: " baz", hit: false },
   ]);
 
-  // No terms (e.g. from:alice only) returns the full trimmed message.
   const noTerms = buildSnippetSegments("hello\n  world", []);
   expect(noTerms).toEqual([{ text: "hello\n  world", hit: false }]);
 });
@@ -96,7 +91,7 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
     time: ts(11),
   });
   const deleted = makeMessage({ id: "m-del", conversationId: room, serverId: "s-del", text: "deploy deleted", time: ts(12), deleted: true });
-  // Edited later at ts(50), but original time `at` is ts(5), so it sorts older than root at ts(10).
+
   const edited = makeMessage({
     id: "m-edit",
     conversationId: room,
@@ -121,7 +116,6 @@ test("searchMessages filters deleted, hidden thread announcements, daily greetin
   expect(fromBob.total).toBe(1);
   expect(fromBob.hits[0]!.focusId).toBe("s-edit");
 
-  // Result cap at SEARCH_RESULT_LIMIT (50) while total reports full count.
   const many = Array.from({ length: SEARCH_RESULT_LIMIT + 12 }, (_, i) =>
     makeMessage({ id: `m-${i}`, conversationId: room, serverId: `s-${i}`, text: `match item ${i}`, time: ts(i) }),
   );
@@ -162,7 +156,6 @@ test("sync loadOlder pages CHATHISTORY BEFORE without regressing forward progres
   engine.push(":alice!u@h JOIN #history\r\n");
   await engine.whenIdle();
 
-  // Initial LATEST returns 2 messages (newest).
   engine.push(
     "BATCH +h1 chathistory #history\r\n" +
     "@batch=h1;msgid=m3;time=2026-11-24T10:03:00.000Z;account=alice :alice!u@h PRIVMSG #history :third\r\n" +
@@ -170,7 +163,7 @@ test("sync loadOlder pages CHATHISTORY BEFORE without regressing forward progres
     "BATCH -h1\r\n",
   );
   await engine.whenIdle();
-  // Full LATEST page triggers an AFTER page to verify caught up.
+
   engine.push("BATCH +h2 chathistory #history\r\nBATCH -h2\r\n");
   await engine.whenIdle();
 
@@ -180,13 +173,12 @@ test("sync loadOlder pages CHATHISTORY BEFORE without regressing forward progres
   expect(progressBefore?.serverId).toBe("m4");
 
   sent.length = 0;
-  // Two concurrent loadOlder calls coalesce into one CHATHISTORY BEFORE request.
+
   const p1 = engine.loadOlder(room);
   const p2 = engine.loadOlder(room);
   await Bun.sleep(10);
   expect(sent).toEqual(["CHATHISTORY BEFORE #history timestamp=2026-11-24T10:03:00.000Z 2"]);
 
-  // Reply with 2 older messages (full page -> hasMore: true).
   engine.push(
     "BATCH +b1 chathistory #history\r\n" +
     "@batch=b1;msgid=m1;time=2026-11-24T10:01:00.000Z;account=bob :bob!u@h PRIVMSG #history :first\r\n" +
@@ -198,13 +190,11 @@ test("sync loadOlder pages CHATHISTORY BEFORE without regressing forward progres
   expect(r2).toEqual({ loaded: 2, hasMore: true });
   expect(engine.isExhausted(room)).toBe(false);
 
-  // Forward progress checkpoint is untouched and all 4 messages are in Dexie.
   const progressAfter = await db.progress.get(room);
   expect(progressAfter).toEqual(progressBefore);
   const all = await db.messages.where("conversationId").equals(room).toArray();
   expect(all.map((m) => m.serverId).sort()).toEqual(["m1", "m2", "m3", "m4"]);
 
-  // Second loadOlder returns fewer than pageLimit (0 lines) -> marks exhausted.
   sent.length = 0;
   const p3 = engine.loadOlder(room);
   await Bun.sleep(10);
@@ -213,7 +203,6 @@ test("sync loadOlder pages CHATHISTORY BEFORE without regressing forward progres
   expect(await p3).toEqual({ loaded: 0, hasMore: false });
   expect(engine.isExhausted(room)).toBe(true);
 
-  // Further loadOlder calls short-circuit without sending wire commands.
   sent.length = 0;
   expect(await engine.loadOlder(room)).toEqual({ loaded: 0, hasMore: false });
   expect(sent).toEqual([]);

@@ -1,10 +1,6 @@
 import { expect, test } from "bun:test";
 import { cacheHashOf, rewriteVersions } from "../scripts/version-assets.ts";
 
-// rewriteVersions and cacheHashOf are the two pure pieces of scripts/version-assets.ts: the file
-// I/O around them (reading public/, writing index.html/legacy.html/app.js/store.js/sw.js) is
-// exercised by actually running the script, not unit-tested here.
-
 test("rewriteVersions replaces an existing ?v= with the given hash, on every occurrence", () => {
   const hashByPath = new Map([["/app.js", "abc12345"]]);
   const text = '<script src="/app.js?v=423"></script>\nimport x from "/app.js?v=423";';

@@ -5,10 +5,6 @@ import type { Ran } from "../run.ts";
 import type { Env } from "../types.ts";
 import { failed, fakeBin, ok } from "../../../test/support/fake-bin.ts";
 
-// A stand-in `codex` on PATH for the Codex module and runtime tests. It answers the plugin
-// commands the module runs, keeps marketplaces and plugins in a file, reads plugin versions from
-// the added marketplace folder, records `codex queue` messages, and logs every call. Nothing here
-// touches the real Codex.
 export type FakeCodex = {
   root: string; env: Record<string, string>; calls(): string[]; queued(): { thread: string; message: string }[];
   plugins(): { pluginId: string; version: string; enabled: boolean }[]; marketplaces(): { name: string; root: string }[];
@@ -42,7 +38,7 @@ export function codexCli(root: string, args: string[], env: Env): Ran {
   if (a === "plugin" && b === "remove") { state.plugins = state.plugins.filter((p) => p.pluginId !== c); save(); return ok(); }
   if (a === "mcp" && b === "get") {
     const server = state.mcp?.[c!];
-    // Like Codex, a missing server is an error message with exit 0.
+
     return server ? ok(`${JSON.stringify({ name: c, transport: server })}\n`) : { status: 0, stdout: "", stderr: `Error: No MCP server named '${c}' found.\n` };
   }
   if (a === "mcp" && b === "remove") { if (state.mcp) delete state.mcp[c!]; save(); return ok(); }

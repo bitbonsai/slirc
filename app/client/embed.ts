@@ -1,9 +1,3 @@
-// Pure embed metadata normalization and player policy for the new client. The server already
-// sanitizes /api/embed, but the client re-checks the player host and https before framing so a
-// malformed or future server response cannot widen the iframe surface. No provider HTML is ever
-// injected; only an allowlisted src goes into our own sandboxed dialog iframe.
-
-// Mirrors the server's framed-player allowlist. Anything else degrades to the link card.
 export const PLAYER_HOSTS = new Set([
   "player.vimeo.com", "open.spotify.com", "w.soundcloud.com", "embed.bsky.app", "www.tiktok.com", "www.loom.com",
   "codepen.io", "www.figma.com", "embed.music.apple.com", "bandcamp.com", "embed.podcasts.apple.com", "www.youtube-nocookie.com",
@@ -35,13 +29,12 @@ export function sanitizePlayer(player: unknown): EmbedPlayer | null {
   if (typeof src !== "string" || !src) return null;
   let url: URL;
   try { url = new URL(src); } catch { return null; }
-  // Reject credentials so a provider-parsed src cannot smuggle userinfo past the host check.
+
   if (url.protocol !== "https:" || url.username || url.password || !PLAYER_HOSTS.has(url.hostname)) return null;
   const size = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
   return { src: url.href, width: size((player as { width?: unknown }).width), height: size((player as { height?: unknown }).height) };
 }
 
-// Keep only the fields the renderer understands, and only when there is something to show.
 export function embedMetaFromResponse(raw: unknown): EmbedMeta | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const body = raw as Record<string, unknown>;
@@ -58,13 +51,11 @@ export function embedMetaFromResponse(raw: unknown): EmbedMeta | null {
   return meta.player || meta.title || meta.image || meta.description || meta.site ? meta : null;
 }
 
-// Provider-declared size drives the frame aspect; the 16:9 default is only a fallback.
 export function playerAspect(player: EmbedPlayer | undefined): number {
   const width = player?.width, height = player?.height;
   return width && height ? width / height : 16 / 9;
 }
 
-// Strip players (Spotify track, SoundCloud mini) get a narrow frame.
 export function isCompactPlayer(player: EmbedPlayer | undefined): boolean {
   return typeof player?.height === "number" && player.height < 200;
 }

@@ -1,6 +1,3 @@
-// Public playground with a custom OPEN_CHAT_ROOM / OPEN_CHANNELS (#feedback instead of #open-chat).
-// Verifies /auth/me, /feedback shell route, /api/peek/feedback, /auth/verify next handling,
-// room-ambience note copy, and coexistence with an existing `channels` row. One file per process.
 import "./fixture.ts";
 
 process.chdir(new URL("..", import.meta.url).pathname);

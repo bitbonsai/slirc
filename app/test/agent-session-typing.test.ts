@@ -1,8 +1,6 @@
 import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 
-// IRCv3 typing from the server transport while an accepted request runs. The IRC peer is a local
-// protocol mock that records every line the transport writes.
 const irc = await import("../src/irc.ts");
 let options: any;
 let client: any;
@@ -27,7 +25,7 @@ const { testBinding } = await import("./agent-binding.ts");
 const { connectAgentTransport, acceptRequest, replyToRequest, failRequest, transportTimers } = await import("../src/agent-session-transport.ts");
 const TYPING_REFRESH_MS = 500;
 transportTimers.typingRefreshMs = TYPING_REFRESH_MS;
-transportTimers.roomHoldMs = 100; // Replies here get no echo; don't hold the room for long.
+transportTimers.roomHoldMs = 100;
 
 const owner = accountByNick("bitbonsai")!;
 const { binding } = testBinding({
@@ -55,7 +53,7 @@ const offer = (msgid: string) => {
 test("accepted work shows typing in its destination, refreshed until the reply, then done before the reply line", async () => {
   const start = sent.length;
   const id = offer("typing-1");
-  expect(typing(start)).toEqual([]); // Offered is not accepted work.
+  expect(typing(start)).toEqual([]);
   expect(await acceptRequest(binding, lease, id, 1)).not.toBeNull();
   expect(typing(start)).toEqual([`@+typing=active TAGMSG ${binding.dm}`]);
   await Bun.sleep(TYPING_REFRESH_MS + 200);

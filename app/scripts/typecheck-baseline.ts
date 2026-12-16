@@ -1,6 +1,3 @@
-// Fails only on type errors that are not in typecheck-baseline.txt.
-// Line numbers are left out of the baseline so unrelated edits do not churn it.
-// Run with --update after fixing errors to shrink the baseline.
 import { resolve } from "node:path";
 
 const appDir = resolve(import.meta.dir, "..");

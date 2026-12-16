@@ -30,8 +30,6 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return ui.channelDetails.some((detail: { channel: string; isGroup?: boolean }) => detail.channel === wireTarget && detail.isGroup === true);
   }
 
-  // Groups are ordinary secret rooms authorized for messaging and routes, but they belong under
-  // DMs (desktop and phone), never duplicated in the Channels list. The marker comes from
   // /auth/me channelDetails, not from the channel name.
   function groupList(): AuthorizedConversation[] {
     return excludeStarred(ui.channels.filter((item: AuthorizedConversation) => isGroupRoom(item.wireTarget)), ui.starred, (item: AuthorizedConversation) => item.conversationId);
@@ -43,9 +41,6 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return wireTarget.replace(/^#/, "");
   }
 
-  // Channel groups: a project's channels sit under their own collapsible header, named without
-  // the "<slug>-" prefix, and stay out of the plain Channels list. "Group" here is a channel
-  // group; isGroupRoom above is a group DM.
   function groupChannel(wireTarget: string): { group: ChannelGroupInfo; name: string; heading: string; link: string } | null {
     const folded = foldIdentifier(wireTarget);
     for (const group of ui.channelGroups as ChannelGroupInfo[]) {
@@ -65,8 +60,6 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     }).filter((section) => section.rows.length > 0);
   }
 
-  // Only an address on this instance is ever put in an image: a browser never asks the project's
-  // site or GitHub for a picture. Anything else shows the GitHub mark.
   function groupIconUrl(group: { iconUrl?: unknown } | null | undefined): string {
     const url = typeof group?.iconUrl === "string" ? group.iconUrl : "";
     return /^\/api\/groups\/[a-z0-9-]+\/icon(\?v=\d+)?$/.test(url) ? url : "";
@@ -76,10 +69,6 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     ui.collapsedGroups = ui.collapsedGroups.includes(slug) ? ui.collapsedGroups.filter((entry: string) => entry !== slug) : [...ui.collapsedGroups, slug];
   }
 
-  // The open channel's one-line heading and link, when it belongs to a channel group.
-  // `mark` says what the header's link button draws: the GitHub mark for a GitHub link, the
-  // group's own icon (this instance's copy) for any other link when the group has one, and the
-  // plain external-link glyph otherwise.
   function channelHeading(): { heading: string; link: string; label: string; mark: "github" | "group" | "external"; iconUrl: string } {
     const found = ui.direct || ui.activeThread ? null : groupChannel(String(ui.channel ?? ""));
     const link = found?.link ?? "";
@@ -99,10 +88,9 @@ export function createSidebarLists(deps: SidebarListsDeps) {
   function saveChannelOrder(ids: readonly string[]): void {
     if (!rs.scope) return;
     const key = `slirc2-channel-order:${rs.scope.accountId}`;
-    try { if (ids.length) localStorage.setItem(key, JSON.stringify(ids)); else localStorage.removeItem(key); } catch { /* unavailable storage keeps order for this session */ }
+    try { if (ids.length) localStorage.setItem(key, JSON.stringify(ids)); else localStorage.removeItem(key); } catch { }
   }
 
-  // Agent DMs live in the Agents section, not here.
   function directList(): any[] {
     void ui.pendingDmVersion;
     const people = ui.directs.filter((item: { nick: string }) => !isAgentNick(ui.agentProfiles, item.nick));
@@ -113,8 +101,6 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return agentNavRows(ui.agentProfiles, ui.directs, String(ui.account ?? ""), (channel) => ui.starred.includes(conversationIdForDm(channel)));
   }
 
-  // A direct DM with a known agent shows its session name and `harness · nick`. Threads and
-  // ordinary DMs keep the names they already had.
   function agentDirectHeader(): { title: string; subtitle: string } | null {
     if (!ui.direct || ui.activeThread) return null;
     const nick = String(ui.channel ?? "");
@@ -123,7 +109,7 @@ export function createSidebarLists(deps: SidebarListsDeps) {
 
   function headerTitle(): string {
     const label = agentDirectHeader()?.title || ui.roomLabel || String(ui.channel ?? "").replace(/^#/, "");
-    // The channel mark beside the title already shows the "#" or the lock.
+
     const channelRoom = !ui.direct && !ui.activeThread && label === ui.channel;
     return channelRoom ? label.replace(/^#/, "") : label;
   }
@@ -132,8 +118,6 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     return agentDirectHeader()?.subtitle ?? (activeChannelArchived() ? "Archived · read only" : channelHeading().heading);
   }
 
-  // The open channel is archived: the composer gives way to a read-only bar. DMs and threads
-  // are never archived.
   function activeChannelArchived(): boolean {
     if (ui.direct || ui.activeThread) return false;
     const channel = foldIdentifier(String(ui.channel ?? ""));
@@ -163,21 +147,16 @@ export function createSidebarLists(deps: SidebarListsDeps) {
     menus().starMenuId = ""; menus().navMenu = null; menus().copyFlyout = null;
     if (!rs.scope) return;
     const key = `slirc2-starred:${rs.scope.accountId}`;
-    try { if (next.length) localStorage.setItem(key, JSON.stringify(next)); else localStorage.removeItem(key); } catch { /* unavailable storage keeps state for this session */ }
+    try { if (next.length) localStorage.setItem(key, JSON.stringify(next)); else localStorage.removeItem(key); } catch { }
   }
 
   function toggleMute(target: string): void {
     ui.mutedRooms = ui.mutedRooms.includes(target) ? ui.mutedRooms.filter((room: string) => room !== target) : [...ui.mutedRooms, target];
     if (!rs.scope) return;
-    try { localStorage.setItem(`slirc2-muted:${rs.scope.accountId}`, JSON.stringify(ui.mutedRooms)); } catch { /* mute state lasts for this session */ }
+    try { localStorage.setItem(`slirc2-muted:${rs.scope.accountId}`, JSON.stringify(ui.mutedRooms)); } catch { }
     applyUnreadChrome();
   }
 
-  // People for the `@` picker: current room members first, then contacts. Only rooms have members;
-  // DMs and threads fall back to contacts.
-  // A stored channel row is authoritative: a channel the server marks secret stays locked even if
-  // its name appears in the configured open list, and only a settings change updates that row. The
-  // configured list is the fallback for open channels that have no row at all (like #dev-open).
   function isOpenRoom(room: string): boolean {
     const detail = ui.channelDetails.find((entry: { channel: string; visibility?: string }) => entry.channel === room);
     if (detail) return detail.visibility === "workspace";

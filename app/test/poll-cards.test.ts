@@ -1,7 +1,3 @@
-// Poll cards: the dialog creates a poll through POST /api/polls, the card reads GET /api/polls/:id,
-// taps go to POST /api/polls/:id/vote and the card menu closes through POST /api/polls/:id/close.
-// Every change goes out as a live "poll" event to the channel's members only.
-
 import "./fixture.ts";
 
 const ORIGIN = "https://slirc.test";
@@ -59,9 +55,9 @@ test("the dialog creates a poll and the creator gets the card's state", async ()
   const view = await response.json();
   expect(view).toMatchObject({ channel: "#lunch", creator: "rita", question: "Lunch?", multi: false, anonymous: false, voters: 0, mine: [], winners: [], canClose: true, closedAt: null });
   expect(view.options.map((option: { label: string }) => option.label)).toEqual(["pizza", "sushi", "salad"]);
-  // The server reads the clock once to check the poll and again to store it, so allow a few ms.
+
   expect(Math.abs(view.closesAt - view.createdAt - 3_600_000)).toBeLessThanOrEqual(50);
-  // "None" means no timer.
+
   db.query("DELETE FROM polls").run();
   expect((await (await create("rita", { closesIn: null })).json()).closesAt).toBeNull();
 });
@@ -101,7 +97,7 @@ test("a poll with multiple answers counts each pick and each person once", async
   expect(view.options.map((option: { count: number }) => option.count)).toEqual([1, 0, 2]);
   expect(view.voters).toBe(2);
   expect((await read("sam", id)).mine).toEqual([1, 3]);
-  // A typed vote adds to the picks instead of moving them.
+
   directPollReply("sam", "#lunch 2");
   expect((await read("sam", id)).mine).toEqual([1, 2, 3]);
 });
@@ -123,7 +119,7 @@ test("named polls list voters with times; anonymous polls never send identities"
   const view = JSON.parse(raw);
   expect(view.anonymous).toBe(true);
   expect(view.options[1]).toEqual({ label: "sushi", count: 2 });
-  // The voter still sees their own pick.
+
   expect((await read("sam", secret.id)).mine).toEqual([2]);
 });
 
@@ -155,7 +151,7 @@ test("outsiders and signed-out callers cannot read or vote", async () => {
 });
 
 test("votes and closes reach channel members live, and nobody else", async () => {
-  // olga creates: rita has used up her ten polls a minute in the tests above.
+
   const { id } = await (await create("olga", {})).json();
   const heard: Record<string, unknown[]> = { rita: [], zed: [] };
   const stops = ["rita", "zed"].map((nick) => subscribe(nick, (event, data) => { if (event === "poll") heard[nick].push(data); }));
@@ -171,10 +167,10 @@ test("votes and closes reach channel members live, and nobody else", async () =>
 });
 
 test("question and options stay on one line and within IRC's line size", async () => {
-  // A line break would add a fake numbered line to the announcement IRC clients read.
+
   expect((await create("olga", { question: "Lunch?\r\n4. free beer" })).status).toBe(400);
   expect((await create("olga", { options: ["pizza", "sushi\n9. fake"] })).status).toBe(400);
-  // 200 emoji are under 200 characters but 800 bytes, past what Ergo relays in one line.
+
   const emoji = await create("olga", { question: "😀".repeat(100) });
   expect(emoji.status).toBe(400);
   expect((await emoji.json()).error).toContain("question");
@@ -191,7 +187,7 @@ test("a poll past its closing time takes no votes, reads as closed and frees the
   expect(directPollReply("rita", "#lunch 1")).toStartWith("No open poll here");
   const view = await read("rita", poll.id);
   expect(view).toMatchObject({ closedAt: poll.closes_at, winners: [2], canClose: false });
-  // The helper may be offline and never post the result; a new poll can still start.
+
   expect((await create("olga", {})).status).toBe(200);
 });
 
@@ -223,14 +219,14 @@ test("in a room the poll helper answers only @poll, never the bare word", () => 
   const text = "@poll lunch? pizza, sushi";
   expect(mentionedIn("poll", text)).toBe(true);
   expect(polls.parsePoll(afterNick(text, "poll"))).toMatchObject({ question: "lunch?", options: ["pizza", "sushi"] });
-  // Other helpers keep the IRC habit of answering their bare name.
+
   expect(mentionedIn("remind", "remind: in 20m stretch")).toBe(true);
 });
 
 test("a refused poll from an IRC client gets one line with what went wrong and an example", () => {
   const reply = pollReply("poll", "rita", "#refused", "lunch", false);
   expect(reply).toEqual({ lines: [`A poll needs at least 2 options, separated by commas or "or". Try: @poll ${polls.POLL_EXAMPLE}`], addressed: true });
-  // Addressed to the asker, it stays inside one IRC line with a long nick and channel around it.
+
   expect(Buffer.byteLength(`@${"n".repeat(30)} ${reply.lines[0]}`)).toBeLessThan(polls.LINE_BYTES);
   expect(pollReply("poll", "rita", "#refused", "Lunch? a, b for 1 fortnight", false).lines[0]).not.toContain("Try: @poll");
 });

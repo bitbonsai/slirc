@@ -3,17 +3,12 @@ import { db } from "./db.ts";
 import { ircKey } from "./irc-key.ts";
 import { CONTROL_CHARS, type CompanionLink } from "../shared/companions.ts";
 
-// The instance's companion apps: an admin's small list of links to outside apps, one JSON row in
-// meta (no table). Slirc never runs them; it renders a link, forwards one slash command through
-// the guarded fetch, and mints a short-lived token so a companion can trust who is asking.
 const KEY = "companions_config";
 const MAX_COMPANIONS = 12;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const COMMAND = /^[a-z][a-z0-9-]{0,31}$/;
 const ICON = /^[a-z0-9-]{1,32}$/;
 
-// An admin's URL, or a why-not. Browsers strip control characters from a URL and disagree about
-// backslashes (`/\host` becomes `//host`), so both are refused before the parser sees the value.
 export function companionUrlError(value: string): string | null {
   const url = value.trim();
   if (!url) return "Enter a URL.";
@@ -46,8 +41,6 @@ function cleanEntry(raw: unknown): CompanionLink | string {
   return { slug, label, url, slashCommand: command || null, icon: icon || null };
 }
 
-// A saved list, or a why-not. Slugs and slash commands are unique: a duplicate would render two
-// rows for one app and send one command to whichever entry came first.
 export function cleanCompanions(value: unknown): CompanionLink[] | string {
   if (!Array.isArray(value)) return "Expected a list of companions.";
   const list = value;
@@ -89,14 +82,10 @@ export function companionBySlug(slug: string): CompanionLink | undefined {
   return instanceCompanions().find((companion) => companion.slug === slug);
 }
 
-// What a companion said, as one plain line: control characters and line breaks would break the
-// IRC line and the message segment markup, so the reply is squashed before it is posted.
 export function companionReplyText(raw: string): string {
   return raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
 }
 
-// Two domain separators off the IRC key: a handoff token and a command signature can never
-// verify as each other, and neither reveals the key it is derived from.
 const handoffKey = () => createHmac("sha256", ircKey()).update("slirc-companion-handoff-v1").digest();
 const commandKey = () => createHmac("sha256", ircKey()).update("slirc-companion-command-v1").digest();
 const b64 = (buffer: Buffer | string) => Buffer.from(buffer).toString("base64url");
@@ -104,12 +93,12 @@ const b64 = (buffer: Buffer | string) => Buffer.from(buffer).toString("base64url
 export const HANDOFF_TTL_MS = 60_000;
 
 export interface HandoffClaims {
-  /** Immutable account id. */
+
   sub: string;
   nick: string;
   role: string;
   channels: string[];
-  /** The companion slug the token was minted for. */
+
   aud: string;
   exp: number;
 }
@@ -120,8 +109,6 @@ export function mintHandoffToken(claims: Omit<HandoffClaims, "exp">, now = Date.
   return { token: `${body}.${b64(createHmac("sha256", handoffKey()).update(body).digest())}`, exp };
 }
 
-// The companion's side of the handoff: signature first, then audience and expiry. Unsigned,
-// tampered, expired or other-audience tokens are all null.
 export function verifyHandoffToken(token: string, options: { aud?: string; now?: number } = {}): HandoffClaims | null {
   const [body, signature, extra] = String(token ?? "").split(".");
   if (!body || !signature || extra !== undefined) return null;
@@ -137,8 +124,6 @@ export function verifyHandoffToken(token: string, options: { aud?: string; now?:
   return claims;
 }
 
-// The guarded fetch cannot carry a custom header, so a forwarded command signs its query string
-// instead: sig = HMAC(slug, timestamp, args). A companion recomputes it with the same key.
 export function signCompanionCommand(slug: string, args: string, at = Date.now()): { ts: number; sig: string } {
   const ts = at;
   const sig = createHmac("sha256", commandKey()).update(`${slug}\n${ts}\n${args}`).digest("base64url");

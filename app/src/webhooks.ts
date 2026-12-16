@@ -1,13 +1,9 @@
-// Incoming webhooks: an admin binds a secret URL to one channel, and anything that can POST (curl,
-// Sentry, Grafana, a Slack or Discord integration) posts into it through the shared `hook` bot.
-// This file owns the rows, the secret check and turning a payload into one message.
-
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db.ts";
 import { channelInfo, isOpenChannel, normalized } from "./rooms.ts";
 
 export const MAX_BODY_BYTES = 16 * 1024;
-// Ergo's multiline limits are 4096 bytes and 100 lines; leave room for the label and the batch.
+
 export const MAX_MESSAGE_BYTES = 3_800;
 export const MAX_MESSAGE_LINES = 90;
 const MAX_LABEL = 40;
@@ -18,12 +14,10 @@ type Row = { id: string; channel: string; label: string; secret_hash: string; cr
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const view = (row: Row): Webhook => ({ id: row.id, channel: row.channel, label: row.label, createdAt: row.created_at, lastUsedAt: row.last_used_at });
 
-// A label is shown in bold before every message: one line, no control characters.
 export function cleanLabel(value: unknown): string {
   return typeof value === "string" ? value.replace(/[\x00-\x1f\x7f*]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_LABEL).trim() : "";
 }
 
-// Webhooks post into ordinary channels only: never a DM, a group DM, a legacy thread room or an archived room.
 export function webhookTarget(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const channel = normalized(value.trim().startsWith("#") ? value.trim() : `#${value.trim()}`);
@@ -34,7 +28,6 @@ export function webhookTarget(value: unknown): string | null {
   return channel;
 }
 
-// Channels the Admin page offers in its picker.
 export function webhookChannels(): string[] {
   const rows = db.query("SELECT channel FROM channels WHERE visibility <> 'direct' AND archived_at IS NULL AND COALESCE(is_group, 0) = 0 ORDER BY channel").all() as { channel: string }[];
   const open = (process.env.OPEN_CHANNELS || "").split(",").map((channel) => normalized(channel.trim())).filter((channel) => channel.length > 1);
@@ -64,8 +57,6 @@ export function deleteWebhook(id: string): boolean {
   return db.query("DELETE FROM webhooks WHERE id = ?").run(id).changes > 0;
 }
 
-// The row for this id and secret, or null. A missing id still runs one compare, and the compare is
-// constant time, so a caller cannot tell a wrong id from a wrong secret.
 export function verifyWebhook(id: string, secret: string): Webhook | null {
   const row = db.query("SELECT * FROM webhooks WHERE id = ? AND disabled_at IS NULL").get(id) as Row | null;
   const expected = Buffer.from(row?.secret_hash || sha256(randomBytes(16).toString("hex")), "hex");
@@ -81,7 +72,6 @@ type Raw = Record<string, any>;
 const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const isObject = (value: unknown): value is Raw => !!value && typeof value === "object" && !Array.isArray(value);
 
-// Slack Block Kit: the plain text of header, section (text and fields) and context blocks.
 function blocksText(blocks: unknown): string {
   if (!Array.isArray(blocks)) return "";
   const lines: string[] = [];
@@ -111,8 +101,6 @@ function embedsText(embeds: unknown): string {
   }).filter(Boolean).join("\n");
 }
 
-// The message text of one delivery: plain text, Slirc/Slack JSON or Discord JSON. Empty when the
-// payload carries nothing to show; null when it is not text or JSON at all.
 export function payloadText(body: string, contentType = ""): string | null {
   const type = contentType.split(";", 1)[0].trim().toLowerCase();
   if (type === "text/plain") return cleanText(body);
@@ -125,8 +113,6 @@ export function payloadText(body: string, contentType = ""): string | null {
   return cleanText([...slack, ...discord].filter(Boolean).join("\n"));
 }
 
-// No control characters but newlines (so nothing can start a second IRC command), at most one
-// blank line in a row, no blank edges.
 export function cleanText(text: string): string {
   return text.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "")
     .replace(/[ \xa0]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -134,7 +120,6 @@ export function cleanText(text: string): string {
 
 const encoder = new TextEncoder();
 
-// Fits Ergo's multiline limit: whole characters only, and an ellipsis when anything was cut.
 export function truncateMessage(text: string, maxBytes = MAX_MESSAGE_BYTES, maxLines = MAX_MESSAGE_LINES): string {
   let lines = text.split("\n");
   let cut = false;

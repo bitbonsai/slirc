@@ -12,7 +12,6 @@ export function expandedThreadParent(activeThreadParent: string | undefined, act
   return activeThreadParent || activeWireTarget || "";
 }
 
-// Channels whose rail threads the member folded by clicking the open channel again. Folded names.
 export function toggleCollapsedParent(collapsed: readonly string[], parent: string): string[] {
   const folded = foldIdentifier(parent);
   return collapsed.includes(folded) ? collapsed.filter((entry) => entry !== folded) : [...collapsed, folded];
@@ -59,8 +58,6 @@ export function threadTitleFromText(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
-// "Reply in thread" opens this view at once while the server creates the child channel. The
-// composer is held off the parent's draft until then; `savedText` is that untouched draft.
 export interface PendingThread {
   messageId: string;
   conversationId: string;
@@ -72,8 +69,6 @@ export interface PendingThread {
   sendOnReady: boolean;
 }
 
-// What the parent composer shows when a pending thread is abandoned (creation failed or the reader
-// left): its own draft, then the text typed for the thread, so neither is lost.
 export function pendingThreadFallbackText(savedText: string, typedText: string): string {
   return [savedText, typedText].filter((text) => text.trim()).join("\n");
 }
@@ -102,9 +97,6 @@ export function threadGrantFromResponse(row: unknown, parentWire: string, parent
   };
 }
 
-// A DM link names the DM's channel, which is the same for both people (`#dm-first-second` or its
-// hash), not the peer's nick, which is the other person's own nick when they open it. The opener
-// resolves the channel to their side of the DM. `nick` is the fallback for a DM without a channel.
 export function threadSourceUrl(kind: "room" | "dm", parentWire: string, nick: string, messageServerId: string, replyThread = false): string {
   const thread = replyThread ? { thread: true as const } : {};
   const screen: Screen = kind === "dm" && !/^#dm-/i.test(parentWire)
@@ -113,14 +105,10 @@ export function threadSourceUrl(kind: "room" | "dm", parentWire: string, nick: s
   return mountUrl(routeUrl(screen));
 }
 
-// The link is absolute so it opens from an IRC client or a phone, and the web client shows it as
-// a "View in" link like any other message link.
 export function threadAnnouncementText(channel: string, sourceUrl: string, origin: string): string {
   return `↳ thread ${channel} — ${new URL(sourceUrl, origin).href}`;
 }
 
-// Announcements posted before the link was absolute end in a bare path, which no client turns into
-// a link. For display, a bare path that is a message route on this instance becomes an absolute link.
 const PATH_ANNOUNCEMENT = /^(↳ thread #t-\S+ — )(\/\S*)$/;
 export function threadAnnouncementDisplayText(text: string, origin: string): string {
   const match = PATH_ANNOUNCEMENT.exec(text);
@@ -128,9 +116,6 @@ export function threadAnnouncementDisplayText(text: string, origin: string): str
   return match[1]! + new URL(match[2]!, origin).href;
 }
 
-// The server makes admins IRC channel operators in channels and the threads under them, so Ergo
-// accepts an admin's own REDACT there. DMs, private groups, threads under those, and a thread this
-// client cannot place go through the server's moderation route instead.
 export function adminDeletesOverIrc(conversation: AuthorizedConversation | undefined, threads: readonly Pick<ThreadGrant, "conversationId" | "parent">[]): boolean {
   if (!conversation || conversation.kind === "dm") return false;
   const channel = conversation.kind === "thread" ? threads.find((thread) => thread.conversationId === conversation.conversationId)?.parent : conversation.wireTarget;

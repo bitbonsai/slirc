@@ -3,7 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-// serveStatic and the shell resolve "./public" from the cwd.
 process.chdir(new URL("..", import.meta.url).pathname);
 
 const { db } = await import("../src/db.ts");
@@ -114,7 +113,7 @@ describe("redeeming", () => {
     const token = cookieToken(response)!;
     expect(db.query("SELECT nick, device FROM sessions WHERE token_hash = ?").get(sha(token))).toEqual({ nick: "bitbonsai", device: "Safari · iOS" });
     expect(response.headers.getSetCookie().find((cookie) => cookie.startsWith("slirc_session="))).toMatch(/HttpOnly/i);
-    // Browser and OS only: no token, no session id, no address.
+
     expect(events).toEqual([{ event: "pair-offer", data: { id: offer.id, browser: "Safari", os: "iOS" } }]);
     expect(await (await app.request("/auth/me", { headers: { Cookie: `slirc_session=${token}` } })).json()).toMatchObject({ nick: "bitbonsai" });
   });
@@ -129,7 +128,7 @@ describe("redeeming", () => {
     expect(response.headers.getSetCookie()).toEqual([]);
     expect(sessions()).toBe(2);
     expect(db.query("SELECT status FROM pair_offers").get()).toEqual({ status: "pending" });
-    // A stale cookie is not a session: that browser can still pair.
+
     expect((await redeem(offer.token, { ...same, Cookie: "slirc_session=revoked" })).status).toBe(200);
     expect(db.query("SELECT nick FROM sessions ORDER BY created_at DESC, rowid DESC LIMIT 1").get()).toEqual({ nick: "bitbonsai" });
   });
@@ -207,7 +206,7 @@ describe("the pair page", () => {
     }
     expect(sessions()).toBe(1);
     expect(db.query("SELECT status FROM pair_offers").get()).toEqual({ status: "pending" });
-    // A GET of the API paths cannot spend it either.
+
     expect((await app.request("/api/pair/offer/redeem")).status).toBe(404);
     expect((await app.request(`/api/pair/offer/redeem?token=${offer.token}`)).status).toBe(404);
     expect((await redeem(offer.token)).status).toBe(200);

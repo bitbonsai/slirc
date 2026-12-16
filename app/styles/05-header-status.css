@@ -1,6 +1,3 @@
-/* Phone: the chat header and the tab heads share one name, so a tab <-> chat move morphs the bar
-   instead of sliding it with the page. Only one of them is displayed at a time (x-show), which the
-   API requires. */
 @media (pointer: coarse), (max-width: 640px) {
   header, .mobile-screen-head { view-transition-name: header; }
   ::view-transition-group(header) { animation-duration: var(--dur-base); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
@@ -28,19 +25,16 @@ html[data-transition="tab"]::view-transition-old(mobile-nav), html[data-transiti
 .thread-parent-link:hover, .thread-parent-link:focus-visible { color: var(--text); }
 .thread-parent-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--radius-xs); }
 .thread-parent-link .menu-icon { width: .8rem; height: .8rem; }
-/* Chevron on the right, like the Home section toggles. Open points down, closed points right. */
-/* Quiet connection line in the header (instant.md: connection is background state, never a
-   blocking screen). Only rendered at all while disconnected (the x-show on #status in the header partial). */
+
 header .status { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: var(--text-xs); }
-/* Connecting stays at full strength in the brand green while connecting-dim fades the chat behind it. */
+
 header .status:not(.err) { color: var(--brand); font-weight: 600; }
 header .status:not(.err) .status-spinner { opacity: 1; }
 header .status.err { color: var(--danger, #d33); }
 .status-spinner { width: .65rem; height: .65rem; border-radius: var(--radius-round); border: 1.5px solid currentColor; border-top-color: transparent; opacity: .7; animation: status-spin .8s linear infinite; }
 @keyframes status-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .status-spinner { animation: none; } }
-/* Connecting dim (connecting-dim.ts): chat surfaces fade to half while the socket connects. The
-   header and its status line stay full strength. Input stays live; the outbox queues it. */
+
 body.connecting-dim :is(#chat, #composer, #rooms, #members-panel, #links-view, [data-phone-screen="home"], [data-phone-screen="dms"]) { opacity: .5; animation: connecting-dim-in var(--dur-base) var(--ease-standard); }
 @keyframes connecting-dim-in { from { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { body.connecting-dim :is(#chat, #composer, #rooms, #members-panel, #links-view, [data-phone-screen="home"], [data-phone-screen="dms"]) { animation: none; } }
@@ -62,28 +56,22 @@ header > .header-icon {
   place-items: center;
   padding: 0;
 }
-/* Ghost toggle on every layout, like .mobile-back; without this phones get the filled header button. */
+
 header > .members-toggle, header > .channel-search-toggle, header > .call-start { border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); }
 header > .members-toggle.active { color: var(--brand); }
-/* A channel group's heading link: the same ghost icon as search, as a link. */
+
 header > .channel-heading-link { border-radius: var(--radius-md); color: var(--muted); }
 header > .channel-heading-link .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-heading-link .menu-icon svg { width: 1.15rem; height: 1.15rem; }
 header > .channel-heading-link .github-mark { width: 1.15rem; height: 1.15rem; fill: currentColor; stroke: none; }
-/* The group's own icon, for a link that is not on GitHub: the same box as the mark. */
+
 header > .channel-heading-link .channel-link-icon { width: 1.15rem; height: 1.15rem; border-radius: var(--radius-xs); object-fit: contain; }
 header > .channel-heading-link:hover, header > .channel-heading-link:focus-visible { color: var(--text); }
 header > .channel-search-toggle .menu-icon, header > .call-start .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-search-toggle .menu-icon svg, header > .call-start .menu-icon svg { width: 1.15rem; height: 1.15rem; }
 header > .call-start:hover, header > .call-start:focus-visible { color: var(--text); }
 header .room-title { border: 0; background: none; padding: 0; }
-/* Offer, not a permanent fixture: one slim row above the conversation, dismissible. */
 
-/* Pull-to-refresh chip (pull-refresh.ts): the Slirc logo rides under the header of a phone screen.
-   While pulling it follows the finger (--pull, with resistance), grows and turns as --pull-progress
-   rises, and gets its colour back at the threshold. It breathes during the catch-up, pops once when
-   caught up and leaves upwards. Offline or unreachable widens it into a short note. Same glass as the
-   notify banner. */
 .pull-indicator { position: fixed; z-index: var(--z-pull-indicator); top: var(--header-h); left: 50%; display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 2.5rem; height: 2.5rem; padding: 0 .4rem; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-pill); background: var(--glass-tint); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); color: var(--muted); font: 650 var(--text-sm)/1 var(--ui); white-space: nowrap; translate: -50% calc(var(--pull, 0px) - 3rem); opacity: var(--pull-progress, 0); pointer-events: none; }
 .mobile-screen > .pull-indicator { top: calc(4.6rem + env(safe-area-inset-top, 0px)); }
 .pull-indicator.is-idle { transition: translate var(--dur-entrance) cubic-bezier(.34, 1.56, .64, 1), opacity var(--dur-entrance) var(--ease-standard); }
@@ -96,16 +84,15 @@ header .room-title { border: 0; background: none; padding: 0; }
 @keyframes pull-pop { 0% { scale: .85; } 60% { scale: 1.25; } 100% { scale: 1; } }
 .pull-label { display: none; padding-right: .3rem; }
 .pull-indicator:is(.is-offline, .is-failed) .pull-label { display: inline; }
-/* Reduced motion: the logo stays at its resting place and only fades; no spring, turn or pulse. */
+
 @media (prefers-reduced-motion: reduce) {
   .pull-indicator { translate: -50% .5rem; }
   .pull-indicator.is-idle, .pull-indicator:is(.is-refreshing, .is-current, .is-offline, .is-failed) { transition: opacity var(--dur-base) linear; }
   .pull-logo, .pull-indicator:is(.is-refreshing, .is-current) .pull-logo { scale: none; rotate: none; animation: none; }
 }
-/* Safari turns a downward drag at the top into its own page reload; we handle the gesture. */
+
 @media (pointer: coarse) { html, body { overscroll-behavior: none; } .chat { overscroll-behavior-y: contain; } }
-/* top 0 is the chat's content edge, which sits below the header (see .chat), so the banner pins
-   where it rests instead of behind the header. */
+
 .notify-banner { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: .55rem; margin: 0 0 .35rem; padding: .5rem .55rem .5rem .7rem; border: 0; border-radius: var(--radius-md); background: var(--glass-tint); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); color: var(--text); font: var(--text-sm)/1.35 var(--ui); }
 .notify-banner p { flex: 1; min-width: 0; margin: 0; }
 .notify-banner-close { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer; }
@@ -113,8 +100,7 @@ header .room-title { border: 0; background: none; padding: 0; }
 .notify-banner-close svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .install-banner span { flex: 1; min-width: 0; }
 .install-banner a { color: var(--brand); font-weight: 600; text-decoration: none; }
-/* Verification reminder: a banner rather than a dialog, so the code field sits inline and the whole
-   thing can be dismissed without losing the header button that brings it back. */
+
 .header-dms { position: relative; display: flex; align-items: center; min-height: 2.75rem; padding: 0 .35rem; }
 .header-dm-list { position: absolute; z-index: var(--z-popover); top: calc(100% + .35rem); left: 0; min-width: 12rem; display: grid; padding: .35rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--glass-tint); box-shadow: var(--shadow-md); }
 .header-dm-list button { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: var(--text-sm)/1 var(--ui); text-align: left; cursor: pointer; }
@@ -140,8 +126,6 @@ header select { max-width: 10.5rem; }
 .rooms-visible .rooms-sheet { translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { .rooms-enter, .rooms-leave, .rooms-enter .rooms-sheet, .rooms-leave .rooms-sheet { transition: none; } }
 
-/* A filling ring on the search button while this device indexes older messages in the background.
-   Conic-gradient needs no animation: the ring is the progress. */
 header > .channel-search-toggle { position: relative; }
 header > .channel-search-toggle.indexing { color: var(--text); }
 .search-index-ring { position: absolute; inset: .12rem; border-radius: 50%; pointer-events: none; color: var(--brand); background: conic-gradient(currentColor var(--fill, 0%), transparent 0); opacity: .45; -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }

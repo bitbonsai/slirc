@@ -1,6 +1,3 @@
-// Hono before 4.13.16 (GHSA-h7mg-cq63-vhpq) let RegExpRouter, the default for `new Hono()`,
-// skip wildcard middleware. server.ts hangs body limits and the pair Origin check on wildcard
-// paths, so this pins the router behaviour the app relies on.
 import { expect, test } from "bun:test";
 import { Hono } from "hono";
 

@@ -1,9 +1,6 @@
 import "./fixture.ts";
 import { expect, test } from "bun:test";
 
-// "Can read my DMs" failed on a DM the relay had never joined: its JOIN raced the DM's provisioning,
-// was refused, and the relay never tried again. Ergo then refused the read with FAIL, and the reader
-// only gave up after its 5 s timeout.
 process.env.SLIRC_HELPERS_ENABLED = "false";
 const { pageHistoryResult } = await import("../src/history.ts");
 const { forgetRefusedJoin } = await import("../src/slirc-bot.ts");

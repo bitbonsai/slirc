@@ -76,7 +76,7 @@ test("preview sorts every row without sending or writing anything", async () => 
   expect(body.channel).toBe("#team");
   expect(body.rows.map((row: any) => row.status)).toEqual(["new", "duplicate", "invalid", "self", "add", "existing", "pending", "new"]);
   expect(body.rows[4]).toEqual({ email: "igor@example.com", status: "add", nick: "igor" });
-  // An unverified account looks exactly like a new address: no nick, same status.
+
   expect(body.rows[7]).toEqual({ email: "ghost@example.com", status: "new" });
   expect(body.mailRoom).toBe(75);
   expect(messages).toHaveLength(0);
@@ -93,7 +93,7 @@ test("send invites new addresses, adds members, and reports each row", async () 
   ]);
   expect(messages.map((message) => message.to)).toEqual(["one@example.com", "bad@example.com"]);
   expect(db.query("SELECT 1 FROM channel_members WHERE channel = '#team' AND nick = 'igor'").get()).toBeTruthy();
-  // A second run finds the pending invitation and sends nothing new.
+
   messages.length = 0;
   const again = await (await bulk({ destination: { channel: "#team" }, emails: ["one@example.com"] })).json();
   expect(again.rows[0].status).toBe("pending");
@@ -126,7 +126,7 @@ test("an unknown mail count holds every new address", async () => {
 });
 
 test("a send that throws counts against the room and reads as uncertain", async () => {
-  process.env.MAIL_DAILY_LIMIT = "4"; // room 3
+  process.env.MAIL_DAILY_LIMIT = "4";
   throwTo = "lost@example.com";
   const body = await (await bulk({ destination: { channel: "#team" }, emails: ["lost@example.com", "a@example.com", "b@example.com", "c@example.com"] })).json();
   expect(body.rows.map((row: any) => row.status)).toEqual(["uncertain", "invited", "invited", "held"]);
@@ -134,13 +134,13 @@ test("a send that throws counts against the room and reads as uncertain", async 
 });
 
 test("concurrent batches share one room, and an address another batch invited reads as already invited", async () => {
-  process.env.MAIL_DAILY_LIMIT = "4"; // room 3
+  process.env.MAIL_DAILY_LIMIT = "4";
   const [first, second] = await Promise.all([
     bulk({ destination: { channel: "#team" }, emails: ["a@example.com", "b@example.com", "same@example.com"] }).then((r) => r.json()),
     bulk({ destination: { channel: "#team" }, emails: ["same@example.com", "c@example.com"] }).then((r) => r.json()),
   ]);
   expect(first.rows.map((row: any) => row.status)).toEqual(["invited", "invited", "invited"]);
-  // Queued behind the first batch: "same" is now pending and spends nothing, and the room is gone.
+
   expect(second.rows.map((row: any) => row.status)).toEqual(["pending", "held"]);
   expect(messages.map((message) => message.to).sort()).toEqual(["a@example.com", "b@example.com", "same@example.com"]);
 });

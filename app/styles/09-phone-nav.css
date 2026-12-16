@@ -1,5 +1,3 @@
-/* Bottom stack: nav pill, composer above it, both glass. Every offset derives from these so keyboard and safe-area math lives in one place. */
-/* Signal-style tab bar: a capsule sized to its three tabs, centred, inside the home-indicator inset like native iOS (.75rem trim, .5rem without an inset). It shows on the tab roots and More pages only; in a conversation the composer takes its place at the same height (phoneTabBar in runtime.ts). */
 :root { --safe-bottom: env(safe-area-inset-bottom, 0px); --nav-h: 3.75rem; --nav-lift: max(.5rem, calc(var(--safe-bottom) - .75rem)); --composer-bottom: calc(var(--kb, 0px) + var(--nav-lift)); }
 body.kb-open { --composer-bottom: calc(var(--kb, 0px) + .5rem); }
 .mobile-nav { position: fixed; z-index: var(--z-popover); inset: auto 0 var(--nav-lift); width: max-content; height: var(--nav-h); margin-inline: auto; display: grid; grid-template-columns: repeat(3, 5.5rem); padding: .25rem; border: 0; border-radius: var(--radius-pill); background: var(--nav-surface); box-shadow: var(--nav-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); touch-action: manipulation; transition: translate var(--dur-base) ease-out, opacity var(--dur-base) ease-out; }
@@ -14,7 +12,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-nav .nav-dot { position: absolute; right: calc(50% - 1.2rem); width: .42rem; height: .42rem; border-radius: var(--radius-round); background: var(--brand); box-shadow: 0 0 0 2px var(--nav-dot-ring, rgb(40 40 48)); }
 .mobile-screen { position: fixed; z-index: var(--z-mobile-screen); inset: 0 0 0; display: flex; flex-direction: column; background: var(--bg-glow); overflow: hidden; }
 .mobile-screen-body { animation: mobile-body-in var(--dur-base) ease both; }
-/* Landing on Home, DMs or More: rows arrive in a short stagger (index set at reveal), badges ease in. */
+
 @keyframes row-in { from { opacity: 0; translate: 0 6px; } }
 .unread-badge { animation: badge-in var(--dur-base) ease both; }
 @keyframes badge-in { from { opacity: 0; scale: .8; } }
@@ -32,7 +30,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-profile img { width: 100%; height: 100%; object-fit: cover; }
 .mobile-profile-fixed { position: fixed; z-index: var(--z-profile-control); top: calc(.95rem + env(safe-area-inset-top, 0px)); right: 1rem; }
 .mobile-screen-body { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; padding: 0 .5rem calc(var(--nav-h) + var(--nav-lift) + 1rem); }
-/* Phone screens scroll up and down only. Code blocks and tables that need width scroll inside themselves. */
+
 .mobile-screen-body, .mobile-settings-body { overflow-x: clip; overscroll-behavior-x: none; }
 @media (max-width: 640px), (pointer: coarse) {
   html, body { overscroll-behavior-x: none; }
@@ -40,7 +38,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 }
 .mobile-screen-body::-webkit-scrollbar { display: none; }
 .mobile-spacer { margin-top: auto; min-height: 2rem; }
-/* The Home, DMs and More lists scroll under their heads, glass like the conversation header. */
+
 .mobile-screen-head.tab-screen-head { position: absolute; inset: 0 0 auto; }
 .tab-screen-head ~ .mobile-screen-body { padding-top: calc(4.6rem + env(safe-area-inset-top, 0px)); }
 .mobile-row { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.15rem; padding: .58rem .65rem; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; font: var(--text-base)/1.1 var(--ui); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -51,14 +49,14 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-row-main small, .mobile-row-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-row-main strong { font-weight: 650; }
 .mobile-row-main small { color: var(--muted); font-size: var(--text-sm); }
-/* More: three cards near the tab bar: you, the workspace, then help with the build as its caption. */
+
 .more-card { display: flex; flex-direction: column; margin-top: .75rem; padding: .2rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
 .more-card .mobile-row { border-radius: var(--radius-md); }
 .more-avatar { width: 2.25rem; height: 2.25rem; flex: 0 0 auto; overflow: hidden; border-radius: var(--radius-round); background: var(--panel-hi); }
 .more-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .more-profile-row strong { display: flex; align-items: center; gap: .35rem; }
 .mobile-row.danger, .mobile-row.danger .menu-icon { color: var(--danger); }
-/* Phone pages opened from More sit just above the tab bar; a long page scrolls as before. */
+
 .profile-screen > .mobile-screen-body::before { content: ""; flex: 1 0 2rem; }
 .mobile-section-label { margin: 1.05rem .65rem .35rem; color: var(--muted); font: 700 var(--text-sm)/1 var(--ui); }
 .mobile-section-toggle { display: flex; align-items: center; gap: .35rem; width: calc(100% - 1.3rem); min-height: 2.5rem; margin-block: .4rem 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }

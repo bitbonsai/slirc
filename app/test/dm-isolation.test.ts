@@ -1,7 +1,3 @@
-// SEC-05: distinct account pairs must never share a DM wire channel. A readable
-// `#dm-first-second` is used only when both nicks lack the `-` delimiter and the join fits 63
-// chars; every other pair is hashed. Stored rows always win, and a contaminated legacy mapping
-// fails closed with a repair path instead of silently merging access.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -10,7 +6,6 @@ import { describe, expect, test } from "bun:test";
 const rooms = await import("../src/rooms.ts");
 const { db } = await import("../src/db.ts");
 
-// Same encoding as rooms.directChannelCandidate's hashed branch.
 const hash56 = (nick: string, other: string) => {
   const [first, second] = [rooms.asciiFold(nick), rooms.asciiFold(other)].sort();
   return `#dm-${createHash("sha256").update(JSON.stringify([first, second])).digest("hex").slice(0, 56)}`;
@@ -61,7 +56,7 @@ describe("DM isolation: collision-safe channels", () => {
     const direct = rooms.createDirectConversation("alice", "bob", "alice");
     expect(direct.channel).not.toBe("#dm-alice-bob");
     expect(direct.channel).toBe(hash56("alice", "bob"));
-    // The legacy row and its history/membership are untouched.
+
     expect(db.query("SELECT first_nick, second_nick FROM direct_conversations WHERE channel = '#dm-alice-bob'").get()).toEqual({ first_nick: "oldx", second_nick: "oldy" });
     expect(db.query("SELECT COUNT(*) AS n FROM channel_members WHERE channel = '#dm-alice-bob'").get()).toEqual({ n: 0 });
     expect(db.query("SELECT nick FROM channel_members WHERE channel = ? ORDER BY nick").all(direct.channel)).toEqual([{ nick: "alice" }, { nick: "bob" }]);

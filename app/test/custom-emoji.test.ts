@@ -10,7 +10,6 @@ const { app } = await import("../src/server.ts");
 const token = "emoji-session";
 const auth = { Cookie: `slirc_session=${token}`, "Content-Type": "application/json" };
 
-// fixture.ts pins public_playground; each mode test sets its own and restores it.
 const defaultMode = process.env.SLIRC_MODE;
 function useMode(mode: "private_workspace" | "public_playground") {
   process.env.SLIRC_MODE = mode;
@@ -103,7 +102,6 @@ test("rejects standard names and uploads owned by someone else", async () => {
   expect(foreign.status).toBe(404);
 });
 
-// Minimal files: the animated path reads only signatures, block lists and sizes.
 function u32be(value: number) {
   return [(value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff];
 }
@@ -114,7 +112,7 @@ function ascii(text: string) {
   return [...text].map((char) => char.charCodeAt(0));
 }
 function gif(width: number, height: number, frames = 2, padding = 0) {
-  // Each frame: image descriptor, LZW code size, one data sub-block, terminator.
+
   const frame = [0x2c, 0, 0, 0, 0, width & 0xff, width >> 8, height & 0xff, height >> 8, 0, 2, 1, 0, 0];
   return new Uint8Array([
     ...ascii("GIF89a"), width & 0xff, width >> 8, height & 0xff, height >> 8, 0, 0, 0,

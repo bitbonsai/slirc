@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { AVATAR_PALETTE, avatarColor, avatarStyle, createMessageView, initial } from "@client/message-view.ts";
 import { WORKSPACE_PALETTE } from "@client/workspace-mark.ts";
 
-// The inline palette and hash the transcript and sidebar used before the palette was shared.
 const LEGACY = ["#f5c2e7", "#cba6f7", "#eba0ac", "#fab387", "#f9e2af", "#a6e3a1", "#94e2d5", "#89dceb", "#74c7ec", "#89b4fa", "#b4befe"];
 const legacyColor = (key: string) => LEGACY[([...key.toLowerCase()].reduce((v, c) => Math.imul(31, v) + c.charCodeAt(0) | 0, 0) >>> 0) % 11]!;
 

@@ -1,5 +1,3 @@
-// Client-driven founder welcome drain. Fakes only; proves the claim/echo/uncertain/retry
-// lifecycle, plus the stuck-claim, disabled, and account-scope corrections.
 import { expect, test } from "bun:test";
 import { createFounderWelcome, drainFounderWelcome, type FounderWelcomeDeps } from "../client/founder-welcome.ts";
 import { founderWelcomeText } from "../shared/founder-welcome.ts";
@@ -89,7 +87,7 @@ test("a pending job claims, opens the real DM, enqueues, and delivers only on th
     "delivered:job-1",
   ]);
   expect(h.delivered[0]).toEqual({ id: "job-1", claimId: "claim-1", msgid: "m-1" });
-  // The local claim is cleared once delivery is proven.
+
   expect(h.claims["job-1"]).toBeUndefined();
 });
 
@@ -122,7 +120,6 @@ test("a failed release keeps the local claim and the next drain resumes", async 
   expect(first.delivered).toHaveLength(0);
   expect(first.claims["job-1"]).toBe("claim-1");
 
-  // Server truth after the failed release: still claimed by us. The persisted claim resumes it.
   const second = harness({
     queue: [{ id: "job-1", recipientNick: "ana", state: "claimed", claimId: "claim-1" }],
     claims: { ...first.claims },
@@ -211,7 +208,7 @@ test("a refused send drops the local row and releases the claim", async () => {
 });
 
 test("when the switch is off a confirmed row is acked but nothing is claimed or sent", async () => {
-  // A job we already sent before turning off: ack the echo.
+
   const ack = harness({
     enabled: false,
     queue: [{ id: "job-1", recipientNick: "ana", state: "claimed", claimId: "claim-1" }],
@@ -220,13 +217,11 @@ test("when the switch is off a confirmed row is acked but nothing is claimed or 
   await drainFounderWelcome(ack.deps);
   expect(ack.calls).toEqual(["jobs", "read:fw-job-1", "delivered:job-1"]);
 
-  // A pending job must not be claimed or opened while off.
   const pending = harness({ enabled: false, queue: [{ id: "job-2", recipientNick: "ben", state: "pending", claimId: null }] });
   await drainFounderWelcome(pending.deps);
   expect(pending.calls).toEqual(["jobs", "read:fw-job-2"]);
   expect(pending.claims["job-2"]).toBeUndefined();
 
-  // A claimed job with a failed local row must not be re-enqueued while off.
   const failed = harness({
     enabled: false,
     queue: [{ id: "job-3", recipientNick: "eve", state: "claimed", claimId: "claim-3" }],
@@ -246,8 +241,6 @@ test("a scope swap aborts the drain before claiming or enqueueing", async () => 
   expect(h.calls).toEqual(["jobs", "read:fw-job-1"]);
   expect(h.delivered).toHaveLength(0);
 });
-
-// --- Periodic heartbeat (F2) ----------------------------------------------------------------
 
 function fakeTimers() {
   let handler: (() => void) | null = null;
@@ -276,13 +269,13 @@ test("an enabled founder gets one periodic drain, cleared on reset and on disabl
   expect(timers.counts()).toEqual({ setCalls: 1, clearCalls: 0 });
   expect(welcome.periodicActive()).toBe(true);
   timers.tick();
-  expect(drains).toBe(2); // one immediate from load, one heartbeat
+  expect(drains).toBe(2);
 
   await welcome.setEnabled(false);
   expect(timers.counts().clearCalls).toBe(1);
   expect(welcome.periodicActive()).toBe(false);
   timers.tick();
-  expect(drains).toBe(2); // no drain after disable
+  expect(drains).toBe(2);
 
   await welcome.setEnabled(true);
   expect(timers.counts().setCalls).toBe(2);

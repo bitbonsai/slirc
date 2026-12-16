@@ -46,7 +46,7 @@ export interface SlashCommandsDeps {
   loadRoomMembers: (item: AuthorizedConversation | undefined, id: string | null) => void;
   connect: () => Promise<void>;
   openDirect: (nick: string) => Promise<void>;
-  /** Call opener and start confirmation (call-panel.ts). */
+
   callPanel: () => { command: (topic: string) => void; open: (url: string) => void };
   replyThreadSummaryFor: (message: Message | null | undefined) => ReplyThreadSummary | null;
   currentParentWire: () => string;
@@ -56,9 +56,6 @@ export interface SlashCommandsDeps {
 export function createSlashCommands(deps: SlashCommandsDeps) {
   const { state: rs, ui, nav, transcript, editor, giphy, addPrompts, polls, emoji, actions, people, openHelpDialog, reconnect, logout, activeConversation, isGroupRoom, openRoom, send, loadRoomMembers, connect, openDirect, replyThreadSummaryFor, currentParentWire, openThreadForMessage } = deps;
 
-  // Completions (slash command, mention, help topic) replace the text and must leave the caret at
-  // the end. Render now: left to the composer's x-effect, the re-render restores the old caret offset
-  // ("/gi|phy ", "@remi|nd "), and this way it finds nothing to change.
   function replaceComposerText(text: string): void {
     ui.composer = text;
     if (!ui.pendingThread) rs.composer?.edit(text);
@@ -84,7 +81,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     if (command) chooseCommand(command);
   }
 
-  // Command and input feedback is an auto toast; connection and delivery errors stay in the banner.
   function hint(text: string): void {
     ui.note = text;
   }
@@ -101,7 +97,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         void logout();
         return;
       case "mono":
-        // theme.js owns the choice: it flips the font, saves it on this device and updates Settings.
+
         document.dispatchEvent(new CustomEvent("slirc:message-font-toggle"));
         hint(document.documentElement.dataset.messageFont === "mono" ? "Messages are monospace. /mono switches back." : "Messages use the system font. /mono switches back.");
         return;
@@ -145,22 +141,20 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         return;
       case "poll": {
         if (!ui.helpers.includes("poll")) { hint(unknownCommandMessage(input.name)); return; }
-        // Bare `/poll` opens the dialog in a channel; elsewhere it explains where polls go.
+
         if (!input.argument) {
           if (polls().canCreate()) polls().openDialog(document.querySelector("#input"));
           else hint("Polls work in channels. Open one and try /poll again.");
           return;
         }
-        // `/poll …` is the same as typing `@poll …`: it posts in the channel (a vote stays private), a
-        // poll the helper would refuse opens the dialog, and the usual note offers to add @poll when
-        // it isn't in the channel yet.
+
         ui.composer = `@poll ${input.argument}`;
         rs.composer?.edit(ui.composer);
         await send();
         return;
       }
       case "call":
-        // Typing /call is the intent; the panel only asks if it would end a call already open.
+
         deps.callPanel().command(input.argument);
         return;
       case "remind":
@@ -173,7 +167,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
   }
 
   // /<companion> [args]: no arguments opens the app. With arguments the server forwards them
-  // through its guarded fetch and its one plain line is posted here, so IRC clients read it too.
+
   async function runCompanionCommand(name: string, argument: string): Promise<boolean> {
     const companion = ui.companions.find((item) => item.slashCommand === name);
     if (!companion) return false;
@@ -194,8 +188,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     return true;
   }
 
-  // `/kick @nick [reason]`: the server checks admin rights, kicks on IRC, drops the invite exception
-  // and the membership row. Then the channel gets an action line saying who was removed.
   async function runKick(argument: string): Promise<void> {
     if (!ui.isAdmin) { hint("Only admins can kick people from a channel."); return; }
     const item = activeConversation();
@@ -226,8 +218,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     catch { hint(`Removed ${nick} from ${item.wireTarget}.`); }
   }
 
-  // Queue plain text to a captured conversation through the durable outbox, not the composer draft.
-  // 1-on-1 DMs and group DMs only; channels and threads never get a call link.
   function callPlace(): CallPlace {
     const item = activeConversation();
     if (!item) return "none";
@@ -240,12 +230,11 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
   }
 
   function canStartCall(): boolean {
-    // The open conversation lives in plain state; the reactive id keeps the header button current.
+
     void ui.currentConversationId;
     return (ui.calls.enabled || !!callCompanion()) && (callPlace() === "dm" || callPlace() === "group");
   }
 
-  // An admin's companion with the `call` command owns the link: room and topic go in its URL.
   const callCompanion = () => ui.companions.find((item) => item.slashCommand === "call");
 
   // /call [topic] and the confirmed header button: post the link, open a separate window.
@@ -264,8 +253,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     await rs.outbox.enqueueText(queued);
   }
 
-  // `/remind` sets the reminder through the app and shows remind's confirmation as a notice here.
-  // The reminder itself fires in the remind DM, never in a channel. A list opens that DM instead.
   async function runRemind(argument: string, fireAt?: number): Promise<void> {
     try {
       const response = await fetch("/api/reminders", {
@@ -281,7 +268,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
         await openDirect(result.open);
       } else if (result) {
         ui.note = result.note;
-        // A first reminder opens the remind DM on the server; refresh the grant so it fires here live.
+
         if (!hasDirect("remind")) void connect();
       } else if (response.status === 400 && typeof body.error === "string") hint(body.error);
       else ui.sendError = typeof body.error === "string" ? body.error : "Could not set the reminder.";
@@ -305,7 +292,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     }
   }
 
-  // Absolute, so the link in a reminder also opens from an IRC client.
   function messageLink(message: Message, thread = false): string {
     const item = activeConversation();
     const wire = item?.wireTarget ?? "";
@@ -313,7 +299,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     return new URL(threadSourceUrl(item?.kind === "dm" ? "dm" : "room", wire, nick, message.serverId ?? "", thread), location.origin).href;
   }
 
-  // Copy message text in the message menu (main transcript and threads).
   async function copyMessageText(message: Message): Promise<void> {
     actions().closeActions();
     const text = String(message?.text ?? "");
@@ -322,7 +307,6 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
     catch { hint("Could not copy the message."); }
   }
 
-  // Copy link in the message menu. A message that starts a reply thread, or has its thread open, links to the thread.
   async function copyMessageLink(message: Message): Promise<void> {
     actions().closeActions();
     if (!message.serverId) return;

@@ -4,11 +4,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// End-to-end proof for session-bound Pi agents. Real pieces: the app (routes, SQLite, transport
-// IrcClient), real Pi RPC runtimes loading the shipped extension, a deterministic local
-// OpenAI-compatible model, and a TCP IRC protocol peer standing in for Ergo. Only the oper
-// management helpers (DM creation, always-on, private-mode probe) are replaced, backed by the
-// peer's channel state. Skips when `pi` is not installed.
 const piBin = Bun.which("pi");
 if (!piBin && process.env.SLIRC_REQUIRE_PI === "true") throw new Error("Pi is required for the agent end-to-end checks. Install Pi, then rerun bun run test:agent-e2e.");
 const run = piBin ? test : test.skip;
@@ -18,7 +13,6 @@ const cli = resolve(import.meta.dir, "../agent/dist/slirc-agent.js");
 process.env.ERGO_HOST = "127.0.0.1";
 process.env.ERGO_OPER_PASS = "oper-pass";
 
-// ---- IRC protocol peer -----------------------------------------------------------------------
 type Conn = { socket: any; buffer: string; nick: string; account: string; caps: Set<string>; authed: boolean };
 type Channel = { modes: Set<string>; invited: Set<string>; joined: Set<Conn> };
 const channels = new Map<string, Channel>();
@@ -71,7 +65,7 @@ function handle(conn: Conn, raw: string) {
   else if (command === "OPER") write(conn, `:peer 381 ${conn.nick} :You are now an IRC operator`);
   else if (command === "JOIN") {
     const room = channel(params[0]);
-    // Ergo semantics: +i needs an invite exception; anything else (including +s alone) admits.
+
     const ok = !!room && (!room.modes.has("i") || room.invited.has(lower(conn.account)));
     joins.push({ nick: conn.nick, channel: lower(params[0]), ok });
     if (!room || !ok) { write(conn, `:peer 473 ${conn.nick} ${params[0]} :Cannot join channel (+i)`); return; }
@@ -103,7 +97,6 @@ const peer = Bun.listen<Conn>({
 });
 process.env.ERGO_PORT = String(peer.port);
 
-// Authoritative owner traffic: the peer stamps the server-verified account tag, like Ergo.
 function say(from: string, target: string, text: string, extra: Record<string, string> = {}): string {
   const id = msgid();
   const tags = tagString({ ...extra, account: from, msgid: id, time: new Date().toISOString() });
@@ -115,7 +108,6 @@ function redact(from: string, target: string, id: string) {
 }
 const connFor = (nick: string) => [...conns].find((conn) => lower(conn.nick) === lower(nick));
 
-// Oper management helpers backed by the peer's channel state.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({
   ...grants,
@@ -131,8 +123,6 @@ mock.module("../src/grants.ts", () => ({
   },
 }));
 
-// ---- Deterministic model ---------------------------------------------------------------------
-// Each runtime gets its own model id so the log shows which live session saw each prompt.
 const modelCalls: { model: string; kind: "local" | "request" | "after-tool"; requestId?: string; text: string }[] = [];
 let releaseLocalModel: (() => void) | undefined;
 const textOf = (message: any) => typeof message?.content === "string" ? message.content : (message?.content || []).map((part: any) => part.text || "").join("");
@@ -158,7 +148,7 @@ const model = Bun.serve({
         frames.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] });
       } else {
         modelCalls.push({ model: body.model, kind: "local", text });
-        // Hold an actual Pi turn until the test releases it, not for a guessed sleep duration.
+
         if (text === "hold local turn") await new Promise<void>((resolve) => { releaseLocalModel = resolve; });
         frames.push({ ...base, choices: [{ index: 0, delta: { role: "assistant", content: `local answer from ${body.model}` }, finish_reason: "stop" }] });
       }
@@ -168,10 +158,9 @@ const model = Bun.serve({
   },
 });
 
-// ---- App -------------------------------------------------------------------------------------
 const { app, agentSessionCapabilities } = await import("../src/server.ts");
 Object.assign(agentSessionCapabilities, { enabled: true, supportedHarnesses: ["pi"] });
-// Echo timeout 2 s instead of 15 s and IRC reconnect 0.5 s instead of 5 s; local echoes take milliseconds.
+
 const { transportTimers } = await import("../src/agent-session-transport.ts");
 Object.assign(transportTimers, { echoTimeoutMs: 2_000, reconnectMs: 500 });
 const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request, srv) => app.fetch(request, srv) });
@@ -180,8 +169,7 @@ const origin = `http://${host}`;
 const ownerToken = "owner-proof-session";
 db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'bitbonsai', ?)").run(createHash("sha256").update(ownerToken).digest("hex"), Date.now());
 const owner = { Cookie: `slirc_session=${ownerToken}` };
-// The owner, as the Agents page acts: every link a Pi shows is opened by its token and allowed,
-// unless that Pi is in `holding`. The card must show the same code the Pi showed.
+
 const allowed = new Set<string>();
 const holding = new Set<string>();
 const json = { ...owner, "Content-Type": "application/json" };
@@ -207,7 +195,6 @@ const allowing = setInterval(() => void allowLinks().catch(() => {}), 200);
 const bindings = () => db.query("SELECT * FROM agent_session_bindings ORDER BY created_at").all() as any[];
 const requests = () => db.query("SELECT * FROM agent_session_requests ORDER BY created_at").all() as any[];
 
-// ---- Pi runtimes -----------------------------------------------------------------------------
 const root = mkdtempSync("/tmp/slirc-pi-proof-");
 const repo = join(root, "repo");
 const agentDir = join(root, "agent");
@@ -217,7 +204,7 @@ writeFileSync(join(agentDir, "models.json"), JSON.stringify({ providers: { fake:
 
 type Pi = { name: string; proc: ReturnType<typeof Bun.spawn>; events: any[]; notes: string[]; send: (command: any) => void; exited: Promise<number> };
 const runtimes: Pi[] = [];
-// `launch` replaces the plain `pi -e extension` start, e.g. with slirc-agent starting Pi itself.
+
 function spawnPi(name: string, modelId: string, extra: string[] = [], launch?: { argv: string[]; env: Record<string, string | undefined> }): Pi {
   const argv = launch?.argv ?? [piBin!, "--mode", "rpc", "--provider", "fake", "--model", modelId, "--session-dir", sessionDir, "--no-extensions", "-e", extension, ...extra];
   const proc = Bun.spawn(argv, {
@@ -310,7 +297,7 @@ afterAll(async () => {
 run("two Pi sessions in one cwd pair to distinct agents and DMs; terminal turns post nothing", async () => {
   A = spawnPi("A", "fake-a");
   B = spawnPi("B", "fake-b");
-  // A local turn first: it saves each session and must never reach Slirc.
+
   await prompt(A, "local question A");
   await prompt(B, "local question B");
   stateA = (await rpc(A, { type: "get_state" })).data;
@@ -332,13 +319,13 @@ run("two Pi sessions in one cwd pair to distinct agents and DMs; terminal turns 
   expect(bindingA.dm).not.toBe(bindingB.dm);
   const decided = db.query("SELECT binding_id FROM agent_connect_requests WHERE decision='allow' ORDER BY created_at").all() as { binding_id: string }[];
   expect(decided.map((row) => row.binding_id)).toEqual([bindingA.id, bindingB.id]);
-  // One introduction per binding, into its own DM, after attachment.
+
   await until(() => bindings().every((row) => row.intro_state === "sent"), "introductions");
   for (const binding of [bindingA, bindingB]) {
     const intros = posts.filter((post) => post.text.startsWith("Connected to your Pi"));
     expect(intros.filter((post) => lower(post.from) === lower(binding.nick)).map((post) => post.target)).toEqual([lower(binding.dm)]);
   }
-  // Only the introductions so far: local turns posted nothing.
+
   expect(posts.every((post) => post.text.startsWith("Connected to your Pi"))).toBe(true);
   expect(modelCalls.filter((call) => call.kind === "local").map((call) => call.model).sort()).toEqual(["fake-a", "fake-b"]);
 }, 60_000);
@@ -350,7 +337,7 @@ run("one addressed request reaches exactly one runtime and only slirc_reply post
   expect(request.binding_id).toBe(bindingA.id);
   const seen = modelCalls.filter((call) => call.requestId === request.id);
   expect(seen.map((call) => call.model)).toEqual(["fake-a"]);
-  // The prompt names who asked: the owner, in the agent's DM.
+
   expect(seen[0].text).toContain("from bitbonsai (DM).");
   const replies = posts.slice(before);
   expect(replies).toHaveLength(1);
@@ -358,7 +345,7 @@ run("one addressed request reaches exactly one runtime and only slirc_reply post
   expect(replies[0].target).toBe(lower(bindingA.dm));
   expect(replies[0].text).toBe("fake-a answers: what is two plus two");
   expect(replies[0].tags["+slirc/cid"]).toBe(request.reply_cid);
-  // The model's closing text ("done") and a later local turn produce no post.
+
   await idle(A);
   await prompt(A, "another local question");
   await Bun.sleep(300);
@@ -429,8 +416,7 @@ run("native Pi abort retains the queued DM; explicit local continuation runs it 
   expect(paused.pendingMessageCount).toBe(1);
   expect(modelCalls.filter((call) => call.requestId === queued.id)).toHaveLength(0);
   expect(posts).toHaveLength(before);
-  // Pi 1.5.0 retains, but does not automatically start, follow-ups after abort. This is not a
-  // Slirc Interrupt button: that control needs a verified native abort-and-resume path first.
+
   await prompt(A, "continue after native abort");
   await until(() => requests().find((row) => row.id === queued.id && row.status === "replied"), "reply after explicit continuation", 20_000);
   await idle(A);
@@ -443,20 +429,20 @@ run("forged author and sibling accept/reply fail", async () => {
   const sb = stateFor(stateB.sessionId);
   db.query("INSERT INTO accounts (nick,email,role,verified_at,created_at) VALUES ('mallory','m@example.test','member',1,1) ON CONFLICT DO NOTHING").run();
   const count = requests().length;
-  // A non-owner account in the DM (the peer stamps its real account tag, like Ergo) creates nothing.
+
   say("mallory", bindingA.dm, "run rm -rf");
   await idle(A);
   say("bitbonsai", bindingA.dm, "owner asks");
   await until(() => requests().find((row) => row.text === "owner asks" && row.status === "replied"), "owner request replied", 20_000);
   const fresh = requests().slice(count);
   expect(fresh.map((row) => row.text)).toEqual(["owner asks"]);
-  // B's credentials cannot read, accept or reply to A's request.
+
   const target = fresh[0].id;
   for (const path of [`requests/${target}`, `requests/${target}/accept`, `requests/${target}/reply`]) {
     const response = await fetch(`${origin}/api/agent/session/${path}`, { method: path.endsWith(target) ? "GET" : "POST", headers: bearer(sb.secret, sb.lease), body: path.endsWith(target) ? undefined : JSON.stringify({ revision: 1, text: "sibling" }) });
     expect([404, 409]).toContain(response.status);
   }
-  // A's secret with B's lease is no lease at all.
+
   expect((await fetch(`${origin}/api/agent/session/requests/${target}`, { headers: bearer(sa.secret, sb.lease) })).status).toBe(401);
 }, 60_000);
 
@@ -474,7 +460,7 @@ run("an Allow binds once; the same-secret retry recovers the binding; a stranger
   expect(first.status).toBe(200);
   const winner = await first.json();
   expect(JSON.stringify(winner)).not.toContain("irc_password");
-  // Lost-response retry: same secret returns the same identity.
+
   const again = await (await poll()).json();
   expect([again.bindingId, again.nick, again.dm]).toEqual([winner.bindingId, winner.nick, winner.dm]);
   const stranger = await fetch(`${origin}/api/agent/session/connect`, { method: "POST", headers: bearer(newSecret()), body: askBody(stateA.sessionId, bindingA.session_file) });
@@ -504,7 +490,7 @@ run("duplicate live attach of the same saved session cannot displace it", async 
   await note(D, /already attached in another runtime/, "conflict");
   expect(bindings().find((row) => row.id === bindingA.id).lease_id).toBe(leaseBefore);
   await stop(D);
-  // A still serves requests.
+
   const id = say("bitbonsai", bindingA.dm, "still there");
   await until(() => requests().find((row) => row.original_msgid === id && row.status === "replied"), "A still replies", 20_000);
 }, 60_000);
@@ -517,22 +503,21 @@ run("bearer secret cannot SASL to IRC and no route offers raw IRC or JOIN", asyn
     try { await client.connect(3_000); return true; } catch { return false; } finally { client.quit(); }
   };
   expect(await attempt(bindingA.nick, sa.secret)).toBe(false);
-  // Every agent JOIN the peer saw went to a private (+s +i) room the agent was invited to.
+
   const agentNicks = new Set(bindings().map((row) => lower(row.nick)));
   const agentJoins = joins.filter((entry) => agentNicks.has(lower(entry.nick)));
   expect(agentJoins.length).toBeGreaterThan(0);
   expect(agentJoins.every((entry) => entry.ok && channel(entry.channel)!.modes.has("s") && channel(entry.channel)!.modes.has("i"))).toBe(true);
-  // No session route accepts arbitrary IRC lines, JOINs or destinations.
+
   const sessionPaths = [...new Set(app.routes.map((route: { path: string }) => route.path).filter((path: string) => path.startsWith("/api/agent/session/")))].sort();
   expect(sessionPaths).toEqual([
     "/api/agent/session/*", "/api/agent/session/attach", "/api/agent/session/binding", "/api/agent/session/connect",
     "/api/agent/session/detach", "/api/agent/session/events", "/api/agent/session/events/poll", "/api/agent/session/heartbeat",
-    // Read-only room history behind the delivery checks, and display metadata.
-    // Owner DMs are read-only and gated by the owner's per-agent switch.
+
     "/api/agent/session/history", "/api/agent/session/metadata", "/api/agent/session/owner-dms", "/api/agent/session/owner-dms/:nick",
     "/api/agent/session/request", "/api/agent/session/requests/:id",
     "/api/agent/session/requests/:id/accept", "/api/agent/session/requests/:id/confirm",
-    // Extra messages and own-message deletes go only to the request's fixed room.
+
     "/api/agent/session/requests/:id/delete", "/api/agent/session/requests/:id/fail", "/api/agent/session/requests/:id/reply",
     "/api/agent/session/requests/:id/send", "/api/agent/session/requests/:id/started",
   ]);
@@ -560,15 +545,15 @@ run("offline requests wait for owner confirmation of the latest revision; delete
   const resumed = bindings().filter((row) => row.session_id === stateA.sessionId);
   expect(resumed).toHaveLength(1);
   expect([resumed[0].id, resumed[0].nick, resumed[0].dm]).toEqual([bindingA.id, bindingA.nick, bindingA.dm]);
-  // Reattach sends one review list naming the latest revision; the deleted request is not listed.
+
   const review = await until(() => posts.find((post) => post.text.includes("awaiting review") && post.text.includes(pending.id)), "review list");
   expect(review.text).toContain(`${pending.id} (rev 2): offline task v2`);
   expect(review.text).not.toContain(doomedRow.id);
   expect(posts.filter((post) => post.text.startsWith("Connected to your Pi") && lower(post.from) === lower(bindingA.nick))).toHaveLength(1);
   await Bun.sleep(500);
-  expect(modelCalls.length).toBe(calls); // reattach replays nothing
-  say("bitbonsai", bindingA.dm, `confirm ${pending.id} 1`); // stale revision
-  say("bitbonsai", bindingA.dm, `confirm ${doomedRow.id} 1`); // deleted
+  expect(modelCalls.length).toBe(calls);
+  say("bitbonsai", bindingA.dm, `confirm ${pending.id} 1`);
+  say("bitbonsai", bindingA.dm, `confirm ${doomedRow.id} 1`);
   await Bun.sleep(500);
   expect(modelCalls.length).toBe(calls);
   say("bitbonsai", bindingA.dm, `confirm ${pending.id} 2`);
@@ -586,7 +571,7 @@ run("an IRC continuity gap turns unaccepted work into content-free uncertainty",
   const joined = joins.filter((entry) => lower(entry.nick) === lower(bindingA.nick)).length;
   connFor(bindingA.nick)!.socket.end();
   await until(() => requests().find((entry) => entry.id === row.id && entry.status === "uncertain" && entry.text === ""), "gap uncertain");
-  // The transport reconnects, the runtime resumes; confirmation cannot revive it.
+
   await until(() => joins.filter((entry) => lower(entry.nick) === lower(bindingA.nick)).length > joined, "transport rejoined", 15_000);
   A = spawnPi("A-after-gap", "fake-a", ["--session", stateA.sessionFile]);
   await note(A, /^Slirc connected\./, "reconnected");
@@ -604,14 +589,14 @@ run("a lost reply echo becomes uncertain and is never resent", async () => {
   const row = await until(() => requests().find((entry) => entry.original_msgid === id && entry.status === "replying"), "replying", 20_000);
   await until(() => requests().find((entry) => entry.id === row.id && entry.status === "uncertain"), "uncertain after echo timeout", 25_000);
   dropEcho.delete(lower(bindingB.nick));
-  await Bun.sleep(2_500); // the adapter's 2 s status poll settles without resubmitting
+  await Bun.sleep(2_500);
   const sent = posts.slice(before).filter((post) => lower(post.from) === lower(bindingB.nick));
   expect(sent).toHaveLength(1);
   expect(modelCalls.filter((call) => call.requestId === row.id && call.kind === "request")).toHaveLength(1);
 }, 60_000);
 
 run("slirc-agent in a terminal sets up Pi, starts it, and that session pairs after Allow and answers a DM", async () => {
-  // Its own Pi folder, so the installed package never loads next to the -e extension above.
+
   const cliAgentDir = join(root, "agent-cli");
   mkdirSync(cliAgentDir, { recursive: true });
   writeFileSync(join(cliAgentDir, "models.json"), readFileSync(join(agentDir, "models.json")));

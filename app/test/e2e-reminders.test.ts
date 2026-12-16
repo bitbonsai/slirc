@@ -1,6 +1,3 @@
-// Reminders end to end: set one from the composer (/remind) and one from Remind me, list them,
-// cancel one, then let the helper fire the other into the asker's remind DM and settle on its echo.
-// Routes drive the setting; the helper's delivery tick runs with a fake IRC transport.
 import "./fixture.ts";
 
 const ORIGIN = "https://slirc.test";
@@ -40,14 +37,12 @@ test("set from the composer and from Remind me, list, cancel, then fire into the
   expect(listed.reply).toContain("water the plants");
   expect(listed.reply).toContain("ship it");
 
-  // List order is by fire time, so the Remind me one (one minute out) is first.
   const cancelled = await remind({ text: "cancel 2" });
   expect(cancelled.reply.toLowerCase()).toContain("cancel");
   const left = pendingReminders("noor");
   expect(left).toHaveLength(1);
   expect(left[0].text).toContain("ship it");
 
-  // Not due yet: the helper sends nothing.
   const sent: string[] = [];
   const transport = { canEcho: true, cid: () => "e2e-cid", send: (line: string) => { sent.push(line); return true; } };
   expect(deliverDueReminders(transport, new Set([DM]), "remind")).toBe(0);

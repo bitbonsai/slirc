@@ -1,8 +1,6 @@
 import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 
-// Long-poll events route: same auth, lease and event objects as the SSE stream, 204 when quiet,
-// lease renewed per poll. Local IRC/grants mocks only; not live-Ergo or adapter evidence.
 const irc = await import("../src/irc.ts");
 let options: any;
 mock.module("../src/irc.ts", () => ({
@@ -77,13 +75,11 @@ test("offered requests come back as the SSE requests event, at once for news and
   expect(Object.keys(events[0].data[0]).sort()).toEqual(["context", "current_msgid", "id", "reply_channel", "revision", "source_channel", "status", "text"]);
   expect(events[0].data[0]).toMatchObject({ source_channel: binding.dm, reply_channel: binding.dm, current_msgid: "poll-1", revision: 1, text: "run the tests", context: "[]", status: "offered" });
 
-  // Already delivered to this lease: held until the window ends, then repeated once.
   const started = Date.now();
   const repeat = await poll(0.4);
   expect(Date.now() - started).toBeGreaterThanOrEqual(380);
   expect((await repeat.json()).events[0].data.map((row: any) => row.current_msgid)).toEqual(["poll-1"]);
 
-  // A waiting poll wakes as soon as a new request arrives.
   const waiting = poll(10);
   await Bun.sleep(50);
   const woke = Date.now();
@@ -100,7 +96,7 @@ test("an owner rename reaches a polling lease once", async () => {
   const response = await poll(5);
   expect(await response.json()).toEqual({ events: [{ event: "rename", data: { name: "release prep" } }] });
   expect((await poll(0)).status).toBe(204);
-  // A new lease is a new runtime and gets the still-pending rename again.
+
   db.query("UPDATE agent_session_bindings SET lease_id=NULL,lease_nonce=NULL,lease_expires_at=NULL WHERE id=?").run(binding.id);
   lease = bindLease(binding, "poll-incarnation-00000000002")!.leaseId;
   expect((await (await poll(0)).json()).events).toEqual([{ event: "rename", data: { name: "release prep" } }]);
@@ -113,7 +109,7 @@ test("each poll renews the lease, and presence goes offline once polls stop past
   expect((await poll(0)).status).toBe(204);
   expect(leaseExpiry()!).toBeGreaterThanOrEqual(before + LEASE_MS);
   expect(agentAttached(binding.nick)).toBe(true);
-  // No poll or heartbeat for longer than the lease.
+
   db.query("UPDATE agent_session_bindings SET lease_expires_at=? WHERE id=?").run(Date.now() - 1, binding.id);
   expect(agentAttached(binding.nick)).toBe(false);
   expect((await poll(0)).status).toBe(401);

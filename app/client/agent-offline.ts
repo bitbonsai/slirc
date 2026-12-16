@@ -1,16 +1,10 @@
-// The offline notice an agent posts in its owner's DM when its session goes away. On the wire it is
-// a plain line (so IRC clients read it as text) carrying the client-only tag +slirc/agent-offline,
-// which the server sets. Anyone can put a client-only tag on their own message, so a card is shown
-// only for a tagged line from the agent itself, in the DM with that agent, whose text has the exact
-// shape the server writes. Anything else renders as an ordinary message.
-
 export const AGENT_OFFLINE_TAG = "+slirc/agent-offline";
 
 export type AgentOfflineCard = {
-  title: string; // "Claude Code session offline"
-  command: string; // what to run, as one line to copy, or "" when the session can't be named
-  lines: string[]; // the command as shown: `cd <folder>` and `claude --resume <id>` on their own lines
-  hint: string; // where to run it, or what to do without a command
+  title: string;
+  command: string;
+  lines: string[];
+  hint: string;
 };
 
 const NOTICE = /^My (?:(.{1,40}) )?session went offline\. (.{1,400}) to bring me back\. To delete me, use Remove on \S+$/;
@@ -20,19 +14,13 @@ const IN_FOLDER = new RegExp(`^Run (cd ${FOLDER} && claude --resume ${ID})$`);
 const NO_FOLDER = new RegExp(`^Run (claude --resume ${ID}) in the folder it ran in$`);
 const PI = new RegExp(`^Run (pi --session ${ID})$`);
 
-// Split at the `&&` so the id never wraps and nothing dangles; the copy keeps the one line.
 const shown = (command: string) => command.split(" && ");
 
-// A card shows only while it is that agent's newest one and the agent is still away. Once the agent
-// is back (attached now, or a newer card proves it came back in between), the card leaves the
-// transcript: presence already shows on the avatar dot, so a returning agent adds no line.
 export function agentOfflineFolded(message: { authorNick: string }, later: { authorNick: string; isCard: boolean }[], attached: boolean): boolean {
   const same = (nick: string) => nick.toLowerCase() === message.authorNick.toLowerCase();
   return attached || later.some((item) => same(item.authorNick) && item.isCard);
 }
 
-// One "back online" toast when the agent whose DM is on screen returns: never after a blip under
-// BACK_BLIP_MS, and at most one per agent every BACK_TOAST_GAP_MS. Keys are folded nicks.
 export const BACK_BLIP_MS = 30_000;
 export const BACK_TOAST_GAP_MS = 5 * 60_000;
 export function createAgentBackToast(now: () => number = Date.now) {

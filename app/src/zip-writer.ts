@@ -1,19 +1,12 @@
-// A small streaming ZIP writer for exports. Entries are written one at a time, each in chunks, so
-// nothing larger than one chunk is held in memory. Text entries are deflated chunk by chunk (each
-// chunk ends on a sync flush, and an empty final block closes the stream); files that are already
-// compressed are stored as they are. Sizes and CRC follow each entry in a data descriptor and are
-// repeated in the central directory, which is what unzip, Archive Utility and zip libraries read.
-// No ZIP64: an entry or an archive of 4 GB or more is refused instead of written wrong.
-
 import { constants, deflateRawSync } from "node:zlib";
 
 type Sink = { write(chunk: Uint8Array): unknown; flush(): unknown; end(): unknown };
 type Entry = { name: Uint8Array; method: number; crc: number; packed: number; size: number; offset: number };
 
 const LIMIT = 0xffff_ffff;
-const FLAGS = 0x0808; // sizes follow the data; names are UTF-8
+const FLAGS = 0x0808;
 const DOS_TIME = 0;
-const DOS_DATE = 0x21; // 1 January 1980: entries carry no clock of their own
+const DOS_DATE = 0x21;
 const DEFLATE_END = new Uint8Array([0x03, 0x00]);
 
 function bytes(length: number, fill: (view: DataView) => void): Uint8Array {
@@ -35,7 +28,6 @@ export class ZipWriter {
     this.sink.write(chunk);
   }
 
-  // Start an entry. `compress` deflates it; pass false for images and video.
   begin(path: string, compress: boolean): void {
     if (this.open) throw new Error("zip entry still open");
     const name = new TextEncoder().encode(path);

@@ -1,4 +1,3 @@
-// Multi-instance Starred migration, deduplication, MultiInstanceStore, and RemoteInstanceClient.
 import "fake-indexeddb/auto";
 import { describe, expect, test } from "bun:test";
 import { conversationId } from "../client/model.ts";
@@ -8,7 +7,6 @@ import type {
   StorageLike,
 } from "../client/multi-instance.ts";
 
-// Dexie captures its IndexedDB globals at module-eval time; load it only after fake-indexeddb/auto.
 const {
   MultiInstanceStore,
   parseStarredEntries,
@@ -62,7 +60,7 @@ describe("parseStarredEntries and legacy migration", () => {
   test("migrates legacy string[] conversationIds scoped to defaultOrigin", () => {
     const roomId = conversationId("room", "#general");
     const dmId = conversationId("dm", "acct-ada");
-    const raw = JSON.stringify([roomId, dmId, roomId]); // includes duplicate
+    const raw = JSON.stringify([roomId, dmId, roomId]);
 
     const entries = parseStarredEntries(raw, "https://app.slirc.org", (id) => {
       if (id === dmId) return { kind: "dm", wireTarget: "#dm-ada-ben", label: "ada", nick: "ada" };
@@ -104,7 +102,6 @@ describe("MultiInstanceStore", () => {
     });
     const store = new MultiInstanceStore("acct-1", "https://app.slirc.org", storage);
 
-    // Migrates legacy string[] on read.
     expect(store.getStarred()).toEqual([
       {
         origin: "https://app.slirc.org",
@@ -115,9 +112,8 @@ describe("MultiInstanceStore", () => {
       },
     ]);
 
-    // Same conversationId on a SECOND origin is distinct and preserved.
     const remoteGeneral: StarredEntry = {
-      origin: "https://team.slirc.app/", // trailing slash normalized
+      origin: "https://team.slirc.app/",
       conversationId: generalId,
       kind: "room",
       wireTarget: "#general",
@@ -133,7 +129,7 @@ describe("MultiInstanceStore", () => {
 
     store.addStarred(remoteGeneral);
     store.addStarred(remoteOps);
-    // Re-adding the same (origin, conversationId) deduplicates instead of duplicating.
+
     store.addStarred({ ...remoteGeneral, label: "General (Team)" });
 
     const all = store.getStarred();
@@ -148,13 +144,11 @@ describe("MultiInstanceStore", () => {
     });
     expect(all[2]?.wireTarget).toBe("#ops");
 
-    // Removing from one origin leaves the other origin's identical conversationId intact.
     store.removeStarred("https://team.slirc.app", generalId);
     expect(store.hasStarred("https://app.slirc.org", generalId)).toBe(true);
     expect(store.hasStarred("https://team.slirc.app", generalId)).toBe(false);
     expect(store.hasStarred("https://team.slirc.app", opsId)).toBe(true);
 
-    // Toggle removes when present, adds when absent.
     const off = store.toggleStarred(remoteOps);
     expect(off.starred).toBe(false);
     expect(store.hasStarred("https://team.slirc.app", opsId)).toBe(false);
@@ -235,7 +229,6 @@ describe("RemoteInstanceClient and RemoteInstanceManager", () => {
     expect(client.db?.scope.accountId).toBe("remote-acct-1");
     expect(manager.activeTarget).toEqual({ origin: remoteOrigin, conversationId: remoteRoomId });
 
-    // Drive IRC handshake + room JOIN + empty CHATHISTORY batch.
     socket.open();
     socket.receive(":ergo CAP * LS :sasl echo-message batch server-time account-tag message-tags draft/chathistory draft/event-playback draft/multiline");
     socket.receive(":ergo CAP * ACK :sasl echo-message batch server-time account-tag message-tags draft/chathistory draft/event-playback draft/multiline");
@@ -261,7 +254,6 @@ describe("RemoteInstanceClient and RemoteInstanceManager", () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]?.text).toBe("hello from remote");
 
-    // Send a message to the remote room.
     const op = await client.sendMessage(remoteRoomId, "reply from primary UI");
     expect(socket.sent.some((line) => line.includes(`+slirc/cid=${op.id}`) && line.includes("PRIVMSG #ops :reply from primary UI"))).toBe(true);
 

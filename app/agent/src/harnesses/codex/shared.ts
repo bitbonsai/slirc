@@ -5,14 +5,8 @@ import { join } from "node:path";
 import { stateDir } from "../../adapter-core.ts";
 import { compareVersions } from "../../version.ts";
 
-// What the Codex hooks, the MCP server and the listener share. All three run as children of the
-// Codex app-server daemon, so they see the same environment and find each other through files in
-// the Codex state folder, keyed by the thread id.
-
 type Env = Record<string, string | undefined>;
 
-// `codex queue` (the app-server's experimental thread/queue/add) was tested on these versions.
-// Outside the range Slirc refuses instead of guessing.
 export const MIN_CODEX = "0.169.0";
 export const BELOW_CODEX = "0.173.0";
 export const TESTED = "0.169 to 0.172";
@@ -25,9 +19,6 @@ export function unsupported(version: string | undefined): string | undefined {
 }
 export const codexVersion = (text: string | undefined) => text?.match(/(\d+\.\d+\.\d+)/)?.[1];
 
-// A typed `slirc` or `slirc <workspace>`, the whole prompt. Codex rejects an unknown /slirc
-// before any hook runs, so the command has no slash. When slirc-agent starts Codex from a terminal
-// with the Agents page's connect code, that code follows the workspace.
 export function pairingCommand(prompt: unknown): { workspace: string; ticket?: string } | undefined {
   const match = /^\s*slirc(?:\s+(\S+)(?:\s+([A-Za-z0-9_-]{8,64}))?)?\s*$/i.exec(String(prompt ?? ""));
   return match ? { workspace: match[1] ?? "", ...(match[2] ? { ticket: match[2] } : {}) } : undefined;
@@ -54,7 +45,6 @@ export function alive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
 }
 
-// One call to a listener's private socket. Errors from the listener come back as thrown Errors.
 export function call(live: Live, route: string, body: unknown = {}, timeoutMs = 10_000): Promise<any> {
   return new Promise((done, fail) => {
     const req = request({ socketPath: live.socket, path: route, method: "POST", headers: { "content-type": "application/json", "x-slirc-token": live.token } }, (res) => {
@@ -73,5 +63,4 @@ export function call(live: Live, route: string, body: unknown = {}, timeoutMs = 
   });
 }
 
-// Slirc's shared messages say "type /slirc"; in Codex the command has no slash.
 export const forCodex = (text: string) => text.replace(/(^|[\s("'`])\/slirc(?=[\s.,)"'`]|$)/g, "$1slirc");

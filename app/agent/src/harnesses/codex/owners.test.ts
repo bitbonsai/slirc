@@ -23,14 +23,13 @@ test("a window that names the thread owns it; otherwise every window in its fold
   const procs = [proc(1, "codex"), proc(2, `codex resume ${OTHER}`), proc(3, "codex", "/elsewhere"), proc(4, "codex app-server --listen unix://")];
   expect(owners(THREAD, "/work", procs)).toEqual([1]);
   expect(owners(THREAD, "/work", [...procs, proc(5, `codex resume ${THREAD}`, "/elsewhere")])).toEqual([5]);
-  // Dormant, a new window in the same folder is another thread; only one that names it counts.
+
   expect(owners(THREAD, "/work", procs, false)).toEqual([]);
   expect(owners(THREAD, "/work", [proc(5, `codex resume ${THREAD}`)], false)).toEqual([5]);
 });
 
 test("lsof is asked only about windows, so the daemon alone needs no folder lookup", async () => {
-  // Stand-ins named codex: the daemon (`codex app-server`) and a window (`codex window`), each a
-  // script Bun runs. lsof is a script that logs what it was asked and answers with this folder.
+
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "slirc-codex-owners-")));
   symlinkSync(process.execPath, join(dir, "codex"));
   for (const name of ["app-server", "window"]) writeFileSync(join(dir, name), "setInterval(() => {}, 1000);\n");

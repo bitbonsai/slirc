@@ -1,6 +1,3 @@
-// Deleting your own account (App Store 5.1.1(v)). A verified person signs out everywhere, leaves
-// every channel, loses their Ergo account and has their profile, notes, devices and agents erased.
-// The account row stays as a stub without an email, so the nick is never reused and messages keep it.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -36,7 +33,6 @@ const accounts = await import("../src/accounts.ts");
 const { setAgentIrcClientFactoryForTests } = await import("../src/agent-accounts.ts");
 const { app } = await import("../src/server.ts");
 
-// No oper password in tests, so Ergo removal logs in as the person. Record who it tried.
 const ergoLogins: string[] = [];
 setAgentIrcClientFactoryForTests((options) => ({
   connect: async () => { ergoLogins.push(String(options.saslUser)); throw new Error("SASL login failed"); },
@@ -90,7 +86,7 @@ test("a person deletes their account: signed out everywhere, data erased, Ergo a
   expect(ircRemovals[0]!.nick).toBe("igor");
   expect(ircRemovals[0]!.reason).toBe("Account deleted");
   expect(ircRemovals[0]!.channels).toEqual(expect.arrayContaining(["#guild", "#help", "#support"]));
-  // The agent and then the person's own Ergo account were unregistered.
+
   expect(ergoLogins).toEqual(["igorbot", "igor"]);
   expect(db.query("SELECT 1 FROM accounts WHERE nick = 'igorbot'").get()).toBeNull();
   for (const table of ["sessions WHERE nick = 'igor'", "magic_links WHERE nick = 'igor'", "channel_members WHERE nick = 'igor'", "subscriptions WHERE nick = 'igor'",
@@ -98,17 +94,17 @@ test("a person deletes their account: signed out everywhere, data erased, Ergo a
     expect([table, count(table)]).toEqual([table, 0]);
   }
   expect(existsSync(avatarPath)).toBe(false);
-  // The stub keeps the nick and nothing else that names the person.
+
   const row = db.query("SELECT email, removed_at, verified_at FROM accounts WHERE nick = 'igor'").get() as { email: string; removed_at: number | null; verified_at: number | null };
   expect(row.email).not.toContain("igor@example.com");
   expect(row.email).toEndWith("@deleted.invalid");
   expect(row.removed_at).toBeGreaterThan(0);
   expect(row.verified_at).toBeNull();
   expect(accounts.accountByNick("igor")).toBeNull();
-  // The other device is signed out too.
+
   const me = await (await app.request("/auth/me", { headers: { Cookie: "slirc_session=igor-laptop" } })).json();
   expect(me.authenticated).toBe(false);
-  // The email is free to join again as a new account.
+
   expect(accounts.isRemovedEmail("igor@example.com")).toBe(false);
 });
 

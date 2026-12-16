@@ -3,11 +3,6 @@ import { statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import type { Env, Harness } from "./types.ts";
 
-// Every call a harness module makes to its agent's CLI goes through here. `claude` and `codex`
-// take a moment to start, so inside one detect, status, install or uninstall each read is asked
-// once (withReads). Commands that change something always run. Tests swap `cli.spawn` to answer
-// in-process.
-
 export type Ran = { status: number | null; stdout: string; stderr: string; error?: Error };
 type Options = { cwd?: string; timeout?: number; detail?: (lines: string[]) => string | undefined };
 
@@ -34,7 +29,6 @@ export function run(bin: string, env: Env, args: string[], options: Options = {}
 
 let reads: Map<string, string | undefined> | undefined;
 
-// A read: the output, or undefined when the command fails. Asked once per withReads scope.
 export function probe(bin: string, env: Env, args: string[], options: Options = {}): string | undefined {
   const key = JSON.stringify([bin, options.cwd ?? "", args]);
   if (reads?.has(key)) return reads.get(key);
@@ -44,7 +38,6 @@ export function probe(bin: string, env: Env, args: string[], options: Options = 
   return output;
 }
 
-// Runs fn with one answer per read. Nested calls share the outer scope; steps applied later read afresh.
 export function once<T>(fn: () => T): T {
   if (reads) return fn();
   reads = new Map();

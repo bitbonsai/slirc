@@ -1,8 +1,5 @@
 import "./fixture.ts";
 
-// The owner is "bitbonsai" (from the fixture). Another person's account sits under "mauricio",
-// the founder's first nick: owner setup once merged that nick into the owner on every start,
-// which deleted the account and handed its sessions to the admin.
 process.env.USERS_JSON = JSON.stringify({ bitbonsai: "owner@example.com" });
 
 import { describe, expect, test } from "bun:test";
@@ -84,9 +81,6 @@ describe("accounts", () => {
     expect(accounts.accountByEmail(account.email)).toBeNull();
   });
 
-  // Integration fix: a browser tab opened during the first (now-expired) provisional window
-  // keeps a live relay socket for the old nick/token; re-signing up with the same email must
-  // close that socket before the old account row (and its session) disappear underneath it.
   test("closes a live relay socket before reusing an expired provisional account's email", async () => {
     const { openSocketCount, trackSocket } = await import("../src/relay.ts");
     const first = await accounts.provisionAccount("Renew Me", "renew@example.com");

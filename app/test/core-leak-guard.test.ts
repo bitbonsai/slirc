@@ -31,7 +31,7 @@ test("tracked text files in the core repo contain no internal hostnames, paths, 
   for (const relPath of files) {
     if (relPath === selfPath) continue;
     const raw = readFileSync(join(repoRoot, relPath));
-    if (raw.includes(0)) continue; // skip binary files
+    if (raw.includes(0)) continue;
 
     const lines = raw.toString("utf8").split(/\r?\n/);
     for (let index = 0; index < lines.length; index++) {

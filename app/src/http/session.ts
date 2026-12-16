@@ -7,12 +7,10 @@ import { setCookie } from "hono/cookie";
 import { localDevLinks } from "../config.ts";
 import { configuredAppOrigin } from "../request-security.ts";
 
-// Browsers cap persistent cookies at 400 days. Refresh this on every PWA load.
 const sessionMaxAge = 60 * 60 * 24 * 400;
 
 export const devLinks = localDevLinks();
 
-// DEV_IRC_NICK turns every request into one account; refuse to boot with it outside local dev.
 export function resolveDevNick(raw = process.env.DEV_IRC_NICK, localDev = devLinks): string | null {
   const nick = raw?.trim() || "";
   if (!nick) return null;
@@ -26,16 +24,13 @@ export const devUser = devNick ? accountByNick(devNick) : null;
 
 export const sessionCookie = {
   httpOnly: true,
-  // Browsers drop Secure cookies on plain-http LAN origins; production APP_ORIGIN is https.
+
   secure: !(process.env.APP_ORIGIN || "https://").startsWith("http://"),
   sameSite: "Lax" as const,
   path: "/",
   maxAge: sessionMaxAge,
 };
 
-// Same shape as slirc_session, minus httpOnly, so script can read it. It never holds a secret,
-// only the account nick. The old boot document used it to check a disk cache belonged to the
-// signed-in account; no client code reads it now.
 export const acctCookie = { ...sessionCookie, httpOnly: false };
 
 export function hash(value: string) {
@@ -73,8 +68,6 @@ export function clientBearerToken(c: { req: { header: (name: string) => string |
   return c.req.header("Authorization")?.match(/^Bearer\s+([A-Za-z0-9_-]+)$/i)?.[1];
 }
 
-// Regular /api/* and /auth/* routes accept session cookies only. Bearer client tokens are
-// restricted to GET /auth/me, POST /auth/logout, and /irc WebSocket upgrades.
 export function session(c: { req: { header: (name: string) => string | undefined } }) {
   return cookieSession(c);
 }
@@ -92,8 +85,6 @@ export function closeClientTokensForSession(sessionHash: string) {
   db.query("DELETE FROM client_tokens WHERE session_hash = ?").run(sessionHash);
 }
 
-// Every DELETE FROM sessions site below calls this first so a revoked session's relay socket
-// (relay.ts) closes in-process, instead of the browser only finding out on its next request.
 function closeSessionsForNick(nick: string) {
   const rows = db.query("SELECT token_hash FROM sessions WHERE nick = ?").all(nick) as { token_hash: string }[];
   for (const row of rows) closeSessionSockets(row.token_hash);
@@ -102,7 +93,6 @@ function closeSessionsForNick(nick: string) {
   db.query("DELETE FROM client_tokens WHERE nick = ? COLLATE NOCASE").run(nick);
 }
 
-// Ends one browser session of an account, revokes any client tokens it issued, and closes its relay sockets.
 export function revokeSession(tokenHash: string, nick: string): boolean {
   const deleted = db.query("DELETE FROM sessions WHERE token_hash = ? AND nick = ? COLLATE NOCASE").run(tokenHash, nick).changes;
   if (deleted) {
@@ -125,8 +115,6 @@ export function verifiedHuman(c: { req: { header: (name: string) => string | und
   return account?.kind === "human" && account.verifiedAt ? account : null;
 }
 
-// Routes that create an account and start a session refuse cross-site requests: same Origin, a JSON
-// body, and a custom header a plain form or no-cors fetch cannot send.
 export function sameOriginJson(c: any, header: string): boolean {
   try {
     const contentType = c.req.header("Content-Type")?.split(";", 1)[0]?.toLowerCase();
@@ -157,8 +145,6 @@ export function userAgentDetails(userAgent = "") {
   return { browser, os, device: `${browser} · ${os}` };
 }
 
-// First proof of the mailbox: mark the account verified, queue its welcome, and drop any session
-// started before verification.
 export function completeFirstVerification(nick: string) {
   markVerified(nick);
   enqueueWelcomeJob(nick);
@@ -176,7 +162,6 @@ export function startSession(c: any, nick: string) {
   return hash(token);
 }
 
-// Plain-HTTP LAN links follow the request host. HTTPS always uses the configured origin.
 const linkOrigin = (host?: string | null) => (devLinks && (process.env.APP_ORIGIN || "").startsWith("http://") && host ? `http://${host}` : undefined);
 
 export const appOrigin = (host?: string | null) => linkOrigin(host) || configuredAppOrigin();

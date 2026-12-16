@@ -2,8 +2,6 @@ import { db } from "./db.ts";
 import { DAY, SECOND, UNIT, spanMs } from "../shared/duration.ts";
 export { parseDuration } from "../shared/duration.ts";
 
-// Each account carries the IANA zone its browser reports, so "tomorrow 9:00" and the confirmation
-// use the asker's clock. Accounts without one fall back to the instance default.
 try { db.exec("ALTER TABLE accounts ADD COLUMN time_zone TEXT"); } catch {}
 
 export function validTimeZone(zone: unknown): zone is string {
@@ -26,7 +24,6 @@ export function setUserTimeZone(accountId: string, zone: string): boolean {
   return db.query("UPDATE accounts SET time_zone = ? WHERE account_id = ?").run(zone, accountId).changes > 0;
 }
 
-// Wall-clock parts of an instant in a zone, and the instant for wall-clock parts in a zone.
 function zonedParts(ms: number, zone: string): { year: number; month: number; day: number; hour: number; minute: number } {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
     .formatToParts(ms).map((part) => [part.type, part.value]));
@@ -45,8 +42,6 @@ function zonedTime(year: number, month: number, day: number, hour: number, minut
 
 export type NewReminder = { fireAt: number; text: string };
 
-// "in 20m", "in 2 hours", "in 1 year", and the same without "in" ("1min stretch")
-// A marked clock time at the start of `input`: "14:30", "9am", "at 9". A bare number is not a time.
 function clock(input: string): { hours: number; minutes: number; rest: string } | null {
   const match = input.match(/^(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?=\s|$)\s*(.*)$/i);
   if (!match || !(match[2] || match[3] || /^at\s/i.test(input))) return null;
@@ -59,7 +54,6 @@ function clock(input: string): { hours: number; minutes: number; rest: string } 
   return { hours, minutes, rest: match[4] };
 }
 
-// "in 3 days 14:30 dentist": a day or year span followed by a clock time lands at that time that day.
 function relative(input: string, now: number, zone: string): NewReminder | null {
   const match = input.match(new RegExp(`^(?:in\\s+)?(\\d{1,4})\\s*(${UNIT})\\b\\s*(.*)$`, "i"));
   if (!match) return null;
@@ -70,14 +64,12 @@ function relative(input: string, now: number, zone: string): NewReminder | null 
   return { fireAt: zonedTime(day.year, day.month, day.day, at.hours, at.minutes, zone), text: at.rest.trim() };
 }
 
-// "of this message in 1 year": the same span, said after the text instead of before it.
 function trailing(input: string, now: number): NewReminder | null {
   const match = input.match(new RegExp(`^(.+?)\\s+in\\s+(\\d{1,4})\\s*(${UNIT})\\b\\s*$`, "i"));
   if (!match) return null;
   return { fireAt: now + Number(match[2]) * spanMs(match[3]), text: match[1].trim() };
 }
 
-// "at 9:30", "tomorrow 9", "18:45". A bare number is not a time: "5 apples" stays ambiguous.
 function absolute(input: string, now: number, zone: string): NewReminder | null {
   const match = input.match(/^(?:(today|tomorrow)\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(.*)$/i);
   if (!match) return null;
@@ -95,8 +87,6 @@ function absolute(input: string, now: number, zone: string): NewReminder | null 
   return { fireAt, text: match[5].trim() };
 }
 
-// "Monday 9am", "next friday at 14:30": the next time that weekday comes round at that clock
-// time. Today counts only while the time is still ahead.
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 function weekday(input: string, now: number, zone: string): NewReminder | null {
   const match = input.match(/^(?:next\s+)?(sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(.*)$/i);
@@ -115,7 +105,6 @@ function weekday(input: string, now: number, zone: string): NewReminder | null {
   return { fireAt, text: match[5].trim() };
 }
 
-// "2026-11-05 14:30 dentist", also with `T` or `at`. A day in the past is not a reminder.
 function iso(input: string, now: number, zone: string): NewReminder | null {
   const match = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ t]|\s+at\s+)(\d{1,2}):(\d{2})\s*(am|pm)?\s*(.*)$/i);
   if (!match) return null;
@@ -148,7 +137,6 @@ export function describeWhen(fireAt: number, now = Date.now()): string {
   return `in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
-// Clock time in the asker's zone plus the day relative to today: 0 today, 1 tomorrow.
 function dayAndClock(fireAt: number, zone: string, now: number) {
   const at = zonedParts(fireAt, zone);
   const today = zonedParts(now, zone);
@@ -160,7 +148,6 @@ function dayAndClock(fireAt: number, zone: string, now: number) {
   return { days, clock, date };
 }
 
-// For the list: a friendly relative plus the clock time in the asker's zone, "Tomorrow at 9:00".
 export function describeListWhen(fireAt: number, zone = defaultTimeZone(), now = Date.now()): string {
   const { days, clock, date } = dayAndClock(fireAt, zone, now);
   if (fireAt <= now) return `Due at ${clock}`;
@@ -172,11 +159,10 @@ export function describeListWhen(fireAt: number, zone = defaultTimeZone(), now =
 
 const SOON_MS = 12 * 60 * 60_000;
 
-// For the confirmation: "at 12:22 (in 1 minute)", "tomorrow at 9:00", "Friday at 9:00", "3 Nov at 9:00".
 export function describeSetWhen(fireAt: number, zone = defaultTimeZone(), now = Date.now()): string {
   const { days, clock, date } = dayAndClock(fireAt, zone, now);
   if (days <= 0) return `at ${clock} (${describeWhen(fireAt, now)})`;
-  // Past midnight but soon keeps the relative part: "tomorrow at 0:12 (in 20 minutes)".
+
   if (days === 1) return fireAt - now < SOON_MS ? `tomorrow at ${clock} (${describeWhen(fireAt, now)})` : `tomorrow at ${clock}`;
   return `${date} at ${clock}`;
 }
@@ -198,17 +184,14 @@ export function addReminder(nick: string, channel: string, fireAt: number, text:
   return Number(result.lastInsertRowid);
 }
 
-// Everything the owner still has open: pending, in-flight and uncertain. Cancelled and delivered are hidden.
 export function pendingReminders(nick: string): Row[] {
   return db.query(`SELECT ${COLUMNS} FROM reminders WHERE nick = ? COLLATE NOCASE AND delivered_at IS NULL AND state <> 'cancelled' ORDER BY fire_at`).all(nick) as Row[];
 }
 
-// Only a row that was never claimed may be dispatched. A sending/uncertain row never re-enters this set.
 export function dueReminders(now = Date.now()): Row[] {
   return db.query(`SELECT ${COLUMNS} FROM reminders WHERE state = 'pending' AND delivered_at IS NULL AND fire_at <= ? ORDER BY fire_at`).all(now) as Row[];
 }
 
-// In-flight or uncertain rows: a previous process may already have written them. Reconciliation only.
 export function unresolvedReminders(): Row[] {
   return db.query(`SELECT ${COLUMNS} FROM reminders WHERE state IN ('sending','uncertain') AND delivered_at IS NULL ORDER BY fire_at`).all() as Row[];
 }
@@ -217,49 +200,35 @@ export function reminderByCid(cid: string): Row | null {
   return db.query(`SELECT ${COLUMNS} FROM reminders WHERE cid = ?`).get(cid) as Row | null;
 }
 
-// Persist the frozen CID, target and exact body, and move pending -> sending in one guarded write, so
-// two timer ticks cannot both claim the same row. False means another tick already owns it. Ergo's
-// start time and the helper connection are kept as evidence for a later automatic resend.
 export function claimReminder(id: number, cid: string, target: string, body: string, ergoStarted: string | null = null, conn: string | null = null): boolean {
   const result = db.query(`UPDATE reminders SET state='sending', cid=?, target=?, body=?, attempt_at=?, ergo_started=?, attempt_conn=?
     WHERE id=? AND state='pending' AND delivered_at IS NULL`).run(cid, target, body, Date.now(), ergoStarted, conn, id);
   return result.changes > 0;
 }
 
-// The one automatic resend of an uncertain row, with its frozen CID and body. False means it was
-// already resent once, settled, cancelled or claimed elsewhere.
 export function claimAutoResend(id: number, ergoStarted: string, conn: string): boolean {
   const now = Date.now();
   return db.query(`UPDATE reminders SET state='sending', attempt_at=?, ergo_started=?, attempt_conn=?, resent_at=?
     WHERE id=? AND state='uncertain' AND resent_at IS NULL AND delivered_at IS NULL`).run(now, ergoStarted, conn, now, id).changes > 0;
 }
 
-// The owner's Send again: an uncertain row goes back to pending with no frozen attempt, so the next
-// tick sends it under a new CID. The owner accepted that it may arrive twice.
 export function retryReminder(nick: string, id: number): boolean {
   return db.query(`UPDATE reminders SET state='pending', cid=NULL, target=NULL, body=NULL, attempt_at=NULL, ergo_started=NULL, attempt_conn=NULL, resent_at=NULL
     WHERE id=? AND nick=? COLLATE NOCASE AND state='uncertain' AND delivered_at IS NULL`).run(id, nick).changes > 0;
 }
 
-// A proven pre-write refusal (dead socket) returns the row to pending so a later tick can retry.
 export function releaseReminder(id: number): void {
   db.query("UPDATE reminders SET state='pending', cid=NULL, target=NULL, body=NULL, attempt_at=NULL WHERE id=? AND state='sending'").run(id);
 }
 
-// No positive acknowledgement means a 'sending' row from a previous process could have been written or
-// not. Expose it as uncertain; only the helper's three-part proof may resend it. Called once per helper connection.
 export function markSendingUncertain(): number {
   return db.query("UPDATE reminders SET state='uncertain' WHERE state='sending'").run().changes;
 }
 
-// A live send whose echo never arrived is also unknowable; age it into the same uncertain state so the
-// owner sees it and reconciliation runs. Age alone never allows a resend.
 export function markStaleSendingUncertain(cutoff: number): number {
   return db.query("UPDATE reminders SET state='uncertain' WHERE state='sending' AND attempt_at IS NOT NULL AND attempt_at <= ?").run(cutoff).changes;
 }
 
-// Positive settlement. Only a validated self echo or matching history reaches here. A late echo also
-// settles a cancelled attempt: the message did go out even though the owner stopped tracking it.
 export function settleReminder(id: number, msgid: string, serverTime: string): boolean {
   const now = Date.now();
   const result = db.query(`UPDATE reminders SET state='delivered', delivered_at=?, msgid=?, server_time=?, acked_at=?
@@ -271,17 +240,15 @@ export function cancelReminder(nick: string, id: number): boolean {
   const row = db.query("SELECT state FROM reminders WHERE id = ? AND nick = ? COLLATE NOCASE AND delivered_at IS NULL").get(id, nick) as { state: ReminderState } | null;
   if (!row || row.state === "cancelled") return false;
   if (row.state === "pending") {
-    // Never written, so deleting it cannot race a send.
+
     db.query("DELETE FROM reminders WHERE id = ?").run(id);
   } else {
-    // A possible write already happened: keep the frozen CID/body for a late echo and stop retries.
+
     db.query("UPDATE reminders SET state='cancelled' WHERE id = ? AND state IN ('sending','uncertain')").run(id);
   }
   return true;
 }
 
-// A validated acknowledgement: our stable CID, the frozen target and exact body, and an authenticated
-// account tag naming the helper. A prefix nick alone is not identity, so absent tags never confirm.
 export function reminderAckMatches(row: Row, message: { command: string; params: string[]; tags: Record<string, string>; prefix?: string }, helper: string): boolean {
   if (message.command !== "PRIVMSG") return false;
   if (!row.cid || (message.tags["+slirc/cid"] || "") !== row.cid) return false;

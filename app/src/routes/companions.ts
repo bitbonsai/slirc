@@ -7,8 +7,6 @@ import { companionBySlug, companionReplyText, instanceCompanions, mintHandoffTok
 import { companionUrl, type CompanionLink } from "../../shared/companions.ts";
 import { type Account } from "../accounts.ts";
 
-// Companion apps: the admin's list, one forwarded slash command, and the short-lived handoff
-// token. Every route here is members-only; only the PUT changes anything.
 export const companionRoutes = new Hono();
 
 const COMMAND_MAX_CHARS = 1_000;
@@ -24,7 +22,6 @@ const viewer = (c: any) => {
   return { account };
 };
 
-// The list as every member sees it: these are links, so every field is public.
 companionRoutes.get("/api/companions", (c) => {
   const who = viewer(c);
   if ("response" in who) return who.response;
@@ -42,9 +39,6 @@ companionRoutes.put("/api/admin/companions", async (c) => {
   return c.json(result);
 });
 
-// One slash command, forwarded. The address is the companion's own template, so the request can
-// only ever go where an admin pointed it; the guarded fetch keeps it off private networks and
-// caps the size, redirects and time. Companions sign the same price of trust as a link preview.
 companionRoutes.post("/api/companions/:slug/command", async (c) => {
   const who = viewer(c);
   if ("response" in who) return who.response;
@@ -66,7 +60,7 @@ companionRoutes.post("/api/companions/:slug/command", async (c) => {
   try {
     page = await fetchPublic(target, {
       accept: "text/plain, application/json",
-      // A companion answer is one short line; no redirect means no second, unchecked address.
+
       maxHops: 0,
       allowPrivate: process.env.EMBED_ALLOW_PRIVATE === "true",
       timeoutMs: 6_000,
@@ -79,8 +73,6 @@ companionRoutes.post("/api/companions/:slug/command", async (c) => {
   return c.json({ text, url, status: page.status });
 });
 
-// A 60-second statement of who the member is, signed with a key derived from the instance's IRC
-// key. The companion verifies it with the same derivation and never sees the key itself.
 companionRoutes.post("/api/companions/:slug/handoff", (c) => {
   const who = viewer(c);
   if ("response" in who) return who.response;
@@ -92,9 +84,6 @@ companionRoutes.post("/api/companions/:slug/handoff", (c) => {
   return c.json({ token, aud: companion.slug, exp, url });
 });
 
-// The same handoff as a page: a link in the sidebar points here, so one click both signs the member
-// in and opens the companion. The token is spent by the companion at once and never lingers in a
-// bookmark, because the address the browser ends on is the companion's own.
 companionRoutes.get("/companions/:slug/handoff", (c) => {
   const who = viewer(c);
   if ("response" in who) return who.response;
@@ -105,8 +94,6 @@ companionRoutes.get("/companions/:slug/handoff", (c) => {
   return c.redirect(url);
 });
 
-// Who the member is, for 60 seconds, for one companion. Claims never carry anything the companion
-// could not already see in Slirc: the account id, the nick, the role and the channels they read.
 function mintHandoff(account: Account, companion: CompanionLink) {
   const { token, exp } = mintHandoffToken({
     sub: account.id,
@@ -121,6 +108,6 @@ function mintHandoff(account: Account, companion: CompanionLink) {
     const target = base ? new URL(url, base) : new URL(url);
     target.searchParams.set("slirc_handoff", token);
     url = target.href;
-  } catch { /* a helper page with no address still gets the token itself */ }
+  } catch { }
   return { token, exp, url };
 }

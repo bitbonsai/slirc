@@ -55,19 +55,18 @@ test("reorderChannelIds moves the visible item and preserves hidden starred IDs"
 });
 
 test("targetDragIndex uses directional midpoints without oscillating on variable-height items", () => {
-  // Channel 0 has expanded threads (height 120, mid 60); Channel 1 is compact (height 40, mid 140).
+
   const before = [{ top: 0, height: 120 }, { top: 120, height: 40 }];
-  // Dragging item 1 upward across item 0's midpoint (60) moves it to index 0.
+
   expect(targetDragIndex(70, 1, before)).toBe(1);
   expect(targetDragIndex(59, 1, before)).toBe(0);
-  // After swapping, item 1 is at 0..40 and item 0 is at 40..160 (mid 100). Same pointer Y=59 stays at 0.
+
   const afterUp = [{ top: 0, height: 40 }, { top: 40, height: 120 }];
   expect(targetDragIndex(59, 0, afterUp)).toBe(0);
 
-  // Dragging tall item 0 downward across item 1's midpoint (140) moves it to index 1.
   expect(targetDragIndex(135, 0, before)).toBe(0);
   expect(targetDragIndex(145, 0, before)).toBe(1);
-  // After swapping, item 1 is at 0..40 (mid 20) and item 0 is at 40..160. Same pointer Y=145 stays at 1.
+
   expect(targetDragIndex(145, 1, afterUp)).toBe(1);
 });
 
@@ -123,7 +122,6 @@ test("createChannelDrag distinguishes clicks from drags, reorders live, persists
     queryItems,
   });
 
-  // 1. Small movement (< 5px) is a normal click, not a drag.
   drag.pointerDown({ button: 0, pointerType: "mouse", pointerId: 1, clientY: 20, target: { closest: () => null } } as unknown as PointerEvent, "room:feedback");
   win.emit("pointermove", { pointerId: 1, clientY: 23 });
   expect(drag.draggingId).toBe("");
@@ -132,13 +130,11 @@ test("createChannelDrag distinguishes clicks from drags, reorders live, persists
   expect(saved).toEqual([]);
   expect(win.listenerCount("pointermove")).toBe(0);
 
-  // 2. Clicking the kebab button or touch pointer never starts a drag.
   drag.pointerDown({ button: 0, pointerType: "mouse", pointerId: 2, clientY: 20, target: { closest: (sel: string) => (sel === ".channel-kebab" ? {} : null) } } as unknown as PointerEvent, "room:feedback");
   expect(win.listenerCount("pointermove")).toBe(0);
   drag.pointerDown({ button: 0, pointerType: "touch", pointerId: 3, clientY: 20, target: { closest: () => null } } as unknown as PointerEvent, "room:feedback");
   expect(win.listenerCount("pointermove")).toBe(0);
 
-  // 3. Dragging #discussions (index 3, y=120..160) up above #myarc (index 1, mid=60).
   drag.pointerDown({ button: 0, pointerType: "mouse", pointerId: 4, clientY: 140, target: { closest: () => null } } as unknown as PointerEvent, "room:discussions");
   win.emit("pointermove", { pointerId: 4, clientY: 130 });
   expect(drag.draggingId).toBe("room:discussions");
@@ -158,7 +154,6 @@ test("createChannelDrag distinguishes clicks from drags, reorders live, persists
   expect(drag.consumeClick()).toBe(false);
   expect(win.listenerCount("pointermove")).toBe(0);
 
-  // 4. Keyboard Alt+ArrowUp moves the focused channel up, saves immediately, and keeps focus.
   let prevented = false;
   drag.keydown({
     key: "ArrowUp",
@@ -179,7 +174,6 @@ test("createChannelDrag distinguishes clicks from drags, reorders live, persists
   expect(focusedId).toBe("room:discussions");
   expect(saved).toHaveLength(2);
 
-  // 5. Reset clears active drag and detaches listeners.
   drag.pointerDown({ button: 0, pointerType: "mouse", pointerId: 5, clientY: 20, target: { closest: () => null } } as unknown as PointerEvent, "room:discussions");
   win.emit("pointermove", { pointerId: 5, clientY: 30 });
   expect(drag.draggingId).toBe("room:discussions");
@@ -243,11 +237,9 @@ test("createChannelDrag mounts a clamped floating ghost during drag and removes 
     queryItems,
   });
 
-  // Start dragging #issues (top=80, grabbed at y=100 -> offsetY=20).
   drag.pointerDown({ button: 0, pointerType: "mouse", pointerId: 1, clientY: 100, currentTarget: sourceRow, target: { closest: () => null } } as unknown as PointerEvent, "room:issues");
   expect(bodyChildren).toHaveLength(0);
 
-  // Cross 5px threshold -> mounts ghost, removes kebab, sets aria-hidden and initial position.
   win.emit("pointermove", { pointerId: 1, clientY: 90 });
   expect(bodyChildren).toHaveLength(1);
   expect(kebabRemoved).toBe(true);
@@ -259,11 +251,9 @@ test("createChannelDrag mounts a clamped floating ghost during drag and removes 
   expect(clone.style.width).toBe("220px");
   expect(clone.style.transform).toBe("translate3d(0, 70px, 0)");
 
-  // Dragging far above the list clamps to first.top - 6 (-6px).
   win.emit("pointermove", { pointerId: 1, clientY: -200 });
   expect(clone.style.transform).toBe("translate3d(0, -6px, 0)");
 
-  // Dropping removes the ghost cleanly.
   win.emit("pointerup", { pointerId: 1, clientY: -200 });
   expect(bodyChildren).toHaveLength(0);
 });

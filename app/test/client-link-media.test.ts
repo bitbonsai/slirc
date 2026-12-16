@@ -1,5 +1,3 @@
-// A link inside message text that points at an image opens the lightbox; any other link keeps its
-// new-tab target.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createMediaView } from "@client/media-view.ts";
 import { linkLightboxMedia } from "@client/media.ts";

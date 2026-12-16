@@ -1,7 +1,3 @@
-// Help's welcome DM arrives before a new member's first load. The first read marker used to start
-// at the newest message, so the welcome never showed as unread and nobody noticed it. When Ergo
-// says no session has read help's DM, every line counts until the DM is opened. Everything else
-// still starts at the newest message, so a new device does not light up with old history.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, type Message } from "../client/model.ts";
@@ -22,9 +18,9 @@ const line = (text: string): Message => {
 test("only help's DM, unread on the server, starts counting from the beginning", () => {
   const newest = "2026-11-11T09:00:02.000Z";
   expect(firstReadMarker({ newest, peer: "help", serverSaidNone: true })).toEqual({ time: EPOCH, tellServer: false });
-  // Another session already read it, or the server never answered: the usual quiet start.
+
   expect(firstReadMarker({ newest, peer: "help", serverSaidNone: false })).toEqual({ time: newest, tellServer: false });
-  // Any other DM or a channel keeps starting at the newest message, and tells Ergo.
+
   expect(firstReadMarker({ newest, peer: "ada", serverSaidNone: true })).toEqual({ time: newest, tellServer: true });
   expect(firstReadMarker({ newest, serverSaidNone: true })).toEqual({ time: newest, tellServer: true });
   expect(firstReadMarker({ peer: "ada", serverSaidNone: true })).toEqual({ time: EPOCH, tellServer: false });
@@ -40,7 +36,7 @@ test("the welcome lines show as unread until the DM is read", async () => {
   try {
     for (let i = 0; i < 50 && unread.counts.get()[HELP_DM] !== 2; i++) await new Promise((resolve) => setTimeout(resolve, 10));
     expect(unread.counts.get()).toEqual({ [HELP_DM]: 2 });
-    // Opening the DM moves the marker to the newest line, and the badge goes.
+
     await db.advanceReadMarker(HELP_DM, newest!);
     for (let i = 0; i < 50 && unread.counts.get()[HELP_DM]; i++) await new Promise((resolve) => setTimeout(resolve, 10));
     expect(unread.counts.get()).toEqual({});

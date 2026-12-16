@@ -1,12 +1,9 @@
-// Slash-command catalog and parsing. The composer forwards only text that is not a command;
-// every recognized command runs locally or through an existing API. No legacy commands are
-// advertised: the list below is exactly what runs.
 import { type CompanionLink } from "../shared/companions.ts";
 
 export interface SlashCommand {
   name: string;
   description: string;
-  /** true when running it needs an argument, so selection fills "/name " and waits. */
+
   argument: boolean;
 }
 
@@ -34,8 +31,6 @@ export interface SlashInput {
   argument: string;
 }
 
-// `/name` with no space, or `/name the rest`; `/` alone and `/foo bar` both parse, but only a
-// known name runs. The single-token shape is what opens the suggestion list.
 export function parseSlash(text: string): SlashInput | null {
   const match = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(text.trim());
   if (!match) return null;
@@ -46,18 +41,12 @@ export function slashCommand(name: string): SlashCommand | undefined {
   return BY_NAME.get(name.toLowerCase());
 }
 
-// Prefix suggestions, only while the first token is still being typed. `/g` lists only `/giphy`;
-// once a space arrives the list closes and Enter runs the command with its argument. `extra`
-// carries the instance's companion commands, which come from /auth/me, not this catalog.
 export function slashSuggestions(text: string, hidden: readonly string[] = [], extra: readonly SlashCommand[] = []): SlashCommand[] {
   if (!text.startsWith("/") || /\s/.test(text)) return [];
   const query = text.slice(1).toLowerCase();
   return [...SLASH_COMMANDS, ...extra].filter((command) => command.name.startsWith(query) && !hidden.includes(command.name));
 }
 
-// Companion apps with a slash command, as suggestions. Selecting one opens the app: Slirc does not
-// know what arguments it takes, so the command runs with none. A name a built-in already uses is
-// left to the built-in.
 export function companionCommands(companions: readonly CompanionLink[]): SlashCommand[] {
   const taken = new Set(SLASH_COMMANDS.map((command) => command.name));
   return companions
@@ -66,24 +55,20 @@ export function companionCommands(companions: readonly CompanionLink[]): SlashCo
 }
 
 // /remind and /poll talk to their helpers; an instance that does not run the helper does not offer
-// its command. Only admins see /kick.
+
 export function hiddenCommands(helpers: readonly string[], isAdmin = false): string[] {
   return [...(helpers.includes("remind") ? [] : ["remind"]), ...(helpers.includes("poll") ? [] : ["poll"]), ...(isAdmin ? [] : ["kick"])];
 }
 
-// `/kick @nick [reason]`: the nick, without its @, and the rest as the reason.
 export function parseKick(argument: string): { nick: string; reason: string } {
   const [rawNick = "", ...rest] = argument.trim().split(/\s+/);
   return { nick: rawNick.replace(/^@/, ""), reason: rest.join(" ").trim() };
 }
 
-// The line the channel sees after a kick, sent as an action from the admin so IRC clients show it too.
 export function kickNotice(nick: string, channel: string, reason: string): string {
   return `removed ${nick} from ${channel}${reason ? `: ${reason}` : ""}`;
 }
 
-// Text to place in the composer when a suggestion is chosen. Argument-taking commands keep a
-// trailing space; `/g` Enter therefore becomes `/giphy ` and never sends a literal `/g`.
 export function slashSelection(command: SlashCommand): string {
   return command.argument ? `/${command.name} ` : `/${command.name}`;
 }

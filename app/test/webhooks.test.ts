@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Incoming webhooks: Ergo is stubbed. Posting and the +I grant are recorded, so this proves the
-// gates, the secret check, the payload text and the cleanup, not delivery through Ergo.
 const posted: { channel: string; text: string; nick: string }[] = [];
 const allowed: string[] = [];
 const grants = await import("../src/grants.ts");

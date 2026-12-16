@@ -2,9 +2,6 @@ import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 import { createHash } from "node:crypto";
 
-// "Can read my DMs": an owner's agent reads the owner's DMs through the server, never by joining
-// them. Every IRC connection is a local protocol mock; each one records what it sent, so the test
-// can tell the relay's read session from the agent's own connection. SQLite and the routes are real.
 process.env.ERGO_OPER_PASS = "test-oper-pass";
 type Conn = { options: any; sent: string[]; waiters: ((m: any) => boolean)[] };
 const conns: Conn[] = [];
@@ -139,7 +136,7 @@ test("only the owner can turn it on, from the same origin", async () => {
 test("with it on, the agent lists and reads the owner's DM with ada through the relay", async () => {
   const list = await asAgent("/owner-dms");
   expect(list.status).toBe(200);
-  // Its own DM is read with slirc_history; ben and eve's DM is not the owner's.
+
   expect(await list.json()).toEqual({ owner: owner.nick, dms: [{ nick: "ada" }] });
   const read = await asAgent("/owner-dms/ada?limit=500");
   expect(read.status).toBe(200);
@@ -147,19 +144,18 @@ test("with it on, the agent lists and reads the owner's DM with ada through the 
     { messageId: "ada-1", nick: "ada", text: "the deploy is waiting on the migration", time: "2026-11-27T09:00:01.000Z" },
     { messageId: "owner-1", nick: owner.nick, text: "ok, I'll look after lunch", time: "2026-11-27T09:00:02.000Z" },
   ] });
-  // The relay account asked Ergo, capped at 100; the agent's own connection asked nothing.
+
   expect(historyQueries()).toEqual([`slirc CHATHISTORY BEFORE ${adaDm} * 100`]);
 });
 
 test("the agent can't post, react, edit or delete in the owner's DM with ada", async () => {
-  // Its IRC connection never joined the DM or wrote to it, and Ergo's +si with only the two +I
-  // entries keeps it out. The write routes only target a request's room, and that DM never qualifies.
+
   expect(agentConn.sent.filter((line) => line.includes(adaDm))).toEqual([]);
   expect(validTarget(bit.binding, adaDm, adaDm)).toBe(false);
   expect(db.query("SELECT 1 FROM channel_members WHERE channel=? AND nick=?").get(adaDm, bit.binding.nick)).toBeNull();
-  // Turning the setting on wrote no IRC access for the agent anywhere.
+
   expect(conns.flatMap((conn) => conn.sent).filter((line) => /^(SAMODE|INVITE|SAJOIN)\b/.test(line) && line.includes(bit.binding.nick))).toEqual([]);
-  // A message from inside that DM is not a request this agent can take.
+
   agentConn.options.onMessage({ command: "PRIVMSG", params: [adaDm, `@${bit.binding.nick} reply to ada for me`], tags: { account: owner.nick, msgid: "inject-1" }, prefix: `${owner.nick}!u@host` });
   expect(db.query("SELECT 1 FROM agent_session_requests WHERE original_msgid='inject-1'").get()).toBeNull();
 });
@@ -168,7 +164,7 @@ test("other accounts' DMs stay hidden, and another owner's agent reads none of t
   const before = historyQueries().length;
   expect((await asAgent("/owner-dms/eve")).status).toBe(404);
   expect((await asAgent("/owner-dms/ben")).status).toBe(404);
-  // ben's agent, off by default, gets nothing; on, it sees only ben's DMs.
+
   expect((await asAgent("/owner-dms", benAgent, benLease)).status).toBe(403);
   expect((await toggle(benAgent.binding.nick, true, "ben-session")).status).toBe(200);
   expect(await (await asAgent("/owner-dms", benAgent, benLease)).json()).toEqual({ owner: "ben", dms: [{ nick: "eve" }] });
@@ -179,7 +175,7 @@ test("other accounts' DMs stay hidden, and another owner's agent reads none of t
 });
 
 test("turning it off revokes access at once, even mid-read", async () => {
-  // Switched off while Ergo is answering: the page that arrives is dropped.
+
   beforeAnswer = () => { db.query("UPDATE agent_session_bindings SET read_owner_dms=0 WHERE id=?").run(bit.binding.id); };
   expect((await asAgent("/owner-dms/ada")).status).toBe(403);
   expect((await toggle(bit.binding.nick, true)).status).toBe(200);
@@ -198,14 +194,14 @@ test("a draft goes only to the owner's own tabs, never to IRC, behind the same g
     headers: { Authorization: `Bearer ${agent.secret}`, "X-Slirc-Agent-Lease": leaseId, "Content-Type": "application/json" },
   });
   const sentBefore = conns.reduce((sum, conn) => sum + conn.sent.length, 0);
-  // Off (the previous test turned it off): refused.
+
   expect((await draft("ada", "hi ada")).status).toBe(403);
   expect((await toggle(bit.binding.nick, true)).status).toBe(200);
   expect((await draft("ada", "hi ada", bit, "wrong-lease")).status).toBe(401);
-  // Not one of the owner's DMs.
+
   expect((await draft("eve", "hi eve")).status).toBe(404);
   expect((await draft("ben", "hi ben")).status).toBe(404);
-  // Empty, too many bytes, too many lines.
+
   expect((await draft("ada", "   ")).status).toBe(400);
   expect((await draft("ada", "x".repeat(4_001))).status).toBe(413);
   expect((await draft("ada", Array(31).fill("line").join("\n"))).status).toBe(413);
@@ -214,9 +210,9 @@ test("a draft goes only to the owner's own tabs, never to IRC, behind the same g
   expect(ok.status).toBe(200);
   expect(await ok.json()).toEqual({ nick: "ada", drafted: true });
   expect(seen).toEqual([{ who: owner.nick, event: "agent-draft", data: { agent: bit.binding.nick, nick: "ada", text: "Hey ada, is the migration done?\nNo rush." } }]);
-  // Nothing went to IRC on any connection.
+
   expect(conns.reduce((sum, conn) => sum + conn.sent.length, 0)).toBe(sentBefore);
-  // Turned off again: refused at once.
+
   expect((await toggle(bit.binding.nick, false)).status).toBe(200);
   expect((await draft("ada", "again")).status).toBe(403);
   expect(seen.length).toBe(1);
@@ -236,7 +232,7 @@ test("open-channel history needs no invite, membership, or DM-reading setting an
     { messageId: "report-1", nick: "ada", text: "startup crashes after updating", time: "2026-11-27T09:00:01.000Z" },
   ] });
   expect(historyQueries().at(-1)).toBe(`slirc CHATHISTORY BEFORE ${openRoom} msgid=report-2 100`);
-  expect((await openHistory("#help")).status).toBe(200); // Configured open channel, no channels row.
+  expect((await openHistory("#help")).status).toBe(200);
   expect(agentConn.sent.filter((line) => line.includes(openRoom) || line.includes("#help"))).toEqual([]);
   expect(validTarget(bit.binding, openRoom, openRoom)).toBe(false);
   expect(db.query("SELECT 1 FROM channel_members WHERE channel=? AND nick=?").get(openRoom, bit.binding.nick)).toBeNull();

@@ -26,8 +26,6 @@ export function createAgentNotices(deps: AgentNoticesDeps) {
       foldIdentifier(row.channel) === foldIdentifier(conversation.wireTarget) && row.messageId === message.serverId)?.state || "";
   }
 
-  // A live event about an agent this tab has never heard of (a fresh pairing) refreshes /auth/me
-  // once, so its DM and profile show up without a reload.
   const agentRefreshes = new Set<string>();
 
   function refreshForAgent(nick: string): void {
@@ -39,8 +37,6 @@ export function createAgentNotices(deps: AgentNoticesDeps) {
 
   const offlineCard = (message: Message) => agentOfflineCard(message, ui.direct ? String(ui.channel ?? "") : null, (nick) => isAgentNick(ui.agentProfiles, nick));
 
-  // An agent's offline notice as a card, or null for every other line. A folded card (the agent
-  // came back since) is left out of the transcript by offlineFolded. See agent-offline.ts.
   function offlineView(message: Message): AgentOfflineCard | null {
     return offlineCard(message);
   }
@@ -53,7 +49,6 @@ export function createAgentNotices(deps: AgentNoticesDeps) {
     return agentOfflineFolded(message, later, presence().agents[foldIdentifier(message.authorNick)] === true);
   }
 
-  // The resume command from an agent's offline card. The check mark shows for 1.5 s on that card.
   async function copyAgentCommand(message: Message): Promise<void> {
     const command = offlineCard(message)?.command;
     if (!command) return;

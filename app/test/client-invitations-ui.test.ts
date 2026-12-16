@@ -1,6 +1,3 @@
-// New-conversation dialog and sent-invitations page. Focused behavior only: recipient shaping,
-// idempotency-key freezing across uncertain retries, destination navigation, and invitation
-// read/resend/cancel. No browser, no network, no real mail.
 import { expect, test } from "bun:test";
 import {
   createNewConversation, newConversationStatusLabel,
@@ -76,7 +73,7 @@ test("one account posts an account recipient with a frozen key and opens the pai
   expect(post.body).toEqual({ recipients: [{ accountId: "bob-id" }] });
   expect(connected()).toBe(1);
   expect(openedDirect).toEqual(["bob"]);
-  expect(page.settled).toBe(false); // reset after a clean completion
+  expect(page.settled).toBe(false);
 }));
 
 test("a transport failure keeps the same idempotency key, payload, and selection on retry", () => withFetch(async (calls, respond) => {
@@ -283,10 +280,6 @@ test("status label and recipient payload read from the selection", () => {
   expect(recipientPayload([{ kind: "account", accountId: "x", nick: "x", displayName: "x" }])).toEqual([{ accountId: "x" }]);
 });
 
-// ---------------------------------------------------------------------------
-// Sent invitations page
-// ---------------------------------------------------------------------------
-
 function invitationsPage(calls: Call[], respond: (fn: (call: Call) => Promise<Response>) => void, key = "acct-1") {
   const page = createInvitationsPage((value) => value, { core: { authenticated: true }, session: session(key) });
   respond(async (call) => {
@@ -353,7 +346,7 @@ test("cancel deletes only the invitation and marks it cancelled", () => withFetc
   const del = calls.find((call) => call.method === "DELETE")!;
   expect(del.path).toBe("/api/invitations/inv-1");
   expect(page.invitations[0]!.status).toBe("cancelled");
-  expect(page.invitations[0]!.recipientEmail).toBe("a@example.com"); // row retained, never a membership delete
+  expect(page.invitations[0]!.recipientEmail).toBe("a@example.com");
 }));
 
 test("invitation labels and eligibility", () => {
@@ -366,10 +359,6 @@ test("invitation labels and eligibility", () => {
   expect(canCancelInvitation("cancelled")).toBe(false);
   expect(invitationDate(0)).toBe("");
 });
-
-// ---------------------------------------------------------------------------
-// Invitation landing / acceptance
-// ---------------------------------------------------------------------------
 
 test("joinDestinationLabel distinguishes email invites from copied links", () => {
   expect(joinDestinationLabel({ requiresVerifiedEmail: true, destination: { type: "dm", channel: null } })).toBe("a private conversation");
@@ -414,7 +403,7 @@ test("start loads join info and recognizes an email invite", () => withFetch(asy
   expect(page.isEmailInvite()).toBe(true);
   expect(page.destinationLabel()).toBe("a private conversation");
   await page.start("invite-token");
-  expect(calls).toHaveLength(1); // same token and already loaded: no refetch
+  expect(calls).toHaveLength(1);
 }));
 
 test("email-invite signup sends only the token and name, never an email", () => withFetch(async (calls, respond) => {
@@ -466,7 +455,7 @@ test("a code answer for the previous invitation is dropped once another invitati
   const submitted = page.submitCode();
   expect(page.codeBusy).toBe(true);
   await page.start("token-b");
-  // The new invitation starts clean and usable while the old answer is still in flight.
+
   expect(page.codeBusy).toBe(false);
   expect(page.signupSent).toBe(false);
   release(Response.json({ next: "/" }));
@@ -489,7 +478,7 @@ test("a good code followed by a failed account load shows a visible error", () =
   await page.requestSignup();
   page.code = "246802";
   await page.submitCode();
-  // The code form is gone (the code is spent), so the message sits in the always-visible slot.
+
   expect(page.signupSent).toBe(false);
   expect(page.codeError).toBe("");
   expect(page.acceptError).toContain("Reload");
@@ -506,7 +495,7 @@ test("an existing account types the mailed code with only the token, then accept
     if (call.path === "/api/join/invite-token" && call.method === "POST") return Response.json({ type: "direct", channel: "#dm-bob", nick: "bob", accepted: true });
     return Response.json({});
   });
-  // Nothing is posted before the sign-in mail was requested, or for a short code.
+
   page.code = "123456";
   await page.submitCode();
   page.name = "Wolff";
@@ -517,14 +506,14 @@ test("an existing account types the mailed code with only the token, then accept
   await page.submitCode();
   expect(page.codeError).toBe("Enter the 6-digit code.");
   expect(calls.some((call) => call.path === "/auth/code")).toBe(false);
-  // A wrong code shows the server's message, clears the field, and stays on the code step.
+
   page.code = "000000";
   await page.submitCode();
   expect(page.codeError).toBe("Wrong code. Try again.");
   expect(page.code).toBe("");
   expect(page.signupSent).toBe(true);
   expect(connected()).toBe(0);
-  // The sixth digit submits. Only the token and code travel, with the invitation header.
+
   codeStatus = 200;
   page.code = "246802";
   page.codeInput();
@@ -614,14 +603,13 @@ test("a transport error during accept is reported and cancel returns home", () =
 }));
 
 test("a zero-conversation invitee can accept once the mapping refreshes", () => withFetch(async (calls, respond) => {
-  // The zero-conversation bootstrap opens the first real account scope inside connect(). The
-  // acceptance must compare the immutable account id, not the pre-refresh scope key.
+
   let reachable = false;
   const harness = acceptComponent(calls, respond, {
     destinationReachable: () => reachable,
     connect: async () => { harness.setKey("acct-1"); reachable = true; },
   });
-  harness.setKey(""); // denied-but-authenticated: no scope opened yet
+  harness.setKey("");
   await harness.page.start("invite-token");
   expect(harness.page.info).not.toBeNull();
   expect(harness.page.loading).toBe(false);
@@ -637,7 +625,7 @@ test("public join info survives the account scope opening mid-fetch", () => with
   respond(() => new Promise<Response>((resolve) => { release = resolve; }));
   harness.setKey("");
   const loading = harness.page.start("invite-token");
-  harness.setKey("acct-1"); // scope opens while the public fetch is still in flight
+  harness.setKey("acct-1");
   release(Response.json({ destination: { type: "dm", channel: null }, requiresVerifiedEmail: true }));
   await loading;
   expect(harness.page.info).not.toBeNull();
@@ -662,10 +650,6 @@ test("sign-in next preserves the join path so verification returns to acceptance
   expect(signInNext(routeFromMount("/join/invite-token", ""), ORIGIN)).toBe("/join/invite-token");
   expect(signInNext(routeFromMount("/join/invite-token", "", "?x=1"), ORIGIN)).toBe("/join/invite-token");
 });
-
-// ---------------------------------------------------------------------------
-// Ambiguous-outcome idempotency
-// ---------------------------------------------------------------------------
 
 test("conversationOutcomeIsRecorded only trusts definite server outcomes", () => {
   expect(conversationOutcomeIsRecorded(409, { error: "request outcome is still being recovered; retry with the same key" })).toBe(false);
@@ -801,7 +785,6 @@ test("a resend processing 409 keeps the same key on retry", () => withFetch(asyn
   expect(page.invitations[0]!.status).toBe("pending");
 }));
 
-// New DM from the keyboard: with one match Enter opens it; arrows pick among several.
 const key = (name: string) => ({ key: name, isComposing: false, preventDefault() {} }) as unknown as KeyboardEvent;
 const people = (...nicks: string[]) => Response.json({ people: nicks.map((nick) => ({ accountId: `${nick}-id`, nick, displayName: nick, avatarUrl: "" })) });
 
@@ -829,7 +812,7 @@ test("arrow keys move the highlight and Enter opens that person", () => withFetc
   await page.keydown(key("ArrowUp"));
   expect(page.active).toBe(2);
   await page.keydown(key("Enter"));
-  // The results were already fresh, so Enter did not search again.
+
   expect(calls.filter((call) => call.path.startsWith("/api/people")).length).toBe(1);
   expect(openedDirect).toEqual(["bob"]);
 }));
@@ -851,9 +834,6 @@ test("before typing, Enter opens the highlighted contact", () => withFetch(async
   expect(openedDirect).toEqual(["carol"]);
 }));
 
-// Joining from a new address takes seconds (the server opens the help DM before it answers). The
-// button spins from the press until the channel opens, with no idle moment between sign-in,
-// connect and accept.
 test("a new address joining keeps the button busy through sign-in, connect and accept", () => withFetch(async (calls, respond) => {
   const seen: [string, boolean][] = [];
   let pageRef: { working(): boolean } | null = null;
@@ -896,7 +876,6 @@ test("a typed code keeps the button busy through sign-in, connect and accept", (
   expect(page.working()).toBe(false);
 }));
 
-// People page: current items first, past ones behind "Show past"; join link rows read as one line.
 test("past invitations and links fold away, and join link rows say what matters", async () => {
   const { createInvitationsPage, isPastInvitation, isPastJoinLink, joinLinkDetail, joinLinkDisplay, joinLinkProgress } = await import("@client/invitations-page.ts");
   expect(["accepted", "cancelled", "expired"].every((status) => isPastInvitation({ status }))).toBe(true);

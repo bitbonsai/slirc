@@ -1,4 +1,3 @@
-// The dock badge counts only what the sidebar lists.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 

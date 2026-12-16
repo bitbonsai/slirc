@@ -1,12 +1,9 @@
-// M1 (security audit 18 Nov 2026): every page the app serves carries a Content-Security-Policy
-// that refuses inline scripts, and no page the app serves still depends on one.
 import "./fixture.ts";
 
 import { expect, test } from "bun:test";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// Pages read "./public" from the cwd.
 process.chdir(new URL("..", import.meta.url).pathname);
 
 const { app, contentSecurityPolicy } = await import("../src/server.ts");
@@ -34,7 +31,6 @@ test("HTML pages carry the policy; untrusted media keeps its own sandbox policy"
   expect(untrustedMediaHeaders("image/png", "x")["Content-Security-Policy"]).toBe("default-src 'none'; sandbox");
 });
 
-// An inline <script> or on*= attribute would be blocked by the policy, so the page would break.
 const inline = /<script(?![^>]*\bsrc=)[^>]*>|\son[a-z]+="/i;
 test("no served page has an inline script or event-handler attribute", async () => {
   for (const path of ["/", "/welcome", "/j/missing-token"]) expect(await (await app.request(path)).text()).not.toMatch(inline);

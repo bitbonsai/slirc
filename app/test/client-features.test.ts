@@ -67,7 +67,7 @@ test("opening another popup replaces menus, reactions and links without stealing
   expect(menus.copyFlyout).toBeNull();
   expect(actions.actionMessageId).toBe("m1");
   actions.toggleThreadMenu(message);
-  expect(actions.actionMessageId).toBe(""); // Same trigger still toggles closed.
+  expect(actions.actionMessageId).toBe("");
   actions.toggleReactionPicker(message);
   expect(actions.openReactionId).toBe("m1");
   menus.openNavMenu(event, "room-a", "room", "#a", "a");
@@ -83,7 +83,7 @@ test("opening another popup replaces menus, reactions and links without stealing
   actions.pressStart({ touches: [{ clientX: 0, clientY: 0 }] } as unknown as TouchEvent, message);
   menus.openNavMenu(event, "room-a", "room", "#a", "a");
   await Bun.sleep(450);
-  expect(actions.actionMessageId).toBe(""); // Replacing a pending long press cancels its timer.
+  expect(actions.actionMessageId).toBe("");
   openPopup();
   expect(menus.navMenu).toBeNull();
 });
@@ -174,7 +174,7 @@ test("rapid badge choices update immediately and write in order, with the latest
   expect(profile.profileForm.badge).toBe("vacation");
   expect(writes).toEqual(["focus"]);
   await profile.saveProfile();
-  expect(writes).toEqual(["focus"]); // Full-profile save cannot race the status write.
+  expect(writes).toEqual(["focus"]);
   answers[0]!(Response.json({ badge: "focus" }));
   await Bun.sleep(0);
   expect(writes).toEqual(["focus", "vacation"]);
@@ -286,7 +286,7 @@ test("agent request snapshots clear on stream loss and teardown, and old account
   pairing.authorize("eve-id");
   const before = received.length;
   emit(streams[0]);
-  expect(received).toHaveLength(before); // Even reopening the same account rejects the old stream.
+  expect(received).toHaveLength(before);
   emit(streams[1], { ...snapshot, requests: [{ ...snapshot.requests[0], state: "Working" }] });
   expect(received.at(-1).requests[0].state).toBe("Working");
   pairing.authorize("other-id");
@@ -339,7 +339,6 @@ test("channel settings saves only what changed, with one Save", async () => {
   await prefs.saveChannelSettings();
   expect(calls).toEqual([]);
 
-  // Visibility alone: one request, no topic write.
   prefs.pickVisibility("open");
   expect(prefs.visibilityHint()).toContain("will be able to");
   expect(prefs.channelSettingsDirty()).toBe(true);
@@ -349,7 +348,6 @@ test("channel settings saves only what changed, with one Save", async () => {
   expect(prefs.channelSettings).toBe("");
   expect(prefs.channelSettingsBusy).toBe(false);
 
-  // Both changed: visibility first, then the topic.
   calls.length = 0;
   prefs.openChannelSettings("#a");
   expect(prefs.visibilityHint()).toBe("Every verified member can find and join it, and read its history.");
@@ -359,14 +357,12 @@ test("channel settings saves only what changed, with one Save", async () => {
   expect(calls.map((call) => (call.body as { action: string }).action)).toEqual(["secret", "topic"]);
   expect(core.channelDetails[0]!.topic).toBe("New");
 
-  // A non-manager sees the current state but cannot change it.
   core.account = "bob"; core.isAdmin = false;
   prefs.openChannelSettings("#a");
   expect(prefs.canManageVisibility()).toBe(false);
   prefs.pickVisibility("open");
   expect(prefs.channelSettingsDirty()).toBe(false);
 
-  // A private group carries no open/secret switch.
   core.account = "eve";
   core.channelDetails = [{ channel: "#g-1", topic: "", owner: "eve", visibility: "secret", isGroup: true }];
   prefs.openChannelSettings("#g-1");
@@ -389,7 +385,7 @@ test("only admins see channel delete, never for the default channel, and it need
   const deleted: string[] = [];
   const prefs = createChannelSettings(reactive, { core, nextTick, session: session(), closeMenu: () => {}, onDeleted: (channel) => deleted.push(channel) });
   prefs.openChannelSettings("#a");
-  expect(prefs.canDeleteChannel()).toBe(false); // owner, not admin
+  expect(prefs.canDeleteChannel()).toBe(false);
   core.isAdmin = true;
   prefs.openChannelSettings("#lobby");
   expect(prefs.canDeleteChannel()).toBe(false);
@@ -427,20 +423,20 @@ test("phones get the desktop message actions in a long-press sheet", async () =>
   const touch = { touches: [{ clientX: 5, clientY: 5 }] } as unknown as TouchEvent;
   const lift = () => { const preventDefault = mock(() => {}); actions.pressEnd({ preventDefault } as unknown as TouchEvent); return preventDefault; };
   const menu = () => { const preventDefault = mock(() => {}); actions.pressContextMenu({ preventDefault } as unknown as Event); return preventDefault; };
-  expect(menu()).not.toHaveBeenCalled(); // A right-click with no press keeps the browser menu.
+  expect(menu()).not.toHaveBeenCalled();
   actions.pressStart(touch, message);
-  expect(menu()).toHaveBeenCalledTimes(1); // Android's own long press must not start a selection.
-  expect(lift()).not.toHaveBeenCalled(); // A quick tap stays a tap.
+  expect(menu()).toHaveBeenCalledTimes(1);
+  expect(lift()).not.toHaveBeenCalled();
   expect(actions.actionMessageId).toBe("");
   const open = async () => { actions.pressStart(touch, message); await Bun.sleep(450); expect(actions.actionMessage()).toBe(message); };
   await open();
-  expect(lift()).toHaveBeenCalledTimes(1); // Lifting the finger does not tap the new sheet.
-  expect(menu()).toHaveBeenCalledTimes(1); // Nor does a late contextmenu once the sheet is up.
+  expect(lift()).toHaveBeenCalledTimes(1);
+  expect(menu()).toHaveBeenCalledTimes(1);
   actions.fromSheet(startEdit);
   expect(startEdit).toHaveBeenCalledWith(message);
-  expect(dialog.close).toHaveBeenCalled(); // Closed before the handler so Edit can focus the composer.
+  expect(dialog.close).toHaveBeenCalled();
   expect(actions.actionMessageId).toBe("");
-  actions.toggleThreadMenu(message); // Same state the long press sets, without waiting again.
+  actions.toggleThreadMenu(message);
   actions.fromSheet(openThreadForMessage);
   expect(openThreadForMessage).toHaveBeenCalledWith(message);
   actions.toggleThreadMenu(message);
@@ -452,14 +448,14 @@ test("phones get the desktop message actions in a long-press sheet", async () =>
   expect(actions.actionMessageId).toBe("");
   actions.cancelDelete();
   actions.toggleThreadMenu(message);
-  actions.closeMessageMenu(false); // Outside tap or Escape.
+  actions.closeMessageMenu(false);
   expect(actions.actionMessage()).toBeUndefined();
   const onPress = mock(() => {});
-  actions.pressStart(touch, message, onPress); // A long press on a link opens the link menu instead.
+  actions.pressStart(touch, message, onPress);
   await Bun.sleep(450);
   expect(onPress).toHaveBeenCalledTimes(1);
   expect(actions.actionMessageId).toBe("");
-  expect(lift()).toHaveBeenCalledTimes(1); // Lifting the finger does not also follow the link.
+  expect(lift()).toHaveBeenCalledTimes(1);
 });
 
 test("a Remind me quote is one short line with no double quotes", () => {
@@ -504,9 +500,8 @@ test("Remind me sets a preset reminder or a picked date and time from the menu a
     expect(actions.actionMessageId).toBe("");
     expect(actions.remindOpen).toBe(false);
   }
-  expect(focus).toHaveBeenCalled(); // The first visible time takes focus.
+  expect(focus).toHaveBeenCalled();
 
-  // Custom… opens the field at the next full hour, no earlier than now, and focuses it.
   actions.toggleThreadMenu(message);
   actions.openRemind();
   const opened = Date.now();
@@ -517,7 +512,6 @@ test("Remind me sets a preset reminder or a picked date and time from the menu a
   expect(actions.remindMin).toBe(localDateTimeValue(opened));
   expect(inputFocus).toHaveBeenCalled();
 
-  // Back returns to the times with the menu still open.
   focus.mockClear();
   actions.remindBack();
   await nextTick();
@@ -526,7 +520,6 @@ test("Remind me sets a preset reminder or a picked date and time from the menu a
   expect(actions.actionMessageId).toBe("m1");
   expect(focus).toHaveBeenCalled();
 
-  // A past or empty value stays in the form with a message and sends nothing.
   actions.openRemindForm();
   for (const value of [localDateTimeValue(Date.now() - 60_000), ""]) {
     actions.remindValue = value;
@@ -539,7 +532,6 @@ test("Remind me sets a preset reminder or a picked date and time from the menu a
   expect(actions.remindError).toBe("Pick a time within a year");
   expect(setReminder).toHaveBeenCalledTimes(REMIND_PRESETS.length);
 
-  // Phone: the sheet stays open for the field and closes when the time is set.
   dialog.open = true;
   const picked = nextFullHour(Date.now() + 86_400_000);
   actions.remindValue = localDateTimeValue(picked);
@@ -551,13 +543,13 @@ test("Remind me sets a preset reminder or a picked date and time from the menu a
 
   actions.toggleThreadMenu(message);
   actions.openRemind();
-  actions.closeMessageMenu(false); // Escape or an outside click.
+  actions.closeMessageMenu(false);
   expect(actions.remindOpen).toBe(false);
   expect(setReminder).toHaveBeenCalledTimes(REMIND_PRESETS.length + 1);
 });
 
 test("the desktop menu is placed again on screen when Remind me swaps in the times or the taller form", async () => {
-  // A row near the bottom right of a 1000x800 window, no anchor positioning, no composer.
+
   global("window", new EventTarget());
   global("innerWidth", 1000);
   global("innerHeight", 800);
@@ -591,13 +583,11 @@ test("the desktop menu is placed again on screen when Remind me swaps in the tim
     Object.assign(menu, size);
     swap();
     await nextTick();
-    expect(actions.viewportRevision).toBeGreaterThan(revision); // menuStyle reads it, so the binding runs again.
+    expect(actions.viewportRevision).toBeGreaterThan(revision);
     fits();
   }
 });
 
-// A transcript where every row carries its own hidden menu: only the open row's menu has laid out, the
-// rest report 0 (as a display:none menu does).
 function transcriptWithMenus(menus: Record<string, { offsetWidth: number; offsetHeight: number }>, rows: Record<string, { top: number; bottom: number; left?: number }>) {
   const all = Object.entries(rows).map(([id, box]) => ({
     dataset: { messageId: id },
@@ -629,19 +619,17 @@ test("the menu measures the open row's own menu, not the first hidden one in the
   global("window", new EventTarget());
   global("innerWidth", 1000);
   global("innerHeight", 800);
-  // Row 1's menu is the first .message-menu in the document and never lays out; row 2's is 220px tall.
+
   transcriptWithMenus({ m1: { offsetWidth: 0, offsetHeight: 0 }, m2: { offsetWidth: 200, offsetHeight: 220 } }, { m1: { top: 100, bottom: 124 }, m2: { top: 700, bottom: 724 } });
   const [first, last] = [{ id: "m1", serverId: "s", state: "confirmed", text: "one" }, { id: "m2", serverId: "s", state: "confirmed", text: "two" }] as Message[];
   const actions = menuActions([first!, last!]);
 
-  // Last row: 220px does not fit under it, so it opens above, clear of the bottom edge.
   actions.toggleThreadMenu(last!);
   const above = placementOf(actions.menuStyle());
-  expect(above.top).toBe(474); // 700 - 6 - 220, measured from the real menu, not the 44px fallback
+  expect(above.top).toBe(474);
   expect(above.top + 220).toBeLessThanOrEqual(800);
-  expect(above.left).toBe(796); // clamped off the right edge
+  expect(above.left).toBe(796);
 
-  // First row has room below, so it still opens downward.
   actions.toggleThreadMenu(first!);
   expect(placementOf(actions.menuStyle()).top).toBe(130);
 });
@@ -678,7 +666,7 @@ test("the usable popup band stops at the fixed header and at the composer", () =
 });
 
 test("the reaction picker sits against its button on a tall message, not below the whole row", () => {
-  // A 400px row (a photo) with its add button on the first line, no anchor positioning, no composer.
+
   global("window", new EventTarget());
   global("innerWidth", 1000);
   global("innerHeight", 800);
@@ -699,7 +687,7 @@ test("the reaction picker sits against its button on a tall message, not below t
   });
   actions.toggleReactionPicker(message);
   const style = actions.pickerStyle();
-  expect(Number(/top: (-?[\d.]+)px/.exec(style)![1])).toBe(131); // 6px under the button, not under the row at 492.
+  expect(Number(/top: (-?[\d.]+)px/.exec(style)![1])).toBe(131);
   expect(Number(/left: (-?[\d.]+)px/.exec(style)![1])).toBe(40);
 });
 
@@ -761,11 +749,7 @@ test("composer teardown disconnects observers and removes viewport/focus listene
   expect(css.mock.calls).toHaveLength(calls);
 });
 
-// --- Admin Bots, channel archive, jump palette, message recall ------------------------------------
-
 const adaSession = (): ClientSession => ({ scope: () => ({ account: "ada" }) as any, key: () => "ada", stopped: () => false, signingOut: () => false });
-
-// --- Bots -------------------------------------------------------------------------------------
 
 test("admin Bots: list, create shows the password once, rotate, remove, all with the CSRF header", async () => {
   const calls: { url: string; method: string; headers: Record<string, string>; body?: string }[] = [];
@@ -791,7 +775,7 @@ test("admin Bots: list, create shows the password once, rotate, remove, all with
   expect(admin.credential).toEqual({ nick: "build", password: "secret-1", rotated: false });
   expect(admin.botName).toBe("");
   expect(admin.bots.map((bot) => bot.nick)).toEqual(["deploy", "build"]);
-  // The list never carries a password; Done forgets the one shown.
+
   expect(JSON.stringify(admin.bots)).not.toContain("secret");
   admin.closeCredential();
   expect(admin.credential).toBeNull();
@@ -802,7 +786,7 @@ test("admin Bots: list, create shows the password once, rotate, remove, all with
   admin.askRemoveBot(admin.bots[0]!, { focus() {}, isConnected: true } as any);
   await admin.confirmRemoveBot();
   expect(admin.botRemoveTarget).toBeNull();
-  expect(admin.credential).toBeNull(); // the removed bot's password goes too
+  expect(admin.credential).toBeNull();
   expect(admin.bots.map((bot) => bot.nick)).toEqual(["build"]);
 
   const writes = calls.filter((call) => call.method !== "GET");
@@ -829,8 +813,6 @@ test("bot rows drop junk and say when a bot last connected", () => {
   expect(botSubtitle({ nick: "ci", lastSeen: 1_000 }, 1_000 + 5 * 60_000)).toBe("/invite @ci · last seen 5 min ago");
 });
 
-// --- Archive ----------------------------------------------------------------------------------
-
 test("archive: owner and admins on a real channel only; archive confirms, unarchive goes straight through", async () => {
   global("document", { querySelector: () => ({ open: false, showModal() {}, close() {}, focus() {} }) });
   const core = createClientState(true, false);
@@ -851,11 +833,11 @@ test("archive: owner and admins on a real channel only; archive confirms, unarch
   }) as any);
   const prefs = createChannelSettings(reactive, { core, nextTick, session: adaSession(), closeMenu: () => {} });
   const can = (channel: string) => { prefs.openChannelSettings(channel); return prefs.canArchiveChannel(); };
-  expect(can("#b")).toBe(false); // not the owner
+  expect(can("#b")).toBe(false);
   for (const channel of ["#lobby", "#open-chat", "#dm-eve-bob", "#t-abc"]) expect(can(channel)).toBe(false);
   core.isAdmin = true;
   expect(can("#b")).toBe(true);
-  for (const channel of ["#dm-eve-bob", "#t-abc"]) expect(can(channel)).toBe(false); // admins included
+  for (const channel of ["#dm-eve-bob", "#t-abc"]) expect(can(channel)).toBe(false);
   core.isAdmin = false;
 
   expect(can("#a")).toBe(true);
@@ -869,13 +851,11 @@ test("archive: owner and admins on a real channel only; archive confirms, unarch
   expect(actions).toEqual(["archive"]);
   expect(prefs.channelArchived()).toBe(true);
   expect(prefs.channelArchiveOpen).toBe(false);
-  prefs.askArchive(); // archived: this is Unarchive, no confirmation
+  prefs.askArchive();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(actions).toEqual(["archive", "unarchive"]);
   expect(prefs.channelArchived()).toBe(false);
 });
-
-// --- Cmd+K ------------------------------------------------------------------------------------
 
 test("Cmd+K on Apple keyboards, Ctrl+K elsewhere, nothing with extra modifiers", () => {
   const key = (over: Partial<{ key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; isComposing: boolean }>) =>
@@ -898,13 +878,13 @@ test("jump rows list each place once and rank fuzzy matches", () => {
     people: ["ben", "Eve"],
   });
   expect(rows.map((row) => `${row.kind}:${row.label}`)).toEqual(["channel:dev-test", "channel:general", "group:Ada, Ben", "dm:Ben", "person:Eve"]);
-  expect(rankJump(rows, "")[0]!.label).toBe("general"); // unread first
+  expect(rankJump(rows, "")[0]!.label).toBe("general");
   expect(rankJump(rows, "dvt").map((row) => row.label)).toEqual(["dev-test"]);
   expect(rankJump(rows, "#gen")[0]!.label).toBe("general");
   expect(rankJump(rows, "ben").map((row) => row.label)).toEqual(["Ben", "Ada, Ben"]);
   expect(rankJump(rows, "zzz")).toEqual([]);
   expect(fuzzyScore("eve", "eve")).toBeGreaterThan(fuzzyScore("everyone", "eve"));
-  // A row answers to its alias too, and a word start beats scattered letters.
+
   const named = jumpRows({ channels: [{ wireTarget: "#demo-dev", label: "demo-dev", secret: false, unread: 0 }], groups: [], directs: [{ nick: "claude-bcdb", name: "bit", unread: 0 }], people: [{ nick: "pi-a1", name: "docs" }] });
   expect(rankJump(named, "b").map((row) => row.label)).toEqual(["claude-bcdb"]);
   expect(rankJump(named, "bc").map((row) => row.label)).toEqual(["claude-bcdb"]);
@@ -932,7 +912,7 @@ test("jump palette: arrows wrap, Enter picks, Esc closes and gives focus back", 
   expect(dialog.open).toBe(true);
   expect(palette.activeId()).toBe("jump-option-0");
   key("ArrowUp");
-  expect(palette.index).toBe(1); // wraps to the last row
+  expect(palette.index).toBe(1);
   key("ArrowDown");
   expect(palette.index).toBe(0);
   key("Escape");
@@ -945,11 +925,9 @@ test("jump palette: arrows wrap, Enter picks, Esc closes and gives focus back", 
   key("Enter");
   expect(picked).toEqual(["dm:ben"]);
   expect(dialog.open).toBe(false);
-  expect(invoker.focused).toBe(1); // navigation owns focus after a pick
+  expect(invoker.focused).toBe(1);
   palette.destroy();
 });
-
-// --- Alt+Up recall ----------------------------------------------------------------------------
 
 const message = (over: Partial<Message>): Message => ({ id: Math.random().toString(36), conversationId: "c", authorAccount: "ada", authorNick: "ada", text: "", time: "", state: "confirmed", ...over });
 
@@ -969,7 +947,7 @@ test("sent history keeps only your own live lines, without repeats in a row", ()
 
 test("recall walks back and forward like a shell and gives the draft back", () => {
   const entries = ["one", "two", "three"];
-  expect(recallStep(entries, null, 1, "draft")).toBeNull(); // Down with no recall does nothing
+  expect(recallStep(entries, null, 1, "draft")).toBeNull();
   expect(recallStep([], null, -1, "draft")).toBeNull();
   let step = recallStep(entries, null, -1, "draft")!;
   expect(step.text).toBe("three");
@@ -977,7 +955,7 @@ test("recall walks back and forward like a shell and gives the draft back", () =
   expect(step.text).toBe("two");
   step = recallStep(entries, step.state, -1, step.text)!;
   expect(step.text).toBe("one");
-  expect(recallStep(entries, step.state, -1, step.text)).toBeNull(); // oldest: stay
+  expect(recallStep(entries, step.state, -1, step.text)).toBeNull();
   step = recallStep(entries, step.state, 1, step.text)!;
   step = recallStep(entries, step.state, 1, step.text)!;
   expect(step.text).toBe("three");

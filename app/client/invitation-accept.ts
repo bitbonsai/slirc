@@ -1,9 +1,5 @@
 import { type ClientSession } from "@client/client-state.ts";
 
-// Invitation landing/acceptance. The token lives in the route (`/join/:token`) so signup, email
-// verification and the zero-conversation bootstrap all return to the same screen. The browser never
-// supplies an email: the server derives the recipient from the token. Acceptance is a real server
-// call before any navigation, and the client refreshes its authorized mapping first.
 export interface JoinInfo {
   destination?: { type?: string; channel?: string | null };
   requiresVerifiedEmail?: boolean;
@@ -47,8 +43,6 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
     accountMismatch: false,
   });
 
-  // The join-info fetch is public, so it uses a token epoch rather than the account scope. The
-  // account scope can open while the fetch is in flight (zero-conversation bootstrap).
   let infoSeq = 0;
   let acceptSeq = 0;
   let signupSeq = 0;
@@ -63,15 +57,14 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
   }
 
   function isEmailInvite(): boolean { return local.info?.requiresVerifiedEmail === true; }
-  // One busy flag for the whole join: a new address (or a typed code) signs in, connects, then
-  // accepts, and the button spins through all of it instead of looking idle between the steps.
+
   function working(): boolean { return local.signupBusy || local.codeBusy || local.busy; }
   function destinationLabel(): string { return joinDestinationLabel(local.info); }
 
   async function start(token: string): Promise<void> {
     if (!token || (local.token === token && (local.info || local.loading))) return;
     const seq = ++infoSeq;
-    // A signup or code answer still in flight belongs to the previous token: drop it.
+
     signupSeq += 1; codeSeq += 1;
     local.signupBusy = false; local.codeBusy = false;
     local.token = token;
@@ -100,7 +93,7 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
     const seq = ++signupSeq;
     local.signupBusy = true; local.acceptError = "";
     try {
-      // No email is ever sent from the browser: the server derives the recipient from the token.
+
       const response = await fetch("/auth/invitation/request", {
         method: "POST",
         credentials: "same-origin",
@@ -110,15 +103,14 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
       const body = await response.json().catch(() => ({}));
       if (seq !== signupSeq) return;
       if (!response.ok) throw new Error(body.error || "Could not join with this invitation.");
-      // A new address is signed in on the spot: the link was mailed to it. Open the account scope,
-      // then accept, so the person lands in the conversation without a second email.
+
       if (body.signedIn) {
         await connect();
         if (seq !== signupSeq) return;
         await accept();
         return;
       }
-      // An address that already has an account gets a code and a sign-in link instead.
+
       local.signupSent = true;
       local.devLink = typeof body.devLink === "string" ? body.devLink : "";
     } catch (error) {
@@ -128,8 +120,6 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
     }
   }
 
-  // An address that already has an account is mailed a code with its sign-in link. The page still
-  // sends only the token: the server finds the account, so the code works here without the email.
   function codeInput(): void {
     local.code = String(local.code || "").replace(/\D/g, "").slice(0, 6);
     local.codeError = "";
@@ -151,8 +141,7 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
       const body = await response.json().catch(() => ({}));
       if (seq !== codeSeq) return;
       if (!response.ok) throw new Error(body.error || "Could not check the code.");
-      // Signed in. Same finish as a new address: open the account scope, then accept.
-      // The code is spent, so a failure from here on is shown next to Join, not in the hidden form.
+
       local.signupSent = false; local.code = "";
       try { await connect(); } catch {
         if (seq === codeSeq) local.acceptError = "You are signed in, but we could not load your account. Reload to continue.";
@@ -184,9 +173,7 @@ export function createInvitationAccept(reactive: <T extends object>(value: T) =>
         return;
       }
       const result = body as JoinResult;
-      // Refresh the authorized mapping before routing so the accepted room/DM is reachable. The
-      // zero-conversation bootstrap opens the first real account scope here, so compare the
-      // immutable account id, not the pre-refresh scope key.
+
       await connect();
       if (!sameAuthority()) return;
       if (!destinationReachable(result)) { local.acceptError = "The invitation was accepted, but the conversation is not available yet. Reload to continue."; return; }

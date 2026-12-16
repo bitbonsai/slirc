@@ -1,16 +1,3 @@
-// Local-only destructive reset for the slirc2 dev stack.
-//
-// This is the only supported way to wipe local app/Ergo data. It is fail-closed: it
-// positively verifies the fixed local targets by compose project, the internal dev
-// marker, network and exact mounts; it refuses anything that looks like production (a
-// `slirc-org` container or network, a beta/prod hostname, or a `~/.config/slirc` config
-// path); and it removes only the three known volumes, after the stack is down and no
-// container still references them. No name here comes from the environment, and no
-// removal uses `--force` or swallows a failure, so a stray variable or a half-stopped
-// stack cannot retarget or half-complete a delete.
-//
-// Run with `just reset` (alias `just dev-reset`). Importing this module runs nothing.
-
 import { realpathSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { resolve } from "node:path";
@@ -79,8 +66,6 @@ function sameSet(a: Set<string>, b: Set<string>): boolean {
   return a.size === b.size && [...a].every((value) => b.has(value));
 }
 
-// Wipe the local stack only when every fact matches the fixed local slirc2 stack. Any
-// mismatch is reported as a reason and blocks the reset before a single container stops.
 export function evaluateReset(facts: ResetFacts): ResetDecision {
   const reasons: string[] = [];
   if (/(^|[^a-z])(beta|prod(uction)?)([^a-z]|$)/i.test(facts.hostname)) reasons.push(`hostname ${JSON.stringify(facts.hostname)} looks like production`);
@@ -139,7 +124,7 @@ function parseContainer(stdout: string): ContainerFacts | null {
   const config = (raw.Config ?? {}) as { Labels?: Record<string, string>; Env?: string[] };
   const labels = config.Labels ?? {};
   const env = config.Env ?? [];
-  // `podman inspect` uses capitalised mount keys; normalise once so the guard reads one shape.
+
   const rawMounts = (raw.Mounts ?? []) as Array<{ Type?: string; Name?: string; Source?: string; Destination?: string }>;
   const mounts: MountFacts[] = rawMounts.map((mount) => ({
     type: mount.Type ?? "",
@@ -179,8 +164,6 @@ export function gatherFacts(io: ResetIO, checkout: string): ResetFacts {
   };
 }
 
-// Guard first, then stop, verify, remove, recreate. Every command is checked; the first
-// failure aborts before the next destructive step.
 export function runReset(io: ResetIO, options: { root?: string; facts?: ResetFacts } = {}): number {
   const root = options.root ?? checkoutRoot();
   const facts = options.facts ?? gatherFacts(io, root);

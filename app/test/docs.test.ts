@@ -15,7 +15,6 @@ test("docs render every page with one active nav item", () => {
   }
 });
 
-
 test("docs links resolve to generated pages", () => {
   const pages = renderAll();
   const resolve = (href: string) => (href === "/docs" ? HOME : `${href.replace(/^\/docs\//, "")}/index.html`);

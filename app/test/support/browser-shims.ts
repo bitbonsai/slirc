@@ -1,7 +1,5 @@
-// Browser globals for tests that run the real client runtime in Bun. Nothing connects: sockets and
-// event sources do nothing unless a test passes its own classes. One call per test file.
 export interface BrowserShimOptions {
-  /** Page address, e.g. "https://unread.test/dm/ada". */
+
   url?: string;
   origin?: string;
   path?: string;
@@ -10,7 +8,7 @@ export interface BrowserShimOptions {
   userAgent?: string;
   EventSource?: unknown;
   WebSocket?: unknown;
-  /** Replaces globalThis.fetch when given. */
+
   fetch?: unknown;
 }
 

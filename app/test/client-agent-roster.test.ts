@@ -1,5 +1,3 @@
-// Agents in the client: the roster merge, the AGENTS sidebar grouping, harness avatars, the
-// `repo · model` subtitle on the Agents page and members rail, and agents in `@` and `/invite` completion.
 import { afterEach, expect, test } from "bun:test";
 import { agentInviteMatches, agentLabel, agentNavRows, agentSubtitle, applyAgentUpdate, forgetAgent, mergeAgents, ownAgentNicks } from "@client/agent-roster.ts";
 import { avatarUrl } from "@client/presentation.ts";
@@ -24,10 +22,10 @@ test("the roster keeps agent rows only and a partial source never blanks a riche
   let roster = mergeAgents({}, details);
   expect(Object.keys(roster).sort()).toEqual(["pi-a143", "pi-b001", "sa-9f2c"]);
   expect(roster["pi-a143"]).toMatchObject({ owner: "eve", harness: "pi", name: "slirc fixes", repo: "slirc", model: "opus-5.5" });
-  // A members row carries kind but no agent object: everything already known stays.
+
   roster = mergeAgents(roster, [{ nick: "PI-A143", kind: "agent", machine: "devbox" }]);
   expect(roster["pi-a143"]).toMatchObject({ nick: "pi-a143", owner: "eve", harness: "pi", name: "slirc fixes" });
-  // Agents page rows are owner-scoped and may lack kind; legacy top-level fields still count.
+
   roster = mergeAgents(roster, [{ nick: "sa-9f2c", harness: "pi", sessionName: "old session", repo: "dotfiles" }], { owner: "eve", allAgents: true });
   expect(roster["sa-9f2c"]).toMatchObject({ owner: "eve", harness: "pi", name: "old session", repo: "dotfiles" });
   expect(forgetAgent(roster, "SA-9F2C")["sa-9f2c"]).toBeUndefined();
@@ -50,7 +48,7 @@ test("AGENTS lists agent DMs and own agents without one, by display name, minus 
     { nick: "sa-9f2c", label: "sa-9f2c", channel: "" },
     { nick: "pi-a143", label: "slirc fixes", channel: "#dm-eve-pi-a143" },
   ]);
-  // A starred agent DM lives in Starred only, like a starred person DM.
+
   expect(agentNavRows(roster, directs, "eve", (channel) => channel === "#dm-eve-pi-a143").map((row) => row.nick)).toEqual(["sa-9f2c"]);
   expect(agentNavRows({}, directs, "eve", () => false)).toEqual([]);
   expect(ownAgentNicks(roster, "EVE").sort()).toEqual(["pi-a143", "sa-9f2c"]);
@@ -61,10 +59,10 @@ test("agents draw their harness mark, an unknown harness the generic glyph, and 
   expect(avatarUrl("sa-9f2c", undefined, "Claude")).toBe("/icons/agents/claude.svg");
   expect(avatarUrl("sa-9f2c", undefined, "")).toBe("/icons/agents/agent.svg");
   expect(avatarUrl("sa-9f2c", undefined, "mystery")).toBe("/icons/agents/agent.svg");
-  // A known agent with no harness yet still gets its nick prefix's mark.
+
   expect(avatarUrl("pi-a143", undefined, "")).toBe("/icons/agents/pi.svg");
   expect(avatarUrl("pi-a143")).toBe("/icons/agents/pi.svg");
-  // Not known as an agent: no glyph is invented.
+
   expect(avatarUrl("sa-9f2c")).toBe("/avatars/sa-9f2c");
   expect(avatarUrl("ada", 3)).toBe("/avatars/ada?v=3");
 });
@@ -101,7 +99,7 @@ test("Agents page rows use the display name and repo · model instead of harness
     ["sa-9f2c", "laptop"],
   ]);
   expect(learned).toHaveLength(1);
-  // A live update patches the listed row in place.
+
   page.applyUpdate({ nick: "pi-b002", agent: { harness: "pi", name: "docs", repo: "landing", model: "sonnet-5.5" } });
   expect(page.agentSubtitle(page.rows[1]!)).toBe("landing · sonnet-5.5");
 });
@@ -134,7 +132,7 @@ test("`@` completion includes your own agents, and agents in the room, but never
   expect(picker("hey @sa").matches()).toEqual(["sa-9f2c"]);
   expect(picker("hey @pi-b").matches()).toEqual([]);
   expect(picker("hey @pi-b", { roomMembers: ["pi-b001"] }).matches()).toEqual(["pi-b001"]);
-  // An agent that isn't attached is not offered.
+
   expect(picker("hey @", { agentAttached: (nick: string) => nick !== "pi-a143" }).matches()).toEqual(["ada", "sa-9f2c"]);
 });
 
@@ -142,11 +140,11 @@ test("`/invite @sa-` offers your matching agents before people search answers", 
   globalThis.fetch = (async () => new Promise(() => {})) as typeof fetch;
   const component = picker("/invite @sa-");
   expect(component.matches()).toEqual(["sa-9f2c"]);
-  // Name matches count too; agents already in the room are skipped like any member.
+
   expect(picker("/invite slirc").matches()).toEqual(["pi-a143"]);
   expect(picker("/invite @pi", { roomMembers: ["pi-a143"] }).matches()).toEqual([]);
   expect(agentInviteMatches(mergeAgents({}, details), "eve", "")).toEqual([]);
-  // A word start counts, the middle of a word does not.
+
   expect(picker("/invite @9f").matches()).toEqual(["sa-9f2c"]);
   expect(picker("/invite @f2c").matches()).toEqual([]);
   expect(picker("/invite @sa-9").matches()).toEqual(["sa-9f2c"]);

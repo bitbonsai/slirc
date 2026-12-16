@@ -2,8 +2,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { expect, mock, test } from "bun:test";
 
-// Agent presence dots: member and account-detail rows carry `attached` only for agents, true only
-// while the bound session holds a live lease and the transport saw the DM JOIN. Local IRC mock.
 const irc = await import("../src/irc.ts");
 let options: any;
 mock.module("../src/irc.ts", () => ({
@@ -55,7 +53,7 @@ test("member rows mark an agent attached only while its harness lease and DM JOI
   expect(await attached()).toEqual({ [owner.nick]: undefined, [binding.nick]: false, "legacy-presence-agent": false });
   await connectAgentTransport(binding);
   options.onMessage({ command: "JOIN", params: [binding.dm], tags: {}, prefix: `${binding.nick}!u@host` });
-  expect((await attached())[binding.nick]).toBe(false); // IRC alone is not attachment.
+  expect((await attached())[binding.nick]).toBe(false);
   bindLease(binding, "presence-incarnation-000000001");
   expect(await attached()).toEqual({ [owner.nick]: undefined, [binding.nick]: true, "legacy-presence-agent": false });
   db.query("UPDATE agent_session_bindings SET lease_expires_at=? WHERE id=?").run(Date.now() - 1, binding.id);
@@ -72,11 +70,11 @@ test("account details carry the same attachment flag for agents", async () => {
 
 test("attachment flips reach the owner and roommates once; renewals and strangers get nothing", () => {
   db.query("INSERT INTO channel_members (channel,nick) VALUES ('#presence-room','presence-roommate')").run();
-  syncAgentPresence(); // Catch up on the lease the previous test bound directly.
+  syncAgentPresence();
   const seen: Record<string, unknown[]> = { [owner.nick]: [], "presence-roommate": [], "presence-stranger": [] };
   const stops = Object.keys(seen).map((nick) => subscribe(nick, (event, data) => { if (event === "agent-presence") seen[nick]!.push(data); }));
   try {
-    syncAgentPresence(); // Already announced, so silent.
+    syncAgentPresence();
     expect(seen[owner.nick]).toEqual([]);
     db.query("UPDATE agent_session_bindings SET lease_expires_at=? WHERE id=?").run(Date.now() - 1, binding.id);
     syncAgentPresence();

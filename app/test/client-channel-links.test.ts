@@ -1,5 +1,3 @@
-// #channel mentions and channel URLs: rendered as in-app channel chips when the reader has them,
-// both in messages and in the composer; plain text otherwise.
 import { expect, test } from "bun:test";
 import { createClientState } from "@client/client-state.ts";
 import { createComposerEditor } from "@client/composer-editor.ts";
@@ -31,7 +29,7 @@ test("a project short-name mention like #feedback resolves to its canonical chan
   expect(chip).toMatchObject({ text: "myarc-feedback", chip: "#myarc-feedback", href: `${origin}/#myarc-feedback`, route: true, raw: "#feedback" });
   expect(parseRoute(chip!.href!, origin)).toMatchObject({ kind: "room", room: "#myarc-feedback" });
   expect(after).toEqual({ text: " channel" });
-  // A bare URL must match the exact channel in its hash, not a group short name.
+
   const urlSegments = shown("https://app.slirc.test/#feedback", resolve);
   expect(urlSegments.some((segment) => segment.chip)).toBe(false);
 });
@@ -46,7 +44,7 @@ test("hashes that are not channel mentions are left alone", () => {
   for (const text of ["C# rocks", "issue #12", "# heading", "`#general`", "a##general", "x@y#general", "slirc.test/#general"]) {
     expect(shown(text).some((segment) => segment.route || segment.chip)).toBe(false);
   }
-  // A full link elsewhere keeps being the link it was, not a channel mention inside it.
+
   expect(shown("https://elsewhere.test/#general")).toEqual([{ text: "https://elsewhere.test/#general", href: "https://elsewhere.test/#general", raw: "https://elsewhere.test/#general", sourceStart: 0 }]);
 });
 
@@ -64,7 +62,7 @@ test("a channel link on another origin, to a channel the reader lacks, or with a
     expect(segments.some((segment) => segment.chip)).toBe(false);
     expect(segments.map((segment) => segment.text).join("")).toBe(text);
   }
-  // Written as a Markdown link, the author's own words stay.
+
   expect(shown("[the board](https://app.slirc.test/#general)")[0]).not.toHaveProperty("chip");
 });
 
@@ -94,10 +92,9 @@ test("composer displayOffsetAtSource maps caret across #channel and short-name c
     origin,
   });
 
-  // "see #general please": "#general" (8) renders as "general" (7).
   expect(editor.displayOffsetAtSource("see #general please", 12)).toBe(11);
   expect(editor.displayOffsetAtSource("see #general please", 19)).toBe(18);
-  // "same on #feedback channel": "#feedback" (9) expands to "myarc-feedback" (14).
+
   expect(editor.displayOffsetAtSource("same on #feedback channel", 17)).toBe(22);
   expect(editor.displayOffsetAtSource("same on #feedback channel", 25)).toBe(30);
 });
@@ -125,7 +122,7 @@ test("#channel autocomplete matches wire names and project short names, preferri
     mentionableChannels: () => list,
   });
   expect((picker as any).matches().map((row: any) => row.wireTarget)).toEqual(["#dev-open"]);
-  // Once the typed token is already the sole exact match, close so Enter sends instead of re-picking.
+
   (picker as any).composer = "see #dev-open";
   (picker as any).emoji.caret = 13;
   expect((picker as any).matches()).toEqual([]);

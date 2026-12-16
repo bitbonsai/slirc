@@ -1,9 +1,3 @@
-// GitHub webhook updates (issues, PRs, discussions, releases) as native PWA cards.
-// On IRC these are plain-text messages from the reserved `updates` service nick
-// (src/github-projects.ts). Only messages authored by `updates` matching the exact server format
-// become cards, so humans cannot spoof cards and existing Ergo history upgrades automatically.
-// Icons are GitHub Octicons (MIT license, primer/octicons, 16px).
-
 import { UPDATES_NICK } from "../shared/service-bots.ts";
 
 export type GithubCardKind = "issue" | "pr" | "discussion" | "release";
@@ -123,8 +117,6 @@ export function githubEventCard(message: { authorNick: string; text: string }): 
   };
 }
 
-// Hide an earlier issue/PR/discussion card once a newer state for the same item arrives (e.g.
-// closing #12 removes the earlier #12 Open card from the PWA transcript). Releases stay put.
 export function githubCardSuperseded(
   message: { id: string; authorNick: string; text: string },
   messages: readonly { id: string; authorNick: string; text: string }[],

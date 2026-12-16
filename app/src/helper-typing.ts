@@ -1,9 +1,3 @@
-// "help is typing…" while a helper works, sent the way a person's client does it: IRCv3 `+typing`
-// on a TAGMSG to the room or DM the reply goes to. The first `active` waits a beat so an instant
-// reply shows nothing, refreshes inside the 6s receiver expiry, and `done` always ends a shown span,
-// even when the work throws. Two handlers in one target share a span, and `active` never goes out
-// more than once per refresh window per target, which keeps the lines well inside Ergo's fakelag.
-// Model calls carry their own timeouts; the cap is a backstop so a hung handler cannot type forever.
 export const TYPING_DELAY_MS = 300;
 export const TYPING_REFRESH_MS = 3_000;
 export const TYPING_MAX_MS = 60_000;
@@ -12,7 +6,7 @@ type Span = { target: string; workers: number; shown: boolean; start?: ReturnTyp
 
 export function createHelperTyping(send: (line: string) => boolean, { delayMs = TYPING_DELAY_MS, refreshMs = TYPING_REFRESH_MS, maxMs = TYPING_MAX_MS, now = () => Date.now() } = {}) {
   const spans = new Map<string, Span>();
-  // When each target last got `active`, so a span right after another one still waits out the window.
+
   const lastActive = new Map<string, number>();
 
   const active = (key: string, target: string) => {
@@ -36,7 +30,7 @@ export function createHelperTyping(send: (line: string) => boolean, { delayMs = 
       for (const [other, sent] of lastActive) if (at - sent >= refreshMs) lastActive.delete(other);
       const created: Span = { target, workers: 0, shown: false };
       const wait = Math.max(delayMs, (lastActive.get(key) ?? -Infinity) + refreshMs - at);
-      // A line refused by a closed socket shows nothing, so only a sent one needs a `done`.
+
       const beat = () => { if (active(key, target)) created.shown = true; };
       created.start = setTimeout(() => {
         beat();

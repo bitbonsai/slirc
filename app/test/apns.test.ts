@@ -4,7 +4,6 @@ import { createPublicKey, generateKeyPairSync, verify } from "node:crypto";
 import { apnsConfig } from "../src/config.ts";
 import { apnsPayload, apnsToken, deadToken, isApnsToken, sendApns } from "../src/apns.ts";
 
-// A throwaway P-256 key made for this run, shaped like an Apple .p8 file.
 const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 const env = { APNS_KEY: pem, APNS_KEY_ID: "KEYFIXTURE", APNS_TEAM_ID: "TEAMFIXTURE", APNS_TOPIC: "com.example.slirc.app" };
@@ -15,7 +14,7 @@ test("APNs stays off until the key, key ID, team ID and topic are all set", () =
   expect(apnsConfig({ ...env, APNS_TOPIC: " " })).toBeNull();
   expect(apnsConfig({ ...env, APNS_KEY: "not a key" })).toBeNull();
   expect(apnsConfig(env)?.keyId).toBe("KEYFIXTURE");
-  // One env line with \n escapes reads as the same key.
+
   expect(apnsConfig({ ...env, APNS_KEY: pem.trim().replace(/\n/g, "\\n") })?.key).toBe(pem.trim());
 });
 

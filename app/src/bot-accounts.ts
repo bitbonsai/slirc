@@ -12,7 +12,6 @@ export class BotError extends Error {
   }
 }
 
-// Instance services and first-party helpers are not user bots.
 const RESERVED = new Set(["slirc", ergoOperUser().toLowerCase(), "pushbot", "nickserv", "chanserv", "histserv", "operserv", "remind", "help", "poll", "updates"]);
 
 export function botLimit(): number {
@@ -25,7 +24,6 @@ export function botCount(owner: string): number {
   return row?.count || 0;
 }
 
-// ponytail: `deploy` when free, otherwise `deploy-bitbonsai`, so two people can both run a bot called `deploy`.
 function nickCandidates(name: string, owner: string): string[] {
   const base = accountNick(name);
   const suffix = accountNick(owner);
@@ -33,9 +31,6 @@ function nickCandidates(name: string, owner: string): string[] {
   return qualified === base ? [base] : [base, qualified];
 }
 
-// Admin-only bot provisioning. The owner nick is resolved through the trusted account
-// table inside the helper, so callers cannot pass a forged role: the gate fires
-// before any Ergo saregister or DB write.
 export async function createBotAccount(ownerNick: string, name: string): Promise<{ nick: string; password: string }> {
   const owner = accountByNick(ownerNick);
   if (!owner || owner.kind !== "human" || !owner.verifiedAt || owner.role !== "admin") throw new BotError("admin required", 403);
@@ -45,7 +40,6 @@ export async function createBotAccount(ownerNick: string, name: string): Promise
   if (options.some((nick) => RESERVED.has(nick))) throw new BotError("That name is reserved.", 400);
   if (botCount(owner.nick) >= botLimit()) throw new BotError(`Bot limit reached (${botLimit()}). Remove one to add another.`, 409);
 
-  // The id comes first so Ergo gets the password the new row derives. Shown once, never stored.
   const accountId = randomBytes(16).toString("hex");
   const password = ircPasswordFor(accountId, 0);
   for (const nick of options) {

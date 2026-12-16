@@ -245,8 +245,7 @@ export class AgentListener {
     this.client = client;
     client.send(`MODE ${this.options.nick} +B`);
     for (const room of this.options.state.rooms) client.send(`JOIN ${room}`);
-    // Rooms granted while we were offline (DM pair channels, invites) never send an INVITE now.
-    // Ergo lists every target the account has history with; join the channels among them.
+
     client.send(`CHATHISTORY TARGETS timestamp=1970-01-01T00:00:00.000Z timestamp=${new Date(Date.now() + 60_000).toISOString()} 100`);
     for (const line of this.outbox.splice(0)) client.send(line);
   }
@@ -342,7 +341,7 @@ export class AgentListener {
   private receive(message: ParsedMessage, allowTrigger: boolean, history?: HistoryBatch): void {
     let room = message.params[0] || "";
     const text = message.params[1] || "";
-    // A direct message arrives addressed to the agent; the conversation is with the sender.
+
     if (room.toLowerCase() === this.options.nick.toLowerCase()) room = nickOf(message.prefix);
     if (!roomPattern.test(room) && !/^[A-Za-z][A-Za-z0-9_\-\[\]\\^{}|`]{0,31}$/.test(room)) return;
     const msgid = message.tags.msgid;
@@ -372,9 +371,7 @@ export class AgentListener {
   }
 
   private acceptTask(room: string, msgid: string, text: string): void {
-    // Replies go to the room the mention came from. Slirc threads are registered through the web
-    // API with a session, which an agent account does not have, so an ad-hoc #t- channel would be
-    // invisible to the PWA. One Claude session per room, resumed on follow-ups.
+
     const thread = room;
     if (!this.options.state.threads[room.toLowerCase()]) {
       const mapping = this.options.roomMap[room.toLowerCase()];

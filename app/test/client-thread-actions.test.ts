@@ -1,5 +1,3 @@
-// Batch B client thread/reaction helpers: pure navigation and protocol rules, plus the read-only
-// reaction projection. fake-indexeddb must load before the Dexie-backed modules.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, reactionEventWins } from "@client/model.ts";
@@ -47,10 +45,6 @@ function grant(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Reaction wire line: only a valid authorized target and a bounded emoji get through.
-// ---------------------------------------------------------------------------
-
 test("a reaction line carries both current and draft reply tags", () => {
   expect(reactionTagMessage("#dev-test", "m1", "👍", false)).toBe(
     "@+reply=m1;+draft/reply=m1;+draft/react=👍 TAGMSG #dev-test",
@@ -58,7 +52,7 @@ test("a reaction line carries both current and draft reply tags", () => {
   expect(reactionTagMessage("#dev-test", "m1", "👍", true)).toBe(
     "@+reply=m1;+draft/reply=m1;+draft/unreact=👍 TAGMSG #dev-test",
   );
-  // Semicolons, spaces and backslashes are escaped, never emitted raw.
+
   expect(reactionTagMessage("#dev-test", "a;b\\c", "x y", false)).toBe(
     "@+reply=a\\:b\\\\c;+draft/reply=a\\:b\\\\c;+draft/react=x\\sy TAGMSG #dev-test",
   );
@@ -81,10 +75,6 @@ test("reaction chips read committed summaries with the reader's own selection", 
   expect(reactionChips(reactions, undefined)).toEqual([]);
 });
 
-// ---------------------------------------------------------------------------
-// Thread navigation: only the active parent expands, two rows then overflow.
-// ---------------------------------------------------------------------------
-
 test("threads group under a parent by activity, and the active parent is the only expander", () => {
   const threads = [grant({ channel: "#t-aaa111", lastActivity: 5 }), grant({ channel: "#t-ccc333", lastActivity: 9 }), grant({ channel: "#t-bbb222", lastActivity: 1 })];
   expect(threadsUnderParent(threads, "#DEV-TEST").map((thread) => thread.channel)).toEqual(["#t-ccc333", "#t-aaa111", "#t-bbb222"]);
@@ -93,7 +83,6 @@ test("threads group under a parent by activity, and the active parent is the onl
   expect(nestedThreads(threads, "#dev-test").shown.map((thread) => thread.channel)).toEqual(["#t-ccc333", "#t-aaa111"]);
   expect(nestedThreads(threads, "#dev-test").overflow).toBe(1);
 
-  // A selected thread names its parent; a room is its own parent.
   expect(expandedThreadParent("#dev-test", "#dev-test")).toBe("#dev-test");
   expect(expandedThreadParent("#dev-test", "#t-ccc333")).toBe("#dev-test");
   expect(expandedThreadParent(undefined, "#dev-test")).toBe("#dev-test");
@@ -118,7 +107,7 @@ test("the intro root copy is hidden only when it duplicates the title after norm
   expect(threadRootTextDiffers("hello", "hello world")).toBe(true);
   expect(threadRootTextDiffers(undefined, "anything")).toBe(true);
   expect(threadRootTextDiffers("title", "")).toBe(true);
-  // A truncated title keeps the full root context distinct.
+
   expect(threadRootTextDiffers("x".repeat(60), "x".repeat(200))).toBe(true);
 });
 
@@ -129,16 +118,12 @@ test("a thread response is adopted only when it is well formed for the requested
   expect(adopted?.parent).toBe("#dev-test");
   expect(adopted?.parentLabel).toBe("dev-test");
   expect(adopted?.lastActivity).toBe(7);
-  // A fabricated or mismatched channel fails closed.
+
   expect(threadGrantFromResponse({ ...body, channel: "#not-a-thread" }, "#dev-test", "dev-test")).toBeNull();
   expect(threadGrantFromResponse({ ...body, channel: "#t-abc123", parent: "#other" }, "#dev-test", "dev-test")).toBeNull();
   expect(threadGrantFromResponse({ ...body, root: "" }, "#dev-test", "dev-test")).toBeNull();
   expect(threadGrantFromResponse(null, "#dev-test", "dev-test")).toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// Reaction projection: committed rows only, counts and selection recomputed on read.
-// ---------------------------------------------------------------------------
 
 test("the projection renders committed reaction counts and only the reader's own selection", async () => {
   const db = open("acct-reaction-projection");
@@ -163,10 +148,9 @@ test("the projection renders committed reaction counts and only the reader's own
   const chips = projection.view.get().reactions.m1!;
   expect(chips.find((chip) => chip.emoji === "👍")).toMatchObject({ count: 2, mine: true });
   expect(chips.find((chip) => chip.emoji === "🔥")).toMatchObject({ count: 1, mine: false });
-  // Another conversation's reaction never leaks into this view.
+
   expect(projection.view.get().reactions.m1!.some((chip) => chip.emoji === "👀")).toBe(false);
 
-  // A committed unreact updates the same projection; inactive rows are never counted.
   await db.applyBatch({
     conversationId: room,
     events: [{ type: "reaction", reaction: { conversationId: room, messageServerId: "m1", account: "alice", emoji: "👍", ordering: { source: "history", seq: 1, batch: "b1", time: "2026-09-29T00:00:00.000Z", eventId: "r1" } }, remove: true }],
@@ -196,15 +180,11 @@ test("equal-time live events obey arrival order and beat history", () => {
   expect(reactionEventWins(history, live1)).toBe(false);
 });
 
-// ---------------------------------------------------------------------------
-// Thread source link and native context messages.
-// ---------------------------------------------------------------------------
-
 test("the thread source link is same-origin, keeps the msgid, and leaks no auth query", () => {
   const room = threadSourceUrl("room", "#dev-test", "", "m1");
   expect(room).toBe("/?room=%23dev-test&msg=m1");
   expect(room).not.toContain("pair");
-  // A DM link names the DM's channel, the same for both people, never the copier's peer nick.
+
   const dm = threadSourceUrl("dm", "#dm-a-b", "eve", "m2");
   expect(dm).toBe("/?room=%23dm-a-b&msg=m2");
   expect(threadSourceUrl("dm", "#dm-a-b", "eve", "m2", true)).toBe("/?room=%23dm-a-b&msg=m2&thread=1");
@@ -238,7 +218,7 @@ test("an admin deletes over IRC in channels and their threads, and through the s
   expect(adminDeletesOverIrc({ conversationId: "g", wireTarget: "#g-0123abcd", kind: "room" }, threads)).toBe(false);
   expect(adminDeletesOverIrc({ conversationId: "t-dm", wireTarget: "#t-aaaaaa", kind: "thread" }, threads)).toBe(false);
   expect(adminDeletesOverIrc({ conversationId: "t-group", wireTarget: "#t-bbbbbb", kind: "thread" }, threads)).toBe(false);
-  // A thread this client cannot place, or no conversation at all, uses the server route.
+
   expect(adminDeletesOverIrc({ conversationId: "t-unknown", wireTarget: "#t-cccccc", kind: "thread" }, threads)).toBe(false);
   expect(adminDeletesOverIrc(undefined, threads)).toBe(false);
 });
@@ -249,7 +229,7 @@ test("an announcement posted with a bare path shows as a link to the root messag
   expect(threadAnnouncementDisplayText("↳ thread #t-abc123 — /dm/eve?msg=m2", origin)).toBe("↳ thread #t-abc123 — https://chat.example/dm/eve?msg=m2");
   const segments = displaySegments(threadAnnouncementDisplayText("↳ thread #t-abc123 — /?room=%23ai-guild&msg=m1", origin), textSegments, (href) => messageLinkLabel(href, origin));
   expect(segments.find((segment) => segment.href)).toMatchObject({ href: "https://chat.example/?room=%23ai-guild&msg=m1", text: "View in #ai-guild", route: true });
-  // Only message routes on this instance are rewritten; anything else stays as typed.
+
   for (const text of ["↳ thread #t-abc123 — //evil.example/x", "↳ thread #t-abc123 — /\\evil.example", "↳ thread #t-abc123 — /profile", "hello /?room=%23ai-guild&msg=m1", "↳ thread #t-abc123 — https://chat.example/?room=%23a&msg=m1"]) {
     expect(threadAnnouncementDisplayText(text, origin)).toBe(text);
   }
@@ -272,10 +252,10 @@ test("thread context is queued once per stable operation id, and failures are re
   expect(await enqueueThreadContext({ db, enqueue, ...common })).toEqual({});
   expect(enqueued).toEqual(["thread-announce:#t-abc123", "thread-root:#t-abc123"]);
   expect(replies).toEqual(["m1", undefined]);
-  // A repeated call after the rows exist enqueues nothing new.
+
   expect(await enqueueThreadContext({ db, enqueue, ...common })).toEqual({});
   expect(enqueued).toHaveLength(2);
-  // A real enqueue failure is surfaced, not swallowed.
+
   const failing = await enqueueThreadContext({ db: { messages: { get: async () => undefined }, operations: { get: async () => undefined } }, enqueue: async () => { throw new Error("quota exceeded"); }, ...common });
   expect(failing.error).toContain("could not be queued");
   expect(isDuplicateQueueError(Object.assign(new Error("Key already exists"), { name: "ConstraintError" }))).toBe(true);
@@ -346,9 +326,9 @@ test("no ordering evidence cannot replace a known newer state; an exact replay i
   expect(reactionEventWins({ source: "history", seq: 0 }, known)).toBe(false);
   expect(reactionEventWins(undefined, known)).toBe(false);
   expect(reactionEventWins(undefined, undefined)).toBe(true);
-  // The exact same event never changes state.
+
   expect(reactionEventWins({ ...known }, known)).toBe(false);
-  // Two different history batches at the same time have no evidence to order them.
+
   const batchA = { source: "history" as const, seq: 1, batch: "a", time: "2026-09-28T00:00:02.000Z", eventId: "x" };
   const batchB = { source: "history" as const, seq: 1, batch: "b", time: "2026-09-28T00:00:02.000Z", eventId: "y" };
   expect(reactionEventWins(batchB, batchA)).toBe(false);
@@ -367,11 +347,11 @@ test("applyBatch applies equal-time add then remove in batch order and rejects a
   let rows = await db.reactions.toArray();
   expect(rows).toHaveLength(1);
   expect(rows[0]!.active).toBe(false);
-  // A replayed older event cannot resurrect the removed reaction.
+
   await db.applyBatch({ conversationId: room, events: [event("e0", false, 0)], complete: true });
   rows = await db.reactions.toArray();
   expect(rows[0]!.active).toBe(false);
-  // A genuinely newer react applies again.
+
   await db.applyBatch({ conversationId: room, events: [event("e3", false, 0, "2026-09-28T00:00:01.000Z")], complete: true });
   rows = await db.reactions.toArray();
   expect(rows[0]!.active).toBe(true);
@@ -397,9 +377,9 @@ test("a linked message older than the newest window loads with history before an
   while (projection.view.get().loading && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
   const ids = new Set(projection.view.get().messages.map((message) => message.serverId));
   expect(ids.has("m100")).toBe(true);
-  expect(ids.has("m99") && ids.has("m50")).toBe(true); // history before it
-  expect(ids.has("m49")).toBe(false); // bounded
-  expect(ids.has("m101") && ids.has("m299")).toBe(true); // a page after it
-  expect(ids.has("m599")).toBe(true); // and the newest window
+  expect(ids.has("m99") && ids.has("m50")).toBe(true);
+  expect(ids.has("m49")).toBe(false);
+  expect(ids.has("m101") && ids.has("m299")).toBe(true);
+  expect(ids.has("m599")).toBe(true);
   projection.dispose();
 });

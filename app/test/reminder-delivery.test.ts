@@ -6,8 +6,6 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// A real file, not :memory:, so a spawned process reads the same rows. Reminder recovery is a
-// cross-process behavior: a crash survivor must be reconciled by the next process, not by memory.
 const dir = mkdtempSync(join(tmpdir(), "slirc-reminder-delivery-"));
 process.env.DB_PATH = join(dir, "chat.sqlite");
 const { db } = await import("../src/db.ts");
@@ -20,7 +18,6 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// Reminders fire only in the asker's DM with remind, so every test has that DM mapped and joined.
 const DM = "#dm-bitbonsai-remind";
 beforeEach(() => {
   db.query("DELETE FROM reminders").run();
@@ -29,9 +26,9 @@ beforeEach(() => {
 
 const past = (offset = 1_000) => Date.now() - offset;
 const future = () => Date.now() + 60_000;
-// The helper is in the room the reminder was asked in as well as the DM.
+
 const joinedRoom = () => new Set(["#untitled", DM]);
-// A fixed-cid fake transport. The CID is what the persisted attempt is keyed on.
+
 const transporter = (cid: string, ok = true, canEcho = true) => {
   const sent: string[] = [];
   return { sent, canEcho, cid: () => cid, send: (line: string) => { sent.push(line); return ok; } };
@@ -39,8 +36,6 @@ const transporter = (cid: string, ok = true, canEcho = true) => {
 const message = (params: string[], tags: Record<string, string> = {}, prefix = "remind!u@h") => ({ command: "PRIVMSG", params, tags, prefix });
 const echo = (cid: string, text = "call") => message([DM, text], { "+slirc/cid": cid, account: "remind", msgid: `m-${cid}`, time: `t-${cid}` });
 
-// Runs a script through the app's own modules in a fresh OS process. dbPath defaults to the shared
-// fixture; the old-schema migration test points it at an isolated file.
 function freshProcess(script: string, dbPath = process.env.DB_PATH): string {
   const result = spawnSync(process.execPath, ["-e", script], {
     cwd: new URL("..", import.meta.url).pathname,
@@ -51,7 +46,6 @@ function freshProcess(script: string, dbPath = process.env.DB_PATH): string {
   return result.stdout.trim();
 }
 
-// A child that claims the due row and dies. `evidence` set means the line reached the wire first.
 function crashScript(cid: string, evidence?: string): string {
   const send = evidence
     ? `(line) => { fs.appendFileSync(${JSON.stringify(evidence)}, line + '\\n'); process.exit(0); }`
@@ -68,7 +62,7 @@ describe("reminder confirmation and dispatch", () => {
     expect(deliverDueReminders(t, joinedRoom(), "remind")).toBe(1);
     expect(t.sent).toEqual(["@+slirc/cid=cid-1 PRIVMSG #dm-bitbonsai-remind :call"]);
     expect(reminders.pendingReminders("bitbonsai")[0].state).toBe("sending");
-    // A send is not an ack: nothing is due again, but nothing is marked delivered either.
+
     expect(reminders.dueReminders()).toEqual([]);
     expect(ackReminderEcho(echo("cid-1"), "remind")).toBe(true);
     const deliveredAt = reminders.reminderByCid("cid-1")!.delivered_at;
@@ -101,7 +95,7 @@ describe("reminder confirmation and dispatch", () => {
     reminders.addReminder("bitbonsai", "#untitled", past(), "line one\nline two");
     const t = transporter("cid-newline");
     expect(deliverDueReminders(t, joinedRoom(), "remind")).toBe(1);
-    // IrcClient.send folds the newline to a space; the persisted body must be what actually went out.
+
     expect(reminders.reminderByCid("cid-newline")!.body).toBe("line one line two");
     expect(t.sent).toEqual(["@+slirc/cid=cid-newline PRIVMSG #dm-bitbonsai-remind :line one line two"]);
     expect(ackReminderEcho(message([DM, "line one line two"], { "+slirc/cid": "cid-newline", account: "remind" }), "remind")).toBe(true);
@@ -115,7 +109,7 @@ describe("reminder confirmation and dispatch", () => {
     expect(deliverDueReminders(t, joinedRoom(), "remind")).toBe(1);
     expect(t.sent).toEqual([`@+slirc/cid=cid-quote PRIVMSG ${DM} :> @bitbonsai can you review this mention context? ${link}`]);
     expect(ackReminderEcho(message([DM, `> @bitbonsai can you review this mention context? ${link}`], { "+slirc/cid": "cid-quote", account: "remind" }), "remind")).toBe(true);
-    // Anything else is delivered as written.
+
     expect(deliveredReminderText("stretch")).toBe("stretch");
     expect(deliveredReminderText(link)).toBe(link);
     expect(deliveredReminderText('call "Mum" later')).toBe('call "Mum" later');
@@ -154,7 +148,7 @@ describe("reminder confirmation and dispatch", () => {
     expect(deliverDueReminders(t, joinedRoom(), "remind")).toBe(1);
     expect(t.sent).toEqual([`@+slirc/cid=cid-dm PRIVMSG ${DM} :stretch`]);
     expect(reminders.reminderByCid("cid-dm")!.target).toBe(DM);
-    // An echo in the channel is not this attempt; only the DM echo settles it.
+
     expect(ackReminderEcho(message(["#untitled", "@bitbonsai stretch"], { "+slirc/cid": "cid-dm", account: "remind" }), "remind")).toBe(false);
     expect(ackReminderEcho(echo("cid-dm", "stretch"), "remind")).toBe(true);
     expect(deliverDueReminders(transporter("cid-dm-2"), joinedRoom(), "remind")).toBe(0);
@@ -169,7 +163,7 @@ describe("reminder confirmation and dispatch", () => {
 
   test("an attempt frozen on a channel before DM-only delivery keeps its target and is never resent", () => {
     const id = reminders.addReminder("bitbonsai", "#untitled", past(), "frozen");
-    // Claimed by an older build that still posted in the room it was asked in.
+
     expect(reminders.claimReminder(id, "cid-4", "#untitled", "@bitbonsai frozen")).toBe(true);
     reminders.markSendingUncertain();
     const t = transporter("cid-5");
@@ -179,14 +173,14 @@ describe("reminder confirmation and dispatch", () => {
     expect(row.state).toBe("uncertain");
     expect(row.target).toBe("#untitled");
     expect(row.body).toBe("@bitbonsai frozen");
-    // Matching history for the frozen channel attempt still settles it.
+
     expect(ackReminderEcho(message(["#untitled", "@bitbonsai frozen"], { "+slirc/cid": "cid-4", account: "remind" }), "remind")).toBe(true);
     expect(reminders.reminderByCid("cid-4")!.state).toBe("delivered");
   });
 
   test("a target that is not joined stays pending and is never sent elsewhere", () => {
     reminders.addReminder("bitbonsai", "#untitled", past(), "wait");
-    // The DM is mapped (beforeEach) but not joined; the room it was asked in is joined.
+
     const t = transporter("cid-6");
     expect(deliverDueReminders(t, new Set(["#untitled", "#help"]), "remind")).toBe(0);
     expect(t.sent).toEqual([]);
@@ -197,23 +191,21 @@ describe("reminder confirmation and dispatch", () => {
 describe("reminder crash recovery (fake transport evidence)", () => {
   test("a crash before the write and a crash after it both leave durable uncertainty, neither resends", async () => {
     const evidence = join(dir, "attempts.log");
-    // Row A: the process dies at the write boundary, before any bytes reach the wire.
+
     reminders.addReminder("bitbonsai", "#untitled", past(2_000), "before");
     freshProcess(crashScript("cid-before"));
     expect(reminders.reminderByCid("cid-before")!.state).toBe("sending");
-    // Row B: the line reaches the wire, then the process dies before any ack is stored.
+
     reminders.addReminder("bitbonsai", "#untitled", past(1_000), "after");
     freshProcess(crashScript("cid-after", evidence));
     expect(reminders.reminderByCid("cid-after")!.state).toBe("sending");
 
-    // The next process cannot tell either outcome, so both become visible uncertainty, not pending.
     reminders.markSendingUncertain();
     expect(reminders.unresolvedReminders().map((row) => row.state)).toEqual(["uncertain", "uncertain"]);
     expect(reminders.dueReminders()).toEqual([]);
-    // Only the one that actually wrote has a line; the other was never resent.
+
     expect(readFileSync(evidence, "utf8").trim().split("\n")).toEqual(["@+slirc/cid=cid-after PRIVMSG #dm-bitbonsai-remind :after"]);
 
-    // Positive history settles the written row and leaves the unwritten one uncertain.
     expect(await scanReminderHistory(reminders.reminderByCid("cid-after")!, "remind", async () => [echo("cid-after", "after")], Date.now() + 5_000)).toBe("found");
     expect(reminders.reminderByCid("cid-after")!.state).toBe("delivered");
     expect(reminders.reminderByCid("cid-before")!.state).toBe("uncertain");
@@ -254,7 +246,6 @@ describe("reminder crash recovery (fake transport evidence)", () => {
     expect(reminders.reminderByCid("cid-empty")!.state).toBe("uncertain");
     expect(reminders.dueReminders()).toEqual([]);
 
-    // An expired deadline pages nothing and cannot settle.
     expect(await scanReminderHistory(reminders.reminderByCid("cid-empty")!, "remind", async () => [echo("cid-empty")], Date.now() - 1)).toBe("unknown");
     expect(reminders.reminderByCid("cid-empty")!.state).toBe("uncertain");
   });
@@ -280,8 +271,7 @@ describe("reminder crash recovery (fake transport evidence)", () => {
 
   test("top-level, nested and deeper CHATHISTORY replay commands create no reminder; live multiline still does", () => {
     const replay = new Set<string>();
-    // Mirror an Ergo history page: a chathistory batch containing a multiline batch containing
-    // another batch. Every descendant item must be recognized as replay, not dispatched.
+
     const page = [
       { command: "BATCH", params: ["+hist", "chathistory", "#untitled"], tags: {}, prefix: "server" },
       { command: "BATCH", params: ["+inner", "draft/multiline", "#untitled"], tags: { batch: "hist" }, prefix: "server" },
@@ -299,7 +289,6 @@ describe("reminder crash recovery (fake transport evidence)", () => {
     expect(reminders.pendingReminders("bitbonsai")).toEqual([]);
     expect(replay.size).toBe(0);
 
-    // A live multiline carries no replay ancestry and still runs.
     const live = [
       { command: "BATCH", params: ["+live", "draft/multiline", "#untitled"], tags: {}, prefix: "server" },
       { command: "PRIVMSG", params: ["#untitled", "@remind in 30m live one"], tags: { batch: "live" }, prefix: "bitbonsai!u@h" },
@@ -330,7 +319,7 @@ describe("reminder cancellation", () => {
     expect(row.state).toBe("cancelled");
     expect(reminders.pendingReminders("bitbonsai")).toEqual([]);
     expect(reminders.unresolvedReminders()).toEqual([]);
-    // A late validated echo still settles a cancelled attempt without another send.
+
     expect(ackReminderEcho(echo("cid-cancel-2", "coffee"), "remind")).toBe(true);
     expect(reminders.reminderByCid("cid-cancel-2")!.state).toBe("delivered");
   });
@@ -341,8 +330,7 @@ describe("old reminder schema upgrade (isolated file)", () => {
     const legacyDir = mkdtempSync(join(tmpdir(), "slirc-reminder-legacy-"));
     const legacyDb = join(legacyDir, "chat.sqlite");
     try {
-      // Build the pre-state schema with one due, one future and one stamped row, then let db.ts
-      // upgrade the file and add a new-code pending row, all in one fresh process.
+
       const first = freshProcess(`
         const { Database } = await import('bun:sqlite');
         const legacy = new Database(process.env.DB_PATH);
@@ -362,7 +350,7 @@ describe("old reminder schema upgrade (isolated file)", () => {
         { text: "stamped", state: "delivered" },
         { text: "newpending", state: "pending" },
       ]);
-      // A later boot must not re-run the upgrade or convert the new-code pending row.
+
       const second = freshProcess(`const { db } = await import('./src/db.ts'); console.log(JSON.stringify(db.query("SELECT text,state FROM reminders ORDER BY id").all()));`, legacyDb);
       expect(JSON.parse(second)).toEqual([
         { text: "due", state: "uncertain" },
@@ -379,8 +367,7 @@ describe("old reminder schema upgrade (isolated file)", () => {
     const faultDir = mkdtempSync(join(tmpdir(), "slirc-reminder-fault-"));
     const faultDb = join(faultDir, "chat.sqlite");
     try {
-      // A trigger makes the classification UPDATE fail after the state column was added. The whole
-      // reminder transaction must roll back: no state column, legacy rows unchanged.
+
       const faulted = JSON.parse(freshProcess(`
         const { Database } = await import('bun:sqlite');
         const legacy = new Database(process.env.DB_PATH);
@@ -406,7 +393,6 @@ describe("old reminder schema upgrade (isolated file)", () => {
         { text: "stamped", delivered_at: expect.any(Number) },
       ]);
 
-      // Remove only the test trigger, then a fresh import completes the upgrade and adds a new row.
       const upgraded = JSON.parse(freshProcess(`
         const { Database } = await import('bun:sqlite');
         const raw = new Database(process.env.DB_PATH);

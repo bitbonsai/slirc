@@ -1,6 +1,3 @@
-// Private poll votes: `@poll 2` in the app goes to POST /api/polls/vote and `/msg poll #room 2` from
-// an IRC client goes to the helper's own nick. Neither posts in the channel.
-
 import "./fixture.ts";
 
 const ORIGIN = "https://slirc.test";
@@ -85,8 +82,7 @@ test("a person who already has a helper's nick keeps it, and the helper stays of
 
 test("someone signing up with a helper name gets another nick, so turning that helper on later never collides", async () => {
   const { provisionAccount } = await import("../src/accounts.ts");
-  // welcome does not run here and has no account, so only the reservation keeps the name free. A
-  // reserved name starts the nick from "member", so nobody gets a lookalike such as welcome2.
+
   const account = await provisionAccount("Welcome", "welcome.person@example.com");
   expect(account.nick).toMatch(/^member\d*$/);
 });

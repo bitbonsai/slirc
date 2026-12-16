@@ -16,8 +16,6 @@ mock.module("../src/irc.ts", () => ({
   },
 }));
 
-// Live private-mode proof is mocked here so the test does not need an oper connection. Default is a
-// valid +s/+i room; tests override one channel to prove fail-closed behavior.
 const grants = await import("../src/grants.ts");
 const modeResults = new Map<string, { secret: boolean; inviteOnly: boolean } | null>();
 let probeGate: Promise<void> | null = null;
@@ -34,9 +32,9 @@ const { accountByNick } = await import("../src/accounts.ts");
 const { bindLease, invalidateLease, LEASE_MS } = await import("../src/agent-session.ts");
 const { testBinding } = await import("./agent-binding.ts");
 const { connectAgentTransport, introduceAgent, acceptRequest, replyToRequest, offeredRequests, joinAgentRoomForNick, confirmOfflineRequest, MAX_QUEUED_REQUESTS, resetAgentSessionState, sendPendingReview, transportTimers, replyParts, MAX_REPLY_BYTES } = await import("../src/agent-session-transport.ts");
-// The mock IRC peer never answers CHATHISTORY; a short budget keeps context reads from waiting 2 s.
+
 transportTimers.historyTimeoutMs = 200;
-transportTimers.roomHoldMs = 100; // Most replies here get no echo; don't hold the room for long.
+transportTimers.roomHoldMs = 100;
 
 const owner = accountByNick("bitbonsai")!;
 const { binding } = testBinding({
@@ -57,8 +55,7 @@ const emit = (command: string, params: string[], tags: Record<string, string> = 
 emit("JOIN", [binding.dm], {}, `${binding.nick}!u@host`);
 const count = () => (db.query("SELECT COUNT(*) AS n FROM agent_session_requests").get() as { n: number }).n;
 const activeCount = (bindingId = binding.id) => (db.query("SELECT COUNT(*) AS n FROM agent_session_requests WHERE binding_id=? AND status IN ('accepted','replying','failing')").get(bindingId) as { n: number }).n;
-// One-active is per binding, so tests start from a clean slate; a test that needs an active request
-// creates and completes it within the test.
+
 beforeEach(() => {
   db.query("DELETE FROM agent_session_requests").run();
   db.query("UPDATE agent_session_bindings SET intro_state='pending',intro_cid=NULL,intro_text=NULL,intro_msgid=NULL WHERE id=?").run(binding.id);
@@ -70,11 +67,11 @@ const ensureLease = (nonce: string): string => {
 };
 
 test("transport creates requests and introduction using native crypto; invalid leases cannot accept or reply", async () => {
-  expect(options.tls).toBeUndefined(); // Internal Ergo endpoint uses plaintext, like grants.ts.
+  expect(options.tls).toBeUndefined();
   expect(options.capabilities).toContain("draft/message-redaction");
   const lease = bindLease(binding, "transport-incarnation-00001")!;
   expect(introduceAgent(binding, lease.leaseId)).toBe("sending");
-  // Session names are quoted plainly, never with literal backslashes.
+
   expect(sent.find((line) => line.includes("Connected to your Pi"))).toContain(`Connected to your Pi session "fixture". Talk to me here`);
   expect(sent.find((line) => line.includes("Connected to your Pi"))).not.toContain("\\");
   emit("PRIVMSG", [binding.dm!, "inspect this"], { account: owner.nick, msgid: "request-1" });
@@ -88,7 +85,7 @@ test("transport creates requests and introduction using native crypto; invalid l
   emit("PRIVMSG", [binding.dm!, "queued"], { account: owner.nick, msgid: "request-2" });
   expect(invalidateLease(binding.id, "wrong-lease")).toBe(false);
   expect(invalidateLease(binding.id, lease.leaseId)).toBe(true);
-  // The reply is already on the wire: losing the lease leaves it replying for its echo to decide.
+
   expect((db.query("SELECT status,text FROM agent_session_requests WHERE id=?").get(row.id) as any)).toEqual({ status: "replying", text: "inspect this" });
   expect((db.query("SELECT status FROM agent_session_requests WHERE original_msgid='request-2'").get() as any).status).toBe("needs_confirmation");
   const resumed = bindLease(binding, "transport-incarnation-00002")!;
@@ -124,7 +121,7 @@ test("a channel Ergo does not report as secret+invite-only is never JOINed", asy
   const before = sent.length;
   await joinAgentRoomForNick(binding.nick, "#public-mode");
   expect(sent.slice(before).some((line) => line.includes("JOIN #public-mode"))).toBe(false);
-  // Unknown channel (null mode) fails closed the same way.
+
   modeResults.set("#unknown-mode", null);
   const beforeUnknown = sent.length;
   await joinAgentRoomForNick(binding.nick, "#unknown-mode");
@@ -142,7 +139,7 @@ test("a MODE that drops +s evicts the room and cancels unaccepted work", async (
   emit("MODE", ["#vault-mode", "-s"]);
   expect(sent.some((line) => line === "PART #vault-mode :Channel is no longer private")).toBe(true);
   expect(await acceptRequest(binding, lease, row.id, 1)).toBeNull();
-  // No new work is created from the now-public room.
+
   const before = count();
   emit("PRIVMSG", ["#vault-mode", `@${binding.nick} again`], { account: owner.nick, msgid: "vault-2" });
   expect(count()).toBe(before);
@@ -247,7 +244,7 @@ test("a second binding accepts independently while the first is active", async (
   db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'direct',?)").run("#dm-transport-b", secondOwner.nick, Date.now());
   for (const nick of [secondOwner.nick, bindingB.nick]) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run("#dm-transport-b", nick);
   await connectAgentTransport(bindingB);
-  const bOptions = options; // connectAgentTransport(bindingB) was the most recent client
+  const bOptions = options;
   bOptions.onMessage({ command: "JOIN", params: ["#dm-transport-b"], tags: {}, prefix: `${bindingB.nick}!u@host` });
   const leaseB = bindLease(bindingB, "sep-b-incarnation-00001")!;
   bOptions.onMessage({ command: "PRIVMSG", params: ["#dm-transport-b", "B work"], tags: { account: secondOwner.nick, msgid: "sep-b1" }, prefix: `${secondOwner.nick}!u@host` });
@@ -290,10 +287,10 @@ test("pending edit/redact and superseded-id redaction follow the source contract
   const row = db.query("SELECT id FROM agent_session_requests WHERE original_msgid='edit-1'").get() as any;
   emit("PRIVMSG", [binding.dm!, "edited text"], { account: owner.nick, msgid: "edit-2", "+draft/edit": "edit-1" });
   expect(db.query("SELECT status,revision,text,current_msgid FROM agent_session_requests WHERE id=?").get(row.id)).toEqual({ status: "needs_confirmation", revision: 2, text: "edited text", current_msgid: "edit-2" });
-  // Redaction of the superseded id must not cancel the replacement.
+
   emit("REDACT", [binding.dm!, "edit-1"]);
   expect((db.query("SELECT status FROM agent_session_requests WHERE id=?").get(row.id) as any).status).toBe("needs_confirmation");
-  // A moderator REDACT carries no owner account tag but is still authoritative.
+
   emit("REDACT", [binding.dm!, "edit-2"], {}, "oper!u@host");
   expect(db.query("SELECT status,text FROM agent_session_requests WHERE id=?").get(row.id)).toEqual({ status: "cancelled", text: "" });
 });
@@ -339,8 +336,6 @@ async function acceptedRequest(msgid: string): Promise<{ id: string; lease: stri
   return { id: row.id, lease };
 }
 
-// Attach before the mention arrives so it is offered to a live lease (an unattached one is only
-// needs_confirmation and cannot be accepted).
 async function attachedRequest(msgid: string): Promise<{ id: string; lease: string }> {
   const lease = ensureLease(`attached-${msgid}-incarnation`);
   emit("PRIVMSG", [binding.dm!, "source"], { account: owner.nick, msgid });
@@ -355,7 +350,7 @@ test("a single-line reply is replied only after an exact self echo", async () =>
   expect(await replyToRequest(binding, lease, id, "done")).toBe("replying");
   const outgoing = sent.slice(before);
   const cid = outgoing.join("\n").match(/\+slirc\/cid=([^ ;\n]+)/)![1];
-  // Wrong destination and a spoofed prefix are never confirmations.
+
   emit("PRIVMSG", ["#other-room", "done"], { "+slirc/cid": cid, msgid: "d" }, `${binding.nick}!u@host`);
   emit("PRIVMSG", [binding.dm!, "done"], { "+slirc/cid": cid, msgid: "s" }, "mallory!u@host");
   expect(statusOf(id)).toBe("replying");
@@ -373,12 +368,12 @@ test("a multiline reply confirms only on the matching closing BATCH with complet
   const dest = binding.dm!;
   const line = (text: string, msgid: string, withCid = false) =>
     emit("PRIVMSG", [dest, text], withCid ? { "+slirc/cid": cid, batch, msgid } : { batch, msgid }, `${binding.nick}!u@host`);
-  // Opener + one of two lines + close: incomplete, never replied.
+
   emit("BATCH", ["+" + batch, "draft/multiline", dest], { "+slirc/cid": cid, msgid: "op1" }, `${binding.nick}!u@host`);
   line("one", "l1");
   emit("BATCH", ["-" + batch], {}, `${binding.nick}!u@host`);
   expect(statusOf(id)).toBe("replying");
-  // Opener-only cid, shared line msgids, both lines in order, then close: replied.
+
   emit("BATCH", ["+" + batch, "draft/multiline", dest], { "+slirc/cid": cid, msgid: "op2" }, `${binding.nick}!u@host`);
   line("one", "shared");
   line("two", "shared");
@@ -432,7 +427,7 @@ test("Ergo's server-assigned batch ref with opener-only cid confirms the multili
   const outgoing = sent.slice(before).join("\n");
   const cid = outgoing.match(/\+slirc\/cid=([^ ;\n]+)/)![1];
   const ourBatch = outgoing.match(/BATCH \+(\S+)/)![1];
-  const serverRef = "1"; // Ergo rewrites the sender's batch ref on echo and strips the cid from lines
+  const serverRef = "1";
   expect(serverRef).not.toBe(ourBatch);
   const dest = binding.dm!;
   emit("BATCH", ["+" + serverRef, "draft/multiline", dest], { "+slirc/cid": cid, msgid: "op" }, `${binding.nick}!u@host`);
@@ -441,7 +436,6 @@ test("Ergo's server-assigned batch ref with opener-only cid confirms the multili
   emit("BATCH", ["-" + serverRef], {}, `${binding.nick}!u@host`);
   expect(statusOf(id)).toBe("replied");
 });
-
 
 test("a new app process scrubs pre-gap unaccepted and in-flight rows only", () => {
   const insert = (id: string, status: string, text = "secret") => db.query(
@@ -474,9 +468,9 @@ test("adapter reattach sends one bounded review list of offline requests, once p
   for (const id of ids.slice(0, 5)) expect(notices[0]).toContain(`${id} (rev 1): offline`);
   for (const id of ids.slice(5)) expect(notices[0]).not.toContain(id);
   expect(notices[0]).not.toContain("\n");
-  // Listing is not confirmation: nothing became offered.
+
   expect((db.query("SELECT COUNT(*) AS n FROM agent_session_requests WHERE status='offered'").get() as { n: number }).n).toBe(0);
-  // A later reattach (new lease) lists again; a stale lease never sends.
+
   invalidateLease(binding.id, lease);
   expect(sendPendingReview(binding, lease)).toBe(false);
   const next = bindLease(binding, "transport-incarnation-review2")!.leaseId;
@@ -488,7 +482,7 @@ test("a lease change while a reply awaits its echo keeps the reply text and the 
   const before = sent.length;
   expect(await replyToRequest(binding, lease, id, "done")).toBe("replying");
   const cid = sent.slice(before).join("\n").match(/\+slirc\/cid=([^ ;\n]+)/)![1];
-  // The old lease lapses (no heartbeat for LEASE_MS) and the adapter attaches again mid-echo.
+
   const next = bindLease(binding, "lease-churn-incarnation-2", Date.now() + LEASE_MS + 1)!;
   try {
     expect(statusOf(id)).toBe("replying");
@@ -511,7 +505,7 @@ test("an uncertain reply resends the same text under its original cid from a new
     transportTimers.echoTimeoutMs = savedTimeout;
   }
   const cid = sent.slice(before).join("\n").match(/\+slirc\/cid=([^ ;\n]+)/)![1];
-  // No echo arrives in time: the server records uncertainty and keeps the text for a resend.
+
   await Bun.sleep(60);
   expect(statusOf(id)).toBe("uncertain");
   expect(db.query("SELECT reply_text FROM agent_session_requests WHERE id=?").get(id)).toEqual({ reply_text: "done" });
@@ -520,7 +514,7 @@ test("an uncertain reply resends the same text under its original cid from a new
   try {
     await expect(replyToRequest(binding, next.leaseId, id, "changed text")).rejects.toThrow("different reply");
     const resent = sent.length;
-    // The room's history has no message with this cid, so the reply is resent.
+
     const retried = replyToRequest(binding, next.leaseId, id, "done");
     await answerHistory(resent, binding.dm!, []);
     expect(await retried).toBe("replying");
@@ -534,7 +528,6 @@ test("an uncertain reply resends the same text under its original cid from a new
   }
 });
 
-// Answer the next CHATHISTORY the transport sends after `mark`, as Ergo would. `null` stays silent.
 async function answerHistory(mark: number, channel: string, items: { text: string; msgid: string; cid?: string }[] | null): Promise<void> {
   for (let i = 0; i < 200 && !sent.slice(mark).some((line) => line.startsWith(`CHATHISTORY BEFORE ${channel}`)); i++) await Bun.sleep(1);
   expect(sent.slice(mark).some((line) => line.startsWith(`CHATHISTORY BEFORE ${channel}`))).toBe(true);
@@ -544,8 +537,6 @@ async function answerHistory(mark: number, channel: string, items: { text: strin
   emit("BATCH", ["-hist"], {}, "irc.server");
 }
 
-// An uncertain reply whose cid is already in room history, from a reply that landed but whose
-// echo did not match.
 async function uncertainReply(msgid: string, text: string): Promise<{ id: string; cid: string; lease: string }> {
   const { id, lease } = await attachedRequest(msgid);
   const before = sent.length;
@@ -577,7 +568,7 @@ test("a resend is refused when room history does not answer, and nothing is post
 
 test("a reply line longer than Ergo's 512-byte line goes out as concat parts that each fit, and their echo confirms it", async () => {
   const { id, lease } = await attachedRequest("long-line");
-  const long = "é".repeat(700); // 1400 bytes, cut on character boundaries
+  const long = "é".repeat(700);
   const text = `Summary\n\n${long}`;
   const before = sent.length;
   expect(await replyToRequest(binding, lease, id, text)).toBe("replying");
@@ -590,7 +581,7 @@ test("a reply line longer than Ergo's 512-byte line goes out as concat parts tha
   const parts = replyParts(text, binding.dm!);
   expect(parts.filter((part) => !part.concat).map((part) => part.text).slice(0, 2)).toEqual(["Summary", ""]);
   expect(parts.slice(2).map((part) => part.text).join("")).toBe(long);
-  // Ergo's echo: opener with the cid, then every part under its own batch ref.
+
   const cid = out[0].match(/\+slirc\/cid=([^ ;]+)/)![1];
   emit("BATCH", ["+srv1", "draft/multiline", binding.dm!], { "+slirc/cid": cid, msgid: "long-op" }, `${binding.nick}!u@host`);
   for (const part of parts) emit("PRIVMSG", [binding.dm!, part.text], { batch: "srv1", ...(part.concat ? { "draft/multiline-concat": "" } : {}) }, `${binding.nick}!u@host`);

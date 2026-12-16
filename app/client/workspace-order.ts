@@ -1,10 +1,3 @@
-// The instance rail's own order. Dragging a workspace tile, or Alt+Up and Alt+Down on one, moves it,
-// and the rail and the workspace dialog keep that order from then on instead of putting this
-// workspace first. A workspace the order doesn't name yet goes after the ones it does, so a new one
-// lands at the end. The drag follows the channel list's (channel-order.ts): a few pixels before it
-// starts, so a click still switches; a faded copy follows the pointer; and the click that ends a
-// drag doesn't switch. The browser keeps the order in localStorage and carries it to the next origin
-// (workspace-list.ts); the Mac app keeps it with its saved workspaces (native-shell.ts).
 import { orderChannels, targetDragIndex, type VerticalRect } from "@client/channel-order.ts";
 import { workspaceOrigin } from "@client/workspace-mark.ts";
 
@@ -12,8 +5,6 @@ export function orderWorkspaces<T extends { origin: string }>(rows: readonly T[]
   return orderChannels(rows, order.map((value) => workspaceOrigin(value) ?? value), (row) => row.origin);
 }
 
-// Moves visible[from] to where visible[to] sits, inside the full order. Rows the folded rail hides
-// keep their places.
 export function moveWorkspace(all: readonly string[], visible: readonly string[], from: number, to: number): string[] {
   if (from === to || from < 0 || to < 0 || from >= visible.length || to >= visible.length) return [...all];
   const id = visible[from]!;
@@ -26,7 +17,7 @@ export function moveWorkspace(all: readonly string[], visible: readonly string[]
 }
 
 export interface RailDragDeps {
-  // The draggable tiles on the rail now, top to bottom, and every row in order.
+
   visible: () => readonly string[];
   all: () => readonly string[];
   setOrder: (origins: string[]) => void;

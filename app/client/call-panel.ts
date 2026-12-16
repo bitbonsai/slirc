@@ -1,7 +1,3 @@
-// Calls open in a separate browser window so screen sharing and navigating Slirc stay independent.
-// The header headphones button asks first (confirm popover); /call and Join on a call card open
-// directly.
-
 export const CALL_WINDOW_FEATURES = "popup,noopener,noreferrer,width=960,height=680";
 
 interface MacCallHost {
@@ -9,7 +5,6 @@ interface MacCallHost {
   open: (url: string, target: string, features: string) => unknown;
 }
 
-// Opens a call in the Mac app's dedicated CallWindow when available, or a separate browser popup.
 export function openCallWindow(url: string, title: string, win: MacCallHost = window): void {
   const macCall = win.webkit?.messageHandlers?.slircCall;
   if (macCall) { macCall.postMessage({ url, title }); return; }
@@ -22,11 +17,11 @@ type Reactive = <T extends object>(value: T) => T;
 export interface CallPanelDeps {
   title: () => string;
   openWindow: (url: string) => void;
-  /** Posts the call link and opens it (slash-commands.ts startCall). */
+
   start: (topic: string) => Promise<void>;
   nextTick: (callback: () => void) => void;
   place: (popover: HTMLElement | undefined, anchor: HTMLElement | undefined) => void;
-  /** Focuses the popover's confirm button once it renders. */
+
   focusConfirm: () => void;
   cooldownMs?: number;
 }
@@ -46,11 +41,9 @@ export function createCallPanel(reactive: Reactive, deps: CallPanelDeps) {
       return !!panel.opening[cardId];
     },
 
-    // Opens a call link: Join/Rejoin on a call card, or the link of a call just started.
-    // A brief per-card cooldown keeps a double-click from opening two popups.
     open(url: string, cardId?: string): void {
       if (cardId && panel.opening[cardId]) return;
-      // Join on a card stops its click, so the popover's click-outside never sees it.
+
       if (panel.ask) panel.cancel(false);
       if (cardId) {
         panel.opening[cardId] = true;
@@ -64,7 +57,6 @@ export function createCallPanel(reactive: Reactive, deps: CallPanelDeps) {
       deps.openWindow(url);
     },
 
-    // The header's headphones button asks first; /call counts as intent and starts directly.
     askStart(button: HTMLElement): void {
       anchor = button;
       pending = () => { void deps.start(""); };

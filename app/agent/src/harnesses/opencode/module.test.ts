@@ -5,7 +5,6 @@ import opencode, { pluginFolder } from "./module.ts";
 import { unsupported } from "./shared.ts";
 import { fakeOpencode } from "../../../test/support/fake-opencode.ts";
 
-// A stand-in `opencode` on a fake PATH and config home.
 const made: ReturnType<typeof fakeOpencode>[] = [];
 function fake(version = "2.3.2") {
   const one = fakeOpencode(version);

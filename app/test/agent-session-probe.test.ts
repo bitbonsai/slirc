@@ -1,8 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
 
-// Exercised through the REAL readPrivateChannelMode helper against a protocol peer, so the
-// 324/403 parameter parsing (recipient, channel, modes) is covered. The transport tests mock this
-// helper and therefore cannot catch a param-order or recipient-check bug.
 process.env.ERGO_HOST = "127.0.0.1";
 process.env.ERGO_OPER_USER = "slirc-org";
 process.env.ERGO_OPER_PASS = "oper-pass";
@@ -39,7 +36,7 @@ const server = Bun.listen<{ buffer: string; nick: string }>({
           if (channel === "#missing") socket.write(`:test 403 ${nick} #missing :No such channel\r\n`);
           else if (channel === "#wrongrecipient") socket.write(`:test 324 someone-else #wrongrecipient +si\r\n`);
           else if (modes[channel]) socket.write(`:test 324 ${nick} ${channel} ${modes[channel]}\r\n`);
-          // Unknown channels get no reply: the helper must time out and fail closed.
+
         }
       }
     },
@@ -54,13 +51,13 @@ test("readPrivateChannelMode parses recipient/channel/modes and fails closed", a
   expect(await grants.readPrivateChannelMode("#public")).toEqual({ secret: false, inviteOnly: false });
   expect(await grants.readPrivateChannelMode("#noinvite")).toEqual({ secret: true, inviteOnly: false });
   expect(await grants.readPrivateChannelMode("#missing")).toBeNull();
-  // A 324 addressed to another client must be ignored, then the probe times out.
+
   expect(await grants.readPrivateChannelMode("#wrongrecipient", 300)).toBeNull();
-  // No SAJOIN is emitted by a read-only existence probe.
+
   expect(sawSajoin).toBe(false);
-  // Each probe opened and closed its own bounded connection, so waiters do not accumulate.
+
   expect(connections).toBe(5);
-  // A good probe still works after the timeout probe.
+
   expect(await grants.readPrivateChannelMode("#secret")).toEqual({ secret: true, inviteOnly: true });
   expect(connections).toBe(6);
 });

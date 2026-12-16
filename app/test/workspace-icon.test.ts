@@ -1,6 +1,3 @@
-// Workspace icon: admin-only writes with the same-origin JSON guard, png/jpeg/webp only, a size cap,
-// square input, WebP renditions without metadata, a public read path that works in a private
-// workspace, and no way to reach the bytes through /uploads/:id.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -9,7 +6,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 process.chdir(new URL("..", import.meta.url).pathname);
 const ORIGIN = "https://slirc.test";
 process.env.APP_ORIGIN = ORIGIN;
-// The icon is read from other workspaces by people not signed in here, so the private mode matters.
+
 process.env.SLIRC_MODE = "private_workspace";
 process.env.OPEN_CHANNELS = "";
 
@@ -26,7 +23,7 @@ const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
 async function png(width: number, height: number): Promise<Uint8Array> {
   const raw = new Uint8Array(width * height * 4).map((_, i) => (i % 4 === 3 ? 255 : (i * 7) % 256));
-  // A 32-bit BMP, re-encoded as PNG.
+
   const bmp = Buffer.alloc(54 + width * height * 4);
   bmp.write("BM", 0, "ascii"); bmp.writeUInt32LE(bmp.length, 2); bmp.writeUInt32LE(54, 10); bmp.writeUInt32LE(40, 14);
   bmp.writeInt32LE(width, 18); bmp.writeInt32LE(height, 22); bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(32, 28);
@@ -34,7 +31,6 @@ async function png(width: number, height: number): Promise<Uint8Array> {
   return new Uint8Array(await new Bun.Image(new Uint8Array(bmp)).png().toBuffer());
 }
 
-// A JPEG carrying an EXIF APP1 with a GPS-looking marker string, to prove metadata does not survive.
 async function jpegWithExif(size: number): Promise<Uint8Array> {
   const plain = Buffer.from(await new Bun.Image(await png(size, size)).jpeg({ quality: 80 }).toBuffer());
   const payload = Buffer.concat([Buffer.from("Exif\0\0", "binary"), Buffer.from("II*\0\x08\0\0\0\0\0SECRET-GPS-48.8584N", "binary")]);
@@ -152,7 +148,7 @@ describe("workspace icon reads", () => {
     const etag = read.headers.get("ETag")!;
     expect(etag).toBeTruthy();
     expect((await app.request("/api/workspace-icon?size=64", { headers: { "If-None-Match": etag } })).status).toBe(304);
-    // A new icon changes the ETag, so a cached copy is replaced on the next check.
+
     await Bun.sleep(2);
     expect((await post("admin", { mime: "image/png", data: b64(await png(80, 80)) })).status).toBe(200);
     expect((await app.request("/api/workspace-icon?size=64")).headers.get("ETag")).not.toBe(etag);

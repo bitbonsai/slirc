@@ -1,6 +1,3 @@
-// "Invite many" for admins: paste a list or drop a CSV, check what each row will do, then send in
-// batches. The server sorts every row (POST /api/invites/bulk with preview: true) and owns every
-// rule; this file only reads the list, keeps names for display and shows progress.
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
 export const BULK_MAX = 1000;
@@ -31,10 +28,6 @@ function splitCsvLine(line: string): string[] {
   return cells.map((value) => value.trim());
 }
 
-// Reads pasted text or a CSV file. Any cell with an @ is an address ("Ada <ada@x.io>" works too);
-// the first other cell on the same line is the name. Several addresses on one line each get a row,
-// without a name. A first line with no @ is a header and is skipped; any later line with no @ is
-// kept as typed, so the server marks it "Not an email" instead of it vanishing. Blank lines go.
 export function parseInviteList(text: string): BulkEntry[] {
   const entries: BulkEntry[] = [];
   let first = true;
@@ -74,7 +67,6 @@ export const bulkStatusTone = (status: BulkStatus) =>
   status === "new" || status === "invited" ? "go" : status === "add" || status === "added" ? "add"
     : status === "invalid" || status === "failed" || status === "uncertain" ? "bad" : status === "held" ? "held" : "quiet";
 
-// Counts for the status bar, in a fixed order so the bar never reshuffles while sending.
 const ORDER: BulkStatus[] = ["new", "invited", "add", "added", "held", "failed", "uncertain", "pending", "existing", "duplicate", "self", "invalid", "waiting"];
 export function bulkCounts(rows: readonly BulkRow[]): Array<{ status: BulkStatus; count: number }> {
   return ORDER.map((status) => ({ status, count: rows.filter((row) => row.status === status).length })).filter((item) => item.count);
@@ -114,13 +106,11 @@ export function createBulkInvite(reactive: <T extends object>(value: T) => T, { 
     local.rows = []; local.channel = ""; local.mailRoom = 0; local.busy = false; local.error = ""; local.sent = 0; local.total = 0; local.copied = false;
   }
 
-  // channel: preselect it; empty means the workspace's default channel when there is one.
   function open(event?: Event, channel = ""): void {
     if (!core.authenticated || !core.isAdmin) return;
     invoker = (event?.currentTarget as HTMLElement | null) ?? (typeof document !== "undefined" ? document.activeElement as HTMLElement | null : null);
     reset();
-    // A channel from the caller only if it can take invites here; otherwise the workspace's default
-    // channel, or the first channel when there is no default.
+
     const known = destinations().some((item) => item.wireTarget.toLowerCase() === channel.toLowerCase());
     local.destination = known ? channel : core.defaultChannel ? "" : destinations()[0]?.wireTarget || "";
     void nextTick(() => {
@@ -136,12 +126,10 @@ export function createBulkInvite(reactive: <T extends object>(value: T) => T, { 
     invoker = null;
   }
 
-  // Channels an admin can invite into: not open channels (anyone can join those), groups, DMs or threads.
-  // The default channel is the workspace option, so it is not listed a second time.
   const destinations = () => (core.channels as Array<{ wireTarget: string }>)
     .filter((item) => item.wireTarget?.startsWith("#") && !core.openRooms[item.wireTarget] && !/^#(dm-|t-|g-)/i.test(item.wireTarget)
       && item.wireTarget.toLowerCase() !== core.defaultChannel.toLowerCase());
-  // The picker shows only with a real choice: the workspace and at least one channel, or several channels.
+
   const choosesDestination = () => (core.defaultChannel ? 1 : 0) + destinations().length > 1;
   const entries = () => parseInviteList(local.text);
   const entryCount = () => entries().length;
@@ -153,7 +141,7 @@ export function createBulkInvite(reactive: <T extends object>(value: T) => T, { 
     local.error = "";
     const text = await file.text();
     local.fileName = file.name;
-    // Added below a pasted list, the file's header row would no longer be the first line: drop it.
+
     const rows = text.replace(/^\uFEFF/, "").split(/\r?\n/);
     const body = local.text.trim() && rows[0] && !rows[0].includes("@") ? rows.slice(1).join("\n") : text;
     local.text = local.text.trim() ? `${local.text.trim()}\n${body}` : body;
@@ -226,7 +214,7 @@ export function createBulkInvite(reactive: <T extends object>(value: T) => T, { 
     } catch (error) {
       if (inScope(scope)) {
         local.error = error instanceof Error ? error.message : "Sending stopped.";
-        // Whatever never reached the server goes back to what it was, so Send picks it up again.
+
         for (const row of pending) if (row.status === "waiting") row.status = before.get(row)!;
       }
     } finally {

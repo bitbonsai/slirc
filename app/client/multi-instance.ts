@@ -1,6 +1,3 @@
-// Multi-instance Starred data model, per-origin token store, and lightweight remote connection
-// manager. Lets the UI switch ONLY the active chat panel to a remote Slirc origin's conversation
-// without reloading the page or touching the primary instance's sidebar, channels, or database.
 import { clientAccess, type AccessResult } from "./access.ts";
 import { ClientDatabase } from "./db.ts";
 import {
@@ -75,7 +72,7 @@ function fallbackLegacyMeta(conversationId: string): Omit<StarredEntry, "origin"
       }
     }
   } catch {
-    // Non-tuple legacy ids fall back to room metadata below.
+
   }
   return { kind: "room", wireTarget: "", label: conversationId };
 }
@@ -114,10 +111,6 @@ export function deduplicateStarred(entries: readonly StarredEntry[]): StarredEnt
   return result;
 }
 
-/**
- * Parses starred entries from storage, migrating legacy `string[]` (`slirc2-starred:<accountId>`)
- * into structured `StarredEntry[]` scoped to `defaultOrigin`, deduplicated by `(origin, conversationId)`.
- */
 export function parseStarredEntries(
   raw: string | null,
   defaultOrigin: string,
@@ -198,7 +191,7 @@ export class MultiInstanceStore {
       if (value === null) this.storage?.removeItem(key);
       else this.storage?.setItem(key, value);
     } catch {
-      // Unavailable storage keeps in-memory callers working.
+
     }
   }
 
@@ -349,12 +342,6 @@ export function relayWebSocketUrl(origin: string): string {
   return `${scheme}//${url.host}/irc`;
 }
 
-/**
- * Lightweight connection manager for a single remote Slirc instance.
- * Authenticates via Bearer token (never cookies), opens its own `(origin, accountId)`-scoped
- * ClientDatabase, syncs authorized conversations over the remote WebSocket relay, and exposes
- * conversation views and message sending without affecting the primary instance.
- */
 export class RemoteInstanceClient {
   readonly origin: string;
   private readonly token: string;
@@ -543,7 +530,7 @@ export class RemoteInstanceClient {
     try {
       prev.close();
     } catch {
-      // Ignore already-closed sockets.
+
     }
   }
 

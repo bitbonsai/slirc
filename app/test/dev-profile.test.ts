@@ -1,5 +1,3 @@
-// Bare dev commands use slirc2 without a profile selector. Keep its existing names, ports and
-// data volumes, and never read or copy ~/.config/slirc. Dry runs do not touch running services.
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -46,18 +44,18 @@ describe.skipIf(!just)("local dev stack", () => {
     ]) {
       expect(out).toContain(token);
     }
-    // Browsers use the app's /irc relay; Ergo publishes no WebSocket port.
+
     expect(out).not.toContain("ERGO_WS_PORT");
-    // Config is generated from the tracked example and confined to the checkout's .data/.
+
     expect(out).toContain("cp ergo/ergo.example.yaml");
     expect(out).toContain(join(repoRoot, ".data", "dev-slirc2", "config"));
-    // Channel-first fixtures: two real accounts, one private room, local helpers, no live providers.
+
     expect(out).toContain('OWNER_NICK=admin');
     expect(out).toContain('OPEN_CHANNELS: "#dev-open"');
     expect(out).toContain('"USERS_JSON=$admin_users"');
     expect(out).toContain("USERS_JSON: |-\n        $admin_users");
     expect(out).not.toContain("bitbonsai@example.test");
-    // IRC passwords derive from a generated key, never a fixture password list.
+
     expect(out).not.toContain("IRC_PASSWORDS_JSON");
     expect(out).toContain('openssl rand -out "$config_dir/irc-key" 32');
     expect(out).toContain('"$config_dir/irc-key:/run/slirc-irc-key:ro"');
@@ -66,14 +64,13 @@ describe.skipIf(!just)("local dev stack", () => {
     for (const token of ["SLIRC_BOT_ENABLED=false", "SLIRC_HELPERS_ENABLED=true", "SLIRC_ROOM_AMBIENCE=false"]) {
       expect(out).toContain(token);
     }
-    // Model keys pass through by name from .env when set, so the help bot answers locally. A value
-    // never appears in the recipe or the override it writes.
+
     expect(out).toContain("for key in OPENROUTER_API_KEY TYPESAFE_API_KEY; do");
     expect(out).toContain('model_env+="      $key:"');
     expect(out).not.toMatch(/(OPENROUTER|TYPESAFE)_API_KEY[:=] *\S/);
     expect(out).not.toContain("GIPHY_API_KEY");
     expect(out).not.toContain("RESEND_API_KEY");
-    // No legacy local-stack ports or subnet.
+
     expect(out).not.toContain(":9010");
     expect(out).not.toContain(":9009");
     expect(out).not.toContain("172.30.15");

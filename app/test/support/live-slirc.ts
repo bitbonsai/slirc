@@ -1,23 +1,12 @@
-// A local Slirc for driving a real, interactive agent by hand: the app with SQLite in memory, the
-// IRC protocol peer from agent-session-pi-proof.test.ts standing in for Ergo, and a control port
-// that plays the owner (open and allow a link, DM the agent, read what it posted).
-// Run: bun test ./test/support/live-slirc.ts --timeout 0   (bun's mock.module needs the test runner)
 import "../fixture.ts";
 import { afterAll, beforeAll, expect, mock, test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// End-to-end proof for session-bound Pi agents. Real pieces: the app (routes, SQLite, transport
-// IrcClient), real Pi RPC runtimes loading the shipped extension, a deterministic local
-// OpenAI-compatible model, and a TCP IRC protocol peer standing in for Ergo. Only the oper
-// management helpers (DM creation, always-on, private-mode probe) are replaced, backed by the
-// peer's channel state. Skips when `pi` is not installed.
-
 process.env.ERGO_HOST = "127.0.0.1";
 process.env.ERGO_OPER_PASS = "oper-pass";
 
-// ---- IRC protocol peer -----------------------------------------------------------------------
 type Conn = { socket: any; buffer: string; nick: string; account: string; caps: Set<string>; authed: boolean };
 type Channel = { modes: Set<string>; invited: Set<string>; joined: Set<Conn> };
 const channels = new Map<string, Channel>();
@@ -68,16 +57,16 @@ function handle(conn: Conn, raw: string) {
     else write(conn, `:peer 904 ${conn.nick} :SASL authentication failed`);
   } else if (command === "CAP" && params[0] === "END") { if (conn.authed) write(conn, `:peer 001 ${conn.nick} :Welcome`); }
   else if (command === "NAMES") { const room = channel(params[0]); write(conn, `:peer 353 ${conn.nick} = ${params[0]} :${[...(room?.joined || [])].map((member) => member.nick).join(" ")}`); write(conn, `:peer 366 ${conn.nick} ${params[0]} :End of /NAMES list.`); }
-  // Browsers need chathistory; this peer keeps none, so every query gets an empty batch.
+
   else if (command === "CHATHISTORY") { const id = `h${msgSeq++}`; write(conn, `:peer BATCH +${id} chathistory ${params[1] || "*"}`); write(conn, `:peer BATCH -${id}`); }
   else if (command === "PING") write(conn, `:peer PONG peer :${params[0] || ""}`);
   else if (command === "OPER") write(conn, `:peer 381 ${conn.nick} :You are now an IRC operator`);
   else if (command === "JOIN") {
-    // A browser joins several rooms at once; open rooms it names are made on first join.
+
     for (const name of params[0].split(",")) {
       if (!channel(name) && !name.toLowerCase().startsWith("#dm-")) channels.set(lower(name), { modes: new Set(), invited: new Set(), joined: new Set() });
       const room = channel(name);
-      // Ergo semantics: +i needs an invite exception; anything else (including +s alone) admits.
+
       const ok = !!room && (!room.modes.has("i") || room.invited.has(lower(conn.account)));
       joins.push({ nick: conn.nick, channel: lower(name), ok });
       if (!room || !ok) { write(conn, `:peer 473 ${conn.nick} ${name} :Cannot join channel (+i)`); continue; }
@@ -112,7 +101,6 @@ const peer = Bun.listen<Conn>({
 });
 process.env.ERGO_PORT = String(peer.port);
 
-// Authoritative owner traffic: the peer stamps the server-verified account tag, like Ergo.
 function say(from: string, target: string, text: string, extra: Record<string, string> = {}): string {
   const id = msgid();
   const tags = tagString({ ...extra, account: from, msgid: id, time: new Date().toISOString() });
@@ -124,7 +112,6 @@ function redact(from: string, target: string, id: string) {
 }
 const connFor = (nick: string) => [...conns].find((conn) => lower(conn.nick) === lower(nick));
 
-// Oper management helpers backed by the peer's channel state.
 const grants = await import("../../src/grants.ts");
 mock.module("../../src/grants.ts", () => ({
   ...grants,
@@ -140,17 +127,15 @@ mock.module("../../src/grants.ts", () => ({
   },
 }));
 
-// ---- Deterministic model ---------------------------------------------------------------------
-
 const { app, agentSessionCapabilities } = await import("../../src/server.ts");
 Object.assign(agentSessionCapabilities, { enabled: true });
 const { transportTimers, syncAgentPresence } = await import("../../src/agent-session-transport.ts");
-// LIVE_AWAY_MS shortens the grace before an agent's offline notice, for checking it by hand.
+
 Object.assign(transportTimers, { echoTimeoutMs: 2_000, reconnectMs: 500, awayGraceMs: Number(process.env.LIVE_AWAY_MS) || transportTimers.awayGraceMs });
-// The app entrypoint runs this sweep; NODE_ENV=test leaves it to us.
+
 setInterval(() => syncAgentPresence(), 2_000);
 const port = Number(process.env.LIVE_SLIRC_PORT) || 9711;
-// The browser's IRC goes over /irc, relayed to the IRC peer, as the app entrypoint wires it.
+
 const { handleRelayUpgrade, relayWebsocketHandlers } = await import("../../src/relay.ts");
 const { accountByNick } = await import("../../src/accounts.ts");
 const { slircMode } = await import("../../src/config.ts");

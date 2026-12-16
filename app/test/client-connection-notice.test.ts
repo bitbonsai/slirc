@@ -20,8 +20,6 @@ describe("connection notice", () => {
     expect(shown).toBe("");
   });
 
-  // Cold start or resume on a phone: the first attempt and its retries at 2s and 6s fail while the
-  // network wakes up, then the next try connects. Nothing error-like shows on the way.
   test("failed retries inside the grace period stay quiet until a connection", () => {
     notice.failed();
     jest.advanceTimersByTime(2_000);

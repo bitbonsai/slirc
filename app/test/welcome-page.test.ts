@@ -2,7 +2,6 @@ import "./fixture.ts";
 
 import { afterEach, expect, test } from "bun:test";
 
-// The page file resolves "./public" from the cwd.
 process.chdir(new URL("..", import.meta.url).pathname);
 
 const { app } = await import("../src/server.ts");
@@ -36,7 +35,6 @@ test("/welcome names this instance and its IRC server from config, never the req
   expect(body).not.toContain("evil.example");
 });
 
-// Runs the page's head script against a fake browser and returns the device it picked.
 async function pickedDevice(win: { userAgent: string; maxTouchPoints?: number; standalone?: boolean; displayStandalone?: boolean; __slircNative?: unknown; Capacitor?: unknown }): Promise<string> {
   const body = await (await app.request("/welcome")).text();
   expect(body).toMatch(/<head>[\s\S]*?<script src="\/welcome\.js\?v=[^"]+"><\/script>/);
@@ -102,15 +100,12 @@ test("/welcome links the versioned web manifest and progressively enhances Web I
     return { button, click: () => onClick?.() };
   };
 
-  // Safari (no navigator.install): button stays hidden.
   const safari = run({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15" });
   expect(safari.button.hidden).toBe(true);
 
-  // Already-installed standalone Chromium: button stays hidden.
   const installed = run({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/158.0.0.0", displayStandalone: true, install: async () => {} });
   expect(installed.button.hidden).toBe(true);
 
-  // Desktop Chromium with Web Install API: unhides button, handles cancel and install.
   let calls = 0;
   let outcome: "reject" | "resolve" = "reject";
   const chromium = run({

@@ -7,11 +7,6 @@ import { SERVICE_BOT_NICKS } from "../shared/service-bots.ts";
 export type AvatarStatus = Exclude<ProfileBadge, "available"> | "online" | "offline";
 const labels: Record<AvatarStatus, string> = { online: "Online", offline: "Offline", busy: "Busy", away: "Away", focus: "Focus", break: "Break", resting: "Resting", vacation: "Vacation", "": "Status unavailable" };
 
-// MONITOR reports live nick presence, not channel membership or replayed history.
-// Ergo keeps always-on accounts connected with no device and marks them AWAY instead; away-notify
-// with extended-monitor streams AWAY changes, but MONITOR + never reports an existing away state.
-// Service bots and bot accounts get no presence. Agents get no MONITOR entry either: the server holds
-// their IRC connection, so their dot is the server's `attached` flag (live harness lease) or offline.
 export function createPresence(reactive: <T extends object>(value: T) => T, send: (line: string) => boolean) {
   const local = reactive({ connected: false, online: {} as Record<string, boolean>, away: {} as Record<string, boolean>, bots: {} as Record<string, boolean>, agents: {} as Record<string, boolean>, availability: {} as Record<string, string>, badges: {} as Record<string, ProfileBadge> });
   let self = "";
@@ -75,8 +70,7 @@ export function createPresence(reactive: <T extends object>(value: T) => T, send
       }
       local.online = online;
       local.away = away;
-      // USERHOST reads the current away flag (nick=-host). Ergo answers ten nicks per line; fakelag
-      // allows a burst of five commands, so fewer, fuller lines keep sends behind it moving.
+
       if (awayNotify) for (let i = 0; i < arrived.length; i += 10) send(`USERHOST ${arrived.slice(i, i + 10).join(" ")}`);
     }
     if (message.command === "302") {
@@ -100,7 +94,7 @@ export function createPresence(reactive: <T extends object>(value: T) => T, send
       }
     }
     if (message.command === "734") {
-      // A full server watch list is unknown presence, never evidence someone is offline.
+
       const online = { ...local.online };
       const away = { ...local.away };
       for (const nick of (message.params[2] || "").split(",")) { const key = foldIdentifier(nick); watched.delete(key); delete online[key]; delete away[key]; }
@@ -130,7 +124,6 @@ export function createPresence(reactive: <T extends object>(value: T) => T, send
     if (learned) watch([...desired.values()]);
   }
 
-  // Live `agent-presence` event from the server: the same attachment flag, pushed when it flips.
   function setAgentAttached(nick: string, attached: boolean): void {
     if (typeof nick !== "string" || !nick) return;
     const key = foldIdentifier(nick);
@@ -150,7 +143,7 @@ export function createPresence(reactive: <T extends object>(value: T) => T, send
     if (!online) return "offline";
     const selected = normalizeProfileBadge(badge ?? local.badges[key]);
     if (selected && selected !== "available") return selected;
-    // Self is connected by definition; a picked badge outranks Ergo's auto-away.
+
     if (key !== self && local.away[key]) return "away";
     if (selected) return "online";
     return (availability ?? local.availability[key] ?? "").trim().toLowerCase() === "busy" ? "busy" : "online";

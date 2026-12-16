@@ -1,13 +1,6 @@
 import { type ClientSession } from "@client/client-state.ts";
 import { workspaceIconUrl, type WorkspaceChoice, type WorkspaceMark } from "@client/workspace-mark.ts";
 
-// Admin > Branding: an admin picks an image, crops it to a fixed square (drag to move, zoom), and
-// saves it as the workspace icon. The browser sends only the cropped square; the server checks the
-// admin, re-encodes it to 64 and 256 px WebP and serves it from GET /api/workspace-icon.
-//
-// The crop is kept in image pixels: (cx, cy) is the centre of the square and `side` its edge, so a
-// resized viewport never moves it. At zoom 1 the square spans the image's short side.
-
 export const ICON_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export const ICON_MAX_PICK_BYTES = 12 * 1024 * 1024;
 export const ICON_OUTPUT = 512;
@@ -17,7 +10,6 @@ export interface Crop { width: number; height: number; zoom: number; cx: number;
 
 export const cropSide = (crop: Crop) => Math.min(crop.width, crop.height) / crop.zoom;
 
-// Keeps the zoom in range and the square inside the image.
 export function clampCrop(crop: Crop): Crop {
   const zoom = Math.min(ICON_MAX_ZOOM, Math.max(1, Number(crop.zoom) || 1));
   const half = Math.min(crop.width, crop.height) / zoom / 2;
@@ -26,22 +18,17 @@ export function clampCrop(crop: Crop): Crop {
   return { ...crop, zoom, cx, cy };
 }
 
-// Moves by a drag of (dx, dy) screen pixels in a viewport `view` pixels wide. Dragging right shows
-// more of the left side, as with any photo crop.
 export function moveCrop(crop: Crop, dx: number, dy: number, view: number): Crop {
   const scale = cropSide(crop) / (view || 1);
   return clampCrop({ ...crop, cx: crop.cx - dx * scale, cy: crop.cy - dy * scale });
 }
 
-// Where the image sits inside the square viewport, in percent of the viewport, so the markup needs
-// no pixel sizes.
 export function cropStyle(crop: Crop): string {
   const side = cropSide(crop);
   const pct = (value: number) => `${(value * 100).toFixed(3)}%`;
   return `width:${pct(crop.width / side)};height:${pct(crop.height / side)};left:${pct(0.5 - crop.cx / side)};top:${pct(0.5 - crop.cy / side)}`;
 }
 
-// The square to copy out of the original image.
 export function cropSource(crop: Crop): { sx: number; sy: number; side: number } {
   const side = cropSide(crop);
   return { sx: crop.cx - side / 2, sy: crop.cy - side / 2, side };
@@ -63,9 +50,6 @@ async function base64(blob: Blob): Promise<string> {
   return btoa(text);
 }
 
-// A new address makes this tab load the new icon at once; other tabs follow within a minute.
-// With no icon left the address is cleared, so nothing asks for one. The instance rail and
-// workspace dialog hold their own copy of the current workspace row, so update that too.
 export function syncWorkspaceIcon(mark: WorkspaceMark, choices: WorkspaceChoice[] | undefined, version: string): void {
   if (mark.logo) return;
   const icon = workspaceIconUrl("", version);
@@ -106,7 +90,7 @@ export function createWorkspaceIcon(reactive: <T extends object>(value: T) => T,
   async function pick(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    input.value = ""; // Picking the same file again after Cancel must fire change.
+    input.value = "";
     if (!file || local.busy) return;
     local.error = ""; local.note = "";
     const problem = pickError(file);
@@ -153,7 +137,6 @@ export function createWorkspaceIcon(reactive: <T extends object>(value: T) => T,
     setZoom(local.crop.zoom * Math.exp(-event.deltaY / 400));
   }
 
-  // Arrow keys move the image a twentieth of the square; + and - zoom.
   function keydown(event: KeyboardEvent): void {
     if (!local.crop) return;
     const view = (event.currentTarget as HTMLElement).clientWidth || 1;
@@ -177,7 +160,7 @@ export function createWorkspaceIcon(reactive: <T extends object>(value: T) => T,
       const { sx, sy, side } = cropSource(crop);
       context.imageSmoothingQuality = "high";
       context.drawImage(image, sx, sy, side, side, 0, 0, ICON_OUTPUT, ICON_OUTPUT);
-      // Safari may not encode WebP; it hands back PNG instead, which the server also takes.
+
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
       if (!blob) throw new Error("Could not prepare this image.");
       const response = await fetch("/api/admin/workspace-icon", {

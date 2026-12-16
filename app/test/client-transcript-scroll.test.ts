@@ -1,6 +1,3 @@
-// The DM with help stopped short of the bottom: sending jumped to the bottom before the new row
-// rendered, the scroll event arrived after it, saw a gap and unpinned the list, so the reply that
-// followed was left behind the composer. A reader who scrolls up must still stay where they are.
 import { afterEach, expect, test } from "bun:test";
 
 const { createTranscript } = await import("../client/transcript.ts");
@@ -18,7 +15,7 @@ function setup() {
   };
   (globalThis as { document?: unknown }).document = { querySelector: (selector: string) => selector === "#chat" ? chat : null };
   const core = { messages: [], threads: [], embeds: {}, currentConversationId: "dm:help" };
-  // nextTick runs after Alpine's flush; the callback sees the painted, taller row.
+
   const transcript = createTranscript({ core: core as never, nextTick: async (callback?: () => void) => { callback?.(); }, authorized: () => [], stopped: () => false, linkOpen: () => false, closeLink: () => {} });
   const gap = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight;
   return { chat, transcript, gap, core };
@@ -36,11 +33,11 @@ test("a row that renders between our jump and its scroll event does not unpin th
   const { chat, transcript, gap } = setup();
   transcript.scrollToBottom(true);
   expect(gap()).toBe(0);
-  // Send: the jump ran first, then your 94px row rendered, then the jump's scroll event fired.
+
   chat.scrollHeight += 94;
   transcript.onChatScroll();
   expect(transcript.isPinned()).toBe(true);
-  // The reply resizes the list; the resize observer's scroll must still follow it down.
+
   chat.scrollHeight += 168;
   transcript.scrollToBottom(false);
   expect(gap()).toBe(0);
@@ -56,7 +53,7 @@ test("scrolling up to read history unpins, and new rows do not pull the reader d
   chat.scrollHeight += 168;
   transcript.scrollToBottom(false);
   expect(gap()).toBe(468);
-  // Scrolling back down, short of the bottom, keeps them unpinned; reaching it pins again.
+
   chat.scrollTop += 200;
   transcript.onChatScroll();
   expect(transcript.isPinned()).toBe(false);
@@ -65,8 +62,6 @@ test("scrolling up to read history unpins, and new rows do not pull the reader d
   expect(transcript.isPinned()).toBe(true);
 });
 
-// On an iPhone the list opened, or woke, short of the newest message. WebKit reports an image or
-// preview settling as a scroll event that moved up while the list grew; nobody touched the screen.
 test("a scroll caused by layout, with no input from the person, keeps the list pinned", () => {
   const { chat, transcript, gap } = setup();
   transcript.scrollToBottom(true);
@@ -108,8 +103,6 @@ test("a conversation left scrolled up reopens where the reader left it", async (
   expect(transcript.isPinned()).toBe(false);
 });
 
-// A channel of links: each preview card lands a fetch after its row, and a reader at the bottom
-// must not be left behind by the row it grows.
 test("a link card that lands after the rows keeps the pinned view at the bottom", async () => {
   const { chat, transcript, gap, core } = setup();
   core.messages = [{ id: "m1", serverId: "s1", text: "see https://example.test/post" }] as never;
@@ -118,7 +111,7 @@ test("a link card that lands after the rows keeps the pinned view at the bottom"
   globalThis.fetch = (async () => new Response(JSON.stringify({ title: "Post", site: "Example" }), { status: 200 })) as unknown as typeof fetch;
   try {
     const loading = transcript.loadEmbeds(core.messages as never);
-    chat.scrollHeight += 90; // the card's row is painted while its request is still in flight
+    chat.scrollHeight += 90;
     await loading;
     expect(gap()).toBe(0);
     expect(transcript.isPinned()).toBe(true);
@@ -160,9 +153,6 @@ test("a reader scrolled up is not pulled down by a card that lands", async () =>
   } finally { globalThis.fetch = realFetch; }
 });
 
-
-// The links bot's summaries carry several cards each. On a reload they landed one by one; cards
-// seen before now come from the account's cache, and a fetched card is kept for the next open.
 test("a card already known is not fetched again, and a fetched one is remembered", async () => {
   const { transcript, core } = setupWith();
   core.embeds = { "https://known.test/": { title: "Known" } } as never;
@@ -177,7 +167,7 @@ test("a card already known is not fetched again, and a fetched one is remembered
   try {
     await transcript.loadEmbeds(core.messages as never);
     expect(asked).toEqual(["https://new.test/", "https://bare.test/"]);
-    // A link with no card is neither shown nor stored, so it never reserves an empty box.
+
     expect(Object.keys(core.embeds)).toEqual(["https://known.test/", "https://new.test/"]);
     expect(remembered).toEqual([["https://new.test/", { title: "New", site: "New" }]]);
   } finally { globalThis.fetch = realFetch; }
@@ -190,7 +180,7 @@ test("cards landing under a pinned view never move it up", async () => {
   const tops: number[] = [chat.scrollTop];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async () => {
-    // Each card grows a row above the bottom; the browser reports it as a scroll nobody made.
+
     chat.scrollHeight += 96;
     transcript.onChatScroll();
     tops.push(chat.scrollTop);

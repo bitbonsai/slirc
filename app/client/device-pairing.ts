@@ -8,30 +8,30 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
   suspended: () => boolean;
   viewEpoch: () => number;
   email: () => string;
-  // The same stream carries DM wake-ups: a message landed in a DM this tab may not hold yet.
+
   onDirect?: (channel: string) => void;
-  // And channel list changes made elsewhere: this account joined or left `channel`.
+
   onChannels?: (channel: string, member: boolean, deleted: boolean) => void;
-  // And agent attachment flips for the presence dot.
+
   onAgentPresence?: (nick: string, attached: boolean) => void;
-  // And agent profile changes (name, repo, model), including a freshly paired agent.
+
   onAgentUpdated?: (data: { nick: string; agent?: unknown }) => void;
   onAgentRemoved?: (nick: string) => void;
-  /** A coding session is waiting for this owner's Allow, or one was just decided. */
+
   onAgentPending?: () => void;
-  /** A session ran the command this owner copied (its ticket named them): the Allow card's data. */
+
   onAgentConnectRequest?: (data: unknown) => void;
   onAgentRequests?: (data: { accountId: string; requests: { channel: string; messageId: string; state: "Queued" | "Working" }[] } | null) => void;
-  // And the notice that a phone redeemed an "Add your phone" offer (phone-offer.ts).
+
   onOfferRedeemed?: (data: unknown) => void;
   onReplyThreads?: () => void;
-  // And a poll in one of this account's channels changed: a vote, an unvote or a close.
+
   onPoll?: (id: number) => void;
-  // And a notification for this account, which the Mac app shows natively (native-shell.ts).
+
   onNotify?: (data: unknown) => void;
-  // The stream (re)connected; anything it carries may have changed while it was down.
+
   onStreamReady?: () => void;
-  // And a draft one of this owner's agents left in the owner's DM with `nick`, never sent.
+
   onAgentDraft?: (data: { agent: string; nick: string; text: string }) => void;
 }) {
   let pairEvents: EventSource | null = null;
@@ -73,7 +73,7 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
     local.pairLookupDraft = next.value;
     local.approvalError = "";
     input.value = next.value[index]?.trim() || "";
-    // Alpine must paint pasted digits before selecting the next field.
+
     void nextTick(() => focusPairDigit(input, next.focus));
   }
 
@@ -132,8 +132,7 @@ export function createDevicePairing(reactive: <T extends object>(value: T) => T,
     if (pairPollTimer !== null) clearTimeout(pairPollTimer);
     pairPollTimer = null;
     local.pairCode = ""; local.pairSecret = ""; local.pairUrl = ""; local.pairBusy = false;
-    // The pair request epoch has changed; drop any pending approval state so a stale
-    // answerPair can no longer keep approvalBusy true and strand the buttons.
+
     local.pendingPair = null; local.approvalCode = ""; local.approvalError = ""; local.approvalBusy = false;
     if (clearError) local.pairError = "";
   }

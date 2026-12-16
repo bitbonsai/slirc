@@ -5,27 +5,22 @@ import { anchorPopupStyle, placePopup, popupAnchorName, popupInlineSide, popupMa
 import { hideActiveTooltip } from "@client/tooltips.ts";
 import { type ClientState } from "@client/client-state.ts";
 
-// Remind me times. Each `when` is a form the remind parser reads on its own (src/reminders.ts), so
-// everything after it stays the reminder text.
 export const REMIND_PRESETS = [
   { label: "In 20 minutes", when: "in 20m" },
   { label: "In 1 hour", when: "in 1h" },
   { label: "Tomorrow at 9:00", when: "tomorrow 9:00" },
 ] as const;
 
-// One line, at most 60 characters. Double quotes turn single so the reminder keeps one clear pair.
 export function reminderQuote(text: string): string {
   const line = text.replace(/\s+/g, " ").replace(/["“”]/g, "'").trim();
   return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line;
 }
 
-// The link goes last: the parser's trailing "... in 5m" form cannot match a URL ending.
 export function reminderAbout(text: string, link: string): string {
   const quote = reminderQuote(text);
   return quote ? `"${quote}" ${link}` : link;
 }
 
-// `datetime-local` values are local wall time without seconds, e.g. 2026-10-08T14:00.
 export function localDateTimeValue(ms: number): string {
   const date = new Date(ms);
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -38,12 +33,10 @@ export function nextFullHour(now: number): number {
   return date.getTime();
 }
 
-// Fallback for a menu that has not laid out yet (hidden, or measured before the browser paints it).
 const MENU_HEIGHT = 220;
 
 const REMIND_MAX_MS = 365 * 86_400_000;
 
-// Columns in the Add reaction grid; ArrowUp/Down move one row.
 export const REACTION_GRID_COLUMNS = 8;
 
 export function createMessageActions(reactive: <T extends object>(value: T) => T, { core, nextTick, openPopup, canEdit, canDelete, startEdit, quoteMessage, openThreadForMessage, chooseReaction, focusComposer, deleteMessage, focusAfterDelete, messageLink, setReminder, customEmoji = () => [] }: {
@@ -60,7 +53,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   deleteMessage: (message: Message | undefined) => Promise<void>;
   focusAfterDelete: () => void;
   messageLink: (message: Message) => string;
-  /** With `fireAt` the server skips reading a time from the text. */
+
   setReminder: (text: string, fireAt?: number) => Promise<void>;
   customEmoji?: () => CustomEmoji[];
 }) {
@@ -132,8 +125,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (opening) void nextTick(() => viewportChanged());
   }
 
-  // The thread panel's More button (and per-reply More buttons): the same actions, in a teleported
-  // menu above the panel's stacking layer.
   function toggleMenuAt(message: Message, trigger?: HTMLElement | null): void {
     const sameTrigger = !trigger || !panelMenuTrigger || trigger === panelMenuTrigger;
     const closing = local.panelMenu && local.actionMessageId === message.id && sameTrigger;
@@ -171,7 +162,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     reactionTrigger = opening ? (trigger ?? null) : null;
     local.actionMessageId = "";
     local.reactionQuery = ""; local.reactionSearch = false;
-    // The trigger is still focused after the click; drop its tooltip so the picker is unobstructed.
+
     if (opening) {
       hideActiveTooltip();
       void nextTick(() => viewportChanged());
@@ -189,7 +180,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     local.reactionQuery = ""; local.reactionSearch = false;
   }
 
-  // Add reaction swaps the presets (desktop picker) or the actions (phone sheet) for a search.
   function openReactionSearch(): void {
     local.reactionQuery = ""; local.reactionIndex = 0; local.reactionSearch = true;
     hideActiveTooltip();
@@ -207,7 +197,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
 
   function reactionQueryChanged(): void { local.reactionIndex = 0; }
 
-  // Desktop reacts through pickEmoji, the phone sheet through fromSheet, like the presets beside it.
   function reactWith(row: EmojiSuggestion | undefined): void {
     if (!row) return;
     if (local.openReactionId) pickEmoji(row.emoji);
@@ -222,7 +211,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (event.key === "Enter") { stop(); reactWith(rows[local.reactionIndex]); return; }
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: REACTION_GRID_COLUMNS, ArrowUp: -REACTION_GRID_COLUMNS }[event.key];
     if (!step || !rows.length) return;
-    // Left and Right stay in the text field while it has text to move through.
+
     if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && local.reactionQuery) return;
     stop();
     local.reactionIndex = Math.min(rows.length - 1, Math.max(0, local.reactionIndex + step));
@@ -233,9 +222,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     return supportsAnchorPositioning() ? `anchor-name: ${popupAnchorName(`${id}-${role}`)}` : "";
   }
 
-  // The trigger's own box, which the anchored popup also sits against. A tall row (photo, embed, long
-  // text) would put the popup far below its button. The row box stays as a fallback when the trigger
-  // is not rendered.
   function triggerBox(id: string, role: "more" | "add"): PopupTrigger | null {
     if (role === "add" && reactionTrigger && reactionTrigger.isConnected && reactionTrigger.getClientRects().length) {
       const r = reactionTrigger.getBoundingClientRect();
@@ -248,8 +234,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
   }
 
-  // The transcript renders one hidden menu per row, so the first .message-menu in the document is not the
-  // open one: it never lays out and reports height 0. Measure the open row's own menu instead.
   function activeMenu(id: string): HTMLElement | null {
     const row = [...document.querySelectorAll<HTMLElement>(".msg[data-message-id]")].find((el) => el.dataset.messageId === id);
     return row?.querySelector<HTMLElement>(".message-menu") ?? null;
@@ -280,8 +264,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (!local.actionMessageId) return "display: none";
     const menu = activeMenu(local.actionMessageId) ?? document.querySelector<HTMLElement>(".message-menu");
     if (!menu) return "display: none";
-    // A menu that has not laid out yet reports height 0; assuming it is short is what opened the real one
-    // downward into the composer. Assume the full menu height until it can be measured.
+
     const size = { width: Math.max(menu.offsetWidth, 160), height: menu.offsetHeight || MENU_HEIGHT };
     const viewport = visualViewportRect();
     if (local.menuPoint) {
@@ -325,8 +308,8 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
       const rows = [...document.querySelectorAll<HTMLElement>(".msg[data-message-id]")];
       const index = rows.findIndex((row) => row.dataset.messageId === message.id);
       const target = nextMessageIndex(index, rows.length, event.key);
-      if (target === "stay") return; // ArrowUp at the oldest row stays put
-      if (target === "composer") { focusComposer(); return; } // ArrowDown past the newest
+      if (target === "stay") return;
+      if (target === "composer") { focusComposer(); return; }
       const next = rows[target]!;
       next.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
       next.classList.add("kb-focus");
@@ -351,7 +334,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (event.key.toLowerCase() === "r") { event.preventDefault(); toggleReactionPicker(message); }
   }
 
-  // `onPress` replaces the message sheet, e.g. a link opens its own menu.
   function pressStart(event: TouchEvent, message: Message, onPress?: () => void): void {
     if (event.touches.length !== 1) return;
     openPopup(closeActions);
@@ -376,19 +358,16 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
   function pressMove(event: TouchEvent): void {
     if (pressTimer === null || !pressPoint || event.touches.length !== 1) return;
     const touch = event.touches[0]!;
-    // A scroll or sideways drag is not a long press.
+
     if (Math.abs(touch.clientX - pressPoint.x) > 12 || Math.abs(touch.clientY - pressPoint.y) > 12) pressCancel();
   }
 
   function pressEnd(event?: TouchEvent): void {
-    // The sheet is already up; lifting the finger must not send it a tap that closes it again.
+
     if (local.pressFired) event?.preventDefault();
     pressCancel();
   }
 
-  // Android Chrome turns its own long press into a text selection, the Copy/Share toolbar and Touch
-  // to Search. On desktop (web and Mac app), right-clicking a confirmed message opens its actions
-  // menu at the pointer unless text is selected or an interactive child (like a link) owns the click.
   function pressContextMenu(event: MouseEvent | Event, message?: Message, inPanel = false): void {
     if (pressTimer !== null || local.pressFired) { event.preventDefault(); return; }
     if (globalThis.matchMedia?.("(pointer: coarse)").matches || !message || message.state !== "confirmed" || !message.serverId) return;
@@ -435,8 +414,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     return local.actionMessageId ? core.messages.find((item: Message) => item.id === local.actionMessageId) : undefined;
   }
 
-  // The phone sheet is modal, so the page stays inert until it closes. Close it before the desktop
-  // handler runs so Edit can still focus the composer.
   function fromSheet(run: (message: Message) => unknown): void {
     const message = actionMessage();
     document.querySelector<HTMLDialogElement>("#message-sheet")?.close();
@@ -444,7 +421,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (message) void run(message);
   }
 
-  // Swapping the items resizes the menu, so place it again for its new size before focusing inside it.
   function swapMenu(focusSelector: string): void {
     void nextTick(() => {
       viewportChanged();
@@ -452,7 +428,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     });
   }
 
-  // Remind me swaps the menu or sheet items for the times, then focuses the first one.
   function openRemind(): void {
     local.remindOpen = true;
     swapMenu(".remind-presets button");
@@ -472,7 +447,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (message) await setReminder(`${when} ${reminderAbout(message.text || "", messageLink(message))}`);
   }
 
-  // Custom… swaps the times for a date and time field, starting at the next full hour.
   function openRemindForm(): void {
     const now = Date.now();
     local.remindValue = localDateTimeValue(nextFullHour(now));
@@ -488,7 +462,6 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     openRemind();
   }
 
-  // A wall time without an offset parses as local time. Past or empty values stay in the form.
   async function remindCustom(): Promise<void> {
     const fireAt = new Date(local.remindValue).getTime();
     const now = Date.now();
@@ -505,7 +478,7 @@ export function createMessageActions(reactive: <T extends object>(value: T) => T
     if (!items.length) return;
     const stop = () => { event.preventDefault(); event.stopPropagation(); };
     if (event.key === "Escape") { stop(); closeMessageMenu(true); return; }
-    // The date and time field uses the arrows and Home/End itself.
+
     if ((event.target as HTMLElement | null)?.tagName === "INPUT") return;
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
     if (event.key === "ArrowDown") { stop(); items[(current + 1) % items.length]!.focus(); return; }

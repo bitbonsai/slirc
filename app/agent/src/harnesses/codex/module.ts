@@ -7,14 +7,6 @@ import type { Env, Harness, Step } from "../types.ts";
 import { onPath, probe as ask, run as runCli, withReads } from "../run.ts";
 import { codexVersion, unsupported, validId } from "./shared.ts";
 
-// Codex loads Slirc as a plugin from a local marketplace: hooks (pairing, turn start and end, the
-// listener's start) and a stdio MCP server with the slirc_* tools, both running one bundled file.
-// The npm package carries the marketplace in dist/codex. Install copies it to a stable folder,
-// writes the plugin's hooks.json and .mcp.json with the runtime's absolute path, and adds it with
-// Codex's own CLI. Codex plugins are user-wide, so every Codex session gets the hooks; only a
-// session that types `slirc <workspace>` or that Slirc allowed before starts anything.
-// SLIRC_CODEX_SOURCE points at another marketplace folder in tests.
-
 const MARKETPLACE = "slirc-agent";
 const PLUGIN = `slirc@${MARKETPLACE}`;
 const EVENTS = { SessionStart: 5, UserPromptSubmit: 20, Stop: 5, SessionEnd: 3 } as const;
@@ -40,9 +32,7 @@ const marketplaceListed = (env: Env) =>
   ((json(probe(env, ["plugin", "marketplace", "list", "--json"]))?.marketplaces ?? []) as { name: string }[]).some((item) => item.name === MARKETPLACE);
 const placedVersion = (env: Env): string | undefined => json(existsSync(join(pluginDir(env), ".codex-plugin", "plugin.json")) ? readFileSync(join(pluginDir(env), ".codex-plugin", "plugin.json"), "utf8") : "")?.version;
 const ours = (env: Env) => existsSync(join(target(env), ".agents", "plugins", "marketplace.json"));
-// A `slirc` MCP server in the person's Codex config: slirc-agent 2.x added one that runs
-// `slirc-agent mcp codex`, which 3.0 dropped. It would shadow the plugin's server of that name.
-// `codex mcp get` also lists the installed plugin's own server, which runs our slirc-codex.js.
+
 function oldServer(env: Env): "ours" | "foreign" | undefined {
   const server = json(probe(env, ["mcp", "get", "slirc", "--json"]));
   if (!server?.transport) return undefined;
@@ -53,8 +43,6 @@ function oldServer(env: Env): "ours" | "foreign" | undefined {
 
 const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
-// Copy the marketplace and point the plugin's hooks and MCP server at the runtime that runs them,
-// so they work without Node on machines that have only Bun.
 function place(env: Env): void {
   rmSync(target(env), { recursive: true, force: true });
   cpSync(bundled(env), target(env), { recursive: true });
@@ -63,9 +51,7 @@ function place(env: Env): void {
   const hooks = Object.fromEntries(Object.entries(EVENTS).map(([event, timeout]) =>
     [event, [{ hooks: [{ type: "command", command: `${quote(exec)} ${quote(script)} hook ${event}`, timeout }] }]]));
   writeFileSync(join(pluginDir(env), "hooks.json"), `${JSON.stringify({ hooks }, null, 2)}\n`);
-  // The slirc_* tools post only to the room Slirc fixed for the request, or read it, so they run
-  // without an approval prompt, like Pi's and Claude Code's. Codex starts MCP servers with a short
-  // list of variables; XDG_STATE_HOME, when set, says where the listeners announce themselves.
+
   writeFileSync(join(pluginDir(env), ".mcp.json"), `${JSON.stringify({ mcpServers: { slirc: { command: exec, args: [script, "mcp"], env_vars: ["XDG_STATE_HOME"], default_tools_approval_mode: "approve" } } }, null, 2)}\n`);
 }
 
@@ -79,7 +65,7 @@ function conflict(env: Env): string | undefined {
 
 const codex: Harness = {
   ...harnessInfo.codex,
-  // Codex gives its shell tool the thread id; the hooks read the same id as session_id.
+
   sessionKey: (env) => validId(env.CODEX_THREAD_ID) ? env.CODEX_THREAD_ID : undefined,
 
   detect(env) {
@@ -105,7 +91,7 @@ const codex: Harness = {
     if (oldServer(env) === "ours") steps.push({ doing: "codex mcp remove slirc (left by slirc-agent 2.x)", apply: () => { run(env, ["mcp", "remove", "slirc"]); } });
     if (placedVersion(env) !== version || !existsSync(join(pluginDir(env), "hooks.json"))) steps.push({ doing: `copy the Slirc plugin to ${target(env)}`, apply: () => place(env) });
     if (!marketplaceListed(env)) steps.push({ doing: `codex plugin marketplace add ${target(env)}`, apply: () => { run(env, ["plugin", "marketplace", "add", target(env)]); } });
-    // `add` installs the version the marketplace holds now, over an older one, and turns it on.
+
     const listed = entry(env);
     if (!listed || listed.version !== version || listed.enabled === false || placedVersion(env) !== version) steps.push({ doing: `codex plugin add ${PLUGIN}`, apply: () => { run(env, ["plugin", "add", PLUGIN]); } });
     return steps;
@@ -120,10 +106,6 @@ const codex: Harness = {
     return steps;
   },
 
-  // Hooks run under the shared Codex daemon with the environment of whichever TUI started it, so
-  // SLIRC_CONNECT wouldn't reach them. The launch types the pairing command as the first prompt
-  // instead, which the UserPromptSubmit hook catches before the model sees it. The connect code
-  // rides in that prompt for the same reason.
   launch(host, env, extra) {
     const ticket = env.SLIRC_CONNECT_TICKET;
     return { bin: "codex", args: [...extra, `slirc ${host}${ticket ? ` ${ticket}` : ""}`], env };

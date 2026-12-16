@@ -1,6 +1,3 @@
-// Assembles dist/codex: a local Codex marketplace holding the Slirc plugin, which `slirc-agent`
-// copies to the owner's machine and installs with `codex plugin add`. The plugin's hooks.json and
-// .mcp.json name the runtime by absolute path, so install writes them (see module.ts).
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

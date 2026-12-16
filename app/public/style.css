@@ -1,5 +1,4 @@
-/* boot:start - the tokens and boot screen the shell paints before anything else loads. assemble-html.ts
-   fails the build if this block goes missing, so keep it whole and in the first file. */
+/* boot:start */
 :root {
   color-scheme: dark;
   --bg: #11111b;
@@ -7,20 +6,19 @@
   --blur-light: blur(3px);
   --blur-medium: blur(9px);
   --blur-heavy: blur(18px);
-  /* Dark glass darkens what it blurs so panels sit below the content they cover; light only blurs. */
+
   --glass-filter: var(--blur-medium) saturate(1.2) brightness(.75);
-  /* One tint for every floating glass surface: menus, popovers, tooltips, toasts, banners, pickers, sheets. */
+
   --glass-tint: color-mix(in srgb, var(--panel) 74%, transparent);
-  /* One tint for the fixed chrome: header, docked rooms rail, members panel and composer. */
+
   --glass-chrome: color-mix(in srgb, var(--panel) 60%, transparent);
-  /* Tab bar: one step up from the glass chrome so it reads as its own surface. */
-  /* Phone chrome glass. Heads blur only: any saturate or brightness tints the page glow behind them into a band. The tab bar floats, so it keeps a little saturation. */
+
   --head-glass: var(--blur-medium);
-  /* Floating glass for the phone tab bar and composer: see-through gray, a lit rim, a soft drop. */
+
   --nav-glass: var(--blur-medium) saturate(1.6);
   --nav-surface: rgb(49 50 68 / .28);
   --nav-edge: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 0 0 1px rgb(255 255 255 / .04), 0 .5rem 1.5rem -.6rem rgb(0 0 0 / .45);
-  /* Composer sits a clear step lighter than the canvas and chrome so the main input stands out. */
+
   --composer-surface: color-mix(in srgb, var(--panel-hi) 62%, transparent);
   --composer-border: color-mix(in srgb, var(--text) 14%, transparent);
   --composer-focus-border: color-mix(in srgb, var(--brand) 50%, transparent);
@@ -31,11 +29,9 @@
   --nav-icon: brightness(0) invert(1) opacity(.6);
   --nav-icon-active: brightness(0) invert(1);
   --panel: #181825;
-  /* The fixed header's height, in one place: the chat, the members panel, the pull chip and the banner
-     sticky offset all have to clear it, and while they each wrote it out the phone banners ended up
-     hidden behind the header. */
+
   --header-h: calc(3.625rem + env(safe-area-inset-top, 0px));
-  /* Left edge taken by the instance rail; the desktop layout adds it to every 15rem sidebar offset. */
+
   --rail-w: 0px;
   --rail-half: 0px;
   --boot-mark: 7rem;
@@ -43,7 +39,7 @@
   --panel-hi: #313244;
   --text: #cdd6f4;
   --muted: #7f849c;
-  --line: var(--panel-hi); /* same tone as panel-hi today; change here to separate borders from surfaces */
+  --line: var(--panel-hi);
   --brand: #a6e3a1;
   --accent: var(--brand);
   --mine: #94e2d5;
@@ -78,26 +74,22 @@
   --radius-xl: 1rem;
   --radius-pill: 999px;
   --radius-round: 50%;
-  /* Six type steps. Off-scale on purpose: glyphs under .65rem sized to their fixed container (avatar
-     initials, badge digits, agent marks), the 1.75rem and 2rem display sizes, em sizes that follow their
-     parent, and px sizes. */
+
   --text-2xs: .6875rem;
   --text-xs: .75rem;
   --text-sm: .875rem;
   --text-base: 1rem;
   --text-lg: 1.25rem;
   --text-xl: 1.5rem;
-  /* Named fonts come first: on Windows with a Chinese, Japanese or Korean locale, system-ui picks a
-     CJK UI font that sets Latin text badly. Android and Linux fall through to system-ui. */
+
   --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, monospace;
-  /* Message and composer text. Settings → Message font switches it to --mono on this device. */
+
   --msg: var(--ui);
   --ease-standard: cubic-bezier(.2,.7,.2,1);
   --dur-boot-exit: .15s;
   --dur-reaction: .38s;
-  /* Five motion steps. Loops (spinners, pulses, the focus flash), stagger delays and the .06s press snap
-     stay literal. */
+
   --dur-micro: .1s;
   --dur-fast: .15s;
   --dur-base: .2s;
@@ -124,14 +116,11 @@ body {
   color: var(--text);
   font: var(--text-base)/1.45 var(--ui);
 }
-/* Lives outside Alpine (x-ignore) and pinned to the compositor: boot classes sit on <html>, so the
-   spinner keeps its layer while Alpine walks the body and the shell paints beneath it. */
+
 .boot-screen {
   position: fixed;
   z-index: var(--z-boot-screen);
-  /* The small viewport rather than inset: 0. The layout viewport grows and shrinks with the iOS URL bar,
-     and the two documents commit at different moments in that dance, which moves a centred mark. svh is
-     stable across it, so the mark lands in the same place in both documents. */
+
   top: 0;
   left: 0;
   right: 0;
@@ -146,11 +135,9 @@ body {
   pointer-events: none;
   transition: opacity var(--dur-reveal) ease-in-out, visibility 0s linear var(--dur-reveal);
 }
-/* The mark never moves, resizes or fades while the app starts. The iOS launch screen and the shell's
-   Opening view draw the same mark at the same size on the same background, so a handover between
-   the three is invisible. Only the whole screen leaves, once the shell is ready. */
+
 .boot-screen img { width: var(--boot-mark); height: var(--boot-mark); }
-/* Pull-to-refresh on the way out: the boot screen fades in over the faded list, and the reload continues it. */
+
 html.leaving .boot-screen { opacity: 1; visibility: visible; transition-delay: 0s; }
 .auth-card .login-logo {
   filter: none;
@@ -162,20 +149,15 @@ html.booting .auth-card .login-logo { opacity: 0; transform: perspective(900px) 
 html.booting body > :not(.boot-screen):not(.auth-modal) { visibility: hidden; }
 html.booting .boot-screen { opacity: 1; visibility: visible; transition-delay: 0s; }
 /* boot:end */
-/* Inside the iOS shell the native overlay holds the mark, so the page has no boot screen of its own and the
-   sign-in mark is already in place under that overlay. */
 html[data-shell] .boot-screen { display: none; }
 html[data-shell].booting .auth-card .login-logo { opacity: 1; transform: none; }
-/* The shell boots directly: the boot screen is opaque while .booting and fades out once as a whole. */
+
 body[data-client-root] > .boot-screen { transition: opacity var(--dur-boot-exit) ease-out, visibility 0s linear var(--dur-boot-exit); }
 html.booting body[data-client-root] > .boot-screen { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   body[data-client-root] > .boot-screen { transition: none; }
 }
-/* Native <details> opens and closes smoothly instead of snapping. `interpolate-size` makes the
-   `auto` keyword animatable, and transitioning `content-visibility` with `allow-discrete` keeps the
-   content painted through the closing frame. Engines without `::details-content` keep today's
-   instant open/close, so this is a progressive enhancement with no JS, timers or height math. */
+
 @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
   details { interpolate-size: allow-keywords; }
   details::details-content {
@@ -193,7 +175,7 @@ html.booting body[data-client-root] > .boot-screen { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   details::details-content { transition: none; }
 }
-/* Overlay ladder. Viewport menus mount outside the clipped navigation rail. */
+
 :root {
   --z-content: 1; --z-local: 2; --z-control: 3; --z-sticky: 6; --z-message: 7; --z-bottom-panel: 15;
   --z-side-panel: 19; --z-header: 20; --z-docked-sidebar: 21; --z-docked-header: 22; --z-mobile-screen: 24;
@@ -204,11 +186,10 @@ html.booting body[data-client-root] > .boot-screen { transition: none; }
 }
 html.booting .auth-modal { z-index: var(--z-boot-dialog); background: transparent; backdrop-filter: none; }
 html.booting .auth-card { border-color: transparent; background: transparent; box-shadow: none; }
-/* The sign-in mark's alt text is text too: it must not show while the image loads during start. */
+
 html.booting .auth-card .login-logo { font-size: 0; color: transparent; }
 html.booting .auth-card > :not(.login-logo) { visibility: hidden; opacity: 0; pointer-events: none; }
 
-/* Placeholders sit clearly behind typed values in both dark and light themes. */
 input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); opacity: 1; }
 
 header {
@@ -221,7 +202,6 @@ header {
   gap: 12px;
   padding: env(safe-area-inset-top, 0px) 16px 0;
 }
-/* Every phone and desktop screen head shares one glass: content scrolls under it blurred, and no tint, so it never shows as a band over the page. */
 header, .mobile-screen-head { background: transparent; backdrop-filter: var(--head-glass); -webkit-backdrop-filter: var(--head-glass); }
 header .brand {
   border: 0;
@@ -237,17 +217,15 @@ header .brand svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--mut
 .room-heading { min-width: 0; margin-left: auto; display: grid; justify-items: end; }
 .room-heading-main { min-width: 0; display: flex; align-items: center; gap: .65rem; }
 .room-title { display: inline-flex; align-items: center; gap: .45rem; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
-/* A two-line agent title starts level with its avatar; one-line headers keep the old centring. */
+
 header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: flex-start; }
 .room-title.direct { color: var(--muted); }
 .room-title:disabled { opacity: 1; cursor: default; }
 .rooms-toggle { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: 0 0 auto; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); cursor: pointer; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .rooms-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .rooms-toggle:focus-visible { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); outline: 2px solid var(--brand); outline-offset: 2px; }
-/* The workspace mark: which workspace this is, at the top of the docked sidebar, left of its
-   toggle. It opens the workspace dialog (workspace-dialog.html). */
 .workspace-mark { position: absolute; top: 50%; left: .6rem; translate: 0 -50%; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; opacity: .5; transition: opacity var(--dur-fast) ease, background-color var(--dur-fast) ease; }
-/* Quiet until wanted: full strength on hover, keyboard focus, and while the dialog is open. */
+
 .workspace-mark:hover, .workspace-mark:focus-visible, .workspace-mark[aria-expanded="true"] { opacity: 1; }
 .workspace-mark:hover, .workspace-mark:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .workspace-mark:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -256,13 +234,12 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 :root[data-theme="light"] .workspace-badge:not(.logo) { box-shadow: inset 0 0 0 1px rgb(17 17 27 / .12); }
 .workspace-badge img { width: 100%; height: 100%; object-fit: contain; }
 .workspace-badge.icon img { object-fit: cover; border-radius: inherit; }
-/* The instance rail: every workspace this person can switch to, on the far left of the desktop
-   layout so one click changes instance. The + at its foot opens the workspace dialog. */
+
 .instance-rail { display: none; position: fixed; z-index: var(--z-docked-sidebar); left: 0; top: 0; bottom: 0; width: 3.5rem; flex-direction: column; align-items: center; gap: .25rem; padding: calc(var(--header-h) + .5rem) 0 .5rem; background: linear-gradient(to bottom, transparent 0, transparent calc(var(--header-h) - .5rem), color-mix(in srgb, var(--bg) 72%, transparent) calc(var(--header-h) + 1.5rem)); }
 @media (not (pointer: coarse)) and (min-width: 1024px) {
   body.has-instance-rail { --rail-w: 3.5rem; --rail-half: 1.75rem; }
   .instance-rail { display: flex; }
-  /* The rail is the workspace mark now, and the header's copy would sit under it. */
+
   body.has-instance-rail .workspace-mark { display: none; }
 }
 .instance-rail-list { display: flex; width: 100%; min-height: 0; flex-direction: column; align-items: center; gap: .25rem; overflow-y: auto; scrollbar-width: none; }
@@ -271,13 +248,12 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 .instance-rail-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .instance-rail-item .workspace-badge { width: 2rem; height: 2rem; border-radius: .65rem; font-size: 1rem; opacity: .55; transition: border-radius var(--dur-fast) ease, opacity var(--dur-fast) ease; }
 .instance-rail-item:hover .workspace-badge, .instance-rail-item:focus-visible .workspace-badge, .instance-rail-item.active .workspace-badge { border-radius: var(--radius-lg); opacity: 1; }
-/* Discord's pill: a short tick on hover, full height for the workspace you are in. Hidden when only one workspace exists. */
+
 .instance-rail-pill { position: absolute; left: 0; top: 50%; width: 3px; height: .5rem; translate: 0 -50%; border-radius: 0 var(--radius-pill) var(--radius-pill) 0; background: var(--line); opacity: 0; transition: height var(--dur-fast) ease, opacity var(--dur-fast) ease; }
 .instance-rail-item:hover .instance-rail-pill, .instance-rail-item:focus-visible .instance-rail-pill { opacity: .75; height: 1rem; }
 .instance-rail-item.active .instance-rail-pill { opacity: 1; height: 1.75rem; }
 .instance-rail-item:only-of-type .instance-rail-pill { display: none; }
-/* The folded rail: the next workspace peeks out under the current one and fades into the rail. */
-/* The existing unread badge, small, on the tile's top right. */
+
 .instance-rail-unread { position: absolute; top: .05rem; right: .1rem; min-width: 1rem; height: 1rem; padding: 0 .25rem; margin: 0; pointer-events: none; }
 .instance-rail-peek { height: 1.25rem; align-items: start; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 0, transparent 100%); mask-image: linear-gradient(to bottom, #000 0, transparent 100%); }
 .instance-rail-peek .instance-rail-pill { display: none; }
@@ -288,7 +264,7 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 .instance-rail-fold.open .menu-icon { transform: rotate(180deg); }
 .instance-rail-fold:hover, .instance-rail-fold:focus-visible { color: var(--text); }
 .instance-rail-add { margin-top: auto; }
-/* Dragging a tile to reorder the rail (client/workspace-order.ts), as the channel list does. */
+
 .instance-rail-list.is-dragging { cursor: grabbing; }
 .instance-rail-list.is-dragging .instance-rail-item { cursor: grabbing; pointer-events: none; }
 .instance-rail-item.is-dragging .workspace-badge { opacity: .28; }
@@ -299,19 +275,19 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 .instance-rail-drag-ghost .instance-rail-pill { display: none; }
 .instance-rail-add .menu-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-md); background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--brand); }
 .instance-rail-add:hover .menu-icon, .instance-rail-add:focus-visible .menu-icon { background: color-mix(in srgb, var(--brand) 18%, transparent); }
-/* While the rail opens or closes its tiles fade in with the height; the chevron stays put. */
+
 @media (prefers-reduced-motion: no-preference) {
   .instance-rail.moving .instance-rail-list > .instance-rail-item:not(.instance-rail-fold) { animation: rail-tile-in var(--dur-base) var(--ease-standard) both; }
 }
 @keyframes rail-tile-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .instance-rail-item .workspace-badge, .instance-rail-pill, .instance-rail-fold .menu-icon { transition: none; } }
-/* The workspace dialog: a field that finds a saved workspace or opens a typed address, then rows like the iOS picker's cards. */
+
 .notice-card.workspace-card { text-align: left; }
 .workspace-card h2 { margin-top: 0; }
 .workspace-list { display: grid; gap: .25rem; margin: 1rem 0; }
 .workspace-row { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.15rem; padding: .55rem .65rem; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; font: var(--text-base)/1.15 var(--ui); cursor: pointer; }
 .workspace-row:hover, .workspace-row:focus-visible, .workspace-row[aria-current="true"] { background: color-mix(in srgb, var(--text) 7%, transparent); }
-/* Lime marks keyboard focus only. The current row has the Current pill and no outline. .kb-focus: see installWorkspaceKeys. */
+
 .workspace-row.kb-focus:focus { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .workspace-row:focus-visible, .workspace-row.kb-focus:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
 .workspace-row .workspace-badge, .workspace-row-more .workspace-badge { width: 1.75rem; height: 1.75rem; border-radius: 8px; font-size: .9rem; }
@@ -320,37 +296,31 @@ header .room-title:has(.room-subtitle:not(:empty)) > .room-mark { align-self: fl
 .workspace-row-main small { color: var(--muted); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-count { display: inline-grid; place-items: center; flex: 0 0 auto; box-sizing: border-box; min-width: 1.5rem; height: 1.25rem; padding: 0 .38rem; border-radius: var(--radius-pill); background: var(--panel-hi); color: var(--muted); font: 750 var(--text-2xs)/1 var(--ui); font-variant-numeric: tabular-nums; }
 .workspace-row-end { width: 1rem; height: 1rem; flex: 0 0 auto; color: var(--muted); }
-/* The iOS picker's "Current" tag (native/www/index.html .tag): a brand pill. */
+
 .workspace-current { flex: none; padding: .15rem .45rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--brand) 13%, transparent); color: var(--brand); font: 600 .6875rem/1.2 var(--ui); }
 .workspace-row-end svg { width: 100%; height: 100%; }
 .workspace-form { margin-top: 1rem; }
 .workspace-form .agent-rename-input { margin: 0; }
 .workspace-row-open .workspace-badge { display: grid; place-items: center; border: 1px dashed var(--line); background: transparent; color: var(--brand); }
 .workspace-row-open .workspace-badge svg { width: 1rem; height: 1rem; }
-/* Pinned near the top rather than centred, so the search field stays put while the list below it
-   grows and shrinks. Phones sit just under the safe area, clear of the keyboard. */
+
 #workspace-dialog > section { margin: min(12vh, 7rem) auto auto; }
 @media (max-width: 640px) { #workspace-dialog > section { margin-top: calc(.5rem + env(safe-area-inset-top, 0px)); } }
-/* Rows the filter brings back fade in while the list grows to fit them (animateListHeight). */
+
 @keyframes workspace-row-in { from { opacity: 0; } }
 .workspace-list .workspace-row { animation: workspace-row-in .18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .workspace-list .workspace-row { animation: none; } }
-/* Mac app (desktop/ sets the class): the window controls float over the header's left end, as in
-   Slack. The header takes the 52px height of the title bar they sit in, the logo gives them its place,
-   and with the sidebar collapsed the toggle and title start after them. */
+
 html.mac-shell { --header-h: 2.5rem; }
 html.mac-shell .header-logo { display: none; }
-/* The badge starts .75rem after the green window button, which ends at 78px. */
+
 html.mac-shell .workspace-mark { left: 5.125rem; }
 html.mac-shell body.rooms-docked .rooms-toggle { left: calc(var(--rail-w) + 15rem - 2.35rem); width: 2rem; }
 html.mac-shell body:not(.rooms-docked) .rooms-toggle { left: 5rem; }
 html.mac-shell body:not(.rooms-docked) header { padding-left: max(8rem, calc((100vw - 860px) / 2)); }
-/* A sign-in link opens in the default browser and signs in the browser, not the app, so inside the
-   app the email's code is the only way the sign-in screen offers. */
+
 html.mac-shell .email-link-hint { display: none; }
-/* Standard macOS 26 window corners are 16pt (no empty unified toolbar). Edge-adjacent containers sit
-   8px from the window edges using --radius-lg (12px) so they sit cleanly inside the 16pt continuous
-   window curve without bulging or pinching, and inner controls use --radius-sm concentrically. */
+
 html.mac-shell .composer, html.mac-shell .composer.tall { bottom: 8px; }
 html.mac-shell body.rooms-docked:not(.members-docked):not(.reply-thread-docked) .composer { right: 8px; }
 html.mac-shell .reply-thread-composer { padding-right: 8px; padding-bottom: 8px; }
@@ -358,13 +328,10 @@ html.mac-shell .panel-footer { left: 8px; bottom: 8px; width: calc(min(300px, 10
 html.mac-shell body.rooms-docked .panel-footer { left: 8px; bottom: 8px; width: calc(15rem - 22px); }
 html.mac-shell .profile-card { border-radius: var(--radius-lg); }
 .room-mark { position: relative; width: 1.5rem; height: 1.5rem; flex: 0 0 auto; display: grid; place-items: center; border-radius: var(--radius-round); background: var(--panel-hi); color: var(--muted); font: 750 var(--text-sm)/1 var(--ui); transition: opacity var(--dur-fast) ease; }
-/* A muted channel keeps its name legible and dims the mark: quieter, not gone. */
+
 .muted-room .room-mark { opacity: .4; }
 .room-mark img { width: 100%; height: 100%; border-radius: var(--radius-round); object-fit: cover; }
 ::view-transition-group(root), ::view-transition-group(mobile-nav) { animation-duration: var(--dur-base); }
-/* Phone: the chat header and the tab heads share one name, so a tab <-> chat move morphs the bar
-   instead of sliding it with the page. Only one of them is displayed at a time (x-show), which the
-   API requires. */
 @media (pointer: coarse), (max-width: 640px) {
   header, .mobile-screen-head { view-transition-name: header; }
   ::view-transition-group(header) { animation-duration: var(--dur-base); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
@@ -392,19 +359,16 @@ html[data-transition="tab"]::view-transition-old(mobile-nav), html[data-transiti
 .thread-parent-link:hover, .thread-parent-link:focus-visible { color: var(--text); }
 .thread-parent-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--radius-xs); }
 .thread-parent-link .menu-icon { width: .8rem; height: .8rem; }
-/* Chevron on the right, like the Home section toggles. Open points down, closed points right. */
-/* Quiet connection line in the header (instant.md: connection is background state, never a
-   blocking screen). Only rendered at all while disconnected (the x-show on #status in the header partial). */
+
 header .status { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: var(--text-xs); }
-/* Connecting stays at full strength in the brand green while connecting-dim fades the chat behind it. */
+
 header .status:not(.err) { color: var(--brand); font-weight: 600; }
 header .status:not(.err) .status-spinner { opacity: 1; }
 header .status.err { color: var(--danger, #d33); }
 .status-spinner { width: .65rem; height: .65rem; border-radius: var(--radius-round); border: 1.5px solid currentColor; border-top-color: transparent; opacity: .7; animation: status-spin .8s linear infinite; }
 @keyframes status-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .status-spinner { animation: none; } }
-/* Connecting dim (connecting-dim.ts): chat surfaces fade to half while the socket connects. The
-   header and its status line stay full strength. Input stays live; the outbox queues it. */
+
 body.connecting-dim :is(#chat, #composer, #rooms, #members-panel, #links-view, [data-phone-screen="home"], [data-phone-screen="dms"]) { opacity: .5; animation: connecting-dim-in var(--dur-base) var(--ease-standard); }
 @keyframes connecting-dim-in { from { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { body.connecting-dim :is(#chat, #composer, #rooms, #members-panel, #links-view, [data-phone-screen="home"], [data-phone-screen="dms"]) { animation: none; } }
@@ -426,28 +390,22 @@ header > .header-icon {
   place-items: center;
   padding: 0;
 }
-/* Ghost toggle on every layout, like .mobile-back; without this phones get the filled header button. */
+
 header > .members-toggle, header > .channel-search-toggle, header > .call-start { border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); }
 header > .members-toggle.active { color: var(--brand); }
-/* A channel group's heading link: the same ghost icon as search, as a link. */
+
 header > .channel-heading-link { border-radius: var(--radius-md); color: var(--muted); }
 header > .channel-heading-link .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-heading-link .menu-icon svg { width: 1.15rem; height: 1.15rem; }
 header > .channel-heading-link .github-mark { width: 1.15rem; height: 1.15rem; fill: currentColor; stroke: none; }
-/* The group's own icon, for a link that is not on GitHub: the same box as the mark. */
+
 header > .channel-heading-link .channel-link-icon { width: 1.15rem; height: 1.15rem; border-radius: var(--radius-xs); object-fit: contain; }
 header > .channel-heading-link:hover, header > .channel-heading-link:focus-visible { color: var(--text); }
 header > .channel-search-toggle .menu-icon, header > .call-start .menu-icon { display: inline-flex; align-items: center; justify-content: center; }
 header > .channel-search-toggle .menu-icon svg, header > .call-start .menu-icon svg { width: 1.15rem; height: 1.15rem; }
 header > .call-start:hover, header > .call-start:focus-visible { color: var(--text); }
 header .room-title { border: 0; background: none; padding: 0; }
-/* Offer, not a permanent fixture: one slim row above the conversation, dismissible. */
 
-/* Pull-to-refresh chip (pull-refresh.ts): the Slirc logo rides under the header of a phone screen.
-   While pulling it follows the finger (--pull, with resistance), grows and turns as --pull-progress
-   rises, and gets its colour back at the threshold. It breathes during the catch-up, pops once when
-   caught up and leaves upwards. Offline or unreachable widens it into a short note. Same glass as the
-   notify banner. */
 .pull-indicator { position: fixed; z-index: var(--z-pull-indicator); top: var(--header-h); left: 50%; display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 2.5rem; height: 2.5rem; padding: 0 .4rem; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-pill); background: var(--glass-tint); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); color: var(--muted); font: 650 var(--text-sm)/1 var(--ui); white-space: nowrap; translate: -50% calc(var(--pull, 0px) - 3rem); opacity: var(--pull-progress, 0); pointer-events: none; }
 .mobile-screen > .pull-indicator { top: calc(4.6rem + env(safe-area-inset-top, 0px)); }
 .pull-indicator.is-idle { transition: translate var(--dur-entrance) cubic-bezier(.34, 1.56, .64, 1), opacity var(--dur-entrance) var(--ease-standard); }
@@ -460,16 +418,15 @@ header .room-title { border: 0; background: none; padding: 0; }
 @keyframes pull-pop { 0% { scale: .85; } 60% { scale: 1.25; } 100% { scale: 1; } }
 .pull-label { display: none; padding-right: .3rem; }
 .pull-indicator:is(.is-offline, .is-failed) .pull-label { display: inline; }
-/* Reduced motion: the logo stays at its resting place and only fades; no spring, turn or pulse. */
+
 @media (prefers-reduced-motion: reduce) {
   .pull-indicator { translate: -50% .5rem; }
   .pull-indicator.is-idle, .pull-indicator:is(.is-refreshing, .is-current, .is-offline, .is-failed) { transition: opacity var(--dur-base) linear; }
   .pull-logo, .pull-indicator:is(.is-refreshing, .is-current) .pull-logo { scale: none; rotate: none; animation: none; }
 }
-/* Safari turns a downward drag at the top into its own page reload; we handle the gesture. */
+
 @media (pointer: coarse) { html, body { overscroll-behavior: none; } .chat { overscroll-behavior-y: contain; } }
-/* top 0 is the chat's content edge, which sits below the header (see .chat), so the banner pins
-   where it rests instead of behind the header. */
+
 .notify-banner { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: .55rem; margin: 0 0 .35rem; padding: .5rem .55rem .5rem .7rem; border: 0; border-radius: var(--radius-md); background: var(--glass-tint); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); color: var(--text); font: var(--text-sm)/1.35 var(--ui); }
 .notify-banner p { flex: 1; min-width: 0; margin: 0; }
 .notify-banner-close { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer; }
@@ -477,8 +434,7 @@ header .room-title { border: 0; background: none; padding: 0; }
 .notify-banner-close svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .install-banner span { flex: 1; min-width: 0; }
 .install-banner a { color: var(--brand); font-weight: 600; text-decoration: none; }
-/* Verification reminder: a banner rather than a dialog, so the code field sits inline and the whole
-   thing can be dismissed without losing the header button that brings it back. */
+
 .header-dms { position: relative; display: flex; align-items: center; min-height: 2.75rem; padding: 0 .35rem; }
 .header-dm-list { position: absolute; z-index: var(--z-popover); top: calc(100% + .35rem); left: 0; min-width: 12rem; display: grid; padding: .35rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--glass-tint); box-shadow: var(--shadow-md); }
 .header-dm-list button { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: 0 .6rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: var(--text-sm)/1 var(--ui); text-align: left; cursor: pointer; }
@@ -504,62 +460,53 @@ header select { max-width: 10.5rem; }
 .rooms-visible .rooms-sheet { translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { .rooms-enter, .rooms-leave, .rooms-enter .rooms-sheet, .rooms-leave .rooms-sheet { transition: none; } }
 
-/* A filling ring on the search button while this device indexes older messages in the background.
-   Conic-gradient needs no animation: the ring is the progress. */
 header > .channel-search-toggle { position: relative; }
 header > .channel-search-toggle.indexing { color: var(--text); }
 .search-index-ring { position: absolute; inset: .12rem; border-radius: 50%; pointer-events: none; color: var(--brand); background: conic-gradient(currentColor var(--fill, 0%), transparent 0); opacity: .45; -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); }
 @media (prefers-reduced-motion: reduce) { .search-index-ring { opacity: .35; } }
-/* Desktop: the sidebar docks as a fixed rail and the chat leans right of it. */
-/* ponytail: rail is 15rem (240px); keep the rail width in one place if it ever varies. */
 @media (not (pointer: coarse)) and (min-width: 641px) {
   .composer-plus { order: -1; }
   body.rooms-docked .rooms { left: var(--rail-w); background: transparent; backdrop-filter: none; z-index: var(--z-docked-sidebar); pointer-events: none; }
   body.rooms-docked .rooms-sheet { translate: none !important; box-shadow: none; opacity: 1 !important; width: 15rem; background: var(--glass-chrome); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); pointer-events: auto; }
   body.rooms-docked header { z-index: var(--z-docked-header); padding-inline: calc(var(--rail-w) + 15rem + 1rem) 1rem; }
   html:not(.mac-shell) body.has-instance-rail:not(.rooms-docked) header { padding-left: max(calc(var(--rail-w) + 7.75rem), calc((100vw - 860px) / 2)); }
-  /* Desktop header: channel name and topic lead on the left, bell and unread DMs sit on the right. */
+
   .room-heading { order: -1; margin-left: 0; margin-right: auto; justify-items: start; }
   .room-title { color: var(--text); }
   .room-title-text { justify-items: start; text-align: left; line-height: 1.2; }
   .room-title-text > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .room-subtitle { display: block; overflow: hidden; max-width: min(46vw, 34rem); color: var(--muted); font-size: var(--text-xs); font-weight: 400; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-  /* 8. Send button fades on desktop; Enter sends. */
+
   .composer .composer-send { opacity: .2; transition: opacity var(--dur-fast) ease, transform var(--dur-micro) ease, border-radius var(--dur-base) var(--ease-standard); }
   .composer .composer-send:disabled { opacity: .12; }
   .composer:focus-within .composer-send:not(:disabled), .composer .composer-send:not(:disabled):hover, .composer .composer-send:focus-visible { opacity: 1; }
-  /* 3. Nick in the UI sans, body stays mono. */
+
   .chat .msg .nick { font-family: var(--ui); font-size: .92em; font-weight: 500; letter-spacing: .01em; }
-  /* 4. Lighter mention chips. */
-  /* Mentions read as coloured text on desktop and brighten on hover. Opacity carries the cue because the
-     mention of your own nick already has a background, which a hover background alone cannot override. */
+
   .chat .msg .body .mention { padding: .1rem .35rem; background: transparent; font-weight: 500; opacity: .72; transition: opacity var(--dur-micro) ease, background-color var(--dur-micro) ease; }
   .chat .msg .body .mention:hover, .chat .msg .body .mention:focus-visible { background: color-mix(in srgb, var(--brand) 20%, transparent); opacity: 1; }
   .chat .msg .body .mention.me { background: color-mix(in srgb, var(--mine) 14%, transparent); }
-  /* 5. Room list scrolls fully clear of the fixed footer. */
+
   body.rooms-docked .rooms-sheet { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
   .header-logo { position: absolute; left: calc(var(--rail-w) + 1rem); top: 50%; display: inline-flex; align-items: center; gap: .4rem; padding: 0; translate: 0 -50%; }
   .header-logo .header-wordmark { width: auto; height: 1rem; }
-  /* Dedicated sidebar toggle: on the header row beside the mark, right-aligned inside the 15rem
-     rail when open; it stays in the header (not the sidebar) so it is reachable while collapsed. */
+
   .rooms-toggle { position: absolute; top: 50%; left: calc(var(--rail-w) + 4.75rem); translate: 0 -50%; }
   body.rooms-docked .rooms-toggle { left: calc(var(--rail-w) + 15rem - 2.65rem); }
-  /* Public read-only: header content sits on the 860px chat column edges, title on the right. */
+
   body.rooms-docked header.public { padding-inline: max(1rem, calc((100% - 860px) / 2 + 1rem)); }
   header.public .header-logo { position: static; translate: none; }
   header.public .room-heading { order: 0; margin-left: auto; margin-right: 0; justify-items: end; }
   header.public .room-title-text { justify-items: end; text-align: right; }
   body.rooms-docked .chat { left: calc(var(--rail-w) + 15rem + 1rem); right: 1rem; width: auto; margin-inline: 0; }
   body.rooms-docked .composer, body.rooms-docked .composer.tall, body.rooms-docked .archived-channel { left: calc(var(--rail-w) + 15rem + 1rem); right: 1rem; width: auto; translate: none; }
-  /* Members panel: a 15rem right rail; chat and composer give way. The toggle runs inside a view
-     transition (see toggleMembers): the rail's own group slides, the root crossfades the re-wrapped
-     text. No CSS transition on the chat's edge, that re-laid out every line per frame. */
+
   .members-panel { view-transition-name: members; }
   ::view-transition-group(members) { animation-duration: var(--dur-entrance); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
   html[data-transition="members"]::view-transition-old(root), html[data-transition="members"]::view-transition-new(root) { animation-duration: var(--dur-base); }
-  /* The pill centres over the composer, which spans 16rem to 1rem with the sidebar docked. */
+
   body.rooms-docked .new-below { left: calc(50% + 7.5rem + var(--rail-half)); }
-  /* Members rail gives way on both left-sidebar states; narrow screens overlay instead (below). */
+
   @media (min-width: 1100px) {
     body.rooms-docked.members-docked .chat, body.rooms-docked.members-docked .composer, body.rooms-docked.members-docked .composer.tall, body.rooms-docked.members-docked .archived-channel { right: calc(15rem + 1rem); }
     body.members-docked:not(.rooms-docked) .chat, body.members-docked:not(.rooms-docked) .composer, body.members-docked:not(.rooms-docked) .composer.tall, body.members-docked:not(.rooms-docked) .archived-channel { left: calc(var(--rail-w) + 1rem); right: calc(15rem + 1rem); width: auto; margin-inline: 0; translate: none; }
@@ -569,7 +516,7 @@ header > .channel-search-toggle.indexing { color: var(--text); }
   .members-panel { position: fixed; z-index: var(--z-side-panel); top: var(--header-h); right: 0; bottom: 0; width: 15rem; overflow-y: auto; padding: .75rem .6rem 1.5rem; translate: 100% 0; pointer-events: none; background: var(--glass-chrome); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); scrollbar-width: none; }
   .members-panel.open { translate: 0 0; pointer-events: auto; }
   .members-panel::-webkit-scrollbar { display: none; }
-  /* Right cluster order: unread DMs, bell, search, members. */
+
   .header-dms { order: 1; }
   .notification-control { order: 2; }
   header > .channel-search-toggle { order: 3; }
@@ -579,7 +526,7 @@ header > .channel-search-toggle.indexing { color: var(--text); }
   header > .channel-search-toggle:hover, header > .channel-search-toggle:focus-visible { background: var(--panel-hi); color: var(--text); outline: none; }
   header > .members-toggle .members-icon { width: 1.2rem; height: 1.2rem; }
   header > .members-toggle.active { color: var(--brand); background: transparent; }
-  /* Narrow desktop: the members rail overlays instead of squeezing the message column. */
+
   @media (max-width: 1099px) {
     .members-panel.open { box-shadow: var(--shadow-md); }
   }
@@ -597,16 +544,15 @@ header > .channel-search-toggle.indexing { color: var(--text); }
   .channel-row:has(.room.active):hover { background: color-mix(in srgb, var(--bg) 90%, #000); }
   .channel-row:has(.room.active) .room { color: var(--text); }
   .channel-row:has(.room.active) .room small { color: var(--muted); }
-  /* The ring marks the room you are in. Bot glyphs keep their own shape, so it draws as a square box on them. */
+
   .room.active .room-mark:not(:has(img[src^="data:image/svg+xml"])):not(:has(img[src^="/icons/agents/"])) { box-shadow: 0 0 0 2px var(--brand); }
   .room.active.draft-room, .room.active.thread-room { background: var(--bg); color: var(--text); }
   .room.active.draft-room:hover, .room.active.thread-room:hover { background: color-mix(in srgb, var(--bg) 90%, #000); }
-  /* The kebab floats over the row's right edge, so unread badges line up with the section +. On
-     hover the kebab takes the badge's place and the name makes room for it. */
+
   .channel-kebab { position: absolute; right: 4px; top: 50%; translate: 0 -50%; opacity: 0; transition: opacity var(--dur-micro) var(--ease-standard); }
   .channel-row:hover .channel-kebab, .channel-row:focus-within .channel-kebab { opacity: 1; }
   .channel-row:has(.channel-kebab):hover > .room, .channel-row:has(.channel-kebab):focus-within > .room { padding-right: calc(2rem + 8px); }
-  .channel-row .unread-badge { margin-right: -2px; } /* rows pad 10px, the section + sits 8px in */
+  .channel-row .unread-badge { margin-right: -2px; }
   .channel-row:has(.channel-kebab):hover .unread-badge, .channel-row:has(.channel-kebab):focus-within .unread-badge { visibility: hidden; }
   #channel-list.is-dragging, #channel-list.is-dragging .room { cursor: grabbing; }
   #channel-list.is-dragging .channel-kebab { opacity: 0; pointer-events: none; }
@@ -638,7 +584,7 @@ header > .channel-search-toggle.indexing { color: var(--text); }
 .section-title svg { position: absolute; left: .5rem; top: 50%; translate: 0 -50%; width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transition: transform var(--dur-micro) var(--ease-standard); }
 .section-title.collapsed svg { transform: none; }
 .section-title:focus-visible { outline: none; color: var(--text); }
-/* The Channels header carries a + that opens the channel panel; the row owns the section spacing. */
+
 .section-add { flex: 0 0 auto; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 8px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
 .section-add img { width: 1rem; aspect-ratio: 1; opacity: .5; }
 .section-add:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
@@ -649,8 +595,7 @@ header > .channel-search-toggle.indexing { color: var(--text); }
 .room:hover { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
 .room.active { background: var(--active-fill); color: var(--brand); }
 .room small { color: var(--muted); }
-/* A room row stays one line: the name clips, the sub-line clips after it. The full
-   name comes back in the row tooltip (showRowTooltip), never in a wrapped row. */
+
 .room > span:not(.room-mark):not(.room-name):not(.thread-name):not(.unread-badge):not(.available-action) { display: flex; align-items: baseline; gap: .3rem; flex: 1; min-width: 0; overflow: hidden; }
 .room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room > span:not(.room-mark) > small { flex: 0 1 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -713,7 +658,7 @@ body.rooms-docked .panel-footer { left: 14px; right: auto; width: calc(15rem - 2
 .profile-avatar { position: relative; width: 2rem; height: 2rem; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-round); background: var(--avatar-fill); color: var(--bg); font: 750 var(--text-xs)/1 var(--ui); }
 .profile-copy small { display: block; }
 .profile-avatar > span, .message-avatar > span, .profile-modal-avatar > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--radius-round); }
-/* A bot glyph, an agent icon, or the app's own logo stands on its own: no circle behind it and no initial underneath. */
+
 .message-avatar:has(img[src^="data:image/svg+xml"]), .profile-avatar:has(img[src^="data:image/svg+xml"]), .profile-modal-avatar:has(img[src^="data:image/svg+xml"]), .room-mark:has(img[src^="data:image/svg+xml"]), .mention-avatar:has(img[src^="data:image/svg+xml"]),
 .message-avatar:has(img[src^="/icons/agents/"]), .profile-avatar:has(img[src^="/icons/agents/"]), .profile-modal-avatar:has(img[src^="/icons/agents/"]), .room-mark:has(img[src^="/icons/agents/"]), .mention-avatar:has(img[src^="/icons/agents/"]) { background: transparent; border-radius: 0; }
 .message-avatar:has(img[src^="/icons/slirc.svg"]), .profile-avatar:has(img[src^="/icons/slirc.svg"]), .profile-modal-avatar:has(img[src^="/icons/slirc.svg"]), .room-mark:has(img[src^="/icons/slirc.svg"]), .mention-avatar:has(img[src^="/icons/slirc.svg"]) { background: transparent; border-radius: 0; }
@@ -724,7 +669,7 @@ body.rooms-docked .panel-footer { left: 14px; right: auto; width: calc(15rem - 2
 img[src^="/icons/slirc.svg"] { object-fit: contain !important; border-radius: 0 !important; }
 img[src^="/icons/agents/"] { object-fit: contain !important; border-radius: 0 !important; }
 .profile-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-round); background: var(--panel-hi); }
-/* Current presence, never inferred from messages or channel membership. */
+
 .avatar-status-host { position: relative; }
 .profile-avatar.avatar-status-host, .message-avatar.avatar-status-host { overflow: visible; }
 .peer-avatar img { position: absolute; inset: 0; }
@@ -751,15 +696,10 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 .profile-copy .admin-badge { width: .9rem; height: .9rem; }
 .profile-copy small { color: var(--muted); font-size: var(--text-2xs); }
 .admin-badge { width: 1rem; height: 1rem; flex: 0 0 auto; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* Fade only: a live arrival already slides up with #messages, and a rise on top of that doubles the motion. */
 @keyframes msg-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes intro-in { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
 .chat #messages { padding-bottom: calc(var(--composer-space, calc(5rem + env(safe-area-inset-bottom))) + .5rem); }
 
-/* The list runs under the header and the translucent composer, so messages scroll behind their
-   blur. The top padding keeps the first message and the banners clear of the header (1rem chat
-   padding plus a .5rem gap); the bottom padding keeps the newest line clear of the composer.
-   Phones size the bottom padding in their own block below. */
 .chat {
   position: fixed;
   font-family: var(--msg);
@@ -772,15 +712,13 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
   -ms-overflow-style: none;
 }
 .chat::-webkit-scrollbar, .giphy-results::-webkit-scrollbar { display: none; }
-/* Conversation hugs the composer like a phone messenger; older messages scroll up. */
+
 #messages { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-/* Smooth arrivals (scrollToBottom in client/transcript.ts): the list is held where it was and eases up to rest. */
+
 #messages.sliding { transition: translate var(--dur-base) cubic-bezier(.2, .7, .2, 1); }
 @media (prefers-reduced-motion: reduce) { #messages.sliding { transition: none; } }
 .message-entry { display: contents; }
-/* Inline Add / Ignore note under a message or after /invite. Only this tab ever sees it. */
-/* Inline Add / Dismiss note: one quiet local-only line under the names, marked by a thin bar; the
-   eye-off mark says only you see it. Wraps on narrow screens. */
+
 .add-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .2rem 0 .55rem calc(.25rem + 2rem + 9px); padding: .2rem 0 .2rem .7rem; border-left: 2px solid color-mix(in srgb, var(--brand) 45%, transparent); color: var(--text); font: var(--text-sm)/1.45 var(--ui); }
 .add-prompt-text { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .add-prompt-who { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .4rem 0 .15rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font-weight: 600; vertical-align: middle; }
@@ -813,25 +751,17 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
   outline: none;
   scroll-margin-top: calc(var(--header-h) + .75rem);
 }
-/* .kb-focus: rows reached with the arrow keys. WebKit leaves :focus-visible off a row that script
-   focuses after a mouse click (into the composer, say), so the class carries the highlight there. */
+
 .msg:focus-visible, .msg.kb-focus:focus { background: color-mix(in srgb, var(--panel-hi) 38%, transparent); }
-/* Message link / thread parent link: one row below the fixed header gets a tint that fades out over
-   2s. With reduced motion the tint holds still until transcript.ts clears it at 2s. */
+
 .msg.focus-flash { background: color-mix(in srgb, var(--brand) 20%, transparent); }
 @keyframes focus-flash { from { background: transparent; } 20%, 60% { background: color-mix(in srgb, var(--brand) 20%, transparent); } to { background: transparent; } }
-/* Starts once the rows have faded in (msg-in), so the tint is seen rising, not already there. */
+
 @media (prefers-reduced-motion: no-preference) { .msg.focus-flash { animation: focus-flash 2.2s ease-in-out .3s both; } }
-/* The finished entrance animation would otherwise cap the menu's backdrop blur at this row. The row hosts
-   a fixed popup on the floating layer; it cannot paint over #composer or the header because .chat is
-   position: fixed and therefore its own stacking context, which is why the popup geometry
-   (visualViewportRect in popups.ts) keeps the menu clear of both fixed edges instead. */
-/* The panel's own copy of the menu, teleported to <body>; placeMenuUnder (popups.ts) sets top and right from the More button. */
+
 .message-menu.reply-thread-menu { position: fixed; z-index: var(--z-floating); left: auto; bottom: auto; translate: none; }
 .msg.menu-open { z-index: var(--z-floating); animation: none; }
-/* The row whose reply thread is open in the side panel: the link tint held steady until the panel closes. */
-/* .thread-open carries the transition too: a thread opened from a shared link sets replyThreadRootId without openReplyThread, and
-   @starting-style fades in a row that is first drawn already open. */
+
 .msg.thread-fade, .msg.thread-open { transition: background-color var(--dur-reveal) var(--ease-standard); }
 @starting-style { .msg.thread-open { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.thread-fade, .msg.thread-open { transition: none; } }
@@ -863,8 +793,7 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
   transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
 .msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .9; }
-/* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
-   scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
+
 .message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
 .message-add:active { opacity: 1; background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
 .message-add.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }
@@ -916,39 +845,29 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 .reaction-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; margin: .25rem 0 0 -.35rem; }
 .reaction-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 1.65rem; padding: .15rem .35rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: var(--text-sm)/1 var(--mono); white-space: nowrap; cursor: pointer; animation: reaction-in var(--dur-fast) ease-out; transition: background-color var(--dur-micro) ease, color var(--dur-micro) ease; }
 .reaction-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
-/* One fixed column above the composer; a sticky toast sits above the timed one when both show.
-   The timed toast lasts 5s plus 1s per 30 characters, capped at 9s, via --toast-ms from toasts.html. */
 .toast-region { position: fixed; z-index: var(--z-toast); left: 50%; bottom: calc(var(--composer-space, 5rem) + .75rem); display: flex; flex-direction: column; align-items: center; gap: .5rem; width: max-content; max-width: min(34rem, calc(100vw - 2rem)); translate: -50% 0; pointer-events: none; }
 .glass-toast { position: relative; display: flex; align-items: center; gap: .5rem; max-width: 100%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-xl); background: var(--glass-tint); box-shadow: var(--shadow-md); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); color: var(--text); font: 650 var(--text-sm)/1.4 var(--ui); pointer-events: auto; }
 .glass-toast > span { min-width: 0; overflow-wrap: anywhere; }
 .glass-toast .notify-banner-close { width: 1.75rem; height: 1.75rem; border-radius: var(--radius-pill); }
-/* Notices dismiss themselves: a slightly lighter layer drains toward the dismiss button, and its animationend
-   clears the note. Hover or focus pauses it; reduced motion keeps the layer still but still times out. */
+
 .glass-toast { gap: .75rem; padding: .45rem .45rem .45rem 1rem; border-radius: 1.4rem; overflow: hidden; isolation: isolate; }
 .glass-toast::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--text) 8%, transparent); transform-origin: right; animation: toast-progress var(--toast-ms, 5s) linear forwards; }
 .glass-toast:hover::before, .glass-toast:focus-within::before { animation-play-state: paused; }
 @keyframes toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes toast-hold { from { opacity: 1; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .glass-toast::before { animation-name: toast-hold; } }
-/* Every toast fades in rising from below, since the column is anchored at the bottom; a replaced timed
-   toast is a new element, so it rises again. Sticky toasts wait for an action: no drain, a still mint tint and a bell. */
+
 .glass-toast { animation: toast-in var(--dur-base) cubic-bezier(.2, .8, .2, 1); }
 .glass-toast.sticky { gap: .5rem; }
 .toast-region.no-composer { bottom: max(1rem, env(safe-area-inset-bottom)); }
 .glass-toast.sticky.more { justify-content: center; }
 .glass-toast.sticky::before { animation: none; background: transparent; }
-/* On a phone the reminder text takes the first row and its buttons wrap below it, right-aligned, so a
-   long "View in DM with …" label never squeezes the text; a label wider than the toast wraps inside. */
+
 .toast-action { max-width: 100%; }
 @media (max-width: 500px) { .glass-toast.sticky:not(.more) { flex-wrap: wrap; } .glass-toast.sticky:not(.more) > span { flex: 1 1 calc(100% - 1.5rem); } .glass-toast.sticky:not(.more) > .toast-action:first-of-type { margin-left: auto; } }
-/* The update toast is a dark HUD in both themes, matching the Mac app's: lime text, icon and Refresh on
-   blurred near-black, a hairline border and a grey Dismiss. It carries dark theme values so the buttons follow. */
+
 .glass-toast.hud { --brand: #a6e3a1; --text: #cdd6f4; --muted: #9399b2; background: color-mix(in srgb, #11111b 80%, transparent); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 .5rem 1.5rem #0009; backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); color: var(--brand); color-scheme: dark; }
-/* Rex's update pill: compact, lime text that scrolls sideways when it is wider than its slot, a lime Refresh and a
-   bare close x that brightens and grows on hover. The track is at least as wide as its slot; it slides by the difference (margin-left: 100% is the
-   slot, translate -100% is the track), so text that fits never moves. Hover or focus pauses it. Screen readers get
-   the static .sr-only copy once; the moving copy is aria-hidden. It scrolls under reduced motion too, by Mauricio's
-   call, since the text would not fit otherwise; only the x's grow drops its easing there. */
+
 .glass-toast.hud { gap: .5rem; padding: .3rem .3rem .3rem .75rem; border-radius: var(--radius-pill); }
 .glass-toast.hud > .toast-icon { width: .95rem; height: .95rem; }
 .toast-marquee { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, transparent, #000 .5rem, #000 calc(100% - .5rem), transparent); }
@@ -969,11 +888,9 @@ img[src^="data:image/svg+xml"] { scale: .9; object-fit: contain !important; bord
 .toast-action.quiet:hover, .toast-action.quiet:focus-visible { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 @keyframes toast-in { from { opacity: 0; translate: 0 .75rem; } }
 @media (prefers-reduced-motion: reduce) { .glass-toast { animation: none; } .toast-action { transition: none; } }
-/* Something new landed below while the reader is scrolled up; tapping it goes to the bottom. */
+
 .new-below { position: fixed; z-index: var(--z-sidebar); left: 50%; bottom: calc(var(--composer-space, 5rem) + .75rem); min-height: 2.25rem; padding: 0 1rem; border: 0; border-radius: var(--radius-pill); background: var(--glass-tint); box-shadow: var(--shadow-md); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); color: var(--text); font: 650 var(--text-sm)/1 var(--ui); translate: -50% 0; touch-action: manipulation; cursor: pointer; }
 .new-below.public { bottom: calc(4.8rem + env(safe-area-inset-bottom) + .75rem); }
-/* Bottom stack: nav pill, composer above it, both glass. Every offset derives from these so keyboard and safe-area math lives in one place. */
-/* Signal-style tab bar: a capsule sized to its three tabs, centred, inside the home-indicator inset like native iOS (.75rem trim, .5rem without an inset). It shows on the tab roots and More pages only; in a conversation the composer takes its place at the same height (phoneTabBar in runtime.ts). */
 :root { --safe-bottom: env(safe-area-inset-bottom, 0px); --nav-h: 3.75rem; --nav-lift: max(.5rem, calc(var(--safe-bottom) - .75rem)); --composer-bottom: calc(var(--kb, 0px) + var(--nav-lift)); }
 body.kb-open { --composer-bottom: calc(var(--kb, 0px) + .5rem); }
 .mobile-nav { position: fixed; z-index: var(--z-popover); inset: auto 0 var(--nav-lift); width: max-content; height: var(--nav-h); margin-inline: auto; display: grid; grid-template-columns: repeat(3, 5.5rem); padding: .25rem; border: 0; border-radius: var(--radius-pill); background: var(--nav-surface); box-shadow: var(--nav-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); touch-action: manipulation; transition: translate var(--dur-base) ease-out, opacity var(--dur-base) ease-out; }
@@ -988,7 +905,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-nav .nav-dot { position: absolute; right: calc(50% - 1.2rem); width: .42rem; height: .42rem; border-radius: var(--radius-round); background: var(--brand); box-shadow: 0 0 0 2px var(--nav-dot-ring, rgb(40 40 48)); }
 .mobile-screen { position: fixed; z-index: var(--z-mobile-screen); inset: 0 0 0; display: flex; flex-direction: column; background: var(--bg-glow); overflow: hidden; }
 .mobile-screen-body { animation: mobile-body-in var(--dur-base) ease both; }
-/* Landing on Home, DMs or More: rows arrive in a short stagger (index set at reveal), badges ease in. */
+
 @keyframes row-in { from { opacity: 0; translate: 0 6px; } }
 .unread-badge { animation: badge-in var(--dur-base) ease both; }
 @keyframes badge-in { from { opacity: 0; scale: .8; } }
@@ -1006,7 +923,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-profile img { width: 100%; height: 100%; object-fit: cover; }
 .mobile-profile-fixed { position: fixed; z-index: var(--z-profile-control); top: calc(.95rem + env(safe-area-inset-top, 0px)); right: 1rem; }
 .mobile-screen-body { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; padding: 0 .5rem calc(var(--nav-h) + var(--nav-lift) + 1rem); }
-/* Phone screens scroll up and down only. Code blocks and tables that need width scroll inside themselves. */
+
 .mobile-screen-body, .mobile-settings-body { overflow-x: clip; overscroll-behavior-x: none; }
 @media (max-width: 640px), (pointer: coarse) {
   html, body { overscroll-behavior-x: none; }
@@ -1014,7 +931,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 }
 .mobile-screen-body::-webkit-scrollbar { display: none; }
 .mobile-spacer { margin-top: auto; min-height: 2rem; }
-/* The Home, DMs and More lists scroll under their heads, glass like the conversation header. */
+
 .mobile-screen-head.tab-screen-head { position: absolute; inset: 0 0 auto; }
 .tab-screen-head ~ .mobile-screen-body { padding-top: calc(4.6rem + env(safe-area-inset-top, 0px)); }
 .mobile-row { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.15rem; padding: .58rem .65rem; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--text); text-align: left; font: var(--text-base)/1.1 var(--ui); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -1025,14 +942,14 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .mobile-row-main small, .mobile-row-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-row-main strong { font-weight: 650; }
 .mobile-row-main small { color: var(--muted); font-size: var(--text-sm); }
-/* More: three cards near the tab bar: you, the workspace, then help with the build as its caption. */
+
 .more-card { display: flex; flex-direction: column; margin-top: .75rem; padding: .2rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
 .more-card .mobile-row { border-radius: var(--radius-md); }
 .more-avatar { width: 2.25rem; height: 2.25rem; flex: 0 0 auto; overflow: hidden; border-radius: var(--radius-round); background: var(--panel-hi); }
 .more-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .more-profile-row strong { display: flex; align-items: center; gap: .35rem; }
 .mobile-row.danger, .mobile-row.danger .menu-icon { color: var(--danger); }
-/* Phone pages opened from More sit just above the tab bar; a long page scrolls as before. */
+
 .profile-screen > .mobile-screen-body::before { content: ""; flex: 1 0 2rem; }
 .mobile-section-label { margin: 1.05rem .65rem .35rem; color: var(--muted); font: 700 var(--text-sm)/1 var(--ui); }
 .mobile-section-toggle { display: flex; align-items: center; gap: .35rem; width: calc(100% - 1.3rem); min-height: 2.5rem; margin-block: .4rem 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
@@ -1066,14 +983,12 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .msg.action .nick { color: var(--brand); font-weight: 650; overflow: visible; font-style: italic; }
 .msg.action .nick::before { content: "* "; }
 .msg .body a { color: var(--mine); }
-/* Inline chips sit on top of the space around them, so their padding reads as a double gap. The negative
-   margin pulls the layout back to a plain word space while the background keeps its breathing room. */
 .msg .body .mention { display: inline; padding: .08rem .35rem; border: 0; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; transition: opacity var(--dur-micro) ease, background-color var(--dur-micro) ease; }
 .msg .body .mention:hover, .msg .body .mention:focus-visible { background: color-mix(in srgb, var(--brand) 28%, transparent); outline: none; }
 .msg .body .mention.me { background: var(--mention-me-fill); color: var(--mine); }
-/* An agent mention shows its harness mark and display name; the nick is in the tooltip. */
+
 .msg .body .mention.agent-mention { white-space: nowrap; }
-/* A link to a channel here: the mention chip, with the project's icon or a # before the channel name. */
+
 .msg .body .channel-chip { white-space: nowrap; text-decoration: none; }
 .msg .body .channel-chip-icon { display: inline-block; width: 1em; height: 1em; margin-right: .3em; border-radius: var(--radius-xs); vertical-align: -.15em; object-fit: contain; }
 .msg .body .channel-chip-hash { margin-right: .15em; opacity: .7; }
@@ -1085,11 +1000,9 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .link-popover a:hover, .link-popover a:focus-visible, .link-popover button:hover, .link-popover button:focus-visible { background: color-mix(in srgb, var(--panel-hi) 72%, transparent); color: var(--brand); outline: none; }
 .link-popover svg { width: .95rem; height: .95rem; }
 @media (pointer: coarse) { .link-popover a, .link-popover button { min-height: 2.75rem; } }
-/* Inline, not inline-block: an inline-block with overflow other than visible sits on its bottom edge, so the chip floated above the text. Long code wraps instead of scrolling. */
+
 .msg .body code { padding: .08rem .28rem; border-radius: var(--radius-xs); background: var(--panel-hi); color: var(--mine); font: .9em var(--mono); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-/* Outbox status (stage 3, .plans/instant.md): shown on a message row whose op failed after
-   its 30s retry window, never as a modal. Pending rows carry no visible marker of their own,
-   just the ordinary "sent" tick swapped in once the echo confirms them. */
+
 .outbox-status { margin-left: .35rem; color: var(--danger); font-size: var(--text-xs); font-style: normal; }
 .outbox-status[data-state="saving"], .outbox-status[data-state="queued"], .outbox-status[data-state="sending"] { color: var(--muted); }
 .outbox-status .typing-dots { margin-left: var(--space-2); vertical-align: middle; }
@@ -1136,33 +1049,25 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .image-preview:not([open]) summary { position: static; margin: 0; }
 .image-preview:not([open]) .image-chevron { display: none; }
 .image-preview:not([open]) .image-icon { display: block; }
-/* The native details-content close animation keeps children painted while height interpolates.
-   Hide the photo immediately so it cannot scale/reflow during that shrink; summary stays usable. */
+
 .image-preview:not([open]) > .message-media, .image-preview:not([open]) > .message-video { visibility: hidden; }
-/* Tall photos hit .msg .body img's 300px max-height, so their rendered width can be narrower
-   than the 22rem button cap. Shrink-wrap button to that rendered image; summary anchors to it. */
+
 .image-preview[open]:has(> .message-media) { width: fit-content; max-width: min(22rem, 100%); }
 .image-preview[open]:has(> .message-media) > .message-media { width: fit-content; }
 .image-preview[open]:has(> .message-media) > .message-media img { width: auto; max-width: 100%; }
 .image-preview[open]:has(> .message-media) > summary { right: .5rem; }
-/* An uploaded video shrink-wraps the same way, so the toggle sits on the player's corner. */
+
 .image-preview[open]:has(> .message-video) { width: fit-content; max-width: min(22rem, 100%); }
 .image-preview[open]:has(> .message-video) > summary { right: .5rem; }
-/* Embed cards: toggle sits top-right on a plain dark chip; text keeps clear of it. */
 
 .embed-card .embed-copy, .embed-card .embed-player-copy { padding-right: 1.75rem; }
-/* The bracketed Giphy label, and the direct-image fallback, are the visible links that replace
-   the raw URL the body no longer prints. */
+
 .message-media-item { display: block; }
 .giphy-caption, .media-fallback { display: block; width: fit-content; max-width: 100%; margin-top: .3rem; font-size: .82em; overflow-wrap: anywhere; }
-/* A collapsed Giphy puts its icon inline to the right of the bracketed label. The expanded
-   photo and ordinary images keep the stacked layout. The kind class is explicit because every
-   media item carries a hidden .giphy-caption, so :has(> .giphy-caption) alone would match images. */
+
 .message-media-item.is-giphy:has(> .image-preview:not([open])) { display: flex; align-items: center; gap: .35rem; }
 .message-media-item.is-giphy:has(> .image-preview:not([open])) > .giphy-caption { margin-top: 0; min-width: 0; }
-/* An ordinary image collapsed to its toggle rides on the caption line: the copy turns inline only
-   while that toggle exists, so the icon follows the text and wraps with it. Expanded photos keep
-   the stacked block below the text, and Giphy keeps its own inline label/icon rule above. */
+
 .msg .body:has(> .message-media-item:is(.is-image, .is-video) > .image-preview:not([open])) > .message-copy { display: inline; }
 .message-media-item:is(.is-image, .is-video):has(> .image-preview:not([open])) { display: inline; margin-left: .35rem; }
 .msg .body img {
@@ -1174,12 +1079,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   border-radius: 7px;
 }
 .custom-emoji, .msg .body .custom-emoji { display: inline-block; width: 1.25em; height: 1.25em; margin: 0 .06em; border-radius: .18em; object-fit: contain; vertical-align: -.25em; }
-/* A preview thumbnail keeps its box before its bytes arrive: the quiet panel tone is what shows
-   while the picture loads, and the picture fades in over it. The class is added on load, so an
-   image that never loads shows its reserved box instead of nothing, and a broken script never
-   hides a photo. */
-/* A right-click on a photo must select nothing. WebKit selects the word under the pointer, and with no text
-   there it runs the selection on into the messages below. The native image menu is unaffected. */
+
 .message-media, .message-media img { user-select: none; -webkit-user-select: none; }
 .thumb-img { background: color-mix(in srgb, var(--panel) 82%, transparent); }
 .thumb-img.thumb-loaded { animation: thumb-in var(--dur-fast) var(--ease-standard); }
@@ -1206,7 +1106,6 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .msg.error { color: var(--danger); }
 .spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid transparent; border-top-color: var(--brand); border-radius: var(--radius-round); vertical-align: -.2rem; animation: spin .8s linear infinite; }
 .loading { display: inline-flex; align-items: center; gap: .5rem; }
-/* Buttons: btn-primary (brand), btn-secondary (neutral), btn-danger (red). No other button classes. */
 .btn-primary, .btn-secondary, .btn-danger {
   min-height: 2.5rem; padding: 0 .9rem; border: 0; border-radius: var(--radius-md); background: var(--secondary-fill); color: var(--text);
   font: 700 var(--text-sm)/1 var(--ui); cursor: pointer;
@@ -1265,9 +1164,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   padding: .35rem .45rem;
   border-radius: var(--radius-md);
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  /* backdrop-filter over message text does not visibly blur on Chromium (AGENTS.md); a low-alpha panel
-     tint carries readability instead, and it has to be there on the first frame, not faded in with the
-     rest of the panel, or message text shows through while the entrance animation runs. */
+
   background: var(--glass-tint);
   box-shadow: var(--shadow-md);
   backdrop-filter: var(--glass-filter);
@@ -1284,7 +1181,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .reaction-picker-presets { display: contents; }
 .picker-reaction .pr-icon { display: grid; place-items: center; width: 1.15rem; height: 1.15rem; color: var(--muted); }
 .picker-reaction .pr-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-/* Add reaction: the picker grows into a search panel at the same anchor. */
+
 .reaction-picker.searching { display: block; width: 19rem; padding: .35rem; border-radius: var(--radius-lg); }
 .reaction-search-input { appearance: none; -webkit-appearance: none; }
 .reaction-search-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: .1rem; max-height: 12.5rem; margin-top: .35rem; overflow-y: auto; scrollbar-width: none; }
@@ -1335,7 +1232,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .remind-form label { display: grid; gap: .35rem; color: var(--muted); font: var(--text-xs)/1.2 var(--ui); }
 .remind-form input { min-height: 2.25rem; padding: 0 .5rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: var(--text-sm)/1.2 var(--ui); }
 .remind-form-actions { display: flex; justify-content: flex-end; gap: .4rem; }
-/* The menu's own button look would flatten the form buttons. */
+
 .message-menu .remind-form button { width: auto; justify-content: center; padding: 0 .8rem; font-weight: 700; }
 .message-menu .remind-form .btn-primary { background: var(--brand-fill); color: var(--on-brand); }
 .message-menu .remind-form .btn-secondary { background: var(--secondary-fill); }
@@ -1394,7 +1291,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
   gap: .375rem;
   padding: .375rem;
   border-radius: calc(1.075rem + .375rem + 1px);
-  /* Native feel: taps never start a double-tap zoom or a delayed click. */
+
   touch-action: manipulation;
   border: 1px solid var(--composer-border);
   background: var(--composer-surface);
@@ -1405,10 +1302,6 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 }
 .composer:focus-within { border-color: var(--composer-focus-border); }
 
-/* A bot's answer takes a moment (docs search, then the model), so the wait gets a label above the
-   composer. It floats: no layout shift, and it lives out its short life without touching the list.
-   The left offset lines it up with the message avatars: the messages column's 1rem padding, the row's
-   .25rem padding and 2rem leading grid column, and the column gap. */
 .bot-thinking { position: absolute; bottom: 100%; left: calc(1rem + .25rem + 2rem + 9px); display: flex; align-items: center; gap: .35rem; margin-bottom: .3rem; padding: .3rem .45rem; border-radius: var(--radius-pill); background: var(--glass-tint); color: var(--muted); font: 500 var(--text-xs)/1 var(--ui); pointer-events: none; animation: thinking-in var(--dur-fast) ease-out; }
 .thinking-dots { display: inline-flex; gap: .15rem; }
 .thinking-dots i { width: .2rem; height: .2rem; border-radius: var(--radius-round); background: currentColor; animation: thinking 1.2s ease-in-out infinite; }
@@ -1416,7 +1309,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .thinking-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes thinking { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
 @keyframes thinking-in { from { opacity: 0; } }
-/* A status line whose text is only for screen readers; the dots carry it visually. */
+
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { .bot-thinking { animation: none; } .thinking-dots i { animation: none; opacity: .6; } }
 
@@ -1453,7 +1346,6 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .composer-input a.channel-chip:not(.has-icon)::before { content: "#"; margin-right: .15em; opacity: .7; }
 .composer-input .channel-chip-icon { display: inline-block; width: 1em; height: 1em; margin-right: .3em; border-radius: var(--radius-xs); vertical-align: -.15em; object-fit: contain; }
 .composer-waiting { display: flex; align-items: center; gap: .45rem; min-height: 1.5rem; color: var(--muted); font: var(--text-sm)/1.5 var(--ui); }
-/* Typing: a compact avatar row anchored above the composer, so the composer itself never moves. */
 .typing-row { position: absolute; left: .35rem; bottom: calc(100% + .35rem); display: flex; align-items: center; gap: .4rem; padding: .18rem .5rem .18rem .25rem; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--glass-tint); box-shadow: var(--shadow-sm); backdrop-filter: var(--blur-medium); pointer-events: none; }
 .typing-avatars { display: flex; align-items: center; }
 .typing-avatar { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-round); background: var(--avatar-fill); pointer-events: auto; }
@@ -1469,8 +1361,7 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .composer.tall { align-items: flex-end; border-radius: var(--radius-lg); }
 .composer.tall .composer-plus, .composer.tall .composer-send { border-radius: var(--radius-sm); }
 .composer-nick.editing { color: var(--mine); }
-/* The edit label takes its own line above the field, so the draft keeps the full width. On phones
-   Esc becomes a Cancel button. Its padding is pulled back by margins: a full touch target, no taller row. */
+
 .composer-editing { order: -2; flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; padding: 0 .25rem; color: var(--brand); font: var(--text-xs)/1.3 var(--ui); }
 @media (pointer: coarse), (max-width: 640px) {
   .composer-edit-cancel { margin: -.6rem -.25rem -.6rem 0; padding: .6rem .75rem; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; }
@@ -1515,17 +1406,14 @@ body.kb-open .mobile-nav { translate: 0 150%; opacity: 0; pointer-events: none; 
 .composer-send:not(:disabled):active { transform: scale(.92); }
 .composer-plus:focus-within { outline: .125rem solid var(--brand); outline-offset: .125rem; }
 .custom-modal { position: fixed; z-index: var(--z-dialog); inset: 0; display: grid; overflow-y: auto; padding: 1rem; padding-bottom: calc(1rem + var(--kb, 0px)); background: #09091040; backdrop-filter: var(--blur-light); }
-/* Auto margins centre the card and still let it scroll into view when it is taller than the screen.
-   align-items/place-items would pin it and clip the top. */
 .custom-modal > section { margin: auto; }
-/* Signed-out #open-chat (peek.html): the real shell, read only. The rail holds the one room, and
-   the bar where the composer goes opens sign-in. */
+
 .peek-section-title { cursor: default; }
-/* No composer measures itself here, so the transcript clears the bar by a fixed amount. */
+
 body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 .peek-more { margin: .75rem 10px 0; color: var(--muted); font: var(--text-xs)/1.45 var(--ui); }
 .peek-error { margin: .6rem .3rem 0; font-size: var(--text-xs); }
-/* Guest has no photo or initial: the person icon on a muted disc, the same size as every avatar. */
+
 .peek-guest-avatar { background: var(--panel-hi); color: var(--muted); }
 .peek-guest-avatar svg { width: 1.1rem; height: 1.1rem; }
 .archived-channel.peek-bar { justify-content: space-between; align-items: flex-end; gap: var(--space-2); padding: .375rem .375rem .375rem 1.05rem; border-style: solid; border-color: var(--composer-border); border-radius: calc(1.075rem + .375rem + 1px); background: var(--composer-surface); box-shadow: var(--composer-edge); color: var(--text); text-align: left; cursor: text; transition: border-color var(--dur-fast) ease, border-radius var(--dur-base) var(--ease-standard); }
@@ -1560,13 +1448,11 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .profile-dialog-card, .notice-card, .auth-card, .delete-dialog { width: min(27rem, calc(100vw - 2rem)); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--panel) 96%, transparent); color: var(--text); box-shadow: var(--shadow-lg); }
 .delete-dialog::backdrop { background: #09091040; backdrop-filter: var(--blur-light); }
 .profile-dialog-card { position: relative; width: min(36rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.35rem; }
-/* Signed-out project channel switcher on phones: a compact scrollable bar above the sign-in bar. */
+
 .peek-group-channels { position: fixed; z-index: var(--z-header); left: .5rem; right: .5rem; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.75rem); display: flex; gap: var(--space-1); padding: var(--space-1); overflow-x: auto; border-radius: var(--radius-lg); background: var(--glass-tint); backdrop-filter: var(--glass-filter); scrollbar-width: none; }
 .peek-group-channels::-webkit-scrollbar { display: none; }
 .peek-group-channels button { flex: 0 0 auto; min-height: 2rem; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font: 500 var(--text-xs)/1 var(--ui); cursor: pointer; }
 .peek-group-channels button.active { background: var(--panel-hi); color: var(--text); }
-/* The channel panel on its own: no profile heading or tabs, the panel's own title shows instead, and the
-   card only needs room for the form. */
 .profile-close { position: absolute; top: .75rem; right: .75rem; display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: var(--radius-round); background: transparent; color: var(--muted); font-size: var(--text-lg); cursor: pointer; }
 .profile-close svg { width: 1.15rem; height: 1.15rem; }
 .profile-close:hover, .profile-close:focus-visible { background: var(--panel-hi); color: var(--text); outline: none; }
@@ -1650,10 +1536,10 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .profile-member a:hover, .profile-member a:focus-visible, .field-hint a:hover, .field-hint a:focus-visible { border-bottom-color: currentColor; }
 .profile-meta { display: flex; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; flex-wrap: wrap; }
 .profile-meta .profile-member { margin: 0; }
-/* Founder-only welcome control: stays out of the profile save form so toggling it never saves drafts. */
+
 .profile-welcome { display: grid; gap: .5rem; margin-top: .5rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
 .profile-welcome .settings-toggle { margin: 0; }
-/* "Add your phone": the first card on Devices. One click shows a one-time pairing QR. Desktop only. */
+
 .phone-offer { display: grid; gap: .75rem; margin-bottom: 1rem; padding: 1rem; border: 1px solid color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--brand) 6%, transparent); }
 .phone-offer-intro { display: flex; align-items: center; gap: .9rem; }
 .phone-offer-intro > div { flex: 1; min-width: 0; }
@@ -1677,7 +1563,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .profile-member, .profile-note, .profile-error { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .profile-error { color: var(--danger); }
 .profile-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
-/* Reserve room for the saving spinner so the button does not change width mid-save. */
+
 .profile-save { min-width: 8.75rem; }
 .profile-save .spinner { width: .85rem; height: .85rem; margin-right: .4rem; vertical-align: -.1rem; }
 .admin-refresh .spinner { width: .85rem; height: .85rem; margin-right: .4rem; vertical-align: -.1rem; }
@@ -1689,7 +1575,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .account-tabs a.active { background: var(--panel-hi); color: var(--text); }
 .account-tabs a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .account-tabs a { transition: none; } }
-/* Channel settings dialog: name in the title, a compact segmented control, one Save, delete apart below. */
+
 .channel-settings-card { display: grid; gap: 1.25rem; width: min(28rem, calc(100vw - 2rem)); }
 .channel-settings-title { margin: 0; font: 700 var(--text-lg)/1.25 var(--ui); overflow-wrap: anywhere; }
 .profile-dialog-card .channel-settings-form { gap: 1rem; }
@@ -1734,7 +1620,6 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .agent-status[data-state="unverified"]::before { background: transparent; border: 1px solid var(--muted); }
 .agent-row > .link-button { align-self: center; flex-shrink: 0; }
 
-/* Desktop settings sidebar takeover (Option B) and calm flat settings pages. */
 .settings-nav-sheet { display: flex; flex-direction: column; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 .settings-nav-sheet a.room { text-decoration: none; }
 .settings-nav-sheet .room-mark svg { width: .9rem; height: .9rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1743,7 +1628,6 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .settings-nav-footer { margin-top: auto; padding-top: var(--space-3); }
 .settings-signout:hover, .settings-signout:focus-visible { color: var(--danger); }
 
-/* Shared desktop page header + divider-free setting rows. */
 .settings-page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
 .settings-page-head > div:first-child { min-width: 0; flex: 1; }
 .settings-page-head h2 { margin: 0; font: 700 var(--text-xl)/1.2 var(--ui); }
@@ -1774,18 +1658,13 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .profile-dialog-card .settings-select { width: 100%; }
   .profile-welcome .settings-row > .settings-toggle.settings-row-switch { align-self: flex-start; }
 }
-/* Admin page: ops status as plain label/value lists and tables of numbers. */
-/* Admin page rhythm, one scale for every section: 3.5rem between sections (no dividers), --space-5 between the
-   parts of Status, --space-2 from a heading to what follows it, --space-4 between the blocks under a
-   section heading (text, list, table, form) and --space-3 inside a Status part. */
 .admin-pages > .irc-settings, .agents-page .admin-agents, .admin-stack { display: flex; flex-direction: column; gap: var(--space-4); }
-/* A gap, not a margin, so a hidden section leaves no space above the first one shown. */
+
 .admin-pages { display: flex; flex-direction: column; gap: 3.5rem; }
 .agents-page .admin-agents { margin-top: 3.5rem; }
 .admin-page .irc-settings h3, .agents-page .admin-agents h3 { margin: 0; font: 700 var(--text-xl)/1.25 var(--ui); }
 .admin-page .admin-status-head, .agents-page .admin-agents .admin-status-head { margin-bottom: calc(var(--space-2) - var(--space-4)); }
-/* Devices and IRC clients follow the same scale: --space-6 between sections, --space-2 from a heading to
-   its text and --space-4 between the blocks under it (text, form, list, buttons). */
+
 .settings-page .phone-offer { margin: 0; }
 .settings-page .session-settings, .irc-page .irc-settings, .irc-page .irc-settings > div:not(.irc-credential) { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; }
 .settings-page .phone-offer + .session-settings { margin-top: var(--space-6); }
@@ -1808,9 +1687,9 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .admin-status-table { overflow-x: auto; }
 .admin-status table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .admin-status th, .admin-status td { padding: var(--space-1) 0 var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-/* Alpine keeps its <template> as each row's first child, so the label cell is first-of-type, not first-child. */
+
 .admin-status th:first-of-type, .admin-status td:first-of-type { min-width: 7rem; padding: var(--space-1) var(--space-2) var(--space-1) 0; text-align: left; white-space: normal; }
-/* On a phone the day table scrolls sideways; the labels stay put. */
+
 @media (max-width: 500px) { .admin-status th:first-of-type, .admin-status td:first-of-type { position: sticky; left: 0; background: var(--bg); } }
 .admin-status th { color: var(--muted); font-weight: 500; }
 .admin-status tbody tr:last-child td { border-bottom: 0; }
@@ -1840,7 +1719,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .agent-quiet .link-button, .agent-quiet a { font-size: var(--text-xs); padding: 0; color: var(--muted); }
 .agent-quiet .spinner { margin: 0; }
 .agent-terminal-note { margin: .6rem 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
-/* Calls: a plain radio list. Colours come from the shared tokens, so dark and light both follow the theme. */
+
 .admin-calls-form { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; }
 .admin-calls-options { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .admin-calls-option { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: var(--space-2); min-height: 2.75rem; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); cursor: pointer; font-size: var(--text-sm); transition: background-color var(--dur-fast) ease; }
@@ -1851,7 +1730,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .admin-calls-copy { display: grid; gap: .1rem; }
 .admin-calls-copy small { color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
 .admin-calls-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-/* Tags are outlines, so the filled brand colour stays with the Save button. */
+
 .admin-calls-tag { padding: .1rem .45rem; border-radius: var(--radius-pill); color: var(--brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent); font-size: var(--text-xs); font-weight: 650; }
 .admin-calls-select { position: relative; display: block; }
 .admin-calls-active { position: absolute; inset: 0 2.4rem 0 0; display: flex; align-items: center; gap: .6rem; overflow: hidden; padding: 0 0 0 calc(.7rem + 1px); font: var(--text-sm)/1.35 var(--ui); white-space: nowrap; pointer-events: none; }
@@ -1860,15 +1739,14 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .admin-calls-tag.quiet { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .admin-calls-url { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .admin-calls-url + .field-hint, .admin-calls-form .profile-error, .admin-calls-form .profile-note { margin: 0; }
-/* Page menu: a quiet row of links under the account tabs, one admin page each. Desktop only; a phone
-   gets the same pages as a list of rows. */
+
 .admin-toc { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 var(--space-5); font-size: var(--text-sm); }
 .admin-toc a { padding: .35rem .7rem; border-radius: var(--radius-md); color: var(--muted); text-decoration: none; }
 .admin-toc a:hover { color: var(--text); text-decoration: none; }
 .admin-toc a.active { color: var(--brand); background: var(--active-fill); }
 .admin-toc a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .admin-index { margin-top: 0; }
-/* Webhook URL reveal: one scrollable single-line bar, curl tucked into a disclosure with a Lucide chevron. */
+
 .admin-hook-reveal p a { color: var(--brand); }
 .admin-hook-url { min-width: 0; max-width: 100%; margin: 0; }
 .admin-hook-url code { flex: 1; min-width: 0; font-size: var(--text-sm); }
@@ -1880,16 +1758,13 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .admin-hook-chev { display: inline-grid; place-items: center; width: 1rem; height: 1rem; transition: transform var(--dur-fast) ease; }
 .admin-hook-chev svg { width: 1rem; height: 1rem; }
 .admin-hook-curl[open] .admin-hook-chev { transform: rotate(90deg); }
-/* Agents off: a top-of-page empty state that says what agents are and who turns them on. */
 .agents-off { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); padding: var(--space-4); border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--panel-hi) 42%, transparent); }
 .agents-off h3 { margin: 0; font: 700 var(--text-lg)/1.3 var(--ui); }
 .agents-off p { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .agents-off .agents-off-action { color: var(--text); }
 .agents-off-line { justify-self: start; max-width: 100%; overflow-x: auto; padding: .35rem .55rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bg) 55%, transparent); font: var(--text-xs)/1.4 var(--mono); white-space: nowrap; }
 .agents-off-link { justify-self: start; color: var(--brand); font-size: var(--text-sm); }
-/* Phone: read top-down, with the copy command as the main action and links big enough to tap. */
-/* Agents page: a one-line lede, a panel per step (paste the command, enter the code), then the agent list.
-   Panels take the phone glass tokens, so the page reads like the tab bar on top of the same glow. */
+
 .agents-page .agent-install, .agents-page .agent-panel, .agents-page .agent-list { grid-template-columns: minmax(0, 1fr); }
 .agents-page .agent-install { display: grid; gap: var(--space-3); margin: 0 0 var(--space-5); }
 .agents-page .agent-lede { margin: 0 0 0 var(--space-1); color: var(--text); font-size: var(--text-base); line-height: 1.45; }
@@ -1906,13 +1781,13 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .agents-page .agent-list-title { margin: 0 0 0 var(--space-1); color: var(--muted); font: 650 var(--text-xs)/1.3 var(--ui); letter-spacing: .04em; text-transform: uppercase; }
 .agents-page .agent-rows { gap: 0; padding: var(--space-1); list-style: none; }
 .agents-page .agent-rows .agent-row { position: relative; align-items: center; gap: var(--space-1); min-height: 3.5rem; padding: .3rem .2rem .3rem .45rem; border: 0; border-radius: var(--radius-md); background: transparent; }
-/* A hairline between rows, starting under the names like an iOS list. */
+
 .agents-page .agent-rows .agent-row + .agent-row::before { content: ""; position: absolute; top: 0; left: 3.35rem; right: .45rem; height: 1px; background: color-mix(in srgb, var(--line) 55%, transparent); }
 @media (hover: hover) { .agents-page .agent-rows .agent-row:hover { background: color-mix(in srgb, var(--panel-hi) 45%, transparent); } }
 .agents-page .agent-open { gap: var(--space-3); min-height: 2.75rem; }
 .agents-page .agent-avatar { position: relative; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-round); background: var(--panel-hi); }
 .agents-page .agent-avatar img { width: 1.35rem; height: 1.35rem; object-fit: contain; }
-/* Online state as a dot on the harness icon; the label beside the name says it in words. */
+
 .agents-page .agent-avatar::after { content: ""; position: absolute; right: -.05rem; bottom: -.05rem; width: .7rem; height: .7rem; border-radius: var(--radius-round); background: var(--muted); box-shadow: 0 0 0 2px var(--panel); }
 .agents-page .agent-avatar[data-state="ready"]::after { background: var(--brand); }
 .agents-page .agent-avatar[data-state="working"]::after { background: var(--mine); }
@@ -1932,7 +1807,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .agents-page .agent-icon-button .menu-icon, .agents-page .agent-icon-button svg { width: 1rem; height: 1rem; }
 .agents-page .agent-icon-button:hover, .agents-page .agent-icon-button:focus-visible { background: var(--panel-hi); color: var(--text); outline: none; }
 .agents-page .agent-icon-button.danger:hover, .agents-page .agent-icon-button.danger:focus-visible { color: var(--danger); }
-/* The DMs switch on the agent row: the shared switch, compact and without its frame. */
+
 .agents-page .agent-dm-switch { flex: 0 0 auto; width: auto; min-height: 2.25rem; padding: 0 .4rem; border: 0; background: transparent; gap: .5rem; }
 .agents-page.mobile-screen .agent-rows .agent-row { flex-wrap: wrap; }
 .agents-page.mobile-screen .agent-renaming { flex-basis: 100%; }
@@ -1943,7 +1818,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .agents-page.mobile-screen .agent-pair { padding: .3rem .3rem .3rem .8rem; }
 .agents-page.mobile-screen .agent-pair code { font-size: var(--text-sm); }
 .agents-page.mobile-screen .agent-pair .copy-button, .agents-page.mobile-screen .agent-icon-button { width: 2.75rem; height: 2.75rem; }
-/* 44px tap targets for Use npx and Guide, pulled in so the panel stays tight. */
+
 .agents-page.mobile-screen .agent-quiet { flex-wrap: wrap; gap: 0 .6rem; }
 .agents-page.mobile-screen .agent-quiet:has(.link-button) { margin: -.55rem 0; }
 .agents-page.mobile-screen .agent-quiet .link-button, .agents-page.mobile-screen .agent-quiet a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--text-sm); }
@@ -2001,7 +1876,7 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .settings-toggle small::before { content: "·"; margin-right: .5rem; }
 .settings-toggle strong { font: 700 var(--text-sm)/1.25 var(--ui); }
 .settings-toggle small { color: var(--muted); font-size: var(--text-xs); }
-/* The trailing span is drawn as a switch; aria-checked carries the state and aria-label the name. */
+
 .settings-toggle > span:last-child { position: relative; flex: 0 0 auto; width: 2.5rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--secondary-fill); color: transparent; font-size: 0; transition: background-color var(--dur-fast) var(--ease-standard); }
 .settings-toggle > span:last-child::after { content: ""; position: absolute; top: .1875rem; left: .1875rem; width: 1.125rem; height: 1.125rem; border-radius: var(--radius-round); background: var(--muted); transition: translate var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard); }
 .settings-toggle[aria-checked="true"] > span:last-child { background: var(--brand-fill); }
@@ -2009,9 +1884,6 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 @media (prefers-reduced-motion: reduce) { .settings-toggle > span:last-child, .settings-toggle > span:last-child::after { transition: none; } }
 .settings-toggle:disabled { cursor: default; opacity: var(--disabled-opacity); }
 .settings-toggle .menu-icon { color: var(--muted); }
-/* Channel settings dialog: two toggles for everyone, owner fields below. */
-/* Channel settings: title + summary, then Your view, About, Access, Danger. Spacing separates sections; no hairlines.
-   Font floor in this dialog is .75rem. */
 .prefs-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: .35rem .1rem; border: 0; background: transparent; cursor: pointer; }
 .prefs-toggle:hover { color: var(--text); }
 .prefs-text { display: grid; gap: .15rem; min-width: 0; flex: 1; }
@@ -2067,15 +1939,14 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .composer { gap: .25rem; }
   .reaction-picker { display: none !important; }
 }
-/* Desktop messages: avatar column, name and time on the first row of a run, follow-ups tuck under. */
 @media (not (pointer: coarse)) and (min-width: 641px) {
   .msg { grid-template-columns: 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .45rem; margin-bottom: .8rem; }
   .msg:not(.cont):not(.action) { padding-top: .45rem; }
   .msg.action { grid-template-columns: 2.25rem auto minmax(0, 1fr); }
   .message-entry:has(.msg:not(.cont)) { margin-top: .55rem; }
-  /* Run spacing lives in the margin so the hover tint stops at the text. */
+
   .message-entry:has(+ .message-entry .msg.cont) .msg { margin-bottom: 0; }
-  /* Hovering, or holding the picker or menu open, tints the row the action lands on. Half the focus tint, no edge. */
+
   .msg { transition: background-color var(--dur-micro) ease; }
   .msg:hover, .msg.menu-open { background: color-mix(in srgb, var(--panel-hi) 28%, transparent); }
   .message-avatar { display: grid; grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 2.25rem; height: 2.25rem; margin-top: .1rem; font-size: var(--text-base); }
@@ -2091,15 +1962,14 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .msg.action .time { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; }
 }
 
-/* Touch: long-press sheet replaces hover picker + kebab; composer rides the keyboard; 44px targets. */
 @media (pointer: coarse), (max-width: 640px) {
   .reaction-tooltip { display: none !important; }
   header { gap: .5rem; padding-inline: 12px; }
-  /* Touch header: back, identity pill (name + topic or presence), unread DM avatars. Bell lives in More. */
+
   .room-heading { flex: 0 1 auto; min-width: 0; margin-left: auto; justify-items: end; }
   .room-title { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-height: 2.75rem; max-width: 100%; padding: .3rem .55rem .3rem .35rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); gap: .55rem; }
   .room-title .room-mark { width: 2.1rem; height: 2.1rem; font-size: var(--text-base); }
-  /* The members button pairs with the title's lock pill: same see-through circle, solid bright icon. */
+
   header > .members-toggle { position: relative; color: var(--text); }
   header > .members-toggle::before { content: ""; position: absolute; inset: 0; margin: auto; width: 2.1rem; height: 2.1rem; border-radius: var(--radius-round); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
   .room-title .room-mark.channel { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); }
@@ -2109,14 +1979,13 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .room-subtitle { display: block; overflow: hidden; color: var(--muted); font: 500 var(--text-xs)/1.2 var(--ui); text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
   .thread-link { gap: .35rem; margin-top: .25rem; color: var(--muted); font: 600 var(--text-xs)/1 var(--ui); white-space: nowrap; }
   .mobile-back svg, header button svg { width: 1.5rem; height: 1.5rem; stroke-width: 2; }
-  /* 44pt hit areas for small visuals */
+
   .image-preview summary::after { content: ""; position: absolute; inset: -.45rem; }
   .mobile-time { font-size: var(--text-2xs); }
-  /* Phones reach channels through More, and the channels panel hides both the back arrow and the × when it
-     stands alone, so the sheet keeps no + that could strand someone. */
+
   .section-add { display: none; }
   .header-logo { display: none; }
-  /* Signed out there is no back arrow, so the wordmark holds the left edge. */
+
   body.peeking header .header-logo { display: inline-flex; margin-right: auto; padding-left: .25rem; }
   header .mobile-back, header .header-icon { flex: 0 0 2.75rem; }
   .msg { min-height: 2.75rem; padding: .35rem .25rem; transition: translate var(--dur-micro) ease-out; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -2129,51 +1998,47 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
   .reaction-chips { margin-left: -.35rem; }
   .reaction-chip { min-height: 1.75rem; padding: .15rem .45rem; font-size: var(--text-sm); }
   .reaction-chip::after { content: ""; position: absolute; inset: -.35rem -.1rem; }
-  /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */
+
   .composer { left: 1rem; right: 1rem; bottom: .5rem; width: auto; padding: .5rem calc(.5rem + env(safe-area-inset-right, 0px)) .5rem calc(.5rem + env(safe-area-inset-left, 0px)); border-color: var(--composer-border); background: var(--composer-surface); box-shadow: var(--composer-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); translate: 0 calc(.5rem - var(--composer-bottom)); transition: translate var(--dur-micro) ease-out, border-radius var(--dur-fast) ease, border-color var(--dur-fast) ease; }
-  /* One line is a pill: half the 2.25rem button plus the padding and border, an exact radius so it
-     can ease into the 18px frame when focused or taller (attachments, several lines). A 999px pill put
-     the chips' corners and the send button outside the curve. */
+
   .composer { border-radius: calc(1.125rem + .5rem + 1px); }
   .composer:focus-within, .composer.tall { border-radius: 18px; }
-  /* While typing (or with multiline/attachments), text gets the full top row and + / Send drop below it. */
+
   .composer:focus-within .composer-editor, .composer.tall .composer-editor { flex-basis: 100%; padding: .2rem .35rem .1rem; }
   .composer:focus-within .composer-plus, .composer.tall .composer-plus { order: 1; }
   .composer:focus-within .composer-send, .composer.tall .composer-send { order: 2; margin-left: auto; }
-  /* Exact numeric radius (half of 2.25rem) so it morphs smoothly to 10px (concentric inside 18px card with 8px padding). */
+
   .composer-plus, .composer-send { border-radius: 1.125rem; transition: border-radius var(--dur-fast) ease, transform var(--dur-micro) ease, color var(--dur-fast) ease; }
   .composer:focus-within .composer-plus, .composer.tall .composer-plus,
   .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 9px; }
-  /* iOS pans the page up under the keyboard; --vv-top (composer-editor.ts) moves the bars back into view. */
+
   header, .mobile-screen-head { translate: 0 var(--vv-top, 0px); }
-  /* The phone message avatar is 24px; a 40px invisible pad makes it an easy tap and long press target. */
+
   .message-avatar.avatar-status-host::before { content: ""; position: absolute; inset: -.5rem; }
   .mobile-settings-body { min-height: 0; flex: 1; overflow-y: auto; padding: .75rem 1rem calc(var(--nav-h) + var(--nav-lift) + 1rem); }
   .channel-settings > .mobile-settings-body, .irc-settings > .mobile-settings-body { display: flex; flex-direction: column; }
   .channel-settings > .mobile-settings-body::before, .irc-settings > .mobile-settings-body::before { content: ""; margin-top: auto; }
   .chat #messages { padding-bottom: calc(var(--composer-space, 4rem) + var(--nav-lift) - var(--kb, 0px)); }
   body.kb-open .chat #messages { padding-bottom: calc(var(--composer-space, 4rem) + .5rem - var(--kb, 0px)); }
-  /* Visual buttons sit at 2.25rem (36px) so the 2-row expanded card stays compact; ::after keeps the 44px tap target. */
+
   .composer-plus, .composer-send { position: relative; width: 2.25rem; height: 2.25rem; }
   .composer-plus::after, .composer-send::after { content: ""; position: absolute; inset: -.25rem; }
   .composer-plus img { width: 1.1rem; height: 1.1rem; }
   .composer-send img { width: 1.65rem; height: 1.65rem; }
   header button, .channel-kebab { min-width: 2.75rem; min-height: 2.75rem; }
   .channel-menu button, .message-menu button { min-height: 2.75rem; }
-  /* Touch: row popovers become bottom sheets, like message actions. */
-  /* rooms-sheet's backdrop-filter makes fixed children position relative to it; span the viewport explicitly. */
+
   .rooms-sheet { backdrop-filter: none; background: var(--bg); }
   .channel-menu { position: fixed; z-index: var(--z-navigation-menu); inset: auto 0 0; width: 100vw; min-width: 0; padding: .75rem .75rem calc(.75rem + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-radius: 1.25rem 1.25rem 0 0; background: var(--glass-tint); backdrop-filter: var(--blur-heavy) saturate(1.3); -webkit-backdrop-filter: var(--blur-heavy) saturate(1.3); box-shadow: none; animation: sheet-in var(--dur-base) ease-out; }
   .channel-menu button { min-height: 2.9rem; padding: 0 .9rem; border-radius: var(--radius-md); font: var(--text-base)/1 var(--ui); }
   .channel-menu button:active { background: var(--panel-hi); }
-  /* Above-composer floaters: composer top edge = --composer-bottom + composer height (--composer-space minus kb and its 16px gap). */
+
   .toast-region, .giphy-results, .new-below { --above-composer: calc(var(--composer-bottom) + var(--composer-space, 4rem) - var(--kb, 0px) - 16px + .5rem); }
   .toast-region, .new-below { bottom: var(--above-composer); }
   .toast-region.no-composer { bottom: calc(var(--nav-h) + var(--nav-lift) + .75rem); }
   .giphy-results { inset: auto 0 var(--above-composer); }
 }
-/* A touchscreen laptop reports a coarse primary pointer between touches, which would take the selection
-   away from message text with a mouse or trackpad sitting right there. A fine pointer means copyable text. */
+
 @media (any-pointer: fine) {
   .msg { user-select: text; -webkit-user-select: text; }
 }
@@ -2191,14 +2056,14 @@ body.peeking .chat #messages { padding-bottom: calc(4.5rem + env(safe-area-inset
 .sheet-actions button:active { background: var(--panel-hi); }
 .sheet-actions button.danger { color: var(--danger); }
 .sheet-actions button.danger:active { background: color-mix(in srgb, var(--danger) 14%, transparent); }
-/* 1rem keeps iOS from zooming into the field; the native wheel picks the date and time. */
+
 .action-sheet .remind-form { padding: .25rem .5rem; }
 .action-sheet .remind-form input { min-height: 2.9rem; font-size: var(--text-base); }
 .action-sheet .remind-form-actions button { min-height: 2.75rem; flex: 1; }
-/* The sheet rides above the keyboard while the Add reaction field has focus. */
+
 dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .sheet-modal > .action-sheet { width: 100%; margin: auto 0 0; }
-/* The finger that opened the sheet is still down over it; Android would select the header text. */
+
 .sheet-modal { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sheet-modal input { user-select: text; -webkit-user-select: text; }
 .sheet-reactions button:disabled { opacity: var(--disabled-opacity); cursor: default; }
@@ -2304,7 +2169,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .auth-card input { width: 100%; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-md); outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: var(--text-base); }
 .auth-card input:focus { border-color: var(--brand); }
 .notice-card { position: relative; padding: 1.5rem; text-align: center; }
-/* Members list, shared by the desktop panel and the phone sheet. */
 .members-icon { display: block; width: 1.1rem; height: 1.1rem; background: currentColor; -webkit-mask: url(/icons/ui/members.svg?v=2) center / contain no-repeat; mask: url(/icons/ui/members.svg?v=2) center / contain no-repeat; }
 .members-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .25rem .5rem .6rem; }
 .members-close { margin-left: auto; align-self: center; padding: 0 .2rem; color: var(--muted); }
@@ -2326,11 +2190,10 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .member-copy small { color: var(--muted); font-size: var(--text-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .members-empty { margin: 0; padding: .5rem; color: var(--muted); font-size: var(--text-xs); }
 .members-sheet .sheet-head { padding-bottom: .35rem; }
-/* WebKit can leave a scroller inside a backdrop-filter sheet unpainted until it is touched; its own
-   compositing layer keeps the rows drawn. dvh tracks the iOS toolbar. */
+
 .members-sheet-list { max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0 .35rem .5rem; transform: translateZ(0); }
 .members-sheet-list .member-row { min-height: 2.9rem; }
-/* Command palette (Cmd/Ctrl+K), desktop. */
+
 .palette-modal { align-items: start; padding-top: 12vh; }
 .palette-modal .palette { animation: intro-in var(--dur-base) ease both; }
 @media (prefers-reduced-motion: reduce) { .palette-modal .palette { animation: none; } }
@@ -2353,7 +2216,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .palette-foot { display: flex; gap: .6rem; align-items: center; margin: 0; padding: .55rem 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent); color: var(--muted); font-size: var(--text-xs); }
 .palette-foot kbd { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.25rem; margin-right: .1rem; padding: 0 .3rem; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--bg); color: var(--text); font: 650 var(--text-2xs)/1 var(--ui); }
 :root { --search-hit-fill: color-mix(in srgb, var(--brand) 28%, transparent); --search-hit-ink: var(--text); }
-/* Channel search uses the shared palette glass and width, anchored under the header without dimming the transcript. */
+
 #channel-search-dialog { align-items: start; justify-items: center; padding-top: max(calc(var(--header-h) + .75rem), 18vh); background: transparent; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 #channel-search-dialog > section { margin: 0 auto; }
 .channel-search-palette { background: color-mix(in srgb, var(--panel) 92%, transparent); border-color: color-mix(in srgb, var(--brand) 70%, transparent); box-shadow: 0 0 1.5rem color-mix(in srgb, var(--brand) 20%, transparent), var(--shadow-lg); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); }
@@ -2422,7 +2285,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 }
 .invite-qr svg { width: 8.5rem; height: 8.5rem; }
 
-
 .join-eyebrow {
   color: var(--muted);
   font-size: var(--text-xs);
@@ -2436,18 +2298,12 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .join-error svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin-top: .15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .join-accept.btn-primary { width: 100%; }
 
-
-/* Local search index progress: shown while a fresh device walks older history backwards. The bar
-   fills with the fraction of the 6-month window this device has reached. */
 .channel-search-progress { display: inline-flex; flex: 1 1 auto; align-items: center; gap: .45rem; min-width: 0; }
 .channel-search-progress-track { flex: 0 0 auto; width: 3.5rem; height: .25rem; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; }
 .channel-search-progress-fill { display: block; height: 100%; background: var(--brand); transition: width var(--dur-base) var(--ease-standard); }
 .channel-search-progress-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .channel-search-older.search-older-history { color: var(--brand); }
 @media (prefers-reduced-motion: reduce) { .channel-search-progress-fill { transition: none; } }
-/* An agent's offline notice (+slirc/agent-offline). It stands outside the message layout, like the
-   date divider: no author row, aligned to the column's left edge, in the conversation intro's look,
-   so it reads as Slirc speaking. Once the agent is back the card leaves the transcript. */
 .agent-offline-card { margin: .45rem 0 .6rem; font-family: var(--ui); }
 .agent-offline-full { display: flex; align-items: flex-start; gap: .8rem; padding: .85rem .95rem .9rem; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel-hi) 50%, transparent); }
 .agent-offline-mark { position: relative; display: grid; place-items: center; flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-round); background: var(--panel-hi); }
@@ -2460,7 +2316,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .agent-offline-time { flex: 0 0 auto; margin-left: auto; color: var(--muted); font: var(--text-xs)/1.3 var(--ui); font-variant-numeric: tabular-nums; }
 .agent-offline-hint { margin: 0 0 .65rem; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .agent-offline-command { align-items: flex-start; margin: 0 0 .75rem; }
-/* One part per line: `cd <folder>`, then `claude --resume <id>`. A long folder may wrap; the id never does. */
+
 .agent-offline-card .agent-offline-command code { display: grid; gap: .15rem; padding: .5rem 0; background: none; white-space: normal; }
 .agent-offline-line { overflow-wrap: anywhere; }
 .agent-offline-line:last-child { white-space: nowrap; overflow-wrap: normal; }
@@ -2470,12 +2326,10 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   .agent-offline-full { gap: .65rem; padding: .75rem .8rem .8rem; }
   .agent-offline-mark { width: 2.1rem; height: 2.1rem; }
   .agent-offline-mark img { width: 1.35rem; height: 1.35rem; }
-  /* A full id can't fit a phone's width: there it breaks at its hyphens, never mid-word, and the
-     copy button still copies the one line. */
+
   .agent-offline-line:last-child { white-space: normal; overflow-wrap: normal; word-break: normal; }
 }
-/* GitHub webhook cards (issues, PRs, discussions, releases; see client/github-card.ts).
-   Same surface as agent-offline-card, with the instance-rail vertical pill aligned to the icon. */
+
 .gh-card { --gh-open: #a6e3a1; --gh-closed: #cba6f7; --gh-pr-closed: #f38ba8; --gh-release: #89b4fa; --gh-merged: #cba6f7; margin: .45rem 0 .6rem; font-family: var(--ui); }
 :root[data-theme="light"] .gh-card { --gh-open: #1a7f37; --gh-closed: #8250df; --gh-pr-closed: #cf222e; --gh-release: #0969da; --gh-merged: #8250df; }
 .gh-open { --gh-tone: var(--gh-open); }
@@ -2521,20 +2375,19 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .channel-intro-mark { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: .8rem; border-radius: var(--radius-round); background: var(--panel-hi); color: var(--muted); font: 750 var(--text-lg)/1 var(--ui); }
 .channel-intro-mark .lock-icon { width: 1rem; height: 1.4rem; }
 .channel-intro-mark .menu-icon { width: 1.5rem; height: 1.5rem; }
-/* The shell's inline .menu-icon svg rule pins glyphs at 1rem; the intro's larger icon fills its box. */
+
 .channel-intro-mark .menu-icon svg { width: 100%; height: 100%; }
 .channel-intro h2 { margin: 0 0 .2rem; font: 750 var(--text-xl)/1.2 var(--ui); letter-spacing: -.02em; }
 .channel-intro-meta { margin: 0 0 .7rem; color: var(--muted); font-size: var(--text-xs); }
 .channel-intro-topic { max-width: 40rem; margin: 0 0 1rem; color: var(--text); font-size: var(--text-base); line-height: 1.5; }
 .channel-intro-topic.muted { color: var(--muted); }
-/* Member view of the same welcome: mono copy, sized to sit inside the intro card. */
-/* Archived channel: a quiet pill in the composer's place, docked the same way. */
+
 .archived-channel { position: fixed; z-index: var(--z-header); left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); width: min(calc(100% - 1rem), 860px); display: flex; align-items: center; justify-content: center; gap: .5rem; margin: 0; padding: .8rem 1rem; border: 1px dashed color-mix(in srgb, var(--line) 95%, transparent); border-radius: var(--radius-pill); background: var(--glass-chrome); backdrop-filter: var(--glass-filter); color: var(--muted); font-size: var(--text-sm); text-align: center; translate: -50% 0; }
 .archived-channel .menu-icon { width: 1rem; height: 1rem; flex: 0 0 auto; }
 .channel-archive .channel-danger-button { color: var(--text); }
 
 .media-preview {
-  order: -2; /* first row, above the + button (order -1), input, and send */
+  order: -2;
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
@@ -2550,16 +2403,14 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   background: var(--panel-hi);
 }
 .media-chip img, .media-chip video { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* Uploading shows on the chips, and the status line is for screen readers only: a visible line in the
-   composer row squeezed the caption and grew the composer for the length of the upload, then the
-   whole composer dropped back at once. The composer keeps its height until the send clears it. */
+
 .media-preview.uploading .media-chip img { opacity: .5; }
 .media-preview.uploading .media-chip::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.25rem; height: 1.25rem; border: 2px solid transparent; border-top-color: var(--text); border-radius: var(--radius-round); animation: spin .8s linear infinite; }
 .media-preview.uploading .media-remove { visibility: hidden; }
-/* A video compressing before it stages: dimmed preview, percent in the middle, × cancels. */
+
 .media-chip.compressing video { opacity: .5; }
 .media-progress { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); font: var(--text-2xs)/1 var(--mono); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
-/* A failed send keeps its error on its own row instead of squeezing the caption. */
+
 .composer > .profile-error { order: -2; flex-basis: 100%; padding: 0 .25rem; }
 .media-name {
   position: absolute;
@@ -2591,18 +2442,14 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   cursor: pointer;
 }
 .media-remove:hover { background: var(--danger); color: var(--bg); }
-
-/* Photo and player lightbox. Every size is in viewport units: the dialog is fit-content, so a
-   percentage max-height inside it has nothing definite to resolve against and the picture would
-   overflow and be cropped. --lightbox-bar is the footer's height (padding plus one button row). */
 .lightbox { --lightbox-bar: 3.25rem; padding: 0; border: 0; border-radius: var(--radius-md); overflow: visible; background: #050508ee; color: var(--text); box-shadow: 0 2rem 6rem #000c; }
 .lightbox[open] { display: flex; flex-direction: column; position: fixed; inset: 0; width: fit-content; max-width: 92vw; height: fit-content; max-height: 94dvh; margin: auto; }
 .lightbox::backdrop { background: #050508cc; backdrop-filter: var(--blur-light); }
 .lightbox-media { display: grid; place-items: center; min-height: 0; border-radius: var(--radius-md); overflow: hidden; background: #000; color-scheme: dark; user-select: none; -webkit-user-select: none; }
-/* Fit: the whole picture, scaled down to the viewport, never up. */
+
 .lightbox-media img, .lightbox-media video { display: block; width: auto; height: auto; max-width: 92vw; max-height: calc(94dvh - var(--lightbox-bar)); object-fit: contain; }
 .lightbox-media img { cursor: zoom-in; }
-/* Players: as much of the viewport as 16:9 allows, whichever side binds. */
+
 .lightbox-media iframe { --ar: 1.7778; display: block; width: min(92vw, calc(82dvh * var(--ar)), 1400px); aspect-ratio: var(--ar); height: auto; border: 0; border-radius: var(--radius-md); background: #000; color-scheme: dark; }
 .lightbox-media iframe.compact { width: min(92vw, 40rem); }
 .lightbox-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .25rem 0; }
@@ -2614,13 +2461,12 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .lightbox-btn:focus-visible { opacity: 1; background: var(--panel-hi); color: var(--text); outline: none; }
 @media (hover: hover) { .lightbox-footer:hover .lightbox-btn { opacity: 1; } .lightbox-btn:hover { background: var(--panel-hi); color: var(--text); outline: none; } }
 .lightbox-btn:active { transform: scale(.92); }
-/* Fill the window: the whole picture, as large as the window allows. */
+
 .lightbox.maximized[open], .lightbox.zoomed[open] { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
 .lightbox.maximized .lightbox-media, .lightbox.zoomed .lightbox-media { flex: 1 1 auto; border-radius: 0; }
 .lightbox.maximized .lightbox-media img, .lightbox.maximized .lightbox-media video, .lightbox.maximized .lightbox-media iframe { width: 100vw; height: calc(100dvh - var(--lightbox-bar)); max-width: none; max-height: none; aspect-ratio: auto; object-fit: contain; }
 .lightbox.maximized .lightbox-footer, .lightbox.zoomed .lightbox-footer { padding-left: .75rem; padding-right: .75rem; }
-/* Real size: the picture at its natural pixels, panned by scrolling, dragging or touch. Auto margins
-   in a flex box center a small picture without cutting off the start of a large one. */
+
 .lightbox.zoomed .lightbox-media { display: flex; overflow: auto; overscroll-behavior: contain; }
 .lightbox.zoomed .lightbox-media img { flex: none; margin: auto; width: auto; height: auto; max-width: none; max-height: none; cursor: grab; }
 .lightbox.zoomed .lightbox-media.panning img { cursor: grabbing; }
@@ -2655,8 +2501,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   cursor: pointer;
 }
 .embed-thumb img, .msg .body .embed-thumb img { display: block; width: 100%; height: auto; max-width: none; max-height: none; aspect-ratio: 16 / 9; border-radius: 0; object-fit: cover; }
-/* Spotify's strip stops reflowing under 300px and crops. Narrow columns keep the strip at 300px and scale it
-   down in steps; the negative margin makes the card follow the visual height. */
+
 @container (max-width: 300px) {
   .embed-card:has(.embed-inline) { overflow: hidden; }
 }
@@ -2691,8 +2536,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   border-bottom: .55rem solid transparent;
 }
 .embed-thumb:hover .embed-play::before { transform: scale(1.12); }
-
-/* Threads nest one step under their channel; only the active channel shows them, four at most. */
 .nested-thread > .room { padding-left: 1.85rem; }
 .nested-thread .room-mark { width: 1.1rem; height: 1.1rem; }
 .nested-thread .room-mark .menu-icon { width: .85rem; height: .85rem; }
@@ -2702,10 +2545,8 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .mobile-row.nested strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-section-toggle svg { margin-left: auto; }
 
-
 .agent-connected .pair-actions { gap: .6rem; margin-top: .75rem; }
 
-/* New conversation dialog, groups under DMs, and the sent-invitations page. */
 .section-head { display: flex; align-items: center; margin: 16px 0 7px; }
 .section-head .section-title { flex: 1; min-width: 0; margin: 0; }
 .mobile-section-head { display: flex; align-items: center; justify-content: space-between; margin: 1.05rem .65rem .35rem; }
@@ -2720,13 +2561,13 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 
 .rail-link { display: flex; align-items: center; gap: .4rem; width: 100%; margin-bottom: .3rem; padding: .4rem .55rem; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); font: 650 var(--text-xs)/1 var(--ui); text-align: left; cursor: pointer; transition: color var(--dur-fast) ease; }
 .rail-link:hover, .rail-link:focus-visible { color: var(--text); }
-/* Ghost shortcut: an active route reads from text colour, never a filled panel. */
+
 .rail-link.active { color: var(--text); }
 .rail-link:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .rail-link .menu-icon { width: .9rem; height: .9rem; }
-/* One shared ghost row owns the hover/focus background; the invite action flexes, the X sits in flow. */
+
 .rail-shortcut { display: flex; align-items: center; gap: .1rem; margin-bottom: .3rem; padding-right: .1rem; border-radius: var(--radius-md); background: color-mix(in srgb, var(--panel) 55%, transparent); backdrop-filter: var(--glass-filter); -webkit-backdrop-filter: var(--glass-filter); transition: background-color var(--dur-fast) ease; }
-/* The shortcut floats over the scrolling list; the tint keeps Chromium's blur readable. */
+
 .rail-shortcut:hover, .rail-shortcut:focus-within { background: color-mix(in srgb, var(--panel-hi) 70%, transparent); }
 .rail-shortcut .rail-link { flex: 1; min-width: 0; margin-bottom: 0; }
 .rail-dismiss { flex: 0 0 auto; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--dur-micro) ease, color var(--dur-fast) ease; }
@@ -2734,7 +2575,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .rail-dismiss:hover, .rail-dismiss:focus-visible { color: var(--text); }
 .rail-dismiss:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .rail-dismiss .menu-icon { width: .75rem; height: .75rem; }
-/* Touch has no hover, so the X stays discoverable and tappable. */
+
 @media (pointer: coarse) {
   .rail-shortcut .rail-dismiss { opacity: 1; pointer-events: auto; width: 2.75rem; height: 2.75rem; }
 }
@@ -2765,7 +2606,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .new-conversation-email .field-hint { margin: 0; }
 .new-conversation-email-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .5rem; }
 .new-conversation-email-actions .btn-primary { margin-left: auto; }
-/* Invite many: a ledger of addresses with one status each, a bar that counts them, and a meter while sending. */
+
 .bulk-invite-card { box-sizing: border-box; width: min(36rem, 100%); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; text-align: left; }
 .bulk-invite-body { display: grid; gap: var(--space-3); min-height: 0; }
 .bulk-invite-card .new-conversation-head { margin-bottom: var(--space-4); }
@@ -2775,7 +2616,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .bulk-invite-field select { min-height: 2.5rem; padding: .55rem 2.4rem .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-md); outline: none; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239399b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .85rem center / 1rem; color: var(--text); font: var(--text-sm)/1.35 var(--ui); appearance: none; -webkit-appearance: none; cursor: pointer; }
 .bulk-invite-field select:focus { border-color: var(--brand); }
 .bulk-invite-hint { margin: 0; }
-/* Disabled reads as unavailable, not as a dimmer go button. */
+
 .bulk-invite-body .btn-primary:disabled { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); opacity: 1; }
 .bulk-invite-drop { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); transition: border-color var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard); }
 .bulk-invite-drop:focus-within { border-color: var(--brand); }
@@ -2842,17 +2683,14 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .invitation-explainer { margin: .4rem 0 .9rem; }
 .invitation-empty { margin: .75rem 0 0; padding: .875rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: color-mix(in srgb, var(--panel) 60%, transparent); color: var(--muted); font: var(--text-base)/1.45 var(--ui); }
 .invitation-empty a { color: var(--mine); }
-/* Invitations vertical rhythm. Deliberate groups (heading / copy / feedback / actions), scoped
-   here so the shared .field-hint negative margin and other profile pages stay untouched. */
+
 .invitations-page .invitations-heading { margin: 0 0 .8rem; }
 .invitations-page .field-hint { margin: .4rem 0 0; font-size: var(--text-base); }
 .invitations-page .invitation-explainer { margin: 0 0 1.6rem; }
 .invitations-page .invitation-empty { margin-top: 1.6rem; }
 .invitations-page .profile-error { margin: 1rem 0 0; font-size: var(--text-base); }
 .invitations-page .admission-requests { margin-top: 2.4rem; }
-/* Compact informative notice: subtle panel for empty state, light danger tint for a load failure
-   with its Retry inside. Placed after the scoped .profile-error rules so the inner copy loses
-   their leading margin. No stripe, no divider. */
+
 .invitation-notice-error { margin: 1rem 0 0; padding: .875rem 1rem; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .invitation-notice-error .profile-error { margin: 0; }
 .invitation-notice-error .btn-secondary { margin-top: .75rem; background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 40%, var(--line)); color: var(--danger); }
@@ -2872,7 +2710,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .invitation-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--danger); font: 650 var(--text-sm)/1.2 var(--ui); }
 @media (prefers-reduced-motion: reduce) { .plus-button, .rail-link, .rail-shortcut, .rail-dismiss { transition: none; } }
 
-/* Invitation landing/acceptance. Reuses the shared auth-card and join-* typography. */
 .invitation-card { display: grid; gap: .75rem; text-align: left; }
 .invitation-body { display: grid; gap: .9rem; }
 .invitation-body h2 { margin: 0; font: 700 var(--text-lg)/1.3 var(--ui); }
@@ -2880,8 +2717,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .invitation-body .join-accept { width: 100%; margin-top: .25rem; }
 .invitation-dismiss { justify-self: start; }
 
-/* Admission. Reuses the invitation card, join-* typography and invitation rows; only the action
-   row needs a narrow stacked layout so both destinations stay full-width on a phone. */
 .admission-card { display: grid; gap: .75rem; text-align: left; }
 .admission-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .admission-actions button { min-height: 2.75rem; }
@@ -2889,7 +2724,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .admission-card .link-button { min-height: 2.75rem; padding-inline: .5rem; }
 @media (max-width: 30rem) { .admission-actions { display: grid; } .admission-actions button { width: 100%; } }
 .admission-dismiss { justify-self: start; }
-/* Channel groups on the Channels page, and their editor in Admin. */
+
 .channel-groups { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .channel-groups h3, .channel-groups > p { margin: 0; }
 .channel-group-row { align-items: center; }
@@ -2903,7 +2738,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .admin-group-badge a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .admin-group-badge img { display: block; height: 20px; width: auto; }
 .admin-group-badge .link-button { flex: 0 0 auto; min-height: 2.5rem; padding-inline: .35rem; }
-/* A row's overflow menu: the three dots, and the list that opens under them. */
+
 .row-menu { position: relative; flex-shrink: 0; align-self: center; }
 .row-menu summary { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-md); color: var(--muted); cursor: pointer; list-style: none; }
 .row-menu summary::-webkit-details-marker { display: none; }
@@ -2918,18 +2753,18 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .row-menu .row-menu-list > :disabled, .row-menu .row-menu-list > .disabled { opacity: var(--disabled-opacity); pointer-events: none; }
 .admin-group-block { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
 .admin-group-block input { width: auto; margin-top: .2rem; }
-/* Manage on the Channels page: each of a group's five channels is one switch row, name over heading. */
+
 .group-manage-copy { display: grid; gap: .125rem; min-width: 0; }
 .group-manage-copy strong { font-family: var(--mono); overflow-wrap: anywhere; }
 .group-manage-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-manage .settings-toggle small::before { content: none; }
-/* The repository picker on the Channels page: one field, a short list of matches under it. */
+
 .repo-combo { display: grid; gap: var(--space-2); }
 .repo-combo-list { gap: .2rem; }
 .repo-combo-list .agent-row { min-height: 0; padding: .45rem .65rem; cursor: pointer; }
 .repo-combo-list .agent-row.active { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .repo-combo-list small { display: block; overflow: hidden; color: var(--muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
-/* A repository that just went live: a short headline, where to go, the badge, then a quiet way to connect another. */
+
 .connect-live { display: grid; gap: var(--space-4); padding: var(--space-4); border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line)); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--brand) 6%, transparent); }
 .connect-live-head { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
 .connect-live-dot { flex: 0 0 auto; width: .625rem; height: .625rem; margin-top: .35rem; border-radius: var(--radius-round); background: var(--brand); box-shadow: 0 0 0 .25rem color-mix(in srgb, var(--brand) 22%, transparent); }
@@ -2941,14 +2776,14 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .connect-live-page { display: inline-flex; align-items: center; text-decoration: none; }
 .connect-live-again { justify-self: start; padding: 0; }
 .connect-live-again:disabled { opacity: var(--disabled-opacity); cursor: default; }
-/* The README badge block: its title and format switch, the badge as shields.io draws it, the snippet in a code box. */
+
 .group-badge { display: grid; gap: var(--space-2); min-width: 0; }
 .connect-live .group-badge { padding-top: var(--space-4); border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .group-badge-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .group-badge-title { font: 700 var(--text-sm)/1.25 var(--ui); }
 .group-badge-format button { min-height: 1.75rem; padding: 0 .65rem; font-size: var(--text-xs); }
 @media (pointer: coarse) { .group-badge-format button { min-height: 2.5rem; } }
-/* The preview keeps the badge's height whether or not the image loads, so nothing below it moves. */
+
 .group-badge-preview { display: flex; align-items: center; min-height: 2.75rem; padding: 0 var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .group-badge-preview a { display: inline-flex; border-radius: var(--radius-xs); }
 .group-badge-preview a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -2960,15 +2795,12 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .group-badge-code .group-badge-copy { flex: 0 0 auto; min-height: 0; min-width: 4.75rem; border-left: 1px solid var(--line); border-radius: 0; }
 .group-manage-heading { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .group-manage-heading legend { padding: 0; margin-bottom: var(--space-1); font: 700 var(--text-sm)/1.25 var(--mono); }
-/* A channel group's icon: this instance's copy of the project's favicon, or the GitHub mark.
-   14px beside the name in the sidebar header, larger in lists. The chevron keeps its own place,
-   so group headers line up with the built-in section headers. */
+
 .group-icon { flex: 0 0 auto; display: inline-grid; place-items: center; width: .875rem; height: .875rem; overflow: hidden; border-radius: var(--radius-xs); color: var(--muted); }
 .group-icon.large { width: 2rem; height: 2rem; align-self: center; border-radius: var(--radius-sm); }
 .group-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .group-icon svg.group-icon-mark, .section-title .group-icon svg.group-icon-mark, .mobile-section-toggle .group-icon svg.group-icon-mark { position: static; width: 100%; height: 100%; margin: 0; translate: none; transform: none; fill: currentColor; stroke: none; transition: none; }
 .group-icon.large svg.group-icon-mark { width: 1.5rem; height: 1.5rem; }
-/* One palette, selected before paint by theme.js. Brand fills stay lime; ink meets text contrast. */
 :root[data-theme="light"] {
   --nav-surface: rgb(255 255 255 / .45);
   --nav-edge: inset 0 1px 0 rgb(255 255 255 / .7), inset 0 0 0 1px rgb(76 79 105 / .06), 0 .5rem 1.5rem -.75rem rgb(76 79 105 / .25);
@@ -3008,17 +2840,17 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   --active-ring: #2377192e;
   --mention-me-fill: #b8e7b6;
   --avatar-fill: #ccd0da;
-  /* Light panel-hi equals panel, so secondary buttons take Surface0/Surface1 to stay visible on cards. */
+
   --secondary-fill: #ccd0da;
   --secondary-fill-hover: #bcc0cc;
 }
 .theme-setting { margin: 1rem 0 .5rem; }
-/* Both controls use real Lucide glyphs, not dark-only coloured image assets. */
+
 .composer .composer-plus, .composer .composer-send {
   width: 2.15rem; height: 2.15rem; border: 0; border-radius: var(--radius-round);
   background: var(--brand-fill); color: var(--on-brand);
 }
-/* + is secondary to Send: plain muted glyph, no brand circle. */
+
 .composer .composer-plus { background: transparent; color: var(--muted); }
 .composer .composer-plus:hover, .composer .composer-plus:active { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
 .composer-plus svg, .composer-send svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -3035,7 +2867,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 :root[data-theme="light"] .channel-drag-ghost { background: var(--bg); }
 :root[data-theme="light"] .room.active .room-mark, :root[data-theme="light"] .room.active .room-mark:not(:has(img[src^="data:image/svg+xml"])):not(:has(img[src^="/icons/agents/"])) { box-shadow: 0 0 0 2px var(--active-ring); }
 :root[data-theme="light"] :where(.peer-avatar, .profile-avatar, .message-avatar, .mention-avatar, .typing-avatar, .thread-avatar) { background: var(--avatar-fill); }
-/* Initials sit on pastel fills in both themes, so they keep dark ink; --bg would turn them white here. */
+
 :root[data-theme="light"] :where(.profile-avatar, .message-avatar, .profile-modal-avatar) { color: var(--text); }
 :root[data-theme="light"] .chat .msg .body .mention.me { background: var(--mention-me-fill); color: var(--text); }
 :root[data-theme="light"] .msg .body a { text-decoration: underline; text-underline-offset: .15em; }
@@ -3044,7 +2876,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 :root[data-theme="light"] { --nav-dot-ring: #fff; }
 :root[data-theme="light"] .plus-button img, :root[data-theme="light"] .section-add img,
 :root[data-theme="light"] .home-brand img[src*="/icons/ui/"] { filter: brightness(.52) saturate(1.6); }
-/* The shell wordmark: slirc.org on the public playground, slirc.app on private workspaces (data-brand from the server). */
+
 :root[data-theme="light"] img.brand-wordmark { content: url("/brand-org-light.svg"); }
 :root[data-brand="app"] img.brand-wordmark { content: url("/brand-app-dark.svg"); }
 :root[data-brand="app"][data-theme="light"] img.brand-wordmark { content: url("/brand-app-light.svg"); }
@@ -3052,15 +2884,15 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 :root[data-theme="light"] img[src="/icons/slirc.svg"] { content: url("/icons/slirc-light.svg"); }
 :root[data-theme="light"] img[src*="/icons/ui/nav-home.svg"] { content: url("/icons/ui/nav-home-light.svg"); }
 :root[data-theme="light"] img[src*="/icons/ui/nav-dms.svg"] { content: url("/icons/ui/nav-dms-light.svg"); }
-/* The light gradient icons carry their own colour; only the monochrome ones need the darkening filter. */
+
 :root[data-theme="light"] .home-brand img[src*="/icons/ui/nav-dms"] { filter: none; }
-/* Helper bot marks are data URIs in Catppuccin Mocha colours; light swaps each for its Latte file. */
+
 :root[data-theme="light"] img[src^="data:image/svg+xml"][src*="41F79B" i] { content: url("/icons/bots/help-light.svg"); }
 :root[data-theme="light"] img[src^="data:image/svg+xml"][src*="fab387" i] { content: url("/icons/bots/remind-light.svg"); }
 :root[data-theme="light"] img[src^="data:image/svg+xml"][src*="cba6f7" i] { content: url("/icons/bots/poll-light.svg"); }
 :root[data-theme="light"] img[src^="data:image/svg+xml"][src*="89dceb" i] { content: url("/icons/bots/welcome-light.svg"); }
 :root[data-theme="light"] img[src^="data:image/svg+xml"][src*="f9e2af" i] { content: url("/icons/bots/updates-light.svg"); }
-/* Monochrome agent marks are drawn in the dark text colour; light swaps in the Latte text variant. */
+
 :root[data-theme="light"] img[src="/icons/agents/pi.svg"] { content: url("/icons/agents/pi-light.svg"); }
 :root[data-theme="light"] img[src="/icons/agents/agent.svg"] { content: url("/icons/agents/agent-light.svg"); }
 :root[data-theme="light"] img[src*="/wordmark"] { filter: brightness(0) saturate(100%) invert(31%) sepia(12%) saturate(1046%) hue-rotate(195deg) brightness(94%) contrast(88%); }
@@ -3074,14 +2906,12 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .btn-secondary.busy::after { border-top-color: var(--text); }
 .btn-danger.busy::after { border-top-color: var(--bg); }
 :root[data-theme="light"] .btn-danger:not(:disabled):hover, :root[data-theme="light"] .btn-danger:focus-visible { background: color-mix(in srgb, var(--danger) 90%, black); }
-/* Media is still a dark viewing surface, regardless of the surrounding app theme. */
+
 :root[data-theme="light"] .lightbox { color: #cdd6f4; --text: #cdd6f4; --brand: #a6e3a1; --line: #313244; }
 
 @media (max-width: 34rem) { .invitations-heading { align-items: flex-start; flex-direction: column; gap: .2rem; } .invitation-quota { text-align: left; } .invitations-page .invitations-heading { margin-bottom: .75rem; } .invitations-page .invitation-explainer { margin-bottom: 1.25rem; } .invitations-page .invitation-empty { margin-top: 1.25rem; } .invitations-page .admission-requests { margin-top: 1.75rem; } }
-/* After the light hover override so the notice ring wins in both themes. */
+
 :root .invitation-notice-error .btn-secondary:not(:disabled):hover, :root .invitation-notice-error .btn-secondary:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 55%, var(--line)), 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
-/* People: the admin's open join link, above the sent invitations. The shell is the Devices
-   "Add your phone" card (.phone-offer); rows, pills and buttons are the existing ones. */
 .join-links { grid-template-columns: minmax(0, 1fr); margin-bottom: 1.5rem; }
 .profile-dialog-card .join-link-form { display: flex; align-items: center; gap: .6rem; }
 .profile-dialog-card .join-link-form select { width: auto; flex: 1 1 0; min-width: 0; }
@@ -3101,7 +2931,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .join-link-url { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font: var(--text-sm)/1.3 var(--mono); }
 .join-link-copy-button { display: inline-flex; align-items: center; gap: .4rem; flex: 0 0 auto; }
 .join-link-copy-button .menu-icon svg { width: 1rem; height: 1rem; }
-/* Phones: the icon alone, so the URL keeps the room; the button keeps its accessible name. */
+
 @media (pointer: coarse), (max-width: 500px) {
   .join-link-copy-button { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
   .join-link-copy-label { display: none; }
@@ -3111,7 +2941,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .past-toggle { justify-self: start; padding: 0; color: var(--muted); }
 .past-toggle:hover, .past-toggle:focus-visible { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .join-link-row { transition: none; } }
-/* Invitation rows: icon and status sit beside the email; actions line up under the text. */
+
 .invitations-page .invitation-main { align-items: flex-start; }
 .invitations-page .invitation-main .room-mark { margin-top: -.05rem; background: transparent; }
 .invitations-page .invitation-main .invitation-status { margin-top: .1rem; }
@@ -3119,7 +2949,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .invitations-page .invitation-actions-row { align-items: center; gap: 1rem; }
 @media (pointer: fine) { .invitations-page .invitation-actions-row .link-button { min-width: 0; min-height: 0; padding: 0; } }
 
-/* Report and block. */
 .whois-safety { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); }
 .whois-safety .profile-note, .whois-safety .profile-error { flex-basis: 100%; margin: 0; }
 .blocked-message { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
@@ -3147,9 +2976,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .profile-legal a:hover, .profile-legal a:focus-visible { border-bottom-color: currentColor; }
 .profile-legal a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--radius-xs); }
 @media (prefers-reduced-motion: reduce) { .profile-legal a { transition: none; } }
-/* Poll cards (+slirc/poll=<id>). Like the agent offline card, a poll stands outside the message
-   layout in the conversation intro's look. Options read as a ledger: a tick, the label, voters'
-   faces, a tabular count, and a thin bar of the share of people who picked it. */
 .poll-card { width: min(100%, 30rem); margin: .45rem 0 .7rem; font-family: var(--ui); }
 .poll-card-body, .poll-card.is-loading { padding: .85rem .95rem .7rem; border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel-hi) 50%, transparent); }
 .poll-loading { margin: 0; color: var(--muted); font-size: var(--text-sm); }
@@ -3211,11 +3037,8 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .poll-view-votes { padding: .3rem .5rem; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--brand); font: 700 var(--text-sm)/1.2 var(--ui); cursor: pointer; }
 .poll-view-votes:hover, .poll-view-votes:focus-visible { background: color-mix(in srgb, var(--brand) 12%, transparent); outline: none; }
 
-/* The composer's + menu sits above the button. */
-/* Teleported to <body>; placePlusMenu (popups.ts) sets left and bottom from the + button. */
 .composer-plus-menu { position: fixed; z-index: var(--z-floating); top: auto; right: auto; }
 
-/* Create-poll dialog and the votes sheet: a centred card on desktop, a bottom sheet on phones. */
 .poll-dialog-card { text-align: left; }
 .poll-dialog-card.notice-card { width: min(28rem, calc(100vw - 2rem)); padding: 1.15rem 1.25rem 1.25rem; }
 .poll-dialog-card.action-sheet { max-height: calc(100dvh - 2rem - var(--kb, 0px)); overflow-y: auto; padding-inline: 1rem; }
@@ -3271,10 +3094,10 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .poll-draft-row .poll-option-input { flex: 1; min-width: 0; }
 .poll-option-remove svg { width: .95rem; height: .95rem; }
 .poll-dialog-card .pair-actions.poll-actions { justify-content: flex-end; }
-/* On desktop the card starts where message avatars do, past the time gutter of .msg. On a phone it fills the column. */
+
 @media (not (pointer: coarse)) and (min-width: 641px) { .poll-card { margin-left: .45rem; } }
 .poll-dialog-card .poll-votes-question { color: var(--text); }
-/* Job cards: a bot's daily job digest, drawn on the poll card's frame. */
+
 .job-card { width: min(100%, 36rem); }
 .job-card .poll-by { overflow-wrap: anywhere; }
 .job-tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin: .75rem 0 .35rem; }
@@ -3287,7 +3110,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .job-list li + li .job-row { box-shadow: 0 -1px 0 color-mix(in srgb, var(--line) 55%, transparent); }
 .job-row:hover { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
 .job-logo { position: relative; display: grid; place-items: center; width: 2rem; height: 2rem; overflow: hidden; border-radius: var(--radius-sm); }
-/* Logos are drawn for white; the letter tile under one shows when it fails to load. */
+
 .job-logo img { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; object-fit: contain; }
 .job-logo > span { display: grid; place-items: center; width: 100%; height: 100%; background: color-mix(in srgb, var(--brand) 22%, var(--panel-hi)); color: var(--text); font: 750 var(--text-sm)/1 var(--ui); }
 .job-main { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
@@ -3302,8 +3125,6 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .job-foot a:hover { text-decoration: underline; }
 @media (max-width: 500px) { .job-pay { padding-inline: .35rem; } }
 @media (prefers-reduced-motion: reduce) { .job-tabs button, .job-row { transition: none; } }
-
-/* IRCv3 +reply thread bar and docked side panel. */
 .reply-broadcast-note {
   display: inline-flex;
   align-items: center;
@@ -3423,7 +3244,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .reply-thread-title strong { font: 700 var(--text-sm)/1.2 var(--ui); }
 .reply-thread-title small { color: var(--muted); font: var(--text-xs)/1.2 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply-thread-close, .reply-thread-back { padding: 0 .2rem; color: var(--muted); }
-/* Same 2.25rem box and right edge as the header's members toggle above it, so the two icons line up. */
+
 .reply-thread-close { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; padding: 0; border-radius: var(--radius-md); }
 .reply-thread-more svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .reply-thread-close:hover, .reply-thread-close:focus-visible { background: var(--panel-hi); }
@@ -3444,8 +3265,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   font: 600 var(--text-xs)/1 var(--ui);
 }
 .reply-thread-empty { margin: 0; color: var(--muted); font: var(--text-sm)/1.4 var(--ui); }
-/* Phone thread: the shared phone header (blur, back chevron on the left, title pill on the right) floats
-   over the stream, and the parent message heads the stream above a ruled reply count. */
+
 @media (max-width: 899px) {
   .reply-thread-head { position: absolute; z-index: 1; inset: 0 0 auto; min-height: var(--header-h); gap: .5rem; padding: env(safe-area-inset-top, 0px) 12px 0; background: transparent; backdrop-filter: var(--blur-medium); -webkit-backdrop-filter: var(--blur-medium); translate: 0 var(--vv-top, 0px); }
   .reply-thread-head .reply-thread-back { flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; padding: 0; color: var(--text); }
@@ -3481,7 +3301,7 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   font: 700 var(--text-xs)/1 var(--ui);
 }
 .reply-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* An agent glyph, bot icon or the app logo shows bare at the transcript's 2.25rem, as .message-avatar does. */
+
 .reply-row:has(> .reply-avatar img[src^="data:image/svg+xml"]), .reply-row:has(> .reply-avatar img[src^="/icons/agents/"]), .reply-row:has(> .reply-avatar img[src^="/icons/slirc.svg"]) { grid-template-columns: 2.25rem minmax(0, 1fr); }
 .reply-avatar:has(img[src^="data:image/svg+xml"]), .reply-avatar:has(img[src^="/icons/agents/"]), .reply-avatar:has(img[src^="/icons/slirc.svg"]) { width: 2.25rem; height: 2.25rem; background: transparent; border-radius: 0; }
 .reply-avatar:has(img[src^="data:image/svg+xml"]) > span, .reply-avatar:has(img[src^="/icons/agents/"]) > span, .reply-avatar:has(img[src^="/icons/slirc.svg"]) > span { display: none; }
@@ -3576,25 +3396,18 @@ dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
   font: var(--text-xs)/1.2 var(--ui);
   cursor: pointer;
 }
-/* Desktop composers keep the concentric pill/card radius (button radius + equal 6px padding + 1px border) with circular + and Send buttons. */
-/* Desktop thread docked beside the channel: two composers on screen, so only one looks ready to send.
-   The focused one is active; with neither focused, the thread composer is. The other keeps its draft
-   and works, but its send button and border go gray until it takes focus. Phones never dock the thread. */
+
 body.reply-thread-docked .reply-composer-box,
 body.reply-thread-docked .composer:focus-within { border-color: var(--composer-focus-border); }
 body.reply-thread-docked:has(#composer:focus-within) .reply-composer-box { border-color: var(--composer-border); }
 body.reply-thread-docked .composer:not(:focus-within) .composer-send:not(:disabled),
 body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabled) { background: var(--secondary-fill); color: var(--muted); }
-
-
-/* Call start confirmation popover, under the header headphones button. */
 .call-confirm { position: fixed; z-index: var(--z-floating); top: calc(var(--header-h) + .5rem); right: 1rem; width: min(18rem, calc(100vw - 1rem)); padding: .85rem .9rem; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: var(--blur-medium); -webkit-backdrop-filter: var(--blur-medium); box-shadow: 0 .75rem 2rem var(--shadow); }
 .call-confirm strong { display: block; font: 700 var(--text-sm)/1.3 var(--ui); overflow-wrap: anywhere; }
 .call-confirm p { margin: .3rem 0 .75rem; color: var(--muted); font: var(--text-xs)/1.4 var(--ui); }
 .call-confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .call-confirm-actions button { min-height: 2.25rem; padding-inline: .8rem; }
 
-/* A posted "Started a call" line, as a card with Join (or quiet Rejoin once stale). */
 .call-card { display: inline-flex; align-items: center; gap: .65rem; max-width: 100%; margin: .15rem 0; padding: .55rem .6rem .55rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); font-family: var(--ui); }
 .call-card > .menu-icon { color: var(--brand); }
 .call-card.stale > .menu-icon { color: var(--muted); }
@@ -3603,14 +3416,10 @@ body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabl
 .call-card.stale .call-card-text strong { color: var(--muted); font-weight: 550; }
 .call-card-text small { color: var(--muted); font: var(--text-xs)/1.3 var(--ui); overflow-wrap: anywhere; }
 .call-join { min-height: 2rem; padding-inline: .9rem; }
-/* The README intro card at the top of a channel group's #general (partials/readme-card.html).
-   A client card, not a message. Its body is HTML the server rendered from the README with a
-   fixed set of tags and no classes (src/readme-render.ts), so everything inside is styled by
-   element here. Colours come from the theme tokens, so light and dark both have a value. */
 .readme-card { align-self: stretch; margin: var(--space-3) var(--space-3) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel) 70%, transparent); color: var(--text); font: var(--text-sm)/1.5 var(--ui); overflow-wrap: anywhere; }
 .readme-card-title { display: flex; gap: var(--space-2); margin: 0 0 var(--space-2); color: var(--muted); font: 650 var(--text-xs)/1.3 var(--ui); letter-spacing: .04em; text-transform: uppercase; }
 .readme-card-repo { font-weight: 400; letter-spacing: 0; text-transform: none; }
-/* The GitHub mark before the label, a link to the repository. */
+
 .readme-card-title { align-items: center; }
 .readme-card-github { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: -.25rem 0 -.25rem -.25rem; border-radius: var(--radius-sm); color: var(--muted); transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
 .readme-card-github svg { width: .9rem; height: .9rem; fill: currentColor; }
@@ -3619,8 +3428,7 @@ body.reply-thread-docked:has(#composer:focus-within) .reply-send-btn:not(:disabl
 @media (pointer: coarse) { .readme-card-github { width: 2.25rem; height: 2.25rem; margin: -.6rem 0 -.6rem -.6rem; } }
 @media (prefers-reduced-motion: reduce) { .readme-card-github { transition: none; } }
 .readme-body { position: relative; display: grid; gap: var(--space-2); }
-/* Collapsed: about six lines, then a fade into the card. The server sends the opening as whole
-   blocks; this only stops a long block from running on. */
+
 .readme-card:not(.open) .readme-body { max-height: 9.5rem; overflow: hidden; }
 .readme-card.has-more:not(.open) .readme-body::after { content: ""; position: absolute; inset: auto 0 0; height: 2.5rem; background: linear-gradient(to bottom, transparent, var(--panel)); pointer-events: none; }
 .readme-body :is(h3, h4, h5, h6, p, ul, ol, blockquote, pre, table, hr) { margin: 0; }

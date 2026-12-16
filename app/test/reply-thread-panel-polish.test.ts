@@ -26,7 +26,7 @@ test("toggleMenuAt opens the panel's menu, and a second press closes it", () => 
   actions.toggleMenuAt(message);
   expect(actions.actionMessageId).toBe("");
   expect(actions.panelMenu).toBe(false);
-  actions.toggleThreadMenu(message); // the row's own menu is not the panel's
+  actions.toggleThreadMenu(message);
   expect(actions.panelMenu).toBe(false);
 });
 

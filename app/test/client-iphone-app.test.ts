@@ -1,5 +1,3 @@
-// "Get the iPhone app" shows only when /api/apps returns a TestFlight join link, and never inside
-// the iOS app itself.
 import { afterEach, expect, test } from "bun:test";
 import { createIphoneApp } from "../client/iphone-app.ts";
 import { inIosApp } from "../client/native-shell.ts";

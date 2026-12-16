@@ -2,9 +2,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 
-// Deleting a channel: admins only, never the default channel or a DM, and everything the channel
-// owns goes with it. IRC oper calls are stubbed and recorded; this proves the app's side of the
-// teardown and the order it asks Ergo for it, not what Ergo does afterwards.
 const purged: string[] = [];
 const unregistered: string[] = [];
 const grants = await import("../src/grants.ts");
@@ -80,7 +77,6 @@ test("deleting removes the channel and everything it owns", async () => {
   const response = await remove("admin-session", "calango");
   expect(response.status).toBe(204);
 
-  // History before unregister.
   expect(purged).toEqual(["#calango"]);
   expect(unregistered).toEqual(["#calango"]);
   for (const table of ["channels", "channel_members", "reminders", "polls", "helper_catchups"]) expect(count(table, "#calango")).toBe(0);
@@ -88,7 +84,6 @@ test("deleting removes the channel and everything it owns", async () => {
   expect((db.query("SELECT COUNT(*) AS n FROM poll_votes").get() as { n: number }).n).toBe(0);
   expect((db.query("SELECT id FROM uploads ORDER BY id").all() as { id: string }[]).map((row) => row.id)).toEqual(["elsewhere", "emoji"]);
 
-  // Every member's tabs hear it is gone, so an open view can move to the default channel.
   expect(heard).toEqual([
     { nick: "ada", data: { channel: "#calango", member: false, deleted: true } },
     { nick: "bitbonsai", data: { channel: "#calango", member: false, deleted: true } },

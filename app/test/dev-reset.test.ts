@@ -1,5 +1,3 @@
-// The reset guard must reject a production or mismatched target before any container
-// stops or any volume is removed. The destructive path itself is not exercised here.
 import { describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { join } from "node:path";

@@ -3,7 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, test } from "bun:test";
 
-// serveStatic resolves "./public" from the cwd; `bun test app` from the repo root would otherwise 404.
 process.chdir(new URL("..", import.meta.url).pathname);
 
 const { db } = await import("../src/db.ts");
@@ -74,7 +73,6 @@ beforeEach(() => {
 
 const sessionRequest = (ip: string) => pairing.createRequest({ kind: "session", browser: "Chrome", os: "macOS", ip });
 
-// The closed legacy connect route, as a 1.x client calls it.
 async function connectAgent(harness: string, machine: string) {
   return app.request("/api/agent/connect", {
     method: "POST",
@@ -116,7 +114,7 @@ describe("agent accounts", () => {
     expect(await listed.json()).toEqual([{ nick: "codex-bitbonsai", machine: "Build host", lastSeen: null, status: "unknown", agent: null, bindingId: null }]);
     const irc = new FakeIrcClient();
     agentAccounts.setAgentIrcClientFactoryForTests(() => irc);
-    // Every open page that shows the agent hears it went, so it drops without a reload.
+
     const heard: unknown[] = [];
     const stop = subscribe("bitbonsai", (event, data) => { if (event === "agent-removed") heard.push(data); });
     try {
@@ -202,8 +200,7 @@ describe("agent accounts", () => {
   });
 
   test("oper ERASE logs in with SASL as the oper under its own nick", async () => {
-    // Ergo with require-sasl drops a connection that does not log in, and removal failed with
-    // "IRC connection closed" (calango, claude-code-8fe7).
+
     const client = new FakeIrcClient();
     let options: any;
     await agentAccounts.eraseAgentAsOper("claude-code-8fe7", "slirc-org", "oper-password", (given) => { options = given; return client; });
@@ -353,7 +350,7 @@ describe("browser session pairing", () => {
     expect(await (await app.request(`/api/pair/pending?code=${issued.code}`, { headers: auth() })).json()).toEqual([
       expect.objectContaining({ code: issued.code, kind: "session", browser: "Chrome", os: "macOS" }),
     ]);
-    // The code as another device shows it, "123 456", pasted with its space.
+
     const spaced = encodeURIComponent(` ${issued.code.slice(0, 3)} ${issued.code.slice(3)} `);
     expect(await (await app.request(`/api/pair/pending?code=${spaced}`, { headers: auth() })).json()).toEqual([
       expect.objectContaining({ code: issued.code }),
@@ -476,7 +473,7 @@ describe("IRC devices", () => {
       expect(password).toBe(ircPasswordFor(row.account_id, 5));
       expect(password).not.toBe(ircPasswordFor(row.account_id, 4));
       expect(calls).toEqual([{ path: "/v1/ns/passwd", body: { accountName: "bitbonsai", passphrase: password } }]);
-      // Only the clients bit goes; the bots note stays until a bot gets a new password.
+
       expect((db.query("SELECT irc_reset_notice FROM accounts WHERE nick = 'bitbonsai'").get() as any).irc_reset_notice).toBe(2);
       expect((await (await app.request("/auth/me", { headers: auth() })).json() as any).ircReset).toEqual({ clients: false, bots: true });
       expect((await app.request("/api/irc/reset-notice", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ kind: "bots" }) })).status).toBe(204);

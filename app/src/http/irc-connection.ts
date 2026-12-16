@@ -1,8 +1,3 @@
-
-
-// Advertised IRC connection for generated client configs (no secrets). TLS is always on; the
-// self-signed exception is offered only for a server-authorized loopback development endpoint, so
-// a page protocol or client hostname can never weaken production trust.
 export function ircConnectionMeta(): { host: string; port: number; tls: true; allowSelfSigned: boolean; local: boolean } {
   const configuredHost = (process.env.SLIRC_IRC_HOST || "").trim();
   const configuredPort = Number(process.env.SLIRC_IRC_PORT);

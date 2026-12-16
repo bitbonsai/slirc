@@ -1,5 +1,3 @@
-// Channel search (v1): pure query parsing, matching, safe snippet segments, and
-// Dexie search over the currently open conversation.
 import type { ClientDatabase } from "./db.ts";
 import type { Message } from "./model.ts";
 import { formatTime, messageDateLabel } from "./presentation.ts";
@@ -88,7 +86,6 @@ export interface SearchOptions {
   now?: Date;
 }
 
-// Cmd+F on Apple keyboards, Ctrl+F elsewhere.
 export function isChannelSearchShortcut(
   event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean },
   apple: boolean,
@@ -97,7 +94,6 @@ export function isChannelSearchShortcut(
   return apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
-// Cmd+Shift+F on Apple keyboards, Ctrl+Shift+F elsewhere.
 export function isGlobalSearchShortcut(
   event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; isComposing?: boolean },
   apple: boolean,
@@ -169,13 +165,11 @@ export function formatSearchTime(iso: string, now: Date = new Date()): string {
 const IMAGE_URL = /https?:\/\/\S+\.(?:png|jpe?g|gif|webp|avif)(?:[?#]\S*)?(?=\s|$)/i;
 const ANY_URL = /https?:\/\/\S+/i;
 
-// Images: our uploads, Giphy lines and bare image links. Links: any other message with a URL.
 export function messageHasKind(message: Message, kind: SearchKind, origin = "http://localhost"): boolean {
   const image = inlineMedia(message.text, origin).length > 0 || IMAGE_URL.test(message.text);
   return kind === "images" ? image : !image && ANY_URL.test(message.text);
 }
 
-// A picture to show beside a hit: our upload, a GIF or a bare image link.
 export function messageThumb(message: Message, origin: string): string {
   const media = inlineMedia(message.text, origin).find((item) => item.kind !== "video");
   if (media) return media.href;
@@ -184,21 +178,19 @@ export function messageThumb(message: Message, origin: string): string {
   return "";
 }
 
-// The first link of a message that is not a picture, with what the client already knows of its preview.
 export function messageLink(message: Message, origin: string, embeds: Record<string, EmbedMeta> = {}): SearchLink | null {
   if (messageHasKind(message, "images", origin)) return null;
   const url = ANY_URL.exec(message.text)?.[0].replace(/[.,;:!?]+$/, "");
   if (!url) return null;
   let host = url;
-  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { /* keep the raw text */ }
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { }
   const meta = embeds[url];
-  // YouTube's thumbnail address follows from the video id, so it needs no preview fetch.
+
   const yt = youtubeId(url);
   const image = meta?.image ?? (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : "");
   return { url, host, title: meta?.title ?? (yt ? "YouTube" : ""), thumb: image ? embedImageUrl(image) : "" };
 }
 
-// Only a reply is marked: a message in the channel that has a thread is still an ordinary hit.
 export function threadLabel(message: Message, index: ReturnType<typeof buildReplyIndex>): string {
   return index.rootByMessageId.has(message.id) ? "in thread" : "";
 }
@@ -217,8 +209,6 @@ export function matchesSearchMessage(message: Message, parsed: ParsedSearchQuery
   return parsed.terms.every((term) => haystack.includes(term));
 }
 
-// Build plain-text highlight segments so Alpine renders them with `x-text` and zero raw HTML.
-// Defaults to the full message (`maxLen = Infinity`); callers may pass a finite `maxLen` to clip.
 export function buildSnippetSegments(
   text: string,
   terms: readonly string[],
@@ -290,8 +280,6 @@ export function buildSnippetSegments(
   return segments;
 }
 
-// Long addresses print as host and the start of the path, so a hit stays a line or two. An address
-// that contains a search word stays whole so the highlight still lands on it.
 export function shortenUrls(text: string, terms: readonly string[] = [], max = 36): string {
   return text.replace(/https?:\/\/[^\s<>)]+/g, (url) => {
     const bare = url.replace(/^https?:\/\//, "");

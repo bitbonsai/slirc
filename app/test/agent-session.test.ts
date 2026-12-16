@@ -8,7 +8,6 @@ const { bindSession, bindLease, hashAgentSecret, authenticateBinding, validLease
 const { accountByNick } = await import("../src/accounts.ts");
 const { app } = await import("../src/server.ts");
 
-// What the owner's Allow does: bind this session to them.
 function claim(secret: string, sessionId = "pi-session-one") {
   const owner = accountByNick("bitbonsai")!;
   return { binding: bindSession({
@@ -21,7 +20,7 @@ test("allowing a session again keeps its agent and moves it to the new secret; a
   db.query("DELETE FROM agent_session_bindings").run();
   const first = randomBytes(32).toString("base64url");
   const winner = claim(first).binding;
-  // No password is stored; it derives from the agent account id fixed at bind time.
+
   expect(winner).not.toHaveProperty("irc_password");
   expect(winner.agent_account_id).toMatch(/^[0-9a-f]{32}$/);
   expect(winner.confirmed_at).toBeTruthy();
@@ -46,7 +45,7 @@ test("agent nicks are <harness>-<4 hex>, extending to 6 hex only when the short 
   db.query("DELETE FROM agent_session_bindings").run();
   const first = claim(randomBytes(32).toString("base64url"), "nick-format-one");
   expect(first.binding.nick).toMatch(/^pi-[0-9a-f]{4}$/);
-  // Constant randomness makes the short candidate collide with an existing account.
+
   db.query("DELETE FROM accounts WHERE nick IN ('pi-abab','pi-ababab')").run();
   db.query(`INSERT INTO accounts (nick,email,role,kind,owner,created_at) VALUES ('pi-abab','pi-abab@agents.invalid','member','agent','bitbonsai',?)`).run(Date.now());
   const original = crypto.getRandomValues.bind(crypto);

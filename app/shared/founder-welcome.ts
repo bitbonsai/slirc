@@ -1,5 +1,3 @@
-// One approved owner welcome. Server queues the job; the owner's own signed-in browser sends
-// it. Keep this the single source so the server, client and tests cannot drift.
 export function founderWelcomeText(owner: { nick?: string; name?: string } = {}): string {
   const nick = (owner.nick || "").trim();
   const name = (owner.name || "").trim();

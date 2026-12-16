@@ -1,4 +1,3 @@
-
 export const TOOLTIP_ID = "slirc-tooltip";
 
 export function tooltipText(el: { getAttribute(name: string): string | null }): string {
@@ -27,9 +26,6 @@ let tooltipTrigger: HTMLElement | null = null;
 
 let tooltipCleanup: TooltipCleanup | null = null;
 
-// Hover waits before a tip shows, so passing the pointer over the sidebar doesn't flash tips. Once
-// one is showing, or just closed, moving to the next trigger shows its tip at once. Keyboard focus
-// never waits.
 export const TOOLTIP_DELAY_MS = 600;
 const WARM_MS = 300;
 let lastHiddenAt = 0;
@@ -88,7 +84,7 @@ function showTooltip(trigger: HTMLElement, text: string): void {
   hideTooltip();
   const el = tooltipSurface();
   el.textContent = text;
-  // Inside an open dialog the tip must live in the top layer too, or the dialog paints over it.
+
   const dialog = trigger.closest("dialog[open]") as HTMLDialogElement | null;
   (dialog ?? document.body).appendChild(el);
   trigger.setAttribute("aria-describedby", TOOLTIP_ID);

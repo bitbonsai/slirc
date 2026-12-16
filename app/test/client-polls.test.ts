@@ -1,5 +1,3 @@
-// Poll cards on the client: which lines become cards, which tallies hide, what a tap sends, and how a
-// live "poll" event redraws a card another person is looking at.
 import { expect, test } from "bun:test";
 import { eventsFromBatch } from "@client/sync.ts";
 import { cardPollId, createPolls, draftPayload, isPollTally, moveItem, nextPicks, optimistic, pollHint, pollMark, pollPrefill, share, type PollView } from "@client/polls.ts";
@@ -18,7 +16,7 @@ test("a tagged multiline announcement and a tagged tally carry their poll, live 
   const tally = { kind: "line" as const, message: { tags: { msgid: "srv-2", "+slirc/poll-tally": "7", time: "2026-11-17T12:05:00.000Z" }, prefix: "poll!poll@h", command: "PRIVMSG", params: ["#lunch", "Poll closed: Lunch? (2 votes)"] } };
   const history = eventsFromBatch("room", { id: "h", type: "chathistory", params: ["#lunch"], tags: {}, complete: true, items: [{ kind: "batch", batch: announcement }, tally] } as any) as { message: Message }[];
   expect(history.map((event) => event.message.poll)).toEqual([{ id: 7, kind: "card" }, { id: 7, kind: "tally" }]);
-  // Junk ids are not a poll.
+
   expect(pollMark({ "+slirc/poll": "7;drop" })).toBeUndefined();
   expect(pollMark({ "+slirc/poll": "" })).toBeUndefined();
 });
@@ -85,12 +83,11 @@ test("a live poll event redraws a card this tab shows, and a vote posts the whol
   await Bun.sleep(0);
   expect((polls.card(message) as PollView).options[0]!.count).toBe(1);
 
-  // Someone else voted: the live event names the poll and this tab reads it again.
   server = { ...server, options: [{ label: "pizza", count: 2, voters: [{ nick: "sam", at: 1 }, { nick: "bo", at: 3 }] }, server.options[1]!], voters: 2 };
   polls.changed(7);
   await Bun.sleep(0);
   expect((polls.card(message) as PollView).options[0]!.count).toBe(2);
-  // A poll this tab never showed is not fetched.
+
   polls.changed(99);
   expect(calls.some((call) => call.url === "/api/polls/99")).toBe(false);
 
@@ -98,7 +95,6 @@ test("a live poll event redraws a card this tab shows, and a vote posts the whol
   expect(calls.at(-1)).toEqual({ url: "/api/polls/7/vote", body: JSON.stringify({ options: [2] }) });
   expect((polls.card(message) as PollView).mine).toEqual([2]);
 
-  // A card in another channel's transcript, or with polls off, stays plain text.
   const elsewhere = createPolls((value) => value, { enabled: () => true, me: () => "ana", wireFor: () => "#other", composerChannel: () => null, nextTick: async () => {}, fetch: fake });
   elsewhere.card(message);
   await Bun.sleep(0);
@@ -112,7 +108,7 @@ test("a closing tally hides only while its card draws", async () => {
   const tally = { id: "t", conversationId: "room", authorNick: "poll", authorAccount: "poll", text: "Poll closed: Lunch?", time: "", state: "confirmed", poll: { id: 7, kind: "tally" } } as Message;
   const card = { ...tally, id: "m", poll: { id: 7, kind: "card" } } as Message;
   const polls = createPolls((value) => value, { enabled: () => true, me: () => "ana", wireFor: () => "#lunch", composerChannel: () => "#lunch", nextTick: async () => {}, fetch: fake });
-  // The announcement isn't loaded (scrolled out of history, say): the tally is the result shown.
+
   expect(polls.hidesTally(tally)).toBe(false);
   polls.card(card);
   await Bun.sleep(0);
@@ -134,7 +130,7 @@ test("a typed poll the helper would refuse opens the dialog with what parsed, at
   expect(pollPrefill(`@poll ${"q".repeat(201)}? a, b`)).toMatchObject({ hint: expect.stringContaining("200"), focus: "question" });
   expect(pollPrefill("@poll Lunch? a, b for 1 fortnight")).toMatchObject({ options: ["a", "b"], hint: expect.stringContaining("duration"), focus: "closes" });
   expect(pollPrefill("@poll Lunch? a for 2d")).toMatchObject({ options: ["a"], closesIn: null });
-  // Bare @poll opens the dialog empty; the helper's other commands and a valid poll still send.
+
   expect(pollPrefill("@poll")).toEqual({ question: "", options: [], closesIn: null, hint: "", focus: "question" });
   for (const text of ["@poll Lunch? pizza, sushi", "@poll pizza or sushi?", "@poll help", "@poll results", "@poll close", "@poll 2", "@pollster lunch", "lunch @poll"]) expect(pollPrefill(text)).toBeNull();
 });

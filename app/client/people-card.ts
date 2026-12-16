@@ -7,8 +7,6 @@ import { type AuthorizedConversation } from "@client/sync.ts";
 import { type ThreadGrant } from "@client/access.ts";
 import { type ClientState } from "@client/client-state.ts";
 
-// One shared-conversation row. `wireTarget` is always a conversation the viewer is already
-// authorized to open; a WHOIS channel list is only ever used to intersect that set, never to add.
 export interface SharedConversationRow {
   kind: "channel" | "dm" | "thread";
   conversationId: string;
@@ -30,10 +28,6 @@ export interface SharedConversationInput {
   targetNick: string;
 }
 
-// Viewer-authorized conversations genuinely shared with the viewed person. The WHOIS channel list
-// is a membership hint only: a name that is not in the viewer's authorized set is dropped, so an
-// unrelated private room or DM partner never leaks. Group titles come from channel metadata;
-// avatar names come from the existing authorized members endpoint, never topic text or channel IDs.
 export function sharedConversations(input: SharedConversationInput): {
   channels: SharedConversationRow[];
   dms: SharedConversationRow[];
@@ -65,8 +59,7 @@ export function sharedConversations(input: SharedConversationInput): {
     const detail = groupFor(item.wireTarget);
     if (!detail || !whois.has(foldIdentifier(item.wireTarget))) continue;
     const label = String(detail.topic || "").trim();
-    // The topic is a display title, never a participant list. Omit unlabeled groups rather
-    // than exposing their internal channel id.
+
     if (!label) continue;
     const names = input.groupMembers?.[foldIdentifier(item.wireTarget)] || [];
     dms.push({ kind: "dm", conversationId: item.conversationId, wireTarget: item.wireTarget, label,
@@ -102,29 +95,28 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
   directs: () => readonly { nick: string; channel: string }[];
   channelDetails: () => readonly { channel: string; topic?: string; isGroup?: boolean }[];
   threads: () => readonly ThreadGrant[];
-  // Message CTA only: move the caret into the newly opened DM composer. Ordinary profile opens do not.
+
   focusComposer?: () => void;
   whoisTimeoutMs?: number;
 }) {
   let whoisTimer: number | null = null;
   let groupMemberEpoch = 0;
-  // Plain WHOIS has no request ID. Reopening an unfinished nick joins that lookup.
-  // Completed replies are removed; this holds only outstanding protocol responses.
+
   const pendingWhois = new Map<string, Record<string, any>>();
-  // HTTP responses apply only to the current open. WHOIS buffers publish at their own end numeric.
+
   let requestEpoch = 0;
   const local = reactive({
     whois: {} as Record<string, any>,
     whoisNick: "",
     groupMembers: {} as Record<string, string[]>,
     groupMemberState: {} as Record<string, "loading" | "ready" | "error">,
-    // Admin-only "Remove member": one inline confirmation that names the person.
+
     removeConfirm: false,
     removeBusy: false,
     removeError: "",
   });
   function reset(): void { closeWhois(); pendingWhois.clear(); local.whois = {}; local.groupMembers = {}; local.groupMemberState = {}; }
-  // core.me is the display name; only the account says who you are.
+
   function isMe(nick: string): boolean {
     return !!nick && foldIdentifier(nick) === foldIdentifier(core.account);
   }
@@ -189,7 +181,6 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
     } catch { settle(null, "Profile unavailable. Try again."); }
   }
 
-  // An agent's server avatar URL is an empty upload slot; its harness mark wins.
   function whoisAvatarUrl(): string {
     if (agentFor(core.agentProfiles, local.whoisNick)) return personAvatarUrl(local.whoisNick);
     return whoisInfo()?.profile?.avatarUrl || avatarUrl(local.whoisNick);
@@ -202,7 +193,7 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
   function whoisChannelList(): string[] {
     const raw = whoisInfo()?.channels as string | undefined;
     if (!raw) return [];
-    // Ergo prefixes role markers (@ founder, + voice) before the channel name.
+
     return [...new Set(String(raw).split(/\s+/).map((name) => name.replace(/^[@+]+/, "")).filter(Boolean))];
   }
 
@@ -266,7 +257,7 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
     else if (message.command === "330") pending.account = message.params[2];
     else if (message.command === "318" || message.command === "401" || message.command === "402") {
       pendingWhois.delete(key);
-      // Timeout is an error, never a ready empty card that accepts late content.
+
       if (key !== foldIdentifier(local.whoisNick) || !whoisInfo()?.loading) return;
       if (whoisTimer !== null) { clearTimeout(whoisTimer); whoisTimer = null; }
       const error = message.command === "318" ? "" : "This person is offline or unavailable. Try again.";
@@ -282,11 +273,10 @@ export function createPeopleCard(reactive: <T extends object>(value: T) => T, { 
   async function messageMention(nick: string): Promise<void> {
     closeWhois();
     await openDirect(nick);
-    // The dialog is gone and the DM route is selected; move the caret into its composer.
+
     focusComposer();
   }
 
-  // Humans only, never yourself or another admin; the server refuses both too.
   function canRemove(): boolean {
     const profile = whoisInfo()?.profile;
     return !!core.isAdmin && !!profile?.account && profile.kind === "human" && profile.role !== "admin" && !isMe(profile.account);

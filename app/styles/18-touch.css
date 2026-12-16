@@ -1,12 +1,11 @@
-/* Desktop messages: avatar column, name and time on the first row of a run, follow-ups tuck under. */
 @media (not (pointer: coarse)) and (min-width: 641px) {
   .msg { grid-template-columns: 2.25rem auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: .6rem; padding: .25rem .45rem; margin-bottom: .8rem; }
   .msg:not(.cont):not(.action) { padding-top: .45rem; }
   .msg.action { grid-template-columns: 2.25rem auto minmax(0, 1fr); }
   .message-entry:has(.msg:not(.cont)) { margin-top: .55rem; }
-  /* Run spacing lives in the margin so the hover tint stops at the text. */
+
   .message-entry:has(+ .message-entry .msg.cont) .msg { margin-bottom: 0; }
-  /* Hovering, or holding the picker or menu open, tints the row the action lands on. Half the focus tint, no edge. */
+
   .msg { transition: background-color var(--dur-micro) ease; }
   .msg:hover, .msg.menu-open { background: color-mix(in srgb, var(--panel-hi) 28%, transparent); }
   .message-avatar { display: grid; grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 2.25rem; height: 2.25rem; margin-top: .1rem; font-size: var(--text-base); }
@@ -22,15 +21,14 @@
   .msg.action .time { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin-top: .3rem; }
 }
 
-/* Touch: long-press sheet replaces hover picker + kebab; composer rides the keyboard; 44px targets. */
 @media (pointer: coarse), (max-width: 640px) {
   .reaction-tooltip { display: none !important; }
   header { gap: .5rem; padding-inline: 12px; }
-  /* Touch header: back, identity pill (name + topic or presence), unread DM avatars. Bell lives in More. */
+
   .room-heading { flex: 0 1 auto; min-width: 0; margin-left: auto; justify-items: end; }
   .room-title { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-height: 2.75rem; max-width: 100%; padding: .3rem .55rem .3rem .35rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); gap: .55rem; }
   .room-title .room-mark { width: 2.1rem; height: 2.1rem; font-size: var(--text-base); }
-  /* The members button pairs with the title's lock pill: same see-through circle, solid bright icon. */
+
   header > .members-toggle { position: relative; color: var(--text); }
   header > .members-toggle::before { content: ""; position: absolute; inset: 0; margin: auto; width: 2.1rem; height: 2.1rem; border-radius: var(--radius-round); background: color-mix(in srgb, var(--panel-hi) 55%, transparent); }
   .room-title .room-mark.channel { background: color-mix(in srgb, var(--panel-hi) 55%, transparent); color: var(--text); }
@@ -40,14 +38,13 @@
   .room-subtitle { display: block; overflow: hidden; color: var(--muted); font: 500 var(--text-xs)/1.2 var(--ui); text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
   .thread-link { gap: .35rem; margin-top: .25rem; color: var(--muted); font: 600 var(--text-xs)/1 var(--ui); white-space: nowrap; }
   .mobile-back svg, header button svg { width: 1.5rem; height: 1.5rem; stroke-width: 2; }
-  /* 44pt hit areas for small visuals */
+
   .image-preview summary::after { content: ""; position: absolute; inset: -.45rem; }
   .mobile-time { font-size: var(--text-2xs); }
-  /* Phones reach channels through More, and the channels panel hides both the back arrow and the × when it
-     stands alone, so the sheet keeps no + that could strand someone. */
+
   .section-add { display: none; }
   .header-logo { display: none; }
-  /* Signed out there is no back arrow, so the wordmark holds the left edge. */
+
   body.peeking header .header-logo { display: inline-flex; margin-right: auto; padding-left: .25rem; }
   header .mobile-back, header .header-icon { flex: 0 0 2.75rem; }
   .msg { min-height: 2.75rem; padding: .35rem .25rem; transition: translate var(--dur-micro) ease-out; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -60,51 +57,47 @@
   .reaction-chips { margin-left: -.35rem; }
   .reaction-chip { min-height: 1.75rem; padding: .15rem .45rem; font-size: var(--text-sm); }
   .reaction-chip::after { content: ""; position: absolute; inset: -.35rem -.1rem; }
-  /* A fixed .5rem baseline lifted by translate to --composer-bottom, so riding the keyboard moves a layer instead of relaying out every frame. */
+
   .composer { left: 1rem; right: 1rem; bottom: .5rem; width: auto; padding: .5rem calc(.5rem + env(safe-area-inset-right, 0px)) .5rem calc(.5rem + env(safe-area-inset-left, 0px)); border-color: var(--composer-border); background: var(--composer-surface); box-shadow: var(--composer-edge); backdrop-filter: var(--nav-glass); -webkit-backdrop-filter: var(--nav-glass); translate: 0 calc(.5rem - var(--composer-bottom)); transition: translate var(--dur-micro) ease-out, border-radius var(--dur-fast) ease, border-color var(--dur-fast) ease; }
-  /* One line is a pill: half the 2.25rem button plus the padding and border, an exact radius so it
-     can ease into the 18px frame when focused or taller (attachments, several lines). A 999px pill put
-     the chips' corners and the send button outside the curve. */
+
   .composer { border-radius: calc(1.125rem + .5rem + 1px); }
   .composer:focus-within, .composer.tall { border-radius: 18px; }
-  /* While typing (or with multiline/attachments), text gets the full top row and + / Send drop below it. */
+
   .composer:focus-within .composer-editor, .composer.tall .composer-editor { flex-basis: 100%; padding: .2rem .35rem .1rem; }
   .composer:focus-within .composer-plus, .composer.tall .composer-plus { order: 1; }
   .composer:focus-within .composer-send, .composer.tall .composer-send { order: 2; margin-left: auto; }
-  /* Exact numeric radius (half of 2.25rem) so it morphs smoothly to 10px (concentric inside 18px card with 8px padding). */
+
   .composer-plus, .composer-send { border-radius: 1.125rem; transition: border-radius var(--dur-fast) ease, transform var(--dur-micro) ease, color var(--dur-fast) ease; }
   .composer:focus-within .composer-plus, .composer.tall .composer-plus,
   .composer:focus-within .composer-send, .composer.tall .composer-send { border-radius: 9px; }
-  /* iOS pans the page up under the keyboard; --vv-top (composer-editor.ts) moves the bars back into view. */
+
   header, .mobile-screen-head { translate: 0 var(--vv-top, 0px); }
-  /* The phone message avatar is 24px; a 40px invisible pad makes it an easy tap and long press target. */
+
   .message-avatar.avatar-status-host::before { content: ""; position: absolute; inset: -.5rem; }
   .mobile-settings-body { min-height: 0; flex: 1; overflow-y: auto; padding: .75rem 1rem calc(var(--nav-h) + var(--nav-lift) + 1rem); }
   .channel-settings > .mobile-settings-body, .irc-settings > .mobile-settings-body { display: flex; flex-direction: column; }
   .channel-settings > .mobile-settings-body::before, .irc-settings > .mobile-settings-body::before { content: ""; margin-top: auto; }
   .chat #messages { padding-bottom: calc(var(--composer-space, 4rem) + var(--nav-lift) - var(--kb, 0px)); }
   body.kb-open .chat #messages { padding-bottom: calc(var(--composer-space, 4rem) + .5rem - var(--kb, 0px)); }
-  /* Visual buttons sit at 2.25rem (36px) so the 2-row expanded card stays compact; ::after keeps the 44px tap target. */
+
   .composer-plus, .composer-send { position: relative; width: 2.25rem; height: 2.25rem; }
   .composer-plus::after, .composer-send::after { content: ""; position: absolute; inset: -.25rem; }
   .composer-plus img { width: 1.1rem; height: 1.1rem; }
   .composer-send img { width: 1.65rem; height: 1.65rem; }
   header button, .channel-kebab { min-width: 2.75rem; min-height: 2.75rem; }
   .channel-menu button, .message-menu button { min-height: 2.75rem; }
-  /* Touch: row popovers become bottom sheets, like message actions. */
-  /* rooms-sheet's backdrop-filter makes fixed children position relative to it; span the viewport explicitly. */
+
   .rooms-sheet { backdrop-filter: none; background: var(--bg); }
   .channel-menu { position: fixed; z-index: var(--z-navigation-menu); inset: auto 0 0; width: 100vw; min-width: 0; padding: .75rem .75rem calc(.75rem + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-radius: 1.25rem 1.25rem 0 0; background: var(--glass-tint); backdrop-filter: var(--blur-heavy) saturate(1.3); -webkit-backdrop-filter: var(--blur-heavy) saturate(1.3); box-shadow: none; animation: sheet-in var(--dur-base) ease-out; }
   .channel-menu button { min-height: 2.9rem; padding: 0 .9rem; border-radius: var(--radius-md); font: var(--text-base)/1 var(--ui); }
   .channel-menu button:active { background: var(--panel-hi); }
-  /* Above-composer floaters: composer top edge = --composer-bottom + composer height (--composer-space minus kb and its 16px gap). */
+
   .toast-region, .giphy-results, .new-below { --above-composer: calc(var(--composer-bottom) + var(--composer-space, 4rem) - var(--kb, 0px) - 16px + .5rem); }
   .toast-region, .new-below { bottom: var(--above-composer); }
   .toast-region.no-composer { bottom: calc(var(--nav-h) + var(--nav-lift) + .75rem); }
   .giphy-results { inset: auto 0 var(--above-composer); }
 }
-/* A touchscreen laptop reports a coarse primary pointer between touches, which would take the selection
-   away from message text with a mouse or trackpad sitting right there. A fine pointer means copyable text. */
+
 @media (any-pointer: fine) {
   .msg { user-select: text; -webkit-user-select: text; }
 }
@@ -122,14 +115,14 @@
 .sheet-actions button:active { background: var(--panel-hi); }
 .sheet-actions button.danger { color: var(--danger); }
 .sheet-actions button.danger:active { background: color-mix(in srgb, var(--danger) 14%, transparent); }
-/* 1rem keeps iOS from zooming into the field; the native wheel picks the date and time. */
+
 .action-sheet .remind-form { padding: .25rem .5rem; }
 .action-sheet .remind-form input { min-height: 2.9rem; font-size: var(--text-base); }
 .action-sheet .remind-form-actions button { min-height: 2.75rem; flex: 1; }
-/* The sheet rides above the keyboard while the Add reaction field has focus. */
+
 dialog.custom-modal.sheet-modal { padding: 0 0 var(--kb, 0px); }
 .sheet-modal > .action-sheet { width: 100%; margin: auto 0 0; }
-/* The finger that opened the sheet is still down over it; Android would select the header text. */
+
 .sheet-modal { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sheet-modal input { user-select: text; -webkit-user-select: text; }
 .sheet-reactions button:disabled { opacity: var(--disabled-opacity); cursor: default; }

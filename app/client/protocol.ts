@@ -80,18 +80,16 @@ export function serializeOperation(
     const lines = operation.text.split("\n");
     const check = validateMultiline(lines);
     if (!check.ok) throw new SendRefusedError(check.error ?? "invalid multiline text");
-    // The batch tag only reaches Ergo when it rides each constituent message; without it the
-    // lines land as separate messages and the root quote never completes. The edit tag rides the
-    // opener with +slirc/cid.
+
     const batch = newBatchId();
     return [
       `@+slirc/cid=${operation.id}${editTag}${replyTag}${broadcastTag} BATCH +${batch} draft/multiline ${target}`,
-      // A line longer than Ergo's 512-byte limit would be dropped; it goes as concat parts.
+
       ...wireParts(operation.text, target).map((part) => `@batch=${batch}${part.concat ? `;${CONCAT_TAG}` : ""} PRIVMSG ${target} :${part.text}`),
       `BATCH -${batch}`,
     ];
   }
-  // An action's control-character envelope is ours; validate the human text inside it.
+
   const check = validateText(isActionText(operation.text) ? actionBody(operation.text) : operation.text);
   if (!check.ok) throw new SendRefusedError(check.error ?? "invalid text");
   return [`@+slirc/cid=${operation.id}${editTag}${replyTag}${broadcastTag} PRIVMSG ${target} :${operation.text}`];
@@ -107,12 +105,12 @@ export function bytesToBase64(bytes: Uint8Array): string {
 export function randomId(): string {
   const uuid = globalThis.crypto?.randomUUID?.();
   if (uuid) return uuid;
-  // ponytail: plain-http dev hosts (no secure context) lack randomUUID; one tab cannot collide.
+
   return `cid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function saslToken(account: string): string {
-  // The relay replaces any non-PLAIN AUTHENTICATE response, so the value only has to be a token.
+
   try {
     return btoa(`\0${account}\0relay-placeholder`);
   } catch {
@@ -175,8 +173,7 @@ export class RelayBridge {
   feed(chunk: string): void {
     for (const line of this.framer.push(chunk)) {
       this.control(line);
-      // Same line, one event lane: the assembler in sync.ts parses it and is the only producer of
-      // ProtocolEvents. The control handler above reacts to CAP/PING/AUTH and emits nothing.
+
       this.opts.push(`${line}\r\n`);
     }
   }
@@ -203,7 +200,7 @@ export class RelayBridge {
         for (const cap of (params.at(-1) ?? "").split(" ")) {
           if (cap) this.offered.add(cap.split("=", 1)[0]);
         }
-        if (params[2] === "*") return; // more LS lines follow
+        if (params[2] === "*") return;
         this.saslStage = "requested";
         const wanted = [...REQUIRED_CAPS, ...OPTIONAL_CAPS].filter((cap) => this.offered.has(cap));
         this.opts.send(`CAP REQ :${wanted.join(" ")}`);

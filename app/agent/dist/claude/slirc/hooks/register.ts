@@ -1,18 +1,5 @@
 import type { Register } from 'claude-code'
 
-// The Slirc mod for Claude Code. It loads in every session but stays silent and costs nothing
-// until that session connects: it then starts one listener child (../listener.js, built from
-// src/harnesses/claude/listener.ts), which holds the Slirc connection, and adds the slirc_*
-// tools. A session starts its listener only when launched by `slirc-agent <workspace>`, when the
-// person types /slirc, or when Slirc allowed this exact session before. The mod turns what the listener reports into Claude Code's own UI and turns, and
-// serves the model's slirc_* tools by forwarding them to the listener's private socket.
-//
-// Pairing starts only from the person: a typed /slirc, SLIRC_CONNECT, set by `slirc-agent
-// <workspace>` for the one launch it does, or `slirc-agent <workspace>` pasted as their own prompt
-// and run by the model, which leaves an arm file for this session. The listener pairs from an arm
-// file only when the person's latest prompt asked for it. The link and code go to a transcript
-// row, a toast and the status line, never into the model's context.
-
 type Line =
   | { type: 'ready'; socket: string; token: string }
   | { type: 'deliver'; id: string; prompt: string; receipt: string }
@@ -29,7 +16,7 @@ const EXIT_BUSY = 3
 type Listener = { sessionId: string; socket?: string; token?: string; stop(): void; stopped: boolean }
 
 let listener: Listener | undefined
-// Turns that carry a Slirc request: turnId -> requestId, so a turn that ends unanswered is settled.
+
 const turns = new Map<string, string>()
 
 async function call($: any, route: string, args: Record<string, unknown> = {}): Promise<any> {
@@ -46,15 +33,12 @@ async function call($: any, route: string, args: Record<string, unknown> = {}): 
   return value
 }
 
-// Sessions Slirc has allowed leave a marker the listener writes, named after the session id, so a
-// resumed session reconnects by itself and every other session starts nothing.
 async function bound($: any, sessionId: string): Promise<boolean> {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) return false
   const state = (await $.env.get('XDG_STATE_HOME')) || `${await $.env.get('HOME')}/.local/state`
   return $.fs.exists(`${state}/slirc-agent/claude/bound/${sessionId}`).catch(() => false)
 }
 
-// The tools join only once this session is connected, so other sessions carry none of them.
 let toolsAdded = false
 async function addTools($: any): Promise<void> {
   if (toolsAdded) return
@@ -90,16 +74,14 @@ async function runtime($: any): Promise<string> {
 }
 
 function show($: any, line: Line): void {
-  // Claude Code already names the plugin before each toast.
+
   if (line.type === 'notify') {
-    // An error ends any pairing, so a code left on the status line would be dead.
-    // It also stays in the transcript, so the person knows what to do once the toast goes.
+
     if (line.level === 'error') { $.ui.status(undefined); $.ui.log(line.message.replace(/^Slirc: /, '')) }
     $.ui.toast(line.message.replace(/^Slirc: /, ''), { timeoutMs: line.level === 'error' ? 15_000 : 6_000 })
   }
   else if (line.type === 'link') {
-    // A transcript row ($.ui.log never reaches the model) keeps the whole block after the toast
-    // goes: what every harness shows while it waits for Allow. The status line stays short.
+
     $.ui.log((line.lines ?? [`Slirc code ${line.code}: enter it on the Agents page in Slirc, or open ${line.url}`]).join('\n'))
     const text = line.onPage ? `Press Allow in Slirc · code ${line.code}` : `Enter ${line.code} on the Agents page in Slirc`
     $.ui.status(text)
@@ -107,8 +89,6 @@ function show($: any, line: Line): void {
   } else if (line.type === 'connected') { $.ui.status(undefined); $.ui.log(line.text); $.ui.toast(line.text, { timeoutMs: 6_000 }) }
 }
 
-// Start the one listener for the session open now. A crash restarts it with a growing delay; a
-// listener that finds another one serving this session exits with EXIT_BUSY and stays down.
 type Armed = { host?: string; ticket?: string; arm?: { prompt?: string; command: string; starting?: boolean }; prompted?: string }
 async function start($: any, armed: Armed = {}): Promise<void> {
   listener?.stop()
@@ -150,32 +130,22 @@ async function start($: any, armed: Armed = {}): Promise<void> {
       }
       self.socket = undefined
       if (self.stopped || code === EXIT_BUSY || code === 0) return
-      // Never a tight loop: a listener that dies at once waits longer each time, up to a minute.
+
       delay = (await $.clock.now()) - began > 60_000 ? 1_000 : Math.min(delay * 2, 60_000)
       await $.clock.sleep(delay)
     }
   })().catch(() => undefined)
 }
 
-// The session open now, if Slirc allowed it before.
 async function resumeIfBound($: any): Promise<void> {
   if (await bound($, await $.session.id())) await start($)
 }
 
-// A listener that is up and serving its socket, started now if need be.
 async function ready($: any): Promise<void> {
   if (!listener || listener.stopped) await start($)
   for (let waited = 0; !listener?.socket && waited < 5_000; waited += 100) await $.clock.sleep(100)
 }
 
-// The person's latest prompt. turn.start alone can't tell: its text is the newest user message
-// that isn't a meta row, so a turn a background notice or hook starts carries the person's
-// earlier prompt again, and a mod's $.prompt.submit is a user message too. So the text comes from
-// prompt.submit (origin 'composer': the person pressed Enter at the prompt; not a meta row, a slash
-// command or another plugin's $.prompt.submit, whose origin is 'plugin'), and the next
-// main turn.start takes it: a turn that no submission started, or one that starts empty, leaves no
-// prompt. A check uses it once. After /reload-plugins this module starts over, so until a turn
-// starts it reads the newest user message of the transcript that isn't a tool result.
 let lastHuman: { text?: string } | undefined
 let submitted: string | undefined
 const RECEIPT = /Slirc delivery receipt: [0-9a-f-]{36}/
@@ -191,9 +161,6 @@ async function humanPrompt($: any): Promise<string | undefined> {
   return undefined
 }
 
-// `slirc-agent <workspace>` run in this session's Bash left an arm file named after the session.
-// The listener takes it (once), checks the prompt and pairs, so only then does a listener start.
-// `starting`: the plugin just loaded, so the arm left for after /reload-plugins counts too.
 let checking = false
 async function checkArm($: any, starting = false): Promise<void> {
   if (!interactive || checking) return
@@ -206,7 +173,7 @@ async function checkArm($: any, starting = false): Promise<void> {
     const exists = (path: string) => $.fs.exists(path).catch(() => false)
     if (!(await exists(`${dir}.json`)) && !(starting && await exists(`${dir}.reload.json`))) return
     const prompt = (await humanPrompt($))?.slice(-4_000)
-    // One prompt, one pairing: a later run needs the person again.
+
     lastHuman = {}
     if (listener && !listener.stopped && listener.sessionId === sessionId) {
       for (let waited = 0; !listener.socket && waited < 5_000; waited += 100) await $.clock.sleep(100)
@@ -215,9 +182,6 @@ async function checkArm($: any, starting = false): Promise<void> {
   } finally { checking = false }
 }
 
-// The person submitted what looks like the Agents page's command. The listener checks it exactly
-// and pairs from it now, so how the model then runs the command (in the background, twice, or not
-// at all) doesn't matter; the model's own run only finds the pairing already under way.
 const PASTED = /^\s*(?:(?:bunx|npx|pnpm\s+dlx)\s+)?slirc-agent(?:@\S+)?(?:[ \t]+\S+)*\s*$/
 async function fromPrompt($: any, text: string): Promise<void> {
   if (!interactive) return
@@ -236,8 +200,6 @@ async function stopListener($: any): Promise<void> {
   if (listener === current) listener = undefined
 }
 
-// Claude Code may run tool calls in parallel. Messages of one request go to the listener one at a
-// time, in call order, so they reach the room in that order; a failed one doesn't hold up the rest.
 const outbox = new Map<string, Promise<unknown>>()
 function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
   const run = (outbox.get(key) ?? Promise.resolve()).then(task)
@@ -247,7 +209,6 @@ function inOrder<T>(key: string, task: () => Promise<T>): Promise<T> {
   return run
 }
 
-// The model's slirc_* tools, forwarded to the listener.
 async function forward($: any, route: string, e: any): Promise<any> {
   const { tool: _tool, tool_use_id: _id, ...args } = e
   const send = () => call($, route, args)
@@ -261,14 +222,13 @@ function serveFail($: any, e: any) { return forward($, '/fail', e) }
 function serveHistory($: any, e: any) { return forward($, '/history', e) }
 function serveOwnerDms($: any, e: any) { return forward($, '/owner-dms', e) }
 function serveOwnerDmDraft($: any, e: any) { return forward($, '/owner-dm-draft', e) }
-// Which name Slirc's command got in this session: 'slirc', or 'slirc-connect' when the person's
-// own /slirc holds the name. A run of the other name passes on untouched.
+
 let commandName = 'slirc'
 async function connectCommand($: any, e: any, next: any): Promise<any> {
   if (e.command !== commandName) return next(e)
-  // Said here, where it helps, instead of in every session.
+
   const note = commandName === 'slirc' ? '' : '\n(Your own /slirc keeps its name, so Slirc uses /slirc-connect in Claude Code.)'
-  // Shown to the person only: the link and code never reach the model.
+
   try { await ready($); return { text: (await call($, '/connect', { workspace: e.args })).text + note, isTextDisplayOnly: true } }
   catch (error) { return { text: error instanceof Error ? error.message : String(error), isTextDisplayOnly: true } }
 }
@@ -281,20 +241,19 @@ export const register: Register = on => {
     const started = await next(e)
     interactive = e.isInteractive
     if (!e.isInteractive) return started
-    // A personal /slirc command or skill keeps its name; Slirc's then answers to /slirc-connect,
-    // quietly: `slirc-agent` and /slirc-connect itself say so.
+
     try { await $.command.register({ name: 'slirc', description: 'Connect this session to a Slirc workspace', argumentHint: '<workspace>' } as any); commandName = 'slirc' }
     catch {
       commandName = 'slirc-connect'
       await $.command.register({ name: 'slirc-connect', description: 'Connect this session to a Slirc workspace', argumentHint: '<workspace>' } as any).catch(() => undefined)
     }
-    // Armed by `slirc-agent <workspace>` for the session it launched, once.
+
     const armed = await $.env.get('SLIRC_CONNECT')
     const ticket = await $.env.get('SLIRC_CONNECT_TICKET')
     if (ticket) await $.env.set('SLIRC_CONNECT_TICKET', undefined)
     if (armed) { await $.env.set('SLIRC_CONNECT', undefined); await start($, { host: armed, ...(ticket ? { ticket } : {}) }) }
     else await resumeIfBound($)
-    // An arm file left before /reload-plugins loaded this plugin.
+
     await checkArm($, true)
     return started
   })
@@ -302,8 +261,6 @@ export const register: Register = on => {
   on('command.run', { command: 'slirc' }, connectCommand)
   on('command.run', { command: 'slirc-connect' }, connectCommand)
 
-  // These tools post only to the room Slirc fixed for the request, or read it, like Pi's do, so
-  // they run without a permission prompt. Literal names let `claude plugin validate` see them.
   on('tool.check', { tool: 'mcp__slirc__slirc_reply' } as any, allow)
   on('tool.check', { tool: 'mcp__slirc__slirc_send' } as any, allow)
   on('tool.check', { tool: 'mcp__slirc__slirc_delete' } as any, allow)
@@ -345,7 +302,6 @@ export const register: Register = on => {
     return result
   })
 
-  // Right after a Bash command, so the link shows as soon as `slirc-agent` ends.
   on('tool.call', { tool: 'Bash' } as any, async ($: any, e: any, next: any) => {
     const ran = await next(e)
     if (e.agentId === undefined) void checkArm($).catch(() => undefined)
@@ -359,8 +315,7 @@ export const register: Register = on => {
   })
 
   // /clear and /resume keep the process under another session id and fire no session.start, so
-  // detach the old session's listener and start one for the new id if Slirc allowed it. Leaving
-  // detaches for good.
+
   on('session.end', async ($, e, next) => {
     await stopListener($)
     if (e.reason === 'clear' || e.reason === 'resume') $.clock.after(200, () => void resumeIfBound($))

@@ -14,9 +14,6 @@ export function contactsWithoutDirects(contacts: readonly string[], directs: rea
   return contacts.filter((nick) => !existing.has(foldIdentifier(nick)));
 }
 
-// A cached direct row may only short-circuit a reopen while the last authoritative access set still
-// lists its conversation. A row the server no longer authorizes (deleted or revoked) must fall
-// through to a fresh POST instead of being replayed from local cache.
 export function cachedDirectIsAuthorized(direct: { channel: string } | undefined, authorized: readonly AuthorizedConversation[]): boolean {
   return !!direct && authorized.some((entry) => entry.kind === "dm" && entry.wireTarget === direct.channel);
 }
@@ -87,7 +84,7 @@ export interface AccessGrant {
   conversation: AuthorizedConversation;
   conversations: AuthorizedConversation[];
   threads: ThreadGrant[];
-  // Server-declared role; used only to offer controls, never to grant authority.
+
   role: string;
 }
 
@@ -128,7 +125,7 @@ export function clientAccess(me: unknown, instance: string): AccessResult {
     const peerId = peerIds.get(foldIdentifier(nick));
     if (nick && wireTarget && peerId) conversations.push({ conversationId: conversationId("dm", peerId), wireTarget, kind: "dm" });
   }
-  // Any account with at least one conversation may enter; #dev-test is only a preferred default room.
+
   if (!conversations.length) return { ok: false, reason: "Your account is not in any conversations yet." };
   const preferred = conversations.find((item) => item.kind === "room" && foldIdentifier(item.wireTarget) === foldIdentifier(DEV_CHANNEL))
     ?? conversations.find((item) => item.kind === "room")

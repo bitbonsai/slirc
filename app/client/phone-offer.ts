@@ -1,14 +1,7 @@
-// Phone pairing by QR, client side. A signed-in desktop shows a one-time offer as a QR code
-// (createPhoneOffer); a phone redeems it, either by opening the link from the Camera app
-// (landOffer) or by scanning inside the installed app (qr-scanner.ts).
-
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const REDEEM_FAILED = "That code is no longer valid. Show a new one and scan again.";
 const OFFER_HEADERS = { "X-Slirc-Pair": "1" };
 
-// The token of a pair link, or null. A scanned QR code is untrusted input: only a link on this
-// exact origin, at /pair, carrying a well-formed token in its fragment counts. Nothing else is
-// ever sent anywhere.
 export function offerToken(text: unknown, origin: string): string | null {
   if (typeof text !== "string" || !text || text.length > 512) return null;
   let url: URL;
@@ -18,9 +11,6 @@ export function offerToken(text: unknown, origin: string): string | null {
   return token && TOKEN.test(token) ? token : null;
 }
 
-// A pair link that belongs to another workspace: https, at /pair, with a well-formed token, on any
-// origin but this one. This page never spends it. The scanner names that workspace and offers to
-// open the link there, where the token belongs.
 export function otherWorkspacePairLink(text: unknown, origin: string): string | null {
   if (typeof text !== "string" || !text || text.length > 512) return null;
   let url: URL;
@@ -32,7 +22,6 @@ export function otherWorkspacePairLink(text: unknown, origin: string): string | 
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
-// Spends an offer for this browser. Resolves to "" when signed in, otherwise the message to show.
 export async function redeemOffer(token: string, fetcher: Fetcher = fetch): Promise<string> {
   try {
     const response = await fetcher("/api/pair/offer/redeem", {
@@ -49,9 +38,6 @@ export async function redeemOffer(token: string, fetcher: Fetcher = fetch): Prom
   }
 }
 
-// Opened from a scanned link: /pair#o=<token>. The fragment leaves the address bar and history
-// before anything else happens, then the token is spent. Resolves to null when this is not a pair
-// link, otherwise "" (signed in) or the message to show.
 export async function landOffer(
   place: { href: string; origin: string; pathname: string },
   history: { replaceState(data: unknown, unused: string, url: string): void },
@@ -63,28 +49,26 @@ export async function landOffer(
   return token ? redeemOffer(token, fetcher) : REDEEM_FAILED;
 }
 
-// "Add your phone" in the sidebar can be dismissed for good. Kept per account in this browser.
 const shortcutKey = (accountId: string) => `slirc:phone-shortcut-dismissed:${accountId}`;
 export function phoneShortcutDismissed(accountId: string, storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): boolean {
   try { return !!accountId && storage?.getItem(shortcutKey(accountId)) === "1"; } catch { return false; }
 }
 export function dismissPhoneShortcut(accountId: string, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
-  try { if (accountId) storage?.setItem(shortcutKey(accountId), "1"); } catch { /* private mode: dismissed for this page only */ }
+  try { if (accountId) storage?.setItem(shortcutKey(accountId), "1"); } catch { }
 }
 
 export type PhoneOfferDeps = {
   fetcher?: Fetcher;
-  // A phone (iOS or Android) redeemed this card's offer.
+
   onPhone?: () => void;
   now?: () => number;
-  // Resolves false when the page is hidden; the card never mints into a background tab.
+
   visible?: () => boolean;
 };
 
 const MAX_REFRESHES = 5;
 const CLOSE_AFTER_MS = 12_000;
 
-// The "Add your phone" card on the desktop Devices page.
 export function createPhoneOffer(reactive: <T extends object>(value: T) => T, deps: PhoneOfferDeps = {}) {
   const fetcher: Fetcher = deps.fetcher ?? ((input, init) => fetch(input, init));
   const now = deps.now ?? (() => Date.now());
@@ -134,8 +118,6 @@ export function createPhoneOffer(reactive: <T extends object>(value: T) => T, de
     }
   }
 
-  // Once a second while the card is open: count down, and replace an expired code a few times
-  // before asking the person to show it again.
   function tick(): void {
     if (!local.open || local.device || !local.url) return;
     if (!visible()) { close(); return; }
@@ -162,7 +144,6 @@ export function createPhoneOffer(reactive: <T extends object>(value: T) => T, de
     await mint();
   }
 
-  // Dismissed, page hidden, or route left: the unused offer is cancelled, not left to expire.
   function close(): void {
     if (!local.open) return;
     const pending = !!local.url || local.busy;
@@ -177,7 +158,6 @@ export function createPhoneOffer(reactive: <T extends object>(value: T) => T, de
     if (local.open) close(); else void show();
   }
 
-  // Live event: an offer of this account was redeemed. Only the card that minted it reacts.
   function redeemed(data: unknown): void {
     const event = (data ?? {}) as { id?: unknown; browser?: unknown; os?: unknown };
     if (!local.open || !local.id || event.id !== local.id) return;

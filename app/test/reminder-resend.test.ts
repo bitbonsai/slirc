@@ -18,7 +18,7 @@ afterAll(() => {
 
 const DM = "#dm-bitbonsai-remind";
 const ERGO = "Wed, 07 Oct 2026 17:12:59 UTC";
-// A connection id from an earlier process: gone since this process started.
+
 const OLD_CONN = "deadbeef:1";
 beforeEach(() => {
   db.query("DELETE FROM reminders").run();
@@ -30,7 +30,6 @@ const transporter = (cid: string, conn = OLD_CONN, ergoStarted: string | null = 
   return { sent, canEcho: true, cid: () => cid, ergoStarted, conn, send: (line: string) => { sent.push(line); return true; } };
 };
 
-// A reminder that fired from an earlier process and was never confirmed.
 function uncertain(cid: string, ergoStarted: string | null = ERGO) {
   reminders.addReminder("bitbonsai", "#untitled", Date.now() - 1_000, "call Sam");
   expect(deliverDueReminders(transporter(cid, OLD_CONN, ergoStarted), new Set([DM]), "remind")).toBe(1);
@@ -60,7 +59,7 @@ describe("automatic resend of an uncertain reminder", () => {
     const after = reminders.reminderByCid("cid-all")!;
     expect(after.state).toBe("sending");
     expect(after.resent_at).not.toBeNull();
-    // Unconfirmed again: never a second automatic resend.
+
     reminders.markSendingUncertain();
     const again = reminders.reminderByCid("cid-all")!;
     expect(mayAutoResend(again, ERGO, gone(), "absent", later())).toBe(false);
@@ -77,9 +76,9 @@ describe("automatic resend of an uncertain reminder", () => {
 
   test("a sending connection that may still be on Ergo means no resend", () => {
     const row = uncertain("cid-live");
-    // Still within Ergo's disconnect timeout since the old process died.
+
     expect(mayAutoResend(row, ERGO, gone(), "absent", gone()! + HELPER_GONE_MS - 1)).toBe(false);
-    // A connection this process still holds has no gone time.
+
     expect(mayAutoResend(row, ERGO, null, "absent", later())).toBe(false);
   });
 
@@ -97,7 +96,7 @@ describe("automatic resend of an uncertain reminder", () => {
     const timedOut = await scanReminderHistory(row, "remind", async () => { throw new Error("history page timed out"); }, Date.now() + 5_000);
     expect(timedOut).toBe("unknown");
     expect(mayAutoResend(row, ERGO, gone(), timedOut, later())).toBe(false);
-    // Full pages newer than the attempt until the page cap: not a full scan.
+
     const full = Array.from({ length: RECONCILE_PAGE_SIZE }, (_, index) => ({ command: "PRIVMSG", params: [DM, `filler ${index}`], tags: { account: "someone", time: new Date(Date.now() + 1_000).toISOString() }, prefix: "someone!u@h" }));
     const capped = await scanReminderHistory(row, "remind", async () => full, Date.now() + 5_000);
     expect(capped).toBe("unknown");

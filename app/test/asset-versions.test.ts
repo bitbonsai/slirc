@@ -1,7 +1,3 @@
-// The shell addresses every first-party file it loads by a hash of that file's bytes, and the app
-// sets its own cache headers: a versioned address may be kept for a year, the same file without
-// its current version must be checked every time. A stale cached client.js once ran against new
-// HTML for hours after a deploy.
 import "./fixture.ts";
 
 import { expect, test } from "bun:test";
@@ -25,7 +21,7 @@ test("the served shell references each file it loads with that file's hash", asy
   const sprite = await hashOf("/icons/lucide/sprite.svg");
   expect(html).toContain(`href="/icons/lucide/sprite.svg?v=${sprite}#plus"`);
   expect(html).toContain(`<meta name="slirc-sprite" content="${sprite}" />`);
-  // The video encoder bundle is imported on demand by the address this meta gives.
+
   const video = await assetVersion("/video-encode.js");
   expect(video).toMatch(/^[a-f0-9]{8}$/);
   expect(html).toContain(`<meta name="slirc-video" content="${video}" />`);
@@ -33,10 +29,10 @@ test("the served shell references each file it loads with that file's hash", asy
   expect(encoder.status).toBe(200);
   expect(encoder.headers.get("Cache-Control")).toBe(LONG);
   expect(await encoder.text()).toContain("encodeVideo");
-  // No script, stylesheet, manifest or sprite is left without a version.
+
   const bare = [...html.matchAll(/\b(?:href|src)="(\/[^"?#]+\.(?:js|css|webmanifest|svg))(?:#[^"]*)?"/g)].map((match) => match[1]);
   expect(bare).toEqual([]);
-  // Every route that serves the shell does the same.
+
   for (const path of ["/dms", "/profile", "/dm/someone", "/index.html"]) expect(await shell(path)).toContain(`/client.js?v=${bundle}`);
 });
 
@@ -47,10 +43,10 @@ test("the hash is the file's own, and a version already in the markup is replace
   expect(out).toContain(`href="/style.css?v=${css}"`);
   expect(out).toContain(`src="/theme.js?v=${await hashOf("/theme.js")}"`);
   expect(out).toContain(`href="/icons/lucide/sprite.svg?v=${await hashOf("/icons/lucide/sprite.svg")}#x"`);
-  // A file that does not exist, and an address on another site, are left alone.
+
   expect(out).toContain('src="/missing.js"');
   expect(out).toContain('href="https://example.com/a.js"');
-  // Different bytes, different hash.
+
   expect(await assetVersion("/style.css")).toBe(css);
   expect(css).not.toBe(await hashOf("/theme.js"));
   expect(await assetVersion("/../src/server.ts")).toBe("");
@@ -65,19 +61,18 @@ test("a versioned address may be kept for a year; without its current version a 
     [`/vendor/qrcode.js?v=${await hashOf("/vendor/qrcode.js")}`, LONG], ["/vendor/qrcode.js", "no-cache"],
     [`/icons/lucide/sprite.svg?v=${await hashOf("/icons/lucide/sprite.svg")}`, LONG], ["/icons/lucide/sprite.svg", "no-cache"],
     ["/manifest.webmanifest", "no-cache"],
-    // The service worker and the page itself are never kept.
+
     ["/sw.js", "no-cache"], ["/sw.js?v=anything", "no-cache"], ["/", "no-cache"],
   ];
   for (const [path, expected] of cases) {
     const response = await app.request(path);
     expect([path, response.status, response.headers.get("cache-control")]).toEqual([path, 200, expected]);
   }
-  // A missing file gets no long cache, and the API keeps its own rules.
+
   expect((await app.request("/nope.js?v=1")).headers.get("cache-control")).not.toBe(LONG);
   expect((await app.request("/api/version")).headers.get("cache-control")).toBe("no-store");
 });
 
-// The wordmark follows SLIRC_BRAND, defaulting to the neutral slirc.org mark.
 test("the served shell names its wordmark brand from SLIRC_BRAND", async () => {
   const previous = process.env.SLIRC_BRAND;
   try {

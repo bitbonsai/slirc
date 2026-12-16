@@ -21,7 +21,6 @@ import {
 } from "../src/relay.ts";
 import { blockedWords, hasBlockedWord } from "../src/word-filter.ts";
 
-// serveStatic resolves "./public" from the cwd; `bun test app` from the repo root would otherwise 404.
 process.chdir(new URL("..", import.meta.url).pathname);
 
 describe("originAllowed", () => {
@@ -201,7 +200,7 @@ describe("session socket tracking (revoke closes live sockets in-process)", () =
     trackSocket("revoke-tok", ws2);
     closeSessionSockets("revoke-tok");
     expect(closed.sort()).toEqual(["a", "b"]);
-    // Idempotent: a second revoke (e.g. a double session-delete) finds nothing left to close.
+
     expect(() => closeSessionSockets("revoke-tok")).not.toThrow();
   });
 
@@ -246,8 +245,7 @@ describe("relayWebsocketHandlers (Ergo -> browser leg)", () => {
     const ws = makeWs();
     handlers.open(ws as any);
     expect(feed).not.toBeNull();
-    // The first read carries only half of one IRC line (routine once message-tags push a line
-    // past a TCP segment boundary); the second carries the rest.
+
     feed!(Buffer.from(":ergo!ergo@host PRIVMSG #room :hel"));
     feed!(Buffer.from("lo\r\n"));
     expect(ws.sent).toEqual([":ergo!ergo@host PRIVMSG #room :hello\r\n"]);
@@ -319,7 +317,7 @@ describe("relayWebsocketHandlers (Ergo -> browser leg)", () => {
     const line = ":ergo!ergo@host PRIVMSG #room :h\u00e9llo \u{1F600} world\r\n";
     const bytes = Buffer.from(line, "utf8");
     const emojiAt = bytes.indexOf(Buffer.from("\u{1F600}"));
-    // Split one byte into the emoji's four-byte sequence: a per-chunk toString() would corrupt it.
+
     feed!(bytes.subarray(0, emojiAt + 1));
     feed!(bytes.subarray(emojiAt + 1));
     expect(ws.sent).toEqual([line]);
@@ -379,7 +377,6 @@ describe("/auth/me", () => {
     expect(JSON.stringify(body)).not.toContain("owner-pass");
   });
 });
-
 
 test("the word filter holds back a refused line and answers with FAIL for its cid", () => {
   const data = {};

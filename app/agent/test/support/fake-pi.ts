@@ -5,12 +5,6 @@ import type { Ran } from "../../src/harnesses/run.ts";
 import type { Env } from "../../src/harnesses/types.ts";
 import { fakeBin, ok } from "./fake-bin.ts";
 
-// A stand-in `pi` on PATH for harness module and CLI tests. It keeps its installed packages in a
-// file, prints them the way `pi list` does (source, then the installed folder), and logs every call.
-// Like the real one, `install` replaces any entry for the same package, and a failed one changes
-// nothing. `notYet`: the first that many installs fail with npm's ETARGET, as right after a
-// release. `broken`: every install fails another way. Nothing here touches the real Pi or the
-// real home folder.
 export type FakePi = { root: string; env: Record<string, string>; calls(): string[]; installed(): string[]; install(source: string, version?: string): void; done(): void };
 type Options = { version?: string; notYet?: number; broken?: boolean };
 type Entry = { source: string; folder: string };
@@ -59,13 +53,13 @@ export function fakePi(options: Options = {}): FakePi {
   writeFileSync(join(root, "install-tries"), "0");
   writeFileSync(join(root, "options.json"), JSON.stringify(options));
   const forget = fakeBin(root, "pi", import.meta.path, "piCli", piCli);
-  // PATH holds only the fake bin, so system-installed agents (e.g. /usr/bin/{pi,claude,codex} on Arch) are not found.
+
   const env = { PATH: join(root, "bin"), HOME: home, XDG_STATE_HOME: join(root, "state"), PI_CODING_AGENT_DIR: join(home, ".pi", "agent") };
   return {
     root, env,
     calls: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
     installed: () => (JSON.parse(readFileSync(db, "utf8")) as Entry[]).map((entry) => entry.source),
-    // Adds an entry as it is, beside any other, the way an older Pi or a hand edit could leave it.
+
     install: (source, version) => add(root, source, version, false),
     done: () => { forget(); rmSync(root, { recursive: true, force: true }); },
   };

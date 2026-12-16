@@ -1,6 +1,3 @@
-// Real-runtime acceptance for closing and reopening a DM. Browser APIs are shims and the server
-// is a fetch stub; this is not a visible-control or real-IRC test. It proves closed list state can
-// reload, then reopen with existing local history intact.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -46,7 +43,7 @@ test("a closed DM stays hidden after reload and reopens with local history intac
   try {
     await client.connect();
     expect(client.ui.directs.map((item: { nick: string }) => item.nick)).toContain("ada");
-    // Confirmed history is local under the immutable peer id and must survive Close DM.
+
     await seed.messages.add({ id: "old-1", conversationId: dm, authorAccount: "ada", authorNick: "ada", text: "old history", time: new Date().toISOString(), state: "confirmed" });
     expect(client.ui.contacts).not.toContain("ada");
 
@@ -90,7 +87,7 @@ test("a stale local direct the server no longer authorizes is not reopened from 
   try {
     await client.connect();
     expect(client.ui.directs).toHaveLength(0);
-    // A stale local row can remain even when the server no longer authorizes its DM.
+
     client.ui.directs = [{ nick: "ada", channel: DM.channel }];
 
     await client.ui.openDirect("ada");
@@ -102,10 +99,6 @@ test("a stale local direct the server no longer authorizes is not reopened from 
   }
 }, 5000);
 
-// A click on a Contact creates the DM server-side. If the reader navigates somewhere else while
-// that POST is still in flight, the newer navigation wins (no yank), but the finished DM must still
-// land in the local list, or the Contact lingers until reload. This is the reported no-op: the
-// server had the DM, the browser never learned about it.
 test("a superseded contact open still refreshes the DM list without stealing navigation", async () => {
   const origin = "https://direct-runtime.test";
   shims(origin);
@@ -135,7 +128,7 @@ test("a superseded contact open still refreshes the DM list without stealing nav
     const pending = client.ui.openDirect("ada");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(client.ui.directBusy).toBe("ada");
-    // The reader switches rooms while the request is in flight; that navigation must win.
+
     client.ui.openRoom("#dev-test");
     expect(releasePost).not.toBeNull();
     releasePost!();
@@ -143,11 +136,10 @@ test("a superseded contact open still refreshes the DM list without stealing nav
     expect(calls).toContain("POST /api/dms/ada");
     expect(client.ui.directs.map((item: { nick: string }) => item.nick)).toContain("ada");
     expect(client.ui.contacts).not.toContain("ada");
-    // The yank to the new DM was skipped, so the reader stays where they navigated.
+
     expect(client.ui.direct).toBe(false);
     expect(client.ui.directBusy).toBe("");
 
-    // A repeat click now reuses the authorized DM row instead of creating it again.
     await client.ui.openDirect("ada");
     expect(calls.filter((call) => call === "POST /api/dms/ada")).toHaveLength(1);
     expect(client.ui.direct).toBe(true);
@@ -157,8 +149,6 @@ test("a superseded contact open still refreshes the DM list without stealing nav
   }
 }, 5000);
 
-// Someone who only posts in #open-chat is not a Contact. A stray tap must not create a DM the other
-// side sees, but pressing Message on their card is a deliberate DM and goes to the server gate.
 test("an open-channel poster opens a DM only from a deliberate Message press", async () => {
   const origin = "https://direct-runtime.test";
   shims(origin);
@@ -198,8 +188,6 @@ test("an open-channel poster opens a DM only from a deliberate Message press", a
   }
 }, 5000);
 
-// The other person messaged a DM this tab does not hold (closed here, or just started by them). The
-// server's `direct` event refreshes the grant so it appears without a reload; a known DM costs nothing.
 test("a direct event for a DM this tab does not hold refreshes the grant", async () => {
   const origin = "https://direct-runtime.test";
   shims(origin);
@@ -235,7 +223,6 @@ test("a direct event for a DM this tab does not hold refreshes the grant", async
     await settle();
     expect(meCalls).toBe(before + 1);
 
-    // The same stream flips an agent's presence dot; malformed events change nothing.
     listeners.get("agent-presence")!({ data: JSON.stringify({ nick: "Claude-MBP", attached: true }) });
     expect(client.ui.avatarStatus("claude-mbp")).toBe("online");
     listeners.get("agent-presence")!({ data: JSON.stringify({ nick: "claude-mbp", attached: "no" }) });

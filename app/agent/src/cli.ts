@@ -9,9 +9,6 @@ import { writeArm } from "./arm.ts";
 import { compareVersions, VERSION } from "./version.ts";
 import { expandWorkspace, originFor, readLastWorkspace, saveLastWorkspace, workspaceArg } from "../../shared/workspace.ts";
 
-// The `slirc-agent` command. Everything here is harness-neutral: it reaches harnesses only
-// through the registry. Runs the same under Node and Bun (npx or bunx), with no npm specifics.
-
 export type Io = { out(line: string): void; err(line: string): void; tty: boolean; ask?(question: string): Promise<string> };
 
 export class CliError extends Error {
@@ -39,8 +36,6 @@ function chosen(id: string | undefined, unreleased: boolean): Harness[] {
   return [harness];
 }
 
-// The workspace's own idea of which slirc-agent goes with it. A newer CLI is fine within the same
-// major version; an older one is told exactly what to run.
 async function checkWorkspace(host: string): Promise<void> {
   let response: Response;
   try { response = await fetch(`${originFor(host)}/api/agent/version`, { signal: AbortSignal.timeout(15_000) }); }
@@ -67,9 +62,8 @@ async function pick(found: Harness[], io: Io): Promise<Harness> {
   return found[answer - 1];
 }
 
-// Brings the adapter to this version. Returns what changed, or false for nothing.
 function setUp(harness: Harness, env: Env, io: Io, dryRun: boolean): false | "installed" | "updated" {
-  // One set of reads for both: install asks the same questions status just asked.
+
   const { status, steps } = once(() => {
     const status = harness.status(env, VERSION);
     return { status, steps: status.state === "conflict" ? [] : harness.install(env, VERSION) };
@@ -84,7 +78,7 @@ function setUp(harness: Harness, env: Env, io: Io, dryRun: boolean): false | "in
     if (dryRun) continue;
     try { step.apply(); }
     catch (error) {
-      // A step that already says what to do next isn't told to "fix that" on top.
+
       const message = error instanceof Error ? error.message : String(error);
       throw new CliError(`${message}\nNothing else changed.${/run this again\.$/.test(message) ? "" : " Fix that, then run this again."}`);
     }
@@ -114,22 +108,19 @@ async function connect(command: Extract<Command, { name: "connect" }>, env: Env,
   const harness = inside ?? (found.length ? await pick(found, io) : undefined);
   if (!harness) throw missing(list);
   await checkWorkspace(host);
-  // Inside a session that connects itself, the steps aren't news: the agent relays one line.
+
   const quiet = inside === harness && !!harness.sessionKey?.(env) && !command.dryRun;
   const changed = setUp(harness, env, quiet ? { ...io, out: () => {} } : io, command.dryRun);
   if (command.dryRun) return 0;
   saveLastWorkspace(host, env);
   const typed = commandFor(harness, env, workspaceArg(host));
   if (inside === harness) {
-    // We run inside the agent's shell, so the agent relays this to the owner. With a session key
-    // the runtime in this session pairs by itself once it checks that the person asked for it.
-    // A harness whose reload opens a new session can't take an arm left for this one.
+
     const key = changed && harness.reloadStartsNewSession ? undefined : harness.sessionKey?.(env);
     if (key) {
       try { writeArm(harness.id, key, { host, ...(command.ticket ? { ticket: command.ticket } : {}), reload: !!changed }, env); }
       catch (error) { throw new CliError(`Couldn't ask this ${harness.name} session to connect: ${error instanceof Error ? error.message : String(error)}. Type ${typed} in it instead.`); }
-      // Said in plain words the agent relays as they are: the code shows in the session, never
-      // here. The session pairs by itself, so the agent has nothing to wait for, repeat or stop.
+
       if (changed && harness.reloadHint) {
         io.out(changed === "installed" ? `Slirc installed. Type ${harness.reloadHint} to finish.` : `Slirc updated to ${VERSION}. Type ${harness.reloadHint} to finish.`);
         return 0;
@@ -146,9 +137,7 @@ async function connect(command: Extract<Command, { name: "connect" }>, env: Env,
   }
   io.out(`Starting ${harness.name}. Open the link it shows, then press Allow in Slirc.`);
   io.out(`Later sessions: type ${typed} in ${harness.name}${harness.perFolder ? " sessions started in this folder" : ""}.`);
-  // The harness gets the ticket in its environment, which only this user can read. This process
-  // waits as long as the harness runs and `ps` shows its arguments to everyone, so they're
-  // replaced (Node rewrites them; bunx has already exec'd into it).
+
   const launched = harness.launch(host, command.ticket ? { ...env, SLIRC_CONNECT_TICKET: command.ticket } : env, command.extra);
   if (command.ticket) process.title = "slirc-agent";
   return launch(launched);

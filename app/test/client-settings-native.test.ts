@@ -1,5 +1,3 @@
-// The Settings toggle inside the Mac and iPhone apps, where permission comes from the system and
-// not from the browser's Notification API.
 import { expect, test } from "bun:test";
 import { createSettingsPage } from "@client/settings-page.ts";
 
@@ -18,7 +16,7 @@ function setup(kind: "mac" | "ios", apns: boolean) {
   const calls: { path: string; method: string; body: any }[] = [];
   const answer = () => ({ permission: shell.permission, ...(shell.permission === "granted" && shell.token ? { token: shell.token, environment: "sandbox" } : {}) });
   const prompt = async () => { shell.prompts++; if (shell.permission === "default") shell.permission = shell.afterPrompt; return answer(); };
-  // WKWebView has neither web push nor the Notification API.
+
   Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
   if (kind === "mac") {

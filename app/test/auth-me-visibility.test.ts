@@ -1,5 +1,5 @@
 // /auth/me carries the authoritative configured open-channel list so the client can mark open
-// channels before any room is selected, without inferring from a member fetch. One file per process.
+
 import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -36,18 +36,18 @@ beforeEach(() => {
 });
 
 test("/auth/me exposes configured open channels and never an unreadable secret one", async () => {
-  // A secret room the caller belongs to, and one they cannot see at all.
+
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#vault', 'bitbonsai', 'secret', 1), ('#other-vault', 'someone', 'secret', 1)").run();
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#vault', 'bitbonsai'), ('#other-vault', 'someone')").run();
 
   const response = await app.request("/auth/me", { headers: { Cookie: "slirc_session=owner-session" } });
   expect(response.status).toBe(200);
   const me = await response.json() as { openChannels: string[]; channels: string[]; channelDetails: { channel: string }[] };
-  // OPEN_CHANNELS in the fixture is "#help, #support"; these have no SQLite channels row.
+
   expect(me.openChannels).toEqual(["#help", "#support"]);
   expect(me.openChannels).not.toContain("#vault");
   expect(me.openChannels).not.toContain("#other-vault");
-  // The caller's own secret room stays reachable via channelDetails, never via the open list.
+
   expect(me.channels).toEqual(expect.arrayContaining(["#help", "#support", "#vault"]));
   expect(me.channelDetails.map((detail) => detail.channel)).toContain("#vault");
   expect(me.channelDetails.map((detail) => detail.channel)).not.toContain("#other-vault");

@@ -1,6 +1,3 @@
-// Instance admins become IRC channel operators through ChanServ AMODE: which channels qualify, who
-// counts as an admin, and the boot backfill over a fake IRC server that answers like ChanServ.
-
 import "./fixture.ts";
 
 process.env.ERGO_OPER_PASS = "oper-pass";
@@ -9,12 +6,10 @@ process.env.OPER_PERSISTENT = "0";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 const { db } = await import("../src/db.ts");
-// Loading accounts seeds the owner, bitbonsai, as the first admin.
+
 await import("../src/accounts.ts");
 const { adminNicks, adminOpChannels, backfillAdminOps, opAdmins } = await import("../src/admin-ops.ts");
 
-// One fake IRC server per scenario. `amodes` records every ChanServ AMODE the oper asked for;
-// `refuse` makes ChanServ answer a channel with an error instead.
 function startFakeIrc(refuse = new Set<string>()) {
   const amodes: string[] = [];
   const granted = new Set<string>();
@@ -129,7 +124,7 @@ describe("granting", () => {
       expect(first.channels).toBe(channels.length);
       expect(first.failed).toBe(1);
       expect(first.firstError).toContain("#support");
-      // A channel ChanServ does not know fails fast and the backfill moves on to the next one.
+
       for (const channel of channels.filter((item) => item !== "#support")) expect(fake.amodes).toContain(`${channel} +o bitbonsai`);
       expect(fake.amodes.some((line) => /^#(dm|g|t)-/.test(line))).toBe(false);
       const sent = fake.amodes.length;

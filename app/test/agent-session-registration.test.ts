@@ -1,8 +1,6 @@
 import "./fixture.ts";
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// Focused regression coverage for provisionBinding's ambiguous-registration recovery. The real
-// Ergo API is mocked, but the fixed decision logic and DB effects run for real.
 const accounts = await import("../src/accounts.ts");
 let ergoImpl: (path: string, body: Record<string, unknown>) => Promise<any> = async () => ({ success: true });
 mock.module("../src/accounts.ts", () => ({ ...accounts, ergo: (path: string, body: Record<string, unknown>) => ergoImpl(path, body) }));
@@ -31,7 +29,7 @@ function reservedBinding() {
     secret: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"),
     machine: "fixture", sessionName: "fixture", ownerAccountIdForNick: () => owner.id,
   });
-  // The owner's Allow; provisioning refuses a session that never got one.
+
   db.query("UPDATE agent_session_bindings SET confirmed_at=? WHERE id=?").run(Date.now(), binding.id);
   return { ...binding, confirmed_at: Date.now() };
 }
@@ -53,7 +51,7 @@ test("ACCOUNT_EXISTS with the reserved credentials finishes provisioning without
   const row = db.query("SELECT agent_account_id FROM agent_session_bindings WHERE id=?").get(binding.id) as any;
   expect(row.agent_account_id).toBe(binding.agent_account_id);
   expect((db.query("SELECT irc_password_gen FROM accounts WHERE nick=?").get(binding.nick) as any).irc_password_gen).toBe(0);
-  // The agent account names the host it runs on, not its harness.
+
   expect(accountByNick(binding.nick)?.machine).toBe("fixture");
 });
 
@@ -107,7 +105,7 @@ test("a newly provisioned agent DM fires the owner's live direct event once", as
     const binding = reservedBinding();
     await provisionBinding(binding);
     expect(seen).toEqual([{ channel: "#dm-reg-test" }]);
-    await provisionBinding(binding); // Already ready: nothing new to show.
+    await provisionBinding(binding);
     expect(seen).toHaveLength(1);
   } finally {
     stop();

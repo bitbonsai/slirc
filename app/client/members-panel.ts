@@ -3,16 +3,10 @@ import { type AvatarStatus } from "@client/presence.ts";
 import { type ChannelMember, type ClientState } from "@client/client-state.ts";
 import { agentSubtitle } from "@client/agent-roster.ts";
 
-// Right-hand members rail for the current desktop room. It owns only panel state; the member list
-// comes from the runtime's single authorized fetch (never a second membership source), and presence
-// comes from the existing MONITOR-backed presence controller.
 export type MembersPanelPresence = "online" | "away" | "offline";
 export interface MembersPanelRow extends ChannelMember { owner: boolean; presence: AvatarStatus }
 export interface MembersPanelGroup { presence: MembersPanelPresence; label: string; rows: MembersPanelRow[] }
 
-// A member response is applied only while its request generation is still current and the room,
-// account scope, teardown state and authorization all still match. This closes A→B→A and
-// disconnect/revoke races where an older same-room reply could repopulate the rail.
 export function memberResponseApplies(
   response: { conversationId: string | null; scope: string; generation: number },
   current: { conversationId: string | null; scope: string; generation: number; stopped: boolean; authorized: boolean },
@@ -23,9 +17,6 @@ export function memberResponseApplies(
     && response.scope === current.scope;
 }
 
-// Rooms only (desktop rail, phone sheet): never a pair DM, a thread, a non-chat route, #help (whose
-// presence stays private), or a configured open channel (the server keeps no member list for it), and
-// only for a conversation still present in the current grant.
 export function membersPanelVisible(state: {
   authenticated: boolean; stopped: boolean; direct: boolean; threaded: boolean;
   channel: string; route: boolean; authorized: boolean; publicRoom: boolean;
@@ -44,14 +35,14 @@ export function createMembersPanel(reactive: <T extends object>(value: T) => T, 
   status: (nick: string) => AvatarStatus;
   label: (nick: string) => string;
   avatarUrl: (nick: string) => string;
-  /** The agent profile behind a member nick, for its `repo · model` line. */
+
   agent?: (nick: string) => { repo?: string; model?: string } | undefined;
   openProfile: () => void;
   openWhois: (nick: string) => void;
-  /** On a user-initiated close, return focus to the header toggle that opened the rail. */
+
   focusToggle: () => void;
 }) {
-  // Local UI state only. Start closed; only the Members toggle opens the panel.
+
   const local = reactive({ open: false });
 
   function presenceBucket(value: AvatarStatus): MembersPanelPresence {
@@ -82,7 +73,7 @@ export function createMembersPanel(reactive: <T extends object>(value: T) => T, 
   function emptyText(): string {
     if (core.roomMembersLoading) return "Loading members…";
     if (core.roomMembersError) return core.roomMembersError;
-    // Open channels have no persisted member list; never fabricate a population.
+
     if (core.roomMembersPublic) return "Public room. Membership isn't listed.";
     return "Nobody here right now.";
   }
@@ -112,7 +103,7 @@ export function createMembersPanel(reactive: <T extends object>(value: T) => T, 
 
   function toggle(): void { if (!canShow()) return; local.open = !local.open; if (local.open) request(); }
   function close(): void { local.open = false; }
-  // User-initiated collapse from the rail: close, then return focus to the header toggle.
+
   function dismiss(): void { close(); focusToggle(); }
   function reset(): void { local.open = false; }
 

@@ -2,10 +2,8 @@ import "./fixture.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { beforeEach, expect, mock, test } from "bun:test";
 
-// The pairing flow from the server's side: a session asks, someone signed in opens the request by
-// its link or code and allows or denies it, and the session's poll gets its binding or the answer.
 process.chdir(new URL("..", import.meta.url).pathname);
-// IRC-side helpers are replaced; SQLite, provisioning and the routes are real.
+
 const transport = await import("../src/agent-session-transport.ts");
 mock.module("../src/agent-session-transport.ts", () => ({ ...transport, connectAgentTransport: async () => {} }));
 const grants = await import("../src/grants.ts");
@@ -44,7 +42,7 @@ test("capabilities give the Agents page both lines for this workspace", async ()
   expect((await app.request("/api/agents/capabilities")).status).toBe(401);
   const body = await (await app.request("/api/agents/capabilities", { headers: owner })).json();
   expect(body.commands).toEqual({ workspace: "app.example.test", npx: "npx slirc-agent@latest app.example.test", bunx: "bunx slirc-agent@latest app.example.test", session: { pi: "/slirc app.example.test", "claude": "/slirc app.example.test", codex: "slirc app.example.test", opencode: "/slirc app.example.test" } });
-  // The copied command spells out app.slirc.org, so a connect code after it can't pass for a workspace.
+
   expect(connect.connectCommands("app.slirc.org")).toEqual({ workspace: "", npx: "npx slirc-agent@latest app.slirc.org", bunx: "bunx slirc-agent@latest app.slirc.org", session: { pi: "/slirc", "claude": "/slirc", codex: "slirc", opencode: "/slirc" } });
   expect(connect.connectCommands("calango.slirc.app")).toEqual({ workspace: "calango", npx: "npx slirc-agent@latest calango", bunx: "bunx slirc-agent@latest calango", session: { pi: "/slirc calango", "claude": "/slirc calango", codex: "slirc calango", opencode: "/slirc calango" } });
   expect(connect.connectCommands("chat.example.com:8443").npx).toBe("npx slirc-agent@latest chat.example.com:8443");
@@ -68,9 +66,9 @@ test("a session asks, the owner opens the link and allows, and the poll returns 
   const bound = await poll(key);
   expect(bound.status).toBe(200);
   expect((await bound.json()).nick).toBe(nick);
-  // Once bound, asking again says so instead of making a new request.
+
   expect(await (await ask(key)).json()).toEqual({ bound: true });
-  // The link was used up.
+
   expect((await open({ token: tokenOf(asked.url) })).status).toBe(404);
 });
 
@@ -80,7 +78,7 @@ test("the typed code opens the same card; dashes, case and look-alikes don't mat
   const response = await open({ code: typed });
   expect(response.status).toBe(200);
   expect((await response.json()).code).toBe(asked.code);
-  // Pasted from a terminal with spaces around and inside it.
+
   const pasted = await open({ code: ` ${asked.code.slice(0, 4)} - ${asked.code.slice(5)}\n` });
   expect(pasted.status).toBe(200);
   expect((await pasted.json()).code).toBe(asked.code);
@@ -97,7 +95,7 @@ test("deny tells the session; a new ask replaces the old link", async () => {
   expect(denied.status).toBe(403);
   expect((await denied.json()).code).toBe("denied");
   expect((await decide(card.id, true)).status).toBe(404);
-  // Nothing exists for a session nobody allowed: no binding, no agent account.
+
   expect(db.query("SELECT COUNT(*) AS n FROM agent_session_bindings WHERE session_id = 's3'").get()).toEqual({ n: 0 });
 });
 
@@ -143,7 +141,7 @@ test("a ticket from the Agents page shows the Allow card to the person who copie
   const { subscribe } = await import("../src/live.ts");
   const sameOrigin = { Origin: "https://app.example.test", "X-Slirc-Connect": "1" };
   const mint = (headers: Record<string, string> = { ...owner, ...sameOrigin }) => app.request("/api/agents/connect-ticket", { method: "POST", headers, body: "{}" });
-  // Same origin, JSON and the custom header, like the other routes a page calls with its cookie.
+
   expect((await mint(owner)).status).toBe(403);
   expect((await mint({ ...owner, ...sameOrigin, Origin: "https://evil.example" })).status).toBe(403);
   expect((await mint({ ...owner, Origin: "https://app.example.test" })).status).toBe(403);
@@ -163,15 +161,12 @@ test("a ticket from the Agents page shows the Allow card to the person who copie
     const asked = await (await ask(first, { ...session, ticket })).json();
     expect(asked.code).toMatch(/^.{4}-.{4}$/);
     expect(asked.connectCode).toBeUndefined();
-    // The page shows it, so the session can say only "Choose Allow".
+
     expect(asked.onPage).toBe(true);
     expect(cards()).toHaveLength(1);
     expect(cards()[0].data).toMatchObject({ harnessName: "Pi", sessionName: "fix login", code: asked.code });
     expect(cards()[0].data.sessionFile).toBeUndefined();
 
-    // Held by the first session: another one presenting it (it read the ticket somewhere), a
-    // made-up one and a wrong type only get link and code.
-    // Each is told the connect code expired, so the session can say so.
     const held = await ask(secret(), { ...session, sessionId: "s2", ticket });
     expect(held.status).toBe(200);
     const heldBody = await held.json();
@@ -182,9 +177,7 @@ test("a ticket from the Agents page shows the Allow card to the person who copie
     expect((await madeUp.json())).toMatchObject({ connectCode: "expired", code: expect.stringMatching(/^.{4}-.{4}$/) });
     expect((await ask(secret(), { ...session, sessionId: "s4", ticket: 42 })).status).toBe(200);
     expect(cards()).toHaveLength(1);
-    // The holder asking again is covered below: the route's per-address limit is nearly spent here.
 
-    // Tied to that person: someone else signed in can't open or decide it, even with the code.
     const now = Date.now();
     db.query("INSERT INTO accounts (nick, email, kind, created_at, verified_at) VALUES ('mallory', 'm@example.com', 'human', ?, ?)").run(now, now);
     db.query("INSERT INTO sessions (token_hash, nick, created_at) VALUES (?, 'mallory', ?)").run(createHash("sha256").update("mallory-session").digest("hex"), now);
@@ -205,8 +198,7 @@ test("a minted connect code never starts with a dash, which a command line reads
 test("a ticket lasts ten minutes and stays with the session that presented it first", () => {
   connect.resetTicketsForTests();
   expect(connect.TICKET_TTL_MS).toBe(10 * 60_000);
-  // A first install: Claude Code asks to run the command, installs the plugin and waits for the
-  // owner's /reload-plugins before the session asks. Minutes later the ticket still names them.
+
   const slow = connect.mintTicket("bitbonsai", 1_000);
   expect(connect.redeemTicket(slow.ticket, "a", 1_000 + 5 * 60_000)).toBe("bitbonsai");
   const { ticket } = connect.mintTicket("bitbonsai", 1_000);

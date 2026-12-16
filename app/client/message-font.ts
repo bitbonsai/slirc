@@ -1,13 +1,8 @@
-// Names the fonts the Message font setting uses on this device, so the choice reads
-// "System (SF Pro)" and "Monospace (JetBrains Mono)". Slirc loads no webfont: the name depends on
-// the platform and on what is installed. With no name to be sure of, the label stays bare.
 import { isApplePlatform } from "@client/jump.ts";
 
 type Nav = { platform?: string; userAgent?: string };
 export type MessageFont = "sans" | "mono";
 
-// The --mono stack from styles/01-boot.css in order, each with the name people know it by.
-// ui-monospace is a keyword, so it stays unquoted; only Apple gives it a font we can name.
 const MONO_STACK: readonly { css: string; name: string }[] = [
   { css: '"JetBrains Mono"', name: "JetBrains Mono" },
   { css: "ui-monospace", name: "" },
@@ -16,8 +11,6 @@ const MONO_STACK: readonly { css: string; name: string }[] = [
   { css: '"Menlo"', name: "Menlo" },
 ];
 
-// A font is present when text set in it measures differently from a generic fallback. Two
-// fallbacks, in case the font is the one a fallback resolves to.
 export function fontInstalled(css: string, doc: Document | undefined = globalThis.document): boolean {
   const context = doc?.createElement?.("canvas")?.getContext?.("2d");
   if (!context) return false;

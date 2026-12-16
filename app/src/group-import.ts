@@ -1,14 +1,3 @@
-// The app half of a group import: with the instance running, make the export's channels and
-// channels through the same helpers the app uses (so Ergo registers them), and load its uploads and
-// reply-thread rows into the app database. The old `#t-*` thread channels are refused at plan time.
-// History itself is written
-// separately, with Ergo stopped (group-import-history.ts). Accounts do not travel: nothing here
-// creates one, and imported messages keep their old nicks as text.
-//
-// Safe to run again: channels that exist are kept, uploads already loaded are skipped, rows that
-// exist are left alone. Everything is checked before the first change, so a refused import
-// changes nothing.
-
 import { createHash } from "node:crypto";
 import { db } from "./db.ts";
 import { accountByNick, ircChannelExists } from "./accounts.ts";
@@ -59,7 +48,6 @@ async function readUploads(zip: ZipReader, plan: ImportPlan): Promise<UploadRow[
   return rows;
 }
 
-// A channel the import may write into: one it will create, or an existing public channel.
 async function channelState(channel: string): Promise<"create" | "exists"> {
   const info = channelInfo(channel);
   if (info) {
@@ -79,7 +67,6 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
     const plan = await readPlan(zip, options);
     const uploads = await readUploads(zip, plan);
 
-    // Everything that could refuse the import is decided before the first change.
     const channelStates = new Map<string, "create" | "exists">();
     for (const channel of plan.channels) channelStates.set(channel.target, await channelState(channel.target));
     if (plan.keepNames) {
@@ -96,8 +83,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
     for (const upload of uploads) {
       const stored = db.query("SELECT channel, data FROM uploads WHERE id = ?").get(upload.id) as { channel: string; data: Uint8Array } | null;
       if (!stored) continue;
-      // The same file under the same id is an earlier run of this import. Anything else is another
-      // file's id, and old links must never start showing a different file.
+
       if (stored.channel !== upload.channel || sha(stored.data) !== sha(await zip.bytes(upload.entry, MAX_UPLOAD_BYTES))) {
         throw new Error(`Upload id ${upload.id} is already used by another file here. Nothing was imported.`);
       }
@@ -105,10 +91,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
     }
 
     const report: ImportReport = { channels: [], threads: [], uploads: { added: 0, present: present.size }, replyThreads: { roots: 0, messages: 0 }, group: null };
-    // The oper connection opens with a burst of commands, and Ergo's flood protection then holds
-    // its next replies back for a few seconds. Open it now and let that pass, so the first channel
-    // is not refused for a slow answer. The first check of a channel changes nothing, so one more
-    // try after a slow answer is safe.
+
     if ([...channelStates.values()].includes("create")) {
       await readPrivateChannelMode(plan.channels[0]!.target).catch(() => null);
       await sleep(options.settleMs ?? 4_000);
@@ -131,7 +114,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
 
     for (const channel of plan.channels) {
       const created = await provision(channel.target);
-      // A channel that was here before keeps its own topic.
+
       if (created && channel.topic) {
         await setChannelTopic(channel.target, channel.topic).catch((error) => console.error(`topic for ${channel.target} was not set:`, error instanceof Error ? error.message : error));
         db.query("UPDATE channels SET topic = ? WHERE channel = ?").run(channel.topic, channel.target);
@@ -140,7 +123,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
     }
 
     if (plan.keepNames) {
-      // With its names kept, the group itself comes along, so the sidebar shows it as one.
+
       if (!channelGroup(plan.group.slug)) createGroup({ slug: plan.group.slug, name: plan.group.name, description: plan.group.description, repo: plan.group.repo, website: plan.group.website, createdBy: owner.id });
       for (const channel of plan.channels) {
         if (!groupOfChannel(channel.target)) {
@@ -151,7 +134,6 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
       report.group = plan.group.slug;
     }
 
-    // One file in memory at a time.
     const addUpload = db.query("INSERT INTO uploads (id, nick, channel, kind, mime, data, created_at, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     for (const upload of uploads) {
       if (present.has(upload.id)) continue;
@@ -165,10 +147,10 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
       const add = db.query("INSERT INTO reply_threads (root_msgid, channel, root_author) VALUES (?, ?, ?) ON CONFLICT DO NOTHING");
       for await (const raw of zip.lines(roots, MAX_JSONL_BYTES)) {
         let item: any = null;
-        try { item = JSON.parse(raw); } catch { /* skipped below */ }
+        try { item = JSON.parse(raw); } catch { }
         const channel = typeof item?.channel === "string" ? plan.target(item.channel) : null;
         if (!channel || typeof item.rootMsgid !== "string" || !MSGID.test(item.rootMsgid)) continue;
-        // A root id that already belongs to another channel here is left as it is.
+
         const owned = db.query("SELECT channel FROM reply_threads WHERE root_msgid = ?").get(item.rootMsgid) as { channel: string } | null;
         if (owned && owned.channel !== channel) continue;
         report.replyThreads.roots += add.run(item.rootMsgid, channel, typeof item.rootAuthor === "string" && NICK.test(item.rootAuthor) ? item.rootAuthor : "").changes;
@@ -180,7 +162,7 @@ export async function importGroupChannels(zipPath: string, options: { owner: str
       const add = db.query("INSERT INTO reply_thread_msgs (msgid, root_msgid, nick, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING");
       for await (const raw of zip.lines(replies, MAX_JSONL_BYTES)) {
         let item: any = null;
-        try { item = JSON.parse(raw); } catch { /* skipped below */ }
+        try { item = JSON.parse(raw); } catch { }
         if (typeof item?.msgid !== "string" || !MSGID.test(item.msgid) || !kept.has(item.rootMsgid) || typeof item.nick !== "string" || !NICK.test(item.nick) || !Number.isSafeInteger(item.at)) continue;
         report.replyThreads.messages += add.run(item.msgid, item.rootMsgid, item.nick, item.at).changes;
       }

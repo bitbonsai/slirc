@@ -1,11 +1,9 @@
-/* Call start confirmation popover, under the header headphones button. */
 .call-confirm { position: fixed; z-index: var(--z-floating); top: calc(var(--header-h) + .5rem); right: 1rem; width: min(18rem, calc(100vw - 1rem)); padding: .85rem .9rem; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: var(--blur-medium); -webkit-backdrop-filter: var(--blur-medium); box-shadow: 0 .75rem 2rem var(--shadow); }
 .call-confirm strong { display: block; font: 700 var(--text-sm)/1.3 var(--ui); overflow-wrap: anywhere; }
 .call-confirm p { margin: .3rem 0 .75rem; color: var(--muted); font: var(--text-xs)/1.4 var(--ui); }
 .call-confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .call-confirm-actions button { min-height: 2.25rem; padding-inline: .8rem; }
 
-/* A posted "Started a call" line, as a card with Join (or quiet Rejoin once stale). */
 .call-card { display: inline-flex; align-items: center; gap: .65rem; max-width: 100%; margin: .15rem 0; padding: .55rem .6rem .55rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); font-family: var(--ui); }
 .call-card > .menu-icon { color: var(--brand); }
 .call-card.stale > .menu-icon { color: var(--muted); }

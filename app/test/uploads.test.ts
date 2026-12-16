@@ -1,6 +1,3 @@
-// Server photo boundary: Bun.Image normalization (format, bounds, orientation,
-// EXIF strip, alpha, animation rejection) and upload read/write authorization
-// (membership, revocation, threads, public/emoji exceptions, ranges).
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -23,8 +20,6 @@ function session(token: string, nick: string): void {
 function accountId(nick: string): string {
   return (db.query("SELECT account_id FROM accounts WHERE nick = ?").get(nick) as { account_id: string }).account_id;
 }
-
-// --- image builders -------------------------------------------------------
 
 function bmp(width: number, height: number, pixel: (x: number, y: number) => [number, number, number]): Uint8Array {
   const rowSize = Math.ceil((width * 3) / 4) * 4;
@@ -51,8 +46,6 @@ function jpeg(width: number, height: number): Promise<Uint8Array> {
   return new Bun.Image(bmp(width, height, (x, y) => [x % 256, y % 256, 90])).jpeg({ quality: 80 }).toBuffer().then((b) => new Uint8Array(b));
 }
 
-// Minimal little-endian EXIF APP1 carrying an Orientation tag. The TIFF header
-// must follow "Exif\0\0" directly; extra provenance text goes in a COM segment.
 function exifApp1(orientation: number): Buffer {
   const tiff = Buffer.alloc(26);
   tiff.write("II", 0, "ascii");
@@ -155,8 +148,6 @@ function webpHasAlpha(bytes: Uint8Array): boolean {
   return false;
 }
 
-// --- fixtures -------------------------------------------------------------
-
 const SECRET = "#secret";
 const OPEN = "#help";
 
@@ -214,15 +205,15 @@ describe("normalizeUploadImage", () => {
     const base = pngRGBA(4, 4, () => [0, 0, 0, 255]);
     const apng = Buffer.concat([base.subarray(0, 8), pngChunk("acTL", Buffer.alloc(8)), base.subarray(8)]);
     await expect(normalizeUploadImage(apng)).rejects.toThrow(/Animated/);
-    // APNG frame chunks without acTL are rejected defensively too.
+
     const fcTL = Buffer.concat([base.subarray(0, 8), pngChunk("fcTL", Buffer.alloc(26)), base.subarray(8)]);
     await expect(normalizeUploadImage(fcTL)).rejects.toThrow(/Animated/);
-    // A non-animated VP8X must not hide a later ANIM chunk.
+
     const sneaky = webpBytes(0, [["ANIM", Buffer.alloc(6)]]);
     await expect(normalizeUploadImage(sneaky)).rejects.toThrow(/Animated/);
     const flagged = webpBytes(0x02, []);
     await expect(normalizeUploadImage(flagged)).rejects.toThrow(/Animated/);
-    // GIF is rejected on its own terms, not with the animation message.
+
     const gif = new Uint8Array(Buffer.from("GIF89a\x01\x00\x01\x00\x00\x00\x00;", "binary"));
     await expect(normalizeUploadImage(gif)).rejects.toThrow(/GIF uploads are not supported/);
   });
@@ -272,7 +263,7 @@ describe("POST /api/uploads", () => {
     expect(created.status).toBe(200);
     const { url } = await created.json() as { url: string };
     const id = url.slice("/uploads/".length, url.indexOf("?"));
-    // The row keeps the size the re-encode reported, so a reader reserves the box before the bytes.
+
     const stored = db.query("SELECT width, height FROM uploads WHERE id = ?").get(id) as { width: number; height: number };
     expect([stored.width, stored.height]).toEqual([60, 30]);
     const dims = await app.request(`/api/uploads/dims?ids=${id},missing,${id}`, { headers: auth("bit-session") });
@@ -293,7 +284,7 @@ describe("POST /api/uploads", () => {
     const id = url.slice("/uploads/".length, url.indexOf("?"));
     const row = db.query("SELECT width, height FROM uploads WHERE id = ?").get(id) as { width: number; height: number };
     expect([row.width, row.height]).toEqual([1080, 1920]);
-    // Layout metadata only: a nonsense size is dropped, the clip is still stored.
+
     for (const extra of [{ width: -1, height: 1920 }, { width: 1080 }, { width: "1080", height: 1920 }, { width: 99_999, height: 1920 }]) {
       const response = await send(extra);
       expect(response.status).toBe(200);
@@ -313,7 +304,7 @@ describe("POST /api/uploads", () => {
     expect(await asOutsider.json()).toEqual({});
     const anonymous = await app.request("/api/uploads/dims?ids=secret-photo");
     expect(await anonymous.json()).toEqual({});
-    // A stored photo from before sizes were kept has none; the reader keeps its default box.
+
     upload("old-photo", OPEN);
     const old = await app.request("/api/uploads/dims?ids=old-photo", { headers: auth("bit-session") });
     expect(await old.json()).toEqual({});
@@ -509,13 +500,11 @@ describe("GET /uploads/:id authorization", () => {
     expect(ranged.headers.get("Content-Range")).toBe("bytes 2-4/8");
     expect([...new Uint8Array(await ranged.arrayBuffer())]).toEqual([30, 40, 50]);
 
-    // A denied range must not leak length or advertize ranges.
     const deniedRange = await app.request("/uploads/secret-upload", { headers: { ...auth("mallory-session"), Range: "bytes=2-4" } });
     expect(deniedRange.status).toBe(403);
     expect(deniedRange.headers.get("Content-Range")).toBeNull();
     expect(deniedRange.headers.get("Accept-Ranges")).toBeNull();
 
-    // Former member: revocation takes effect on the next read.
     session("former-session", "eve");
     db.query("DELETE FROM channel_members WHERE channel = ? AND nick = 'eve'").run(SECRET);
     expect((await app.request("/uploads/secret-upload", { headers: auth("former-session") })).status).toBe(403);

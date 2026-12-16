@@ -2,16 +2,12 @@ import { afterEach, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 import { conversationId, foldIdentifier, scopeKey, type AccountScope, type CompleteBatch, type Message, type QueueText } from "../client/model.ts";
 
-// Dexie captures its IndexedDB dependencies when its module is first evaluated. bun:test does not
-// guarantee that the static fake-indexeddb/auto side effect runs first, so the Dexie-dependent
-// modules load dynamically once the fake globals exist. model.ts has no such dependency.
 const { ClientDatabase } = await import("../client/db.ts");
 const { CONFIRMED_LIMIT, createConversationProjection } = await import("../client/store.ts");
 
 const dbs: ClientDatabase[] = [];
 let seq = 0;
 
-// accountId is the opaque private-cache UUID; account is the IRC authenticated tag the DB folds.
 function scope(accountId: string, instance = "https://slirc.test", account = "alice"): AccountScope {
   return { instance, accountId, account };
 }
@@ -89,7 +85,6 @@ test("queueText commits message, operation, and the matching draft removal", asy
   expect(await db.drafts.get(room)).toBeUndefined();
 });
 
-// Every queueText collision aborts the whole transaction and leaves existing rows untouched.
 type Collision = {
   name: string;
   arrange: (db: ClientDatabase, room: string) => Promise<QueueText>;
@@ -108,7 +103,7 @@ const collisions: Collision[] = [
     },
   },
   {
-    // A second row may not reuse an existing [conversationId+serverId], so Dexie aborts mid-write.
+
     name: "a reused serverId rolls back message, operation, and draft",
     arrange: async (db, room) => {
       await db.messages.put(message({ conversationId: room, id: "confirmed-1", serverId: "srv-1" }));
@@ -122,7 +117,7 @@ const collisions: Collision[] = [
     },
   },
   {
-    // Same operation id, unrelated message: the operation add must fail and roll the message back.
+
     name: "a pre-existing operation id rolls the message back",
     arrange: async (db, room) => {
       const send = queuedSend(room);
@@ -161,11 +156,10 @@ test("a confirmed own echo confirms the matching operation atomically", async ()
 
   const rows = await db.messages.where("conversationId").equals(room).toArray();
   expect(rows).toHaveLength(1);
-  expect(rows[0].id).toBe(send.message.id); // local row identity survives the echo
+  expect(rows[0].id).toBe(send.message.id);
   expect(rows[0]).toMatchObject({ serverId: "srv-9", state: "confirmed" });
   expect(await db.operations.get(send.operation.id)).toMatchObject({ state: "confirmed", text: "" });
 
-  // Older clients retained the send body even after confirmation.
   await db.operations.update(send.operation.id, { text: echo.text });
   await db.applyBatch(batch(room, [{ type: "redaction", conversationId: room, serverId: "srv-9" }]));
   expect((await db.operations.get(send.operation.id))?.text).toBe("");
@@ -289,9 +283,6 @@ test("a redaction marks a present message deleted and keeps the tombstone", asyn
   expect(await db.tombstones.get([room, "srv-del"])).toBeDefined();
 });
 
-// Deletion removes content from IndexedDB, not just from the render: the row keeps identity and a
-// tombstone, the text/media reference is gone, a delayed history replay cannot restore it, and the
-// projection never lists it.
 test("a redaction removes content and a delayed replay cannot restore it", async () => {
   const db = open(scope("acct-content"));
   const room = conversationId("room", "#content");
@@ -307,7 +298,6 @@ test("a redaction removes content and a delayed replay cannot restore it", async
   expect(stored).toMatchObject({ deleted: true, text: "" });
   await waitFor(() => projection.view.get().messages.length === 0);
 
-  // Ergo does not replay REDACT; a later history page with the same serverId must not resurrect it.
   await db.applyBatch(batch(room, [{ type: "message", message: { ...live, id: "late-copy" } }]));
   expect(await db.messages.get(live.id)).toMatchObject({ text: "", deleted: true });
   expect(projection.view.get().messages).toHaveLength(0);
@@ -320,7 +310,7 @@ test("account comparison folds case with the scope mapping", async () => {
   expect(foldIdentifier("ALICE", "ascii")).toBe("alice");
 
   const send = queuedSend(room, { authorAccount: "alice" });
-  await db.queueText(send); // queued as ALICE only because folded comparison accepts it
+  await db.queueText(send);
   expect(await db.messages.get(send.message.id)).toMatchObject({ authorAccount: "alice" });
 
   const upper = message({ conversationId: room, serverId: "srv-c", authorAccount: "BOB", authorNick: "Bob" });
@@ -328,7 +318,7 @@ test("account comparison folds case with the scope mapping", async () => {
     { type: "message", message: upper },
     { type: "message", message: { ...upper, authorAccount: "bob", id: "second-row" } },
   ]));
-  expect(await db.messages.where("conversationId").equals(room).count()).toBe(2); // queued + one deduped
+  expect(await db.messages.where("conversationId").equals(room).count()).toBe(2);
 });
 
 test("account and instance origins never share a database", async () => {
@@ -420,11 +410,10 @@ test("focusing an old message adds a bounded window at that root and never resur
   expect(projection.view.get()).toBe(initial);
   await waitFor(() => focused === "srv-0");
   const view = projection.view.get();
-  // Both the newest window and the focused root are present, and the total stays bounded.
+
   expect(view.messages.some((m) => m.serverId === `srv-${CONFIRMED_LIMIT + 9}`)).toBe(true);
   expect(view.messages.filter((m) => m.state === "confirmed").length).toBeLessThanOrEqual(CONFIRMED_LIMIT * 2);
 
-  // A redacted root is filtered, not re-fetched by serverId.
   await db.applyBatch(batch(room, [{ type: "redaction", conversationId: room, serverId: "srv-0" }]));
   await waitFor(() => !projection.view.get().messages.some((m) => m.serverId === "srv-0"));
 
@@ -447,7 +436,7 @@ test("projection rereads committed records and drops a stale selection", async (
 
   const projection = createConversationProjection(db);
   projection.select(roomA);
-  projection.select(roomB); // abandoned before roomA's liveQuery could emit
+  projection.select(roomB);
   await waitFor(() => !projection.view.get().loading && projection.view.get().messages.length === 1);
 
   const later = message({ conversationId: roomB, text: "later" });

@@ -17,8 +17,6 @@ export interface RoomMembersDeps {
 export function createRoomMembers(deps: RoomMembersDeps) {
   const { state: rs, ui, members, presence } = deps;
 
-  // Bumped on every clear/navigation/account change; an in-flight member reply older than the current
-  // generation is dropped so it cannot repopulate the rail after a disconnect or revoke.
   let memberEpoch = 0;
 
   function clearRoomMembers(): void {
@@ -28,7 +26,7 @@ export function createRoomMembers(deps: RoomMembersDeps) {
   }
 
   function loadRoomMembers(item: AuthorizedConversation | undefined, id: string | null): void {
-    // No account scope yet (pre-connect reactivity): never fetch into an unauthenticated window.
+
     if (!rs.currentScope) { clearRoomMembers(); refreshPresence(); return; }
     if (!item || item.kind !== "room") { clearRoomMembers(); refreshPresence(); return; }
     const wire = item.wireTarget;

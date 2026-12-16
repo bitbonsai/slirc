@@ -32,8 +32,6 @@ import type { StagedMedia } from "@client/media-send.ts";
 import type { RuntimeState } from "@client/core/runtime-state.ts";
 import type { ClientState } from "@client/client-state.ts";
 
-// One notice for a linked message that is missing, deleted or not readable, so a link never tells
-// someone without access whether the message exists.
 export const LINK_MISSING = "That message isn't available.";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -76,8 +74,6 @@ export interface RoutingDeps {
 export function createRouting(deps: RoutingDeps) {
   const { state: rs, ui, nav, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, abandonPendingThread, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
 
-  // The router owns tab/detail screens on both shells; no second navigation stack.
-  // A desktop tab with no conversation in the route still needs a real room behind it: reloading
   // /profile leaves no back entry, so its fallback Home tab lands on an authorized room or DM.
   function defaultConversationId(): string | null {
     return defaultConversationIdFor(rs.authorized);
@@ -124,13 +120,11 @@ export function createRouting(deps: RoutingDeps) {
     if (enteringIrc && ui.authenticated) pages().irc.open();
     if (enteringAgents && ui.authenticated) pages().agents.open();
     if (enteringAdmin && ui.authenticated) pages().adminStatus.open();
-    // Invitations carries the founder-only review section on the same page, so opening it also
-    // loads admission requests for the instance owner.
+
     if (enteringInvitations && ui.authenticated) { pages().invitationsPage.open(); if (ui.isFounder) pages().admissionFounder.open(); }
-    // The join info fetch is public, so load it before authentication is known; acceptance is a
-    // real authenticated call later.
+
     if (screen.kind === "join") void pages().invitationAccept.start(screen.token);
-    // The admission screen never fetches on open; start() only reads the persisted attempt state.
+
     if (screen.kind === "admission") pages().admission.start(screen.token, screen.destination);
     if (animation) void nextTick(() => requestAnimationFrame(() => {
       if (phoneAnimation !== animation || rs.stopped || ui.booting || !ui.authenticated || ui.navIndex !== state.index) { animation.cancel(); return; }
@@ -146,12 +140,11 @@ export function createRouting(deps: RoutingDeps) {
       ? rs.authorized.find((item) => item.kind !== "dm" && foldIdentifier(item.wireTarget) === foldIdentifier(screen.room))
       : direct ? rs.authorized.find((item) => item.kind === "dm" && item.wireTarget === direct.channel) : undefined;
     const focusMessageId = screen.kind === "room" || screen.kind === "dm" ? screen.focusMessageId : undefined;
-    // A link to a conversation this account cannot read says only that the message is not there.
+
     if (focusMessageId && !target && !pendingId && rs.authorized.length) hint(LINK_MISSING);
     selectConversation(target?.conversationId ?? pendingId ?? (ui.isDesktop && screen.kind === "tab" ? defaultConversationId() : null), focusMessageId, linkThread(screen));
   }
 
-  // Your own nick is not a DM: /dm/<you> (a link, or a tap on your own name) opens your profile.
   function ownDm(screen: Screen): boolean {
     return screen.kind === "dm" && !!ui.account && foldIdentifier(screen.nick) === foldIdentifier(ui.account);
   }
@@ -160,9 +153,6 @@ export function createRouting(deps: RoutingDeps) {
     return (screen.kind === "room" || screen.kind === "dm") && !!screen.thread;
   }
 
-  // A linked message may be older than the cache: ask the server for the history around it once
-  // the conversation is ready, then jump. A reply opens its thread at the root; so does a thread
-  // link. Missing, deleted or unreadable shows the same short notice.
   let linkRun = 0;
 
   async function focusLinked(id: string, serverId: string, thread = false): Promise<void> {
@@ -194,7 +184,7 @@ export function createRouting(deps: RoutingDeps) {
   function selectConversation(id: string | null, focusMessageId?: string, focusThread = false): void {
     linkRun += 1;
     clearDraftFocus(id);
-    // Leaving a conversation ends our own typing there; the target is still the previous roomId.
+
     if (rs.roomId !== id) { typing().stopTyping(); abandonPendingThread(); closeReplyThread(); }
     ui.currentConversationId = id;
     transcript().cancelConversationTransition();
@@ -205,10 +195,10 @@ export function createRouting(deps: RoutingDeps) {
     const pending = id ? rs.pendingDms.get(id) : undefined;
     const thread = id ? ui.threads.find((entry: ThreadGrant) => entry.conversationId === id) : null;
     ui.threadParentOpen = thread?.parent ?? (item && item.kind !== "thread" ? item.wireTarget : "");
-    // Leaving the message's conversation abandons the edit and restores the saved draft.
+
     if (ui.editingMessageId && rs.roomId !== id) cancelEdit();
     ui.threadError = "";
-    // openScope may already have this composer's room selected before its visible identity is set.
+
     const direct = item?.kind === "dm" ? ui.directs.find((entry: any) => entry.channel === item.wireTarget) : null;
     ui.channel = pending?.nick ?? direct?.nick ?? item?.wireTarget ?? DEV_CHANNEL;
     ui.roomLabel = pending?.nick ?? thread?.title ?? ui.channel;
@@ -239,14 +229,14 @@ export function createRouting(deps: RoutingDeps) {
     ui.composer = ""; ui.messages = []; ui.sendError = ""; ui.transcriptLoading = !!id;
     if (focusMessageId && id) void focusLinked(id, focusMessageId, focusThread);
     void loadRoomMembers(item, id);
-    // A conversation switch closes any open lightbox; it belongs to the previous conversation.
+
     if (mediaView().lightbox) mediaView().closeLightbox();
     giphy().resetSearch(); ui.slashOpen = false;
     ui.mentionOpen = false;
     window.dispatchEvent(new CustomEvent("slirc:slash-reset"));
     window.dispatchEvent(new CustomEvent("slirc:mention-reset"));
     window.dispatchEvent(new CustomEvent("slirc:channel-reset"));
-    // Restore this conversation's staged photo from Dexie (or clear the previous one).
+
     if (id && selectedDb) void restoreMediaDraft(id);
     else { revokeMedia(ui.media); ui.media = null; }
     if (rs.composer && rs.composerTextByConversation.has(id!)) {
@@ -261,16 +251,12 @@ export function createRouting(deps: RoutingDeps) {
         ui.composer = selectedComposer.text; editor().resizeComposer(); focusLoadedDraft(id!);
       });
     }
-    // Desktop room switch lands the caret in the composer once the new room is on screen. A late
-    // navigation invalidates this via transcript.version(), and the guards keep dialogs, Profile and
-    // phone focus untouched.
+
     const focusVersion = transcript().version();
     void nextTick(() => { if (ui.isDesktop && focusVersion === transcript().version() && rs.roomId === id) maybeFocusComposer(true); });
     scheduleMarkRead();
   }
 
-  // A deleted channel leaves the grant on the next refresh. Whoever had it open lands on the
-  // default channel (or the first one left) with a short notice; everyone else just loses the row.
   function channelDeleted(channel: string): void {
     const wasOpen = rs.authorized.some((item) => item.conversationId === rs.roomId && item.kind !== "dm" && foldIdentifier(item.wireTarget) === foldIdentifier(channel));
     void rs.connecting.catch(() => {}).then(() => connect()).then(() => {
@@ -282,7 +268,6 @@ export function createRouting(deps: RoutingDeps) {
     });
   }
 
-  // Removing an agent deletes its DM and threads, so a page showing them moves to the default room.
   function leaveRemovedAgent(nick: string): void {
     const direct = ui.directs.find((item: { nick: string }) => foldIdentifier(item.nick) === foldIdentifier(nick));
     ui.directs = ui.directs.filter((item: { nick: string }) => foldIdentifier(item.nick) !== foldIdentifier(nick));
@@ -309,7 +294,6 @@ export function createRouting(deps: RoutingDeps) {
     nav.tab("home");
   }
 
-  // Header chevrons read the mirrored router position; disabled when the stack has no step there.
   function canGoBack(): boolean { return historyAvailability(ui.navIndex, ui.navLength).back; }
 
   function canGoForward(): boolean { return historyAvailability(ui.navIndex, ui.navLength).forward; }
@@ -337,7 +321,6 @@ export function createRouting(deps: RoutingDeps) {
     void welcome().load();
   }
 
-  // Leaves desktop settings straight back to the last open conversation (or default room).
   function exitSettings(): void {
     rs.navIntent += 1;
     const active = activeConversation();
@@ -379,10 +362,8 @@ export function createRouting(deps: RoutingDeps) {
     nav.open({ kind: "admin" });
   }
 
-  // Mention profiles open immediately; IRC details and app profiles load independently.
   function toggleThreads(): void { ui.threadsOpen = !ui.threadsOpen; }
 
-  // Parent link keeps the router as the only navigation authority; a DM parent becomes a DM route.
   function openThreadParent(): void {
     const parent = ui.activeThread?.parent;
     if (!parent) return;
@@ -399,8 +380,6 @@ export function createRouting(deps: RoutingDeps) {
     return rs.authorized.find((item) => item.conversationId === rs.roomId);
   }
 
-  // The parent whose threads are allowed to sit open in the rail. A selected thread keeps its
-  // parent expanded; every other parent collapses.
   function currentParentWire(): string {
     if (ui.activeThread?.parent) return ui.activeThread.parent;
     const item = activeConversation();
@@ -411,20 +390,16 @@ export function createRouting(deps: RoutingDeps) {
     return ui.threadParentOpen || expandedThreadParent(ui.activeThread?.parent, currentParentWire());
   }
 
-  // Two rows, then a "more" row that opens the full thread list in a dialog like the legacy client.
   function threadNest(parent: string): NestedThreads {
     return nestedThreads(ui.threads, parent);
   }
 
-  // A folded channel stays folded while it is the open conversation; opening one of its threads
-  // shows the list again. Phone rows have no fold control, so they ignore it.
   function isExpanded(parent: string): boolean {
     const open = expandedParent();
     if (!open || foldIdentifier(parent) !== foldIdentifier(open)) return false;
     return !(ui.isDesktop && !ui.activeThread && ui.collapsedThreadParents.includes(foldIdentifier(parent)));
   }
 
-  // Desktop rail: clicking the open channel again folds or unfolds its threads; any other opens.
   function pickChannel(room: string): void {
     const item = activeConversation();
     if (item?.kind === "room" && foldIdentifier(item.wireTarget) === foldIdentifier(room) && threadNest(room).shown.length) {
@@ -434,7 +409,6 @@ export function createRouting(deps: RoutingDeps) {
     openRoom(room);
   }
 
-  // `/help`: the help list in the same search palette as the thread picker.
   function openHelpDialog(): void {
     openPopup()();
     window.dispatchEvent(new CustomEvent("slirc:help-open"));

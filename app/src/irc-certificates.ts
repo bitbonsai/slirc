@@ -75,8 +75,7 @@ async function runCertificateCommand(account: string, password: string, selfComm
     await client.connect();
     result = await certificateCommand(client, selfCommand);
   } catch {
-    // Ergo drops the connection when the account cannot log in, e.g. suspended while an admin
-    // removes the person. The oper syntax below still manages a suspended account's certificates.
+
   } finally {
     client.quit();
   }

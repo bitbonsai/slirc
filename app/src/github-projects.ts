@@ -1,11 +1,6 @@
-// OSS project channels: one Slirc channel per GitHub repository, kept up to date by that
-// repository's webhooks. Ergo owns the room and its history; this file owns the binding between
-// `owner/repo` and the channel, the webhook secret, and the plain-text update lines.
-
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db.ts";
 
-// GitHub's own limits: owners are up to 39 characters, repository names up to 100.
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const CHANNEL = /^#[a-z][a-z0-9_-]{1,31}$/;
@@ -28,12 +23,11 @@ export function parseRepo(value: unknown): ProjectRepo | null {
   if (typeof value !== "string") return null;
   const match = value.trim().match(/^([^/\s]+)\/([^/\s]+)$/);
   if (!match || !OWNER.test(match[1]) || !NAME.test(match[2])) return null;
-  // `.` and `..` pass GitHub's charset but are not repositories.
+
   if (match[2] === "." || match[2] === "..") return null;
   return { owner: match[1], name: match[2] };
 }
 
-// What a person types or pastes: owner/repo, or the repository's GitHub address.
 export function parseRepoInput(value: unknown): ProjectRepo | null {
   if (typeof value !== "string") return null;
   const pasted = value.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s?#]+\/[^/\s?#]+?)(?:\.git)?\/?$/i);
@@ -44,7 +38,6 @@ export function repoLabel(repo: ProjectRepo): string {
   return `${repo.owner}/${repo.name}`;
 }
 
-// IRC's channel charset, lowercased: dots and anything else outside it fold to a dash.
 function channelSlug(value: string): string | null {
   const slug = value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, 32);
   const channel = `#${slug}`;
@@ -52,14 +45,11 @@ function channelSlug(value: string): string | null {
   return channel;
 }
 
-// `#repo`, or `#owner-repo` when the short name is taken or unusable. Never invents a third name.
 export function channelCandidates(repo: ProjectRepo): string[] {
   const candidates = [channelSlug(repo.name), channelSlug(`${repo.owner}-${repo.name}`)];
   return [...new Set(candidates.filter((channel): channel is string => !!channel))];
 }
 
-// GitHub signs the raw request body with the binding's secret; a missing or malformed header is a
-// rejection, and the compare is constant time so a guess cannot be narrowed by response timing.
 export function verifyGithubSignature(secret: string, rawBody: string | Uint8Array, signatureHeader: string): boolean {
   if (!secret) return false;
   const match = SIGNATURE.exec((signatureHeader || "").trim());
@@ -96,7 +86,6 @@ export function projectBindings(): ProjectBinding[] {
   return (db.query(`SELECT ${COLUMNS} FROM project_repos ORDER BY channel`).all() as Row[]).map(binding);
 }
 
-// Duplicate repositories throw SQLite's UNIQUE constraint; the caller answers 409 before that.
 export function bindProject(channel: string, repo: ProjectRepo, creatorNick: string): ProjectBinding {
   const row: Row = {
     channel,
@@ -116,7 +105,6 @@ type GithubRelease = { tag_name?: unknown; name?: unknown; body?: unknown; html_
 type GithubPayload = { action?: unknown; issue?: GithubItem; pull_request?: GithubItem; discussion?: GithubItem; release?: GithubRelease };
 const DISCUSSION_ACTIONS: Record<string, string> = { created: "opened", closed: "closed", reopened: "reopened", answered: "answered" };
 
-// One line: no control characters or line breaks from a title can start a second IRC command.
 const oneLine = (value: unknown, max: number): string =>
   typeof value === "string" ? value.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 
@@ -131,7 +119,6 @@ function githubUrl(value: unknown, repo: string, kind: "issues" | "pull" | "disc
   return `https://github.com/${repo}/${kind}/${number}`;
 }
 
-// Strip light markdown syntax so release notes read cleanly on both IRC and the PWA card.
 function releaseNotes(value: unknown): string {
   if (typeof value !== "string") return "";
   const plain = value
@@ -148,13 +135,12 @@ function releaseNotes(value: unknown): string {
 function updateText(summary: string, labels: string[], url: string, notes = ""): string {
   return [summary, labels.length ? `Labels: ${labels.join(", ")}` : "", notes, url].filter(Boolean).join("\n");
 }
-// event, an unsupported action, or a payload without the issue/PR it claims to carry.
+
 export function formatGithubEvent(event: string, payload: unknown, repo: string): string | null {
   if (!payload || typeof payload !== "object") return null;
   const data = payload as GithubPayload;
   const action = oneLine(data.action, 32);
 
-  // Discussions and releases come only from the GitHub App's webhook (routes/projects.ts).
   if (event === "discussion") {
     const discussion = data.discussion;
     const number = Number(discussion?.number);

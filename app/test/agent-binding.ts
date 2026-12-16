@@ -1,5 +1,3 @@
-// A ready-to-provision binding for tests that need an allowed session without walking the request
-// and Allow routes. Import it with `await import` after any mock.module calls, like the app.
 import { bindSession, hashAgentSecret, type Binding } from "../src/agent-session.ts";
 
 export function testBinding(input: {

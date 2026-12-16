@@ -1,6 +1,3 @@
-// Real-runtime check for the `channels` live event. Browser APIs are shims and the server is a
-// fetch stub. A channel made or left on another device refreshes the grant; a tab that already
-// agrees with the event makes no request.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -41,14 +38,12 @@ test("a channels event refreshes the list only when this tab disagrees", async (
     expect(listed()).toEqual(["#dev-test"]);
     const before = meCalls;
 
-    // Made on the phone: the desktop picks it up.
     channels = ["#dev-test", "#phone-made"];
     listeners.get("channels")!({ data: JSON.stringify({ channel: "#phone-made", member: true }) });
     await settle();
     expect(meCalls).toBe(before + 1);
     expect(listed()).toEqual(["#dev-test", "#phone-made"]);
 
-    // Already known, or malformed: nothing to do.
     listeners.get("channels")!({ data: JSON.stringify({ channel: "#PHONE-MADE", member: true }) });
     listeners.get("channels")!({ data: JSON.stringify({ channel: "#gone", member: false }) });
     listeners.get("channels")!({ data: JSON.stringify({ channel: "#phone-made" }) });
@@ -56,7 +51,6 @@ test("a channels event refreshes the list only when this tab disagrees", async (
     await settle();
     expect(meCalls).toBe(before + 1);
 
-    // Left elsewhere: it drops out here too.
     channels = ["#dev-test"];
     listeners.get("channels")!({ data: JSON.stringify({ channel: "#phone-made", member: false }) });
     await settle();
@@ -68,8 +62,6 @@ test("a channels event refreshes the list only when this tab disagrees", async (
   }
 }, 5000);
 
-// The tab that made the change is mid-refresh when its own event lands. The event waits for that
-// refresh instead of superseding it, so the caller still sees fresh access and no second read runs.
 test("a channels event during a refresh waits for it", async () => {
   const origin = "https://channel-events-wait.test";
   shims(origin);

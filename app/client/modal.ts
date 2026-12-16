@@ -1,7 +1,3 @@
-// x-modal="open": the dialog is a modal while the expression is truthy. One place opens, closes and
-// focuses every app dialog, so the dialog partials no longer carry their own showModal/close effect.
-// data-modal-focus="<selector>" names the control that takes focus once the dialog is up; without
-// it the browser's own initial focus applies.
 type Dialog = HTMLDialogElement;
 
 export function syncModal(dialog: Dialog, show: boolean, afterShow: (run: () => void) => void): void {

@@ -1,5 +1,3 @@
-// Admin > Branding crop step: the square stays inside the image at every zoom, drags move it the
-// way the finger moves, and the saved square is the one on screen.
 import { expect, test } from "bun:test";
 import { clampCrop, cropSource, cropStyle, ICON_MAX_ZOOM, moveCrop, pickError, syncWorkspaceIcon } from "../client/workspace-icon.ts";
 import { workspaceMark, workspaceRows } from "../client/workspace-mark.ts";
@@ -20,11 +18,11 @@ test("zoom stays between 1 and the maximum and the square never leaves the image
 });
 
 test("dragging right shows more of the left side, scaled to the viewport", () => {
-  // A 200 px viewport over a 200 px square: one screen pixel is one image pixel.
+
   expect(moveCrop(wide, 40, 0, 200).cx).toBe(160);
-  // Zoomed in 2x, the same drag moves half as far through the image.
+
   expect(moveCrop({ ...wide, zoom: 2 }, 40, 0, 200).cx).toBe(180);
-  // Up and down are pinned on a landscape image at zoom 1.
+
   expect(moveCrop(wide, 0, 60, 200).cy).toBe(100);
 });
 

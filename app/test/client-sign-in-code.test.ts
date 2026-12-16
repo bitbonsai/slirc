@@ -1,5 +1,3 @@
-// Email code on the sign-in screen: the sixth digit submits, a wrong code shows the server's
-// message and clears the field, and a good code navigates to the returned target. No browser.
 import { expect, test } from "bun:test";
 import { createSignIn } from "@client/sign-in.ts";
 
@@ -37,7 +35,7 @@ test("the sixth digit submits the code and a good one navigates to the returned 
     await settle();
     expect(calls).toEqual([{ path: "/auth/code", body: { email: "mara@example.test", code: "123456", next: "/" } }]);
     expect(went).toEqual(["/settings"]);
-    // Stays busy until the page unloads, so a second submit cannot race the navigation.
+
     expect(signIn.codeBusy).toBe(true);
   } finally { restore(); }
 });
@@ -61,7 +59,7 @@ test("a wrong code shows the server message, clears the field and allows a retry
 });
 
 test("an off-site return target falls back to the root", async () => {
-  // The backslash form passes a naive leading-slash check, and browsers read it as "//".
+
   for (const next of ["//evil.example", "/\\evil.example", "https://evil.example", "/ok?x=1", 7]) {
     const { signIn, went, restore } = setup(() => Response.json({ next }));
     try {
@@ -79,7 +77,7 @@ test("the code post carries the sign-in header, and a restored page frees the fo
     await signIn.submitCode();
     expect(sent[0]!["X-Slirc-Sign-In"]).toBe("1");
     expect(signIn.codeBusy).toBe(true);
-    // Back/forward cache restore: the page never unloaded, so the form must work again.
+
     signIn.restored();
     expect(signIn.codeBusy).toBe(false);
   } finally { restore(); }

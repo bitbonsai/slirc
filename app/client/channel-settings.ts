@@ -2,8 +2,6 @@ import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
 type Visibility = "" | "open" | "secret";
 
-// Channel settings: visibility and topic share one Save that sends only what changed. Admins also
-// get a delete section; deleting asks for the channel name typed back before it goes.
 export function createChannelSettings(reactive: <T extends object>(value: T) => T, { core, nextTick, closeMenu, session, onDeleted = () => {} }: {
   core: Pick<ClientState, 'channelDetails' | 'account' | 'isAdmin' | 'defaultChannel' | 'openRooms'>;
   nextTick: (callback?: () => void) => Promise<void>;
@@ -72,7 +70,6 @@ export function createChannelSettings(reactive: <T extends object>(value: T) => 
     return !!info && (core.isAdmin || info.owner === core.account);
   }
 
-  // The server refuses the same cases; hiding them here keeps the button honest.
   function canDeleteChannel(): boolean {
     const channel = local.channelSettings.toLowerCase();
     if (!core.isAdmin || !local.channelVisibilitySaved || local.channelIsGroup) return false;
@@ -83,8 +80,6 @@ export function createChannelSettings(reactive: <T extends object>(value: T) => 
     return core.channelDetails.find((item) => item.channel === local.channelSettings)?.archived === true;
   }
 
-  // Owner or admin, on a real channel. DMs and threads never get it (the server refuses them too),
-  // and the default and open channels stay writable because newcomers land there.
   function canArchiveChannel(): boolean {
     const info = core.channelDetails.find((item) => item.channel === local.channelSettings);
     const channel = local.channelSettings.toLowerCase();
@@ -93,7 +88,6 @@ export function createChannelSettings(reactive: <T extends object>(value: T) => 
     return core.isAdmin || info.owner === core.account;
   }
 
-  // Archiving asks first; unarchiving is harmless and goes straight through.
   function askArchive(): void {
     if (!canArchiveChannel() || local.channelArchiveBusy) return;
     if (channelArchived()) { void setArchived(false); return; }
@@ -131,7 +125,6 @@ export function createChannelSettings(reactive: <T extends object>(value: T) => 
     local.channelVisibility = target;
   }
 
-  // Arrow keys move the choice, like a native radio group.
   function visibilityKey(event: KeyboardEvent): void {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
     event.preventDefault();
@@ -202,7 +195,6 @@ export function createChannelSettings(reactive: <T extends object>(value: T) => 
     void nextTick(() => document.querySelector<HTMLElement>("#channel-delete-open")?.focus());
   }
 
-  // Typed with or without the `#`, any case.
   function deleteNameMatches(): boolean {
     const typed = local.channelDeleteName.trim().replace(/^#/, "").toLowerCase();
     return !!typed && typed === local.channelSettings.replace(/^#/, "").toLowerCase();

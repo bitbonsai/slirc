@@ -1,21 +1,15 @@
-// SEC-01 (stored thread URL) and SEC-06 (sign-in request abuse), plus the stable account identity
-// exposed to the client cache. One Bun process, isolated in-memory DB, no network.
-//
-// Existing guest/email routes already have their own coverage (embed-guests.test.ts,
-// email-invites.test.ts) and are not changed here.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 
-// Threads are created through the server's own provisioning; the Ergo half is stubbed.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({ ...grants, createThreadChannel: async () => {} }));
 const realAccounts = await import("../src/accounts.ts");
 mock.module("../src/accounts.ts", () => ({ ...realAccounts, ircChannelExists: async () => false }));
 
 const ORIGIN = "https://app.example.test";
-// Thread URLs resolve against configuration, never the request Host.
+
 const savedOrigin = process.env.APP_ORIGIN;
 process.env.APP_ORIGIN = ORIGIN;
 
@@ -169,7 +163,7 @@ describe("sign-in rate limits", () => {
     try {
       for (let i = 0; i < 10; i++) expect((await requestLink(`t${i}@example.com`, { "X-Forwarded-For": `1.1.1.1, 198.51.100.7` }, peer("10.10.0.1"))).status).toBe(204);
       expect((await requestLink("same-hop@example.com", { "X-Forwarded-For": "9.9.9.9, 198.51.100.7" }, peer("10.10.0.1"))).status).toBe(429);
-      // A different last hop is a different budget even from the same trusted proxy.
+
       expect((await requestLink("other-hop@example.com", { "X-Forwarded-For": "1.1.1.1, 198.51.100.8" }, peer("10.10.0.1"))).status).toBe(204);
     } finally {
       delete process.env.SLIRC_TRUSTED_PROXIES;
@@ -232,12 +226,12 @@ describe("limiter memory bound", () => {
     const t0 = 1_000_000;
     expect(limiter.check("a", t0)).toBe(true);
     expect(limiter.check("b", t0)).toBe(true);
-    // Full of live keys: a new key still gets in, the oldest goes, and the map stays at the cap.
+
     expect(limiter.check("c", t0)).toBe(true);
     expect(limiter.size()).toBe(2);
     expect(limiter.check("b", t0)).toBe(true);
     expect(limiter.check("b", t0)).toBe(false);
-    // Once the window passes, the sweep reclaims the old keys.
+
     expect(limiter.check("d", t0 + 2_000)).toBe(true);
     expect(limiter.size()).toBe(1);
   });

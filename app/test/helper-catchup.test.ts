@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, expect, test } from "bun:test";
 
-// Inline Add for a helper: the lookup that decides whether to offer Add, the members route that
-// queues the triggering message, and the helper-side catch-up that answers it exactly once.
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
 const { afterNick } = await import("../src/mention.ts");
@@ -34,7 +32,7 @@ const rows = () => db.query("SELECT helper, channel, msgid, inviter, handled_at 
 test("lookup says whether a helper is here and hides what people search would hide", async () => {
   expect(await (await lookup("support/members/remind")).json()).toEqual({ channel: "#support", nick: "remind", kind: "bot", member: false });
   expect(await (await lookup("vault/members/poll")).json()).toEqual({ channel: "#vault", nick: "poll", kind: "bot", member: true });
-  // Not discoverable to this member, unknown, and someone else's agent all look the same.
+
   for (const nick of ["outsider", "nobody", "pi-other"]) {
     const response = await lookup(`vault/members/${nick}`, "member-session");
     expect(response.status).toBe(404);
@@ -85,7 +83,7 @@ test("the helper answers the queued message once after joining, never again", as
     answered.push(message.params[1]!);
     reminderReply("remind", "bitbonsai", message.params[0]!, afterNick(message.params[1]!, "remind"));
   };
-  // Not joined yet: the row waits.
+
   expect(await runCatchUps("remind", new Set(), async () => history, answer)).toBe(0);
   expect(rows()[0]!.handled_at).toBeNull();
 

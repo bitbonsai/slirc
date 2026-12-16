@@ -1,5 +1,3 @@
-// The photo lightbox shows the whole picture: fit on open, as large as the window allows when filled,
-// and real size (scroll or drag to pan) after a click.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createMediaView } from "@client/media-view.ts";
 
@@ -72,9 +70,9 @@ describe("lightbox zoom", () => {
     expect(classes.has("panning")).toBe(false);
     dispatchEvent(Object.assign(new Event("pointermove"), { clientX: 0, clientY: 0 }));
     expect([box.scrollLeft, box.scrollTop]).toEqual([120, 500]);
-    media.toggleLightboxZoom(); // the click that ends the drag
+    media.toggleLightboxZoom();
     expect(media.lightboxZoom).toBe(true);
-    media.toggleLightboxZoom(); // a real click
+    media.toggleLightboxZoom();
     expect(media.lightboxZoom).toBe(false);
   });
 

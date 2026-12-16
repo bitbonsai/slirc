@@ -1,4 +1,3 @@
-// Row logic shared by the desktop rail and the phone lists: which row is lit or dimmed, what a tap opens.
 import { expect, test } from "bun:test";
 import { conversationRowsComponent, type RowsScope } from "@client/conversation-rows.ts";
 

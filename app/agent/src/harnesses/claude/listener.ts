@@ -8,27 +8,16 @@ import { connectCommand, takeArm } from "../../arm.ts";
 import { VERSION } from "../../version.ts";
 import { expandWorkspace, originFor, readLastWorkspace, saveLastWorkspace, workspaceArg } from "../../../../shared/workspace.ts";
 
-// The Slirc listener for one Claude Code session. The Slirc mod spawns it with $.process.spawn at
-// session start, so it lives exactly as long as the mod's module in that one Claude Code process.
-// It speaks JSON lines to the mod on stdout (deliveries, notices, the pairing link) and serves the
-// mod's tool calls on a private Unix socket. It never reads stdin: a spawned child gets none.
-
-// `armed` and `ticket`: the launch `slirc-agent` did. `arm`: the mod found an arm file for this
-// session; `prompt` is the person's latest prompt, `command` what they type to connect.
-// `prompted`: the person just submitted what looks like the Agents page's command.
 export type Config = { sessionId: string; cwd: string; model: string; armed?: string; ticket?: string; arm?: { prompt?: string; command?: string; starting?: boolean }; prompted?: string };
 type Out = { type: "ready"; socket: string; token: string } | { type: "deliver"; id: string; prompt: string; receipt: string }
   | { type: "notify"; message: string; level: string } | ({ type: "link"; lines: string[] } & PairLink)
   | { type: "connected"; text: string } | { type: "rename"; name: string } | { type: "busy" } | { type: "bound" };
 
-// Exit codes the mod reads: another listener already serves this session, so don't respawn.
 export const EXIT_BUSY = 3;
 
 const emit = (line: Out) => { process.stdout.write(`${JSON.stringify(line)}\n`); };
 const short = (id: string) => createHash("sha256").update(id).digest("hex").slice(0, 16);
 
-// One listener per Claude Code session: an exclusive lock file holding our pid. A lock whose pid
-// is gone (a crash, kill -9) is taken over.
 export function takeLock(path: string): boolean {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -59,9 +48,7 @@ async function body(req: IncomingMessage): Promise<any> {
 export async function main(config: Config, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const dir = stateDir("claude", env);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  // A Claude Code session is its id; its folder moves (cd, worktrees, renames, resume elsewhere).
-  // The current folder rides along as the session file, so the away notice can name it, and a
-  // saved state from another folder is adopted, keeping the same agent.
+
   const identity: Identity = { sessionId: config.sessionId, ...(config.cwd.startsWith("/") ? { sessionFile: config.cwd } : {}) };
   const path = statePath(dir, config.sessionId);
   const lock = join(dir, `${short(config.sessionId)}.lock`);
@@ -71,8 +58,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   const token = randomBytes(24).toString("hex");
   const metadata: Metadata = { name: "", repo: repoName(config.cwd), model: config.model, provider: "anthropic" };
   const receipts = new Map<string, string>();
-  // The mark the mod checks at session start: this session was allowed, so start its listener
-  // and add the tools. Sessions without one start nothing.
+
   const markBound = () => {
     mkdirSync(join(dir, "bound"), { recursive: true, mode: 0o700 });
     writeFileSync(join(dir, "bound", config.sessionId), "");
@@ -80,13 +66,13 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   };
   let client: SessionClient | undefined;
   let pairing = false;
-  // What the pairing waiting for Allow was asked for.
+
   let asking: { host: string; ticket?: string } | undefined;
-  // The link waiting for Allow, so /slirc can show it again in full.
+
   let pending: PairLink | undefined;
   let linked: ((text: string) => void) | undefined;
   const linkText = (link: PairLink) => pairText(link, asking?.host ?? "");
-  // The link line carries the block's words, so the mod shows what every harness shows.
+
   const linkLine = (link: PairLink) => ({ type: "link" as const, ...link, lines: pairLines(link, asking?.host ?? "") });
 
   const adapter: Adapter = {
@@ -94,7 +80,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     version: VERSION,
     noun: "Claude Code session",
     deliver: async (prompt, request) => {
-      // A single-use receipt ties the turn the mod sees start to this delivery.
+
       const receipt = randomUUID();
       receipts.set(receipt, request.id);
       emit({ type: "deliver", id: request.id, prompt: `${prompt}\n\nSlirc delivery receipt: ${receipt}`, receipt });
@@ -104,10 +90,6 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     unbound: (host) => { client = undefined; void connect(host); },
   };
 
-  // A pairing still waiting for Allow gives way to one that brings a new connect code: the person
-  // copied the command again, maybe after the first code expired, and their Agents page waits for
-  // that one. Slirc replaces the session's earlier request, so only the newest link and code work.
-  // The same code again, from a second run of the command, shows the waiting code again.
   let attempt = 0;
   async function connect(host: string, ticket?: string): Promise<void> {
     if (pairing && (!ticket || (asking?.host === host && asking.ticket === ticket))) {
@@ -137,8 +119,6 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     } finally { if (current()) { pairing = false; asking = undefined; pending = undefined; linked = undefined; } }
   }
 
-  // The person submitted the Agents page's command. Pair from it now, whatever the model then
-  // does with it: runs it, backgrounds it, runs it twice or never.
   function fromPrompt(text: string): void {
     const asked = connectCommand(text);
     if (!asked) return;
@@ -149,10 +129,8 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     void connect(asked.host, asked.ticket);
   }
 
-  // An arm file `slirc-agent` left for this session, taken once. It pairs only when the person's
-  // own latest prompt asked for slirc-agent and this workspace.
   function fromArm(arm: NonNullable<Config["arm"]>): void {
-    // The mod runs in Claude Code's own process, which spawned this listener and runs the Bash tool.
+
     const found = takeArm("claude", config.sessionId, env, Date.now(), arm.starting === true);
     if (!found) return;
     if (client?.active && client.state.origin === originFor(found.host)) {
@@ -161,13 +139,13 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     }
     const typed = `/${arm.command === "slirc-connect" ? "slirc-connect" : "slirc"} ${workspaceArg(found.host)}`.trim();
     const asked = connectCommand(arm.prompt);
-    // Already on it: a second run shows the same code, a newly pasted code asks again with it.
+
     if (pairing && asking?.host === found.host && asked?.host !== found.host) { if (pending) emit(linkLine(pending)); return; }
     if (asked?.host !== found.host) {
       emit({ type: "notify", message: `Something ran slirc-agent for ${found.host}. To connect, type ${typed}.`, level: "warning" });
       return;
     }
-    // The workspace and code are the person's, not the file's.
+
     void connect(asked.host, asked.ticket);
   }
 
@@ -176,7 +154,6 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     return client;
   };
 
-  // Requests this session holds that have no outcome yet.
   const open = () => Object.entries(client?.state.requests ?? {}).filter(([, entry]) => entry.status === "accepted" || entry.status === "injected").map(([id]) => id);
 
   const routes: Record<string, (args: any) => Promise<unknown>> = {
@@ -187,8 +164,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
       const host = typed ? expandWorkspace(typed.split(/\s+/)[0]) : readLastWorkspace(env) ?? "";
       if (!host) return { text: "Type /slirc <workspace>, using the workspace name shown on your Agents page in Slirc." };
       if (pairing) return { text: pending ? linkText(pending) : "Slirc is already asking for this session." };
-      // Waiting for Allow can take minutes: answer with the link once Slirc gives one, and report
-      // the outcome later as a notice.
+
       const answer = new Promise<string>((done) => {
         linked = done;
         setTimeout(() => done(`Asking ${host} to connect this session.`), Number(env.SLIRC_CONNECT_WAIT_MS) || 5_000).unref();
@@ -215,7 +191,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
       await client.started(id).catch(() => client?.notify("Slirc could not update the request status.", "warning"));
       return { started: true, id };
     },
-    // A turn ended. A request it carried that got no outcome is failed, so the next one isn't stuck.
+
     "/settle": async (args) => {
       const id = String(args.requestId);
       if (!client?.active || !open().includes(id)) return { settled: false };
@@ -265,7 +241,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   }
   const exit = () => { void shutdown().finally(() => process.exit(0)); };
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, exit);
-  // kill -9 on Claude Code leaves no one to signal us: notice the parent change and leave.
+
   const parent = process.ppid;
   setInterval(() => { if (process.ppid !== parent) exit(); }, Number(env.SLIRC_PARENT_POLL_MS) || 2_000).unref();
 
@@ -276,10 +252,10 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   if (config.prompted) fromPrompt(config.prompted);
   if (config.arm) fromArm(config.arm);
   if (config.arm || config.prompted) {
-    // Started only for this and nothing came of it: leave, so the session costs nothing.
+
     if (!client?.active && !pairing) { await shutdown(); await new Promise((done) => setTimeout(done, 100)); process.exit(0); }
   }
-  // The socket server keeps the process alive until a signal, a detach or the parent leaving.
+
 }
 
 if (import.meta.main ?? process.argv[1]?.endsWith("listener.js")) {

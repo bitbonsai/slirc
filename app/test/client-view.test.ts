@@ -1,4 +1,3 @@
-// The view getters decide which screen the shell shows from the route flags.
 import { expect, test } from "bun:test";
 import { createView, type ViewState } from "@client/view.ts";
 

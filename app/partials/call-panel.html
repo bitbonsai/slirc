@@ -1,4 +1,3 @@
-  <!-- Asks before a call starts from the header button. Enter confirms, Esc cancels. -->
   <div class="call-confirm" x-cloak x-show="callPanel.ask" role="dialog" aria-modal="false" aria-labelledby="call-confirm-title" x-effect="callPanel.ask && callPanel.placePopover($el)" x-on:keydown.escape.stop.prevent="callPanel.cancel()" x-on:click.outside="callPanel.ask && callPanel.cancel(false)">
     <div>
       <strong id="call-confirm-title" x-text="'Start a call with ' + callPanel.askName + '?'"></strong>

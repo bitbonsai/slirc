@@ -1,5 +1,3 @@
-// Call window behavior: calls open in a separate popup window; the header button asks before
-// starting, while /call and Join on a call card open directly.
 import { describe, expect, test } from "bun:test";
 import { CALL_WINDOW_FEATURES, createCallPanel, openCallWindow } from "@client/call-panel.ts";
 
@@ -85,7 +83,7 @@ describe("call window", () => {
     panel.open(MIRO, "m1");
     expect(panel.isOpening("m1")).toBe(true);
     expect(panel.isOpening("m2")).toBe(false);
-    // Double-click during cooldown is ignored, while another card still opens.
+
     panel.open(MIRO, "m1");
     panel.open("https://meet.ffmuc.net/w-dm-2", "m2");
     expect(opened).toEqual([MIRO, "https://meet.ffmuc.net/w-dm-2"]);

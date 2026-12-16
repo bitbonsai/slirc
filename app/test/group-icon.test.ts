@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// A group's icon: found in a page, fetched through the guarded fetch, checked, stored and served
-// from this instance. Other sites and GitHub are fakes here; the address guard is the real one.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({ ...grants, createChannel: async () => {}, setChannelTopic: async () => {}, unregisterChannel: async () => {}, purgeChannelHistory: async (channel: string) => ({ channel, scanned: 0, deleted: 0, failed: 0, skipped: 0, partial: false }), }));
 const adminOps = await import("../src/admin-ops.ts");
@@ -28,7 +26,6 @@ db.query("INSERT OR IGNORE INTO sessions (token_hash, nick, created_at) VALUES (
 const adminHeaders = { Cookie: "slirc_session=admin-session", Origin: "https://app.example.test", "Content-Type": "application/json", "X-Slirc-Admin": "1" };
 const adminCall = (method: string, path: string, body: unknown = {}) => app.request(path, { method, headers: adminHeaders, body: JSON.stringify(body) });
 
-// A real 1x1 PNG, and the same picture inside an ICO file.
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (char) => char.charCodeAt(0));
 const ICO = (() => {
   const file = new Uint8Array(22 + PNG.length);
@@ -41,7 +38,6 @@ const ICO = (() => {
 })();
 const text = (value: string) => new TextEncoder().encode(value);
 
-// Other sites: an address to what it answers. Anything not listed is a 404.
 type Site = { status?: number; type?: string; body: Uint8Array | string; redirectTo?: string };
 function web(sites: Record<string, Site>) {
   const asked: string[] = [];
@@ -102,7 +98,7 @@ describe("finding the favicon", () => {
     });
     expect(isWebp(await icons.fetchFavicon("https://halloy.example/", fetcher))).toBe(true);
     expect(asked).toEqual(["https://halloy.example/", "https://www.halloy.example/favicon.ico"]);
-    // A page that does not answer still has its /favicon.ico tried.
+
     const down = web({ "https://halloy.example/favicon.ico": { type: "image/x-icon", body: ICO } });
     expect(isWebp(await icons.fetchFavicon("https://halloy.example/", down.fetcher))).toBe(true);
   });
@@ -169,10 +165,9 @@ describe("a group's icon", () => {
     expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
     expect(isWebp(new Uint8Array(await response.arrayBuffer()))).toBe(true);
     expect((await app.request("/api/groups/halloy/icon", { headers: { "If-None-Match": response.headers.get("ETag")! } })).status).toBe(304);
-    // The stored copy is not reachable as an ordinary upload.
+
     expect((await app.request("/uploads/group-icon-halloy", { headers: { Cookie: "slirc_session=ada-session" } })).status).not.toBe(200);
 
-    // No homepage any more: the icon goes, the group stays.
     expect(await icons.refreshGroupIcon("halloy", { github: github(""), fetcher: sites().fetcher })).toBe(false);
     expect((await app.request("/api/groups/halloy/icon")).status).toBe(404);
     expect(((await (await adminCall("GET", "/api/admin/groups", undefined)).json()) as any).groups[0]).toMatchObject({ slug: "halloy", iconUrl: "" });

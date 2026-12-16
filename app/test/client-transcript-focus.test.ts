@@ -1,6 +1,3 @@
-// Back from a phone reply thread jumps to its parent with transcript.focus. Room message ids hold
-// quotes (srv:["[\"room\",\"#dev-open\"]","…"]), so an unescaped id broke the row selector, the
-// lookup threw, and the jump never happened.
 import { afterEach, expect, test } from "bun:test";
 
 const { createTranscript } = await import("../client/transcript.ts");

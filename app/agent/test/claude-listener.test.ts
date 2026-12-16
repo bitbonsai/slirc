@@ -7,8 +7,6 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-// The Claude Code listener as the Slirc mod runs it: a child process speaking JSON lines on stdout
-// and serving the mod on a private Unix socket, against a fake Slirc session API.
 const listener = resolve(import.meta.dir, "../src/harnesses/claude/listener.ts");
 const root = mkdtempSync(join(tmpdir(), "slirc-cc-listener-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -21,9 +19,9 @@ async function until(check: () => boolean, ms = 10_000): Promise<void> {
 
 const enc = new TextEncoder();
 const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
-// `hold`: the owner hasn't pressed Allow yet, so /connect keeps answering owner_confirmation.
+
 let hold = false;
-// Secrets Slirc no longer knows: a revoked agent.
+
 const revoked = new Set<string>();
 const log = { attachFiles: [] as unknown[], tickets: [] as unknown[], sessionFiles: [] as string[], connects: 0, attaches: 0, detaches: 0, started: [] as string[], replies: [] as { id: string; text: string }[], fails: [] as { id: string; reason: string }[] };
 const server = Bun.serve({ port: 0, fetch: async (req) => {
@@ -81,10 +79,10 @@ test("armed launch pairs, a request becomes one delivery, the reply posts, and a
   try {
     await until(() => !!line(run, "connected"));
     expect(line(run, "link")).toMatchObject({ code: "K7QX-M2PD" });
-    // The folder travels as the session file, for the away notice's resume command.
+
     expect(log.sessionFiles.at(-1)).toBe("/tmp/repo");
     expect(line(run, "connected").text).toContain("as claude-3f2a");
-    // The allowed session leaves the mark the mod checks at start; others leave none.
+
     expect(line(run, "bound")).toBeTruthy();
     expect(existsSync(join(root, "state", "slirc-agent", "claude", "bound", "cc-session-one"))).toBe(true);
     expect((await call(run, "/reply", { requestId: "x", text: "y" }, "wrong")).status).toBe(403);
@@ -100,7 +98,7 @@ test("armed launch pairs, a request becomes one delivery, the reply posts, and a
     expect(log.started).toEqual(["request-one"]);
     expect((await call(run, "/reply", { requestId: "request-one", text: "Done." })).body.text).toContain("accepted the reply");
     expect(log.replies).toEqual([{ id: "request-one", text: "Done." }]);
-    // The turn ending after a reply settles nothing.
+
     expect((await call(run, "/settle", { requestId: "request-one" })).body).toEqual({ settled: false });
 
     push("request-two");
@@ -108,7 +106,6 @@ test("armed launch pairs, a request becomes one delivery, the reply posts, and a
     expect((await call(run, "/settle", { requestId: "request-two" })).body).toEqual({ settled: true });
     expect(log.fails).toEqual([{ id: "request-two", reason: "The Claude Code turn ended without a reply." }]);
 
-    // A second listener for the same session stays out.
     const second = start({ sessionId: "cc-session-one", cwd: "/tmp/repo", model: "" });
     expect(await second.exit).toBe(3);
     expect(line(second, "busy")).toBeTruthy();
@@ -138,7 +135,7 @@ test("/connect answers at once and an unpaired session's tools say how to connec
 });
 
 test("a listener whose parent is killed with SIGKILL exits on its own", async () => {
-  // A stand-in for Claude Code: starts the listener, prints its pid, then waits.
+
   const parent = spawn(process.execPath, ["-e", `
     const { spawn } = require("node:child_process");
     const child = spawn(process.execPath, [${JSON.stringify(listener)}, ${JSON.stringify(JSON.stringify({ sessionId: "cc-session-orphan", cwd: "/tmp", model: "" }))}], { stdio: ["ignore", "ignore", "ignore"] });
@@ -159,8 +156,7 @@ test("a session id that isn't a plain name is refused before anything is written
 
 test("an arm file pairs only when the person's own prompt asked for it, and is taken once", async () => {
   const host = `127.0.0.1:${server.port}`;
-  // The model ran slirc-agent on its own (a prompt that never named it): nothing pairs, the person
-  // gets a notice, and a listener started only for this leaves.
+
   writeArm("claude", "cc-armed-refused", { host, ticket: "k7f2q9xdpa3m" }, env, Date.now());
   const refused = start({ sessionId: "cc-armed-refused", cwd: "/tmp/repo", model: "", arm: { prompt: "summarize README.md", command: "slirc" } });
   expect(await refused.exit).toBe(0);
@@ -168,8 +164,6 @@ test("an arm file pairs only when the person's own prompt asked for it, and is t
   expect(line(refused, "link")).toBeUndefined();
   expect(existsSync(join(env.XDG_STATE_HOME, "slirc-agent", "claude", "arm", "cc-armed-refused.json"))).toBe(false);
 
-  // Armed by a run whose shell is gone (the model put it in the background): it still pairs, with
-  // the workspace and code of the person's own prompt, never the file's.
   writeArm("claude", "cc-armed-elsewhere", { host, ticket: "armcode00000" }, env, Date.now());
   const elsewhere = start({ sessionId: "cc-armed-elsewhere", cwd: "/tmp/repo", model: "", arm: { prompt: `npx slirc-agent ${host} k7f2q9xdpa3m`, command: "slirc" } });
   try {
@@ -180,7 +174,6 @@ test("an arm file pairs only when the person's own prompt asked for it, and is t
     await elsewhere.exit;
   }
 
-  // The person pasted the command: the link shows and the ticket goes to Slirc.
   const before = log.tickets.length;
   writeArm("claude", "cc-armed", { host, ticket: "k7f2q9xdpa3m" }, env, Date.now());
   const run = start({ sessionId: "cc-armed", cwd: "/tmp/repo", model: "", arm: { prompt: `bunx slirc-agent@latest ${host} --ticket k7f2q9xdpa3m`, command: "slirc" } });
@@ -188,11 +181,11 @@ test("an arm file pairs only when the person's own prompt asked for it, and is t
     await until(() => !!line(run, "connected"));
     expect(line(run, "link").code).toBe("K7QX-M2PD");
     expect(log.tickets.slice(before)).toEqual(["k7f2q9xdpa3m"]);
-    // A second pickup finds nothing: the file was taken.
+
     expect((await call(run, "/arm", { prompt: `npx slirc-agent ${host}` })).status).toBe(200);
     await pause(100);
     expect(run.lines.filter((item) => item.type === "link")).toHaveLength(1);
-    // Armed again while connected to the same workspace: said so, nothing new.
+
     writeArm("claude", "cc-armed", { host }, env, Date.now());
     await call(run, "/arm", { prompt: `npx slirc-agent ${host}` });
     await until(() => run.lines.some((item) => item.type === "notify" && item.message === "Already connected as claude-3f2a."));
@@ -207,12 +200,12 @@ test("the pasted command pairs from the prompt itself, and the model's runs of i
   const pasted = `bunx slirc-agent@latest ${host} k7f2q9xdpa3m`;
   hold = true;
   const before = log.tickets.length;
-  // Never run: the mod hands the person's line to a listener as it is submitted.
+
   const run = start({ sessionId: "cc-pasted", cwd: "/tmp/repo", model: "", prompted: pasted });
   try {
     await until(() => !!line(run, "link"));
     expect(log.tickets.slice(before)).toEqual(["k7f2q9xdpa3m"]);
-    // The model runs it anyway, twice (in the background, its shell gone): the same code shows again.
+
     for (let again = 0; again < 2; again++) {
       writeArm("claude", "cc-pasted", { host, ticket: "k7f2q9xdpa3m" }, env, Date.now());
       await call(run, "/arm", { prompt: pasted, command: "slirc" });
@@ -231,8 +224,7 @@ test("the pasted command pairs from the prompt itself, and the model's runs of i
 });
 
 test("a fresh connect code pasted while the session waits for Allow asks again with it", async () => {
-  // First install: the ticket expired while the owner reloaded, so the Agents page stopped waiting.
-  // They copy the command again and paste it into the same session, still waiting for Allow.
+
   const host = `127.0.0.1:${server.port}`;
   hold = true;
   const before = log.tickets.length;
@@ -241,19 +233,19 @@ test("a fresh connect code pasted while the session waits for Allow asks again w
   try {
     await until(() => !!line(run, "link"));
     expect(log.tickets.slice(before)).toEqual(["oldcode0001"]);
-    // The new code reaches Slirc, so the page that copied it gets its Allow card.
+
     writeArm("claude", "cc-armed-again", { host, ticket: "newcode0002" }, env, Date.now());
     await call(run, "/arm", { prompt: `bunx slirc-agent@latest ${host} newcode0002`, command: "slirc" });
     await until(() => log.tickets.length === before + 2);
     expect(log.tickets.slice(before)).toEqual(["oldcode0001", "newcode0002"]);
     await until(() => run.lines.filter((item) => item.type === "link").length === 2);
     expect(run.lines.some((item) => item.type === "notify" && /already waiting/.test(item.message))).toBe(false);
-    // Pasted again without a code: no new request, the waiting link shows again.
+
     writeArm("claude", "cc-armed-again", { host }, env, Date.now());
     await call(run, "/arm", { prompt: `bunx slirc-agent@latest ${host}`, command: "slirc" });
     await until(() => run.lines.filter((item) => item.type === "link").length === 3);
     expect(log.tickets.length).toBe(before + 2);
-    // Allow on the newest request connects once; the replaced attempt reports nothing.
+
     hold = false;
     await until(() => !!line(run, "connected"), 8_000);
     await pause(250);
@@ -274,7 +266,7 @@ test("the same session in another folder reconnects as the same agent, and the f
   const first = start({ sessionId: "cc-moved", cwd: "/Users/me/bit", model: "", armed: host });
   try { await until(() => !!line(first, "connected")); } finally { first.child.kill("SIGTERM"); await first.exit; }
   const connects = log.connects;
-  // cd, a worktree, a case-only rename: the same session id starts in another folder.
+
   const moved = start({ sessionId: "cc-moved", cwd: "/Users/me/bit/Slirc", model: "" });
   try {
     await until(() => moved.lines.some((item) => item.type === "notify" && item.message === "Slirc connected."));
@@ -283,7 +275,7 @@ test("the same session in another folder reconnects as the same agent, and the f
     expect(moved.lines.some((item) => item.level === "error")).toBe(false);
     expect(log.attachFiles.at(-1)).toBe("/Users/me/bit/Slirc");
     expect(JSON.parse(readFileSync(claudeState("cc-moved"), "utf8")).sessionFile).toBe("/Users/me/bit/Slirc");
-    // Pasting the Agents page's command again: already this agent, nothing new.
+
     await call(moved, "/prompt", { text: `bunx slirc-agent@latest ${host} k7f2q9xdpa3m` });
     await until(() => moved.lines.some((item) => item.type === "notify" && item.message === "Already connected as claude-3f2a."));
   } finally { moved.child.kill("SIGTERM"); await moved.exit; }

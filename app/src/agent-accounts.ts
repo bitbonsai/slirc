@@ -56,7 +56,6 @@ export async function rotateAgentPassword(nick: string, currentPassword: string,
   }
 }
 
-// NickServ's answer when the account is not there. Removal treats it as done.
 const MISSING_ACCOUNT = /^(Invalid account name|No such account)/i;
 
 async function twoStepRemoval(client: AgentIrcClient, command: "UNREGISTER" | "ERASE", nick: string): Promise<void> {
@@ -91,8 +90,7 @@ export async function unregisterAgent(nick: string, password: string, factory = 
     try {
       await client.connect();
     } catch (error) {
-      // Without oper rights a missing account and a stale password look the same. Either way the
-      // stored password is all there is, so nothing more can be done in Ergo; local removal goes on.
+
       if (error instanceof Error && error.message.startsWith("SASL login failed")) {
         console.warn(`agent removal: ${nick} could not log in to Ergo, treating the IRC account as gone: ${error.message}`);
         return;
@@ -106,16 +104,14 @@ export async function unregisterAgent(nick: string, password: string, factory = 
 }
 
 export async function eraseAgentAsOper(nick: string, operUser: string, operPass: string, factory = agentIrcClientFactory): Promise<void> {
-  // SASL as the oper account: with require-sasl on, Ergo drops a connection that does not log in
-  // before registration, and the removal failed with "IRC connection closed". The nick must
-  // differ from the oper name, or Ergo ignores OPER (see grants.ts operClient).
+
   const client = factory({
     host: host(), port: port(), nick: `${operUser.slice(0, 20)}-${randomBytes(3).toString("hex")}`, realname: "agent erasure",
     saslUser: operUser, saslPass: operPass,
   });
   try {
     await client.connect();
-    // Mirror operClient: an always-on oper account would reattach and answer OPER with silence.
+
     client.send("NS SET ALWAYS-ON false");
     const oper = withTimeout(Promise.race([
       client.waitFor((message) => message.command === "381").then(() => true),

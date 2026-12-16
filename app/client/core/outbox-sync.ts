@@ -42,8 +42,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       if (!rs.capsOk) throw new SendRefusedError("required IRC capabilities missing");
       const target = wireTargetForOperation(operation, rs.authorized);
       if (!target) throw new SendRefusedError("conversation is no longer authorized");
-      // The tag carries the client correlation id; for multiline the batch id must ride every
-      // constituent PRIVMSG (serializeOperation), or Ergo stores the lines as separate messages.
+
       for (const line of serializeOperation(operation, target, !!rs.bridge?.enabled.has("draft/multiline"))) {
         rs.socket.send(`${line}\r\n`);
       }
@@ -62,7 +61,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       if (!operation.redactId) throw new SendRefusedError("redact target missing");
       const target = wireTargetForOperation(operation, rs.authorized);
       if (!target) throw new SendRefusedError("conversation is no longer authorized");
-      // The server rechecks admin authority and only answers ok after the native REDACT ack.
+
       const response = await fetch("/api/messages/redact", {
         method: "POST",
         credentials: "same-origin",
@@ -73,15 +72,13 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       if (!response.ok || body.ok !== true) {
         throw new SendRefusedError(typeof body.error === "string" ? body.error : `Delete failed (${response.status})`);
       }
-      // The server no longer has the message, so no REDACT echo will come: remove it here.
+
       if (body.gone === true && rs.db) {
         await rs.db.applyBatch({ conversationId: operation.conversationId, events: [{ type: "redaction", conversationId: operation.conversationId, serverId: operation.redactId }], complete: true });
       }
     },
   };
 
-  // Two readiness events can overlap (a reconnect while a room is already ready); one flush owns
-  // the draft, so the same text never queues twice.
   let flushingPeekDraft = false;
 
   async function flushPeekDraft(conversation: AuthorizedConversation): Promise<void> {
@@ -99,19 +96,16 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       try {
         await rs.outbox.enqueueText(queued);
       } catch {
-        // The durable write is the promise: a rejected one must not swallow the text.
+
         return await handBackPeekDraft(conversation, text, "This device did not save it.");
       }
-      // Only a committed message clears the peek copy, and only while it is still the same draft.
+
       if (peekSavedDraft()?.text === text) clearPeekDraft();
     } finally {
       flushingPeekDraft = false;
     }
   }
 
-  // A peek draft that cannot be posted stays theirs: back in that room's composer draft with the
-  // reason on screen. No silent drop, and no automatic retry that could post twice. The pending
-  // post is dropped only once the text is somewhere durable.
   async function handBackPeekDraft(conversation: AuthorizedConversation, text: string, reason: string): Promise<void> {
     let kept = false;
     if (rs.roomId === conversation.conversationId && rs.composer && !ui.pendingThread) {
@@ -119,7 +113,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       ui.composer = text;
       kept = true;
     } else if (rs.db) {
-      // A failing device write must not burn the draft with it: the peek copy then stays.
+
       kept = await rs.db.drafts.put({ conversationId: conversation.conversationId, revision: randomId(), text, updatedAt: Date.now() }).then(() => true, () => false);
     }
     if (kept && peekSavedDraft()?.text === text) clearPeekDraft();
@@ -134,7 +128,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
         resetReconnectBackoff();
         ui.readyVersion += 1;
         wakeSearch?.();
-        // Only connection notes end here; a confirmation set just before a refresh stays.
+
         if (ui.note === "Reconnecting…") ui.note = "";
         connectionNotice().reset();
         void seedReadMarker(conversation);
@@ -142,7 +136,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
         void rs.outbox?.notifyReady();
         void flushPeekDraft(conversation);
         void autoRefresh().check();
-        // Readiness is the point at which a queued welcome DM can actually reach the wire.
+
         void drainWelcome();
         void welcome().load();
       },
@@ -170,7 +164,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       },
       onLive: (conversation: AuthorizedConversation, message: IrcMessage) => {
         if (rs.stopped || rs.signingOut) return;
-        // Live only: history pages never reach this hook, so replay cannot invent typing state.
+
         if (message.command === "TAGMSG") typing().observeMessage(conversation.conversationId, message);
         else if (message.command === "PRIVMSG") typing().clear(conversation.conversationId, typingAccount(message));
         reminderNotice().observe(conversation, message);
@@ -212,12 +206,10 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       db: senderDb,
       transport: scopedTransport,
       isReady: (id) => rs.sync?.isReady(id) ?? false,
-      // Any tab may queue; only the lock owner sends. A queued op for a conversation this tab
-      // never opened stalls here, so ask the page to discover and join it.
+
       onStalled: (conversationIds) => { void recoverQueuedTargets(conversationIds); },
     });
-    // Do not await start(): a second tab may hold the sender lock, and waiting for acquisition
-    // would stall the socket. Enqueueing is still allowed while this tab waits for the lock.
+
     void rs.outbox.start().then(applyOutboxStatus);
     applyOutboxStatus();
   }
@@ -226,16 +218,12 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
     if (rs.stopped) return;
     const status = rs.outbox?.status();
     if (!status) return;
-    // Sending is enabled for every tab: a follower commits durably and the lock owner transmits.
+
     ui.sendEnabled = status.sendingEnabled;
     ui.sendOwner = status.owner;
     ui.sendReason = status.sendingEnabled ? "" : (status.reason ?? "sending unavailable");
   }
 
-  // The lock owner has queued work for a conversation it never opened (a new DM or thread a
-  // follower created). Re-read the authoritative access list, adopt newly authorized
-  // conversations into sync, and let the sender re-check. Never trust a DB row or BroadcastChannel
-  // payload for a wire target, never rebuild the visible route, and never reconnect.
   let targetRefreshEpoch = 0;
 
   let targetRefreshing = false;
@@ -249,9 +237,8 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
   async function recoverQueuedTargets(conversationIds: string[]): Promise<void> {
     if (rs.stopped || rs.suspended || rs.signingOut || !rs.outbox || !rs.sync || !rs.db || !rs.scope) return;
     const key = [...conversationIds].sort().join("|");
-    if (targetRefreshing) return; // one refresh in flight; the next sweep re-signals any remaining target
-    // A target the server keeps refusing must not turn every sweep into an endless /auth/me
-    // loop: back off per unchanged target set, and reset as soon as the set changes.
+    if (targetRefreshing) return;
+
     if (key === targetRefreshKey) {
       if (Date.now() - targetRefreshAt < targetRefreshBackoff) return;
       targetRefreshBackoff = Math.min(targetRefreshBackoff * 2, 30_000);
@@ -265,9 +252,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
     const ownerOutbox = rs.outbox;
     targetRefreshing = true;
     targetRefreshKey = key;
-    // Everything below must be re-checked after every await: identity, socket/scope epoch, and
-    // lock ownership. Fetch directly so an explicit 401/403 can fail closed instead of being
-    // treated as a transient error that leaves the old authorization in place.
+
     const current = (): boolean =>
       epoch === targetRefreshEpoch && !rs.stopped && !rs.suspended && !rs.signingOut &&
       rs.db === ownerDb && rs.sync === ownerSync && rs.outbox === ownerOutbox && rs.currentScope === ownerScope &&
@@ -277,11 +262,11 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       try {
         response = await fetch("/auth/me", { cache: "no-store", credentials: "same-origin" });
       } catch {
-        return; // no answer: transient, the next sweep retries
+        return;
       }
       if (!current()) return;
       if (response.status === 401 || response.status === 403) {
-        // Session revoked/expired: fail closed rather than retrying with the old grants.
+
         ownerSync.ensure([]);
         return;
       }
@@ -290,8 +275,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       if (!current()) return;
       const next = recoveryTargets(clientAccess(me, instance), ownerScope);
       if (!next) {
-        // Denied, or the cookie moved to another account without this tab reconnecting. Never
-        // adopt another scope's grants; unready so nothing queued reaches the wire.
+
         ownerSync.ensure([]);
         return;
       }
@@ -301,7 +285,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
       ownerSync.ensure(next);
       void ownerOutbox.notifyReady();
     } catch {
-      // Transient failure: the next sweep retries without disturbing the visible session.
+
     } finally {
       targetRefreshing = false;
       targetRefreshAt = Date.now();

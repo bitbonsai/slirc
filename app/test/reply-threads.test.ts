@@ -20,7 +20,6 @@ describe("IRCv3 +reply threads", () => {
     expect(isLegacyThreadAnnouncement(msg({ id: "b", text: "see #t-3fa921 later" }))).toBe(false);
   });
 
-
   test("groups flat and nested +reply messages under their top-level root and hides non-broadcast replies", () => {
     const messages: Message[] = [
       msg({ id: "1", serverId: "m1", authorNick: "alice", text: "Root message", time: "2026-11-24T10:00:00.000Z" }),
@@ -34,8 +33,8 @@ describe("IRCv3 +reply threads", () => {
 
     expect(index.hiddenMessageIds.has("2")).toBe(true);
     expect(index.hiddenMessageIds.has("3")).toBe(true);
-    expect(index.hiddenMessageIds.has("4")).toBe(false); // broadcast stays in main feed
-    expect(index.hiddenMessageIds.has("5")).toBe(false); // orphan stays visible
+    expect(index.hiddenMessageIds.has("4")).toBe(false);
+    expect(index.hiddenMessageIds.has("5")).toBe(false);
 
     const summary = replyThreadSummary(index, messages[0]!);
     expect(summary).toEqual({

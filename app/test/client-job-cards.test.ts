@@ -1,5 +1,3 @@
-// Job cards on the client: which messages become cards, how the tidy text reads into rows, and the
-// card's tabs and "Show more" state.
 import { expect, test } from "bun:test";
 import { eventsFromBatch } from "@client/sync.ts";
 import { createJobCards, FIRST_ROWS, isBotRow, jobsDay, jobsMark, parseJobs, visibleJobs } from "@client/job-cards.ts";
@@ -42,7 +40,7 @@ test("the tidy text reads into grouped rows, with logos through the image proxy"
   expect(view.summary).toBe("8 new remote jobs open to Europe");
   expect(view.groups).toEqual([{ name: "Engineering", count: 5 }, { name: "Design", count: 2 }, { name: "Product", count: 1 }]);
   expect(view.jobs[0]).toEqual({ group: "Engineering", flag: "🇵🇹", title: "Senior Front-End Developer (Angular)", url: "https://himalayas.app/a", company: "Imaginary Cloud", where: "Portugal", salary: `EUR${NB}35‑54k`, logo: "/api/embed/image?url=https%3A%2F%2Fcdn.example%2Fa.png", letter: "I" });
-  // No logo, or one that isn't https, gets the letter tile; no salary stays empty.
+
   expect(view.jobs.slice(1, 3).map((job) => [job.logo, job.letter, job.salary])).toEqual([["", "R", "USD 350‑500k"], ["", "O", ""]]);
   expect(view.jobs[4]!.where).toBe("Germany, Poland");
   expect(view.more).toEqual({ label: "170 more on Himalayas", url: "https://himalayas.app/jobs" });
@@ -51,7 +49,7 @@ test("the tidy text reads into grouped rows, with logos through the image proxy"
 
 test("text the card can't read stays text", () => {
   expect(parseJobs("**3 new jobs**\nhello\n[More](https://x.example)", MARK)).toBeNull();
-  // A job before any area heading, or one linking anywhere but https.
+
   expect(parseJobs(["**1 new job**", "• 🇩🇪 [A](https://x.example/a) · B · Germany", "[More](https://x.example)"].join("\n"), MARK)).toBeNull();
   expect(parseJobs(["**1 new job**", "**Engineering**", "• 🇩🇪 [A](javascript:alert(1)) · B · Germany", "[More](https://x.example)"].join("\n"), MARK)).toBeNull();
   expect(parseJobs(["**1 new job**", "**Engineering**", "• 🇩🇪 [A](https://x.example/a) · B · Germany"].join("\n"), MARK)).toBeNull();
@@ -64,7 +62,7 @@ test("only a bot account's tagged message becomes a card", () => {
   expect(cards.card(message({ authorAccount: "JOBS", authorNick: "JOBS" }))).not.toBeNull();
   expect(cards.card(message({ id: "m2", authorAccount: "rita", authorNick: "rita" }))).toBeNull();
   expect(cards.card(message({ id: "m3", authorAccount: "rita-agent", authorNick: "rita-agent" }))).toBeNull();
-  // A person can't borrow the bot's nick: the account decides.
+
   expect(cards.card(message({ id: "m4", authorAccount: "rita", authorNick: "jobs" }))).toBeNull();
   expect(cards.card(message({ id: "m5", jobs: undefined }))).toBeNull();
   expect(cards.card(message({ id: "m6", deleted: true }))).toBeNull();

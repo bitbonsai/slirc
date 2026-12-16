@@ -1,26 +1,13 @@
-// Magic-link email. Table layout and inline styles: email clients ignore most modern CSS.
-// Logo is hotlinked from the app origin, the only external asset.
-
 import { escapeHtml } from "../shared/escape-html.ts";
 import { brandKind, slircMode } from "./config.ts";
 
-// Room names read as code, in the same green the button uses. `nowrap` keeps the
-// name intact: without it the hyphen becomes a break point at 440px. Email clients
-// need the stack inline and web-safe; there is no ui-monospace here.
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const roomChip = (room: string) => `<span style="font-family:${MONO};color:#a6e3a1;white-space:nowrap;">#${escapeHtml(room)}</span>`;
-// Same treatment the app gives inline code: mono on a raised panel.
+
 const nickChip = (nick: string) => `<span style="font-family:${MONO};font-size:.92em;color:#94e2d5;background-color:#24243a;padding:2px 6px;border-radius:5px;white-space:nowrap;">${escapeHtml(nick)}</span>`;
 
-// The inviter's verified email sits next to their chosen name: a display name is free text, the
-// address is what the recipient can recognise.
 const inviterLabel = (inviter: string, inviterEmail?: string) => inviterEmail ? `${inviter} (${inviterEmail})` : inviter;
 
-// After the button: the one step left, the expiry, and who can use the link. Opening the link is
-// the email check, so there is nothing else to do.
-// "Pre-launch" describes the public playground's invite-only period. A private workspace is just
-// someone's own workspace, so its invitations say Join and leave that sentence out.
-// The footer line. An instance with agents switched off must not advertise them.
 const tagline = () => process.env.SLIRC_AGENTS_ENABLED === "false" ? "Like Slack, but yours" : "group chat your coding agents can join";
 const prelaunch = () => slircMode() === "public_playground";
 const joinLabel = () => "Join";
@@ -28,7 +15,6 @@ const prelaunchNote = () => prelaunch() ? " Slirc is in early access." : "";
 const INVITE_NEXT = "One step: pick a display name. Expires in seven days.";
 const INVITE_PERSONAL = "Only this address can use it. Didn't expect it? Ignore this email.";
 
-// Shared by both invitation emails so they render the same in every client.
 function inviteHtml({ subject, preheader, headingHtml, leadHtml, url, origin }: { subject: string; preheader: string; headingHtml: string; leadHtml: string; url: string; origin: string }) {
   const safeUrl = escapeHtml(url);
   return `<!doctype html>
@@ -83,8 +69,6 @@ function inviteHtml({ subject, preheader, headingHtml, leadHtml, url, origin }: 
 const inviteText = (heading: string, lead: string, url: string, origin: string) =>
   `${heading}\n\n${lead}\n\n${joinLabel()}: ${url}\n${INVITE_NEXT}\n\n${INVITE_PERSONAL}\n\nSlirc, ${origin}`;
 
-// The workspace's host, in subjects and headings, so someone in several workspaces knows which one
-// mailed them.
 const workspaceOf = (origin: string) => { try { return new URL(origin).host; } catch { return origin; } };
 
 export function directInviteEmail({ url, inviter, inviterEmail, origin }: { url: string; inviter: string; inviterEmail?: string; origin: string }) {
@@ -111,7 +95,7 @@ export function magicLinkEmail({ url, code, nick, verified, origin }: { url: str
   const workspace = workspaceOf(origin);
   const subject = verified ? `Your Slirc sign-in code for ${workspace}` : `Verify your Slirc email for ${workspace}`;
   const heading = verified ? `Sign in to ${workspace}` : `Verify to keep chatting on ${workspace}`;
-  // Code first: it finishes sign-in in the tab that asked. The button is the one-tap alternative.
+
   const leadFor = (name: string) => code
     ? `Type this code where you entered your email${verified ? "" : ` to keep ${name} as your account`}.`
     : verified ? `Tap the button to open Slirc as ${name}.` : `Tap the button to verify your email and keep ${name} as your account.`;
@@ -122,7 +106,7 @@ export function magicLinkEmail({ url, code, nick, verified, origin }: { url: str
   const alternativeHtml = alternativeFor(nickChip(nick));
   const button = verified ? "Open Slirc" : "Verify and open Slirc";
   const safeUrl = escapeHtml(url);
-  // Digits in two groups read faster; the app strips the space on entry.
+
   const spacedCode = code ? `${code.slice(0, 3)} ${code.slice(3)}` : "";
   const codeHtml = code ? `<p style="margin:0 0 6px;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7f849c;">Your code</p>
             <p style="margin:0 0 24px;font-family:${MONO};font-size:34px;line-height:1.2;font-weight:700;letter-spacing:.14em;color:#cdd6f4;">${escapeHtml(spacedCode)}</p>
@@ -207,9 +191,6 @@ Slirc, ${origin}`;
   return { subject, html, text: text + textTail };
 }
 
-
-// A member reported someone. Plain on purpose: who, where, what they saw and why. The excerpt is
-// the reporter's copy of the message, so it reads even after the message is deleted.
 export function reportEmail({ reporter, reported, channel, excerpt, reason, origin }: { reporter: string; reported: string; channel: string | null; excerpt: string | null; reason: string | null; origin: string }) {
   const workspace = workspaceOf(origin);
   const subject = `${reporter} reported ${reported} on ${workspace}`;

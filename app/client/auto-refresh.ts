@@ -1,24 +1,19 @@
 import { type StickyNote } from "@client/reminder-notice.ts";
 
-// After a deploy the server restarts and every open page reconnects. Each reconnect, and each
-// return of a hidden tab, asks /api/version which build the server now serves; there is no polling
-// loop besides that. A different build reloads the page when that loses nothing, and otherwise
-// offers a sticky "Refresh" toast and reloads by itself once the page is safe to leave.
 export const UPDATE_STICKY_ID = "update";
 export const UPDATE_TEXT = "Slirc has an update. Refresh to get the latest version.";
 export const IDLE_MS = 30_000;
-// The build a reload was made for, kept per tab. A reload that comes back on the old build (a
-// proxy still holding it) finds its target here and stops; the toast's Refresh still works.
+
 const TRIED_KEY = "slirc-update-reloaded-for";
 
 type Timer = ReturnType<typeof setTimeout>;
 export interface AutoRefreshDeps {
   core: { stickies: StickyNote[] };
-  /** The build this page runs; empty turns the check off. */
+
   loaded: string;
   fetchVersion: () => Promise<string>;
   hidden: () => boolean;
-  /** Typed text, an edit, an open dialog or sheet, a staged or uploading photo, the camera. */
+
   busy: () => boolean;
   reload: () => void;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
@@ -27,7 +22,6 @@ export interface AutoRefreshDeps {
   clearTimer?: (timer: Timer) => void;
 }
 
-// The build the shell loaded: the server addresses /client.js with the bundle's hash (versionShell).
 export function loadedBuild(doc: Pick<Document, "querySelector">): string {
   const src = doc.querySelector<HTMLScriptElement>('script[src*="/client.js"]')?.getAttribute("src") ?? "";
   try { return new URL(src, "http://x").searchParams.get("v") ?? ""; } catch { return ""; }
@@ -59,15 +53,14 @@ export function createAutoRefresh(deps: AutoRefreshDeps) {
     if (timer !== null) clearTimer(timer);
     timer = null;
   }
-  // Wakes when the idle window would end; while something is still in progress, looks again a
-  // window later. Local checks only, and only while an update waits.
+
   function schedule(): void {
     stopTimer();
     if (!pending || tried()) return;
     const wait = Math.max(lastInput + IDLE_MS - now(), 0) || IDLE_MS;
     timer = setTimer(() => { timer = null; if (pending && !tried() && safe()) go(); else schedule(); }, wait);
   }
-  // One toast per new build: dismissing it keeps it away until the server ships another one.
+
   function offer(): void {
     if (offered === pending) return;
     offered = pending;
@@ -94,14 +87,14 @@ export function createAutoRefresh(deps: AutoRefreshDeps) {
     offer();
     schedule();
   }
-  // Reconnect and visibility can fire together; they share one request.
+
   function check(): Promise<void> {
     return checking ??= run().finally(() => { checking = null; });
   }
 
   return {
     check,
-    /** Any input from the person restarts the idle window. */
+
     activity(): void {
       lastInput = now();
       if (pending) schedule();

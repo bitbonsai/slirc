@@ -4,9 +4,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { SessionClient, saveState, uploadLinks, type Adapter, type Request } from "../src/adapter-core.ts";
 
-// Uploads linked in a request reach the harness as local files: the real SessionClient against a
-// fake Slirc that serves /uploads only to the binding's Bearer secret.
-
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check: () => boolean): Promise<void> {
   for (let i = 0; i < 300 && !check(); i++) await pause(10);
@@ -95,12 +92,10 @@ test("linked uploads are downloaded with the token, handed over as private local
   expect(prompt).toContain(`${origin}/uploads/page: could not be downloaded`);
   expect(prompt).toContain(`${origin}/uploads/ctx9: could not be downloaded`);
 
-  // Every upload fetch carried the Bearer token; nothing went to another origin.
   const uploads = seen.filter((entry) => entry.path.startsWith("/uploads/"));
   expect(uploads.map((entry) => entry.path).sort()).toEqual(["/uploads/ctx9", "/uploads/denied", "/uploads/page", "/uploads/photo1"]);
   expect(uploads.every((entry) => entry.auth === `Bearer ${SECRET}`)).toBe(true);
 
-  // The token never reaches the harness: not in the prompt, the request, a path or a notice.
   expect(prompt).not.toContain(SECRET);
   expect(JSON.stringify(request)).not.toContain(SECRET);
   expect(notices.join("\n")).not.toContain(SECRET);

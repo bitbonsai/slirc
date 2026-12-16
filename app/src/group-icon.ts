@@ -1,14 +1,3 @@
-// A group's icon: the favicon of its repository's homepage, fetched once by this server and
-// served from here, so no browser ever loads an image from the project's site or from GitHub.
-// A group without one shows the GitHub mark, which is drawn by the client.
-//
-// The homepage comes from the public repository on GitHub (github-app.ts). The page and the icon
-// are read through the same guarded fetch link previews use (safe-fetch.ts): public addresses
-// only, every redirect checked. Only https is used. The bytes must really be a PNG, JPEG, WebP or
-// an ICO holding a PNG, at most 100 KB; whatever passes is decoded and written again as a small
-// WebP, so nothing of the original file is ever served. A fetched SVG is left out: it can carry
-// script. Any failure means no icon, never an error for whoever made the group.
-
 import { db } from "./db.ts";
 import { IMAGE_LIMITS, withDecodeTurn } from "./photo.ts";
 import { fetchPublic, type FetchPublicOptions, type SafeResponse } from "./safe-fetch.ts";
@@ -24,8 +13,6 @@ export type IconFetcher = (url: URL, options?: FetchPublicOptions) => Promise<Sa
 const allowPrivate = () => process.env.EMBED_ALLOW_PRIVATE === "true";
 const scope = (slug: string) => `group-icon:${slug}`;
 
-// The icons a page names, best first: its own icon links in page order, then its touch icon.
-// Addresses are resolved against the page and kept only when they are https.
 export function faviconCandidates(html: string, page: URL): URL[] {
   const found: { url: URL; rank: number }[] = [];
   for (const tag of html.match(/<link\b[^>]{0,2000}>/gi) ?? []) {
@@ -37,12 +24,11 @@ export function faviconCandidates(html: string, page: URL): URL[] {
     try {
       const url = new URL(href, page);
       if (url.protocol === "https:" && !url.username && !url.password) found.push({ url, rank: rel.includes("icon") ? 0 : 1 });
-    } catch { /* not an address */ }
+    } catch { }
   }
   return found.sort((a, b) => a.rank - b.rank).map((item) => item.url).filter((url, index, all) => all.findIndex((other) => other.href === url.href) === index).slice(0, MAX_CANDIDATES);
 }
 
-// What the bytes are, by their own first bytes. The server's Content-Type is not believed.
 export function sniffIcon(bytes: Uint8Array): "png" | "jpeg" | "webp" | "ico" | null {
   const at = (index: number) => bytes[index] ?? -1;
   if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return "png";
@@ -52,7 +38,6 @@ export function sniffIcon(bytes: Uint8Array): "png" | "jpeg" | "webp" | "ico" | 
   return null;
 }
 
-// The largest PNG inside an ICO file. Old ICO files hold bitmaps instead; those are not read.
 export function pngFromIco(bytes: Uint8Array): Uint8Array | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = Math.min(view.getUint16(4, true), 32);
@@ -68,7 +53,6 @@ export function pngFromIco(bytes: Uint8Array): Uint8Array | null {
   return best;
 }
 
-// Fetched bytes to the small WebP that is stored, or null when they are not a usable image.
 export async function iconRendition(bytes: Uint8Array, maxBytes = ICON_MAX_BYTES): Promise<Uint8Array | null> {
   if (!bytes.length || bytes.length > maxBytes) return null;
   const kind = sniffIcon(bytes);
@@ -79,7 +63,7 @@ export async function iconRendition(bytes: Uint8Array, maxBytes = ICON_MAX_BYTES
       const meta = await new Bun.Image(source, { maxPixels: IMAGE_LIMITS.maxPixels }).metadata();
       const width = Number(meta.width), height = Number(meta.height);
       if (!["png", "jpeg", "jpg", "webp"].includes(String(meta.format || "").toLowerCase()) || !(width >= 1) || !(height >= 1) || width > 4096 || height > 4096) return null;
-      // Never enlarged: a 16 pixel favicon stays 16 pixels.
+
       const scale = Math.min(1, ICON_SIZE / Math.max(width, height));
       const image = new Bun.Image(source, { maxPixels: IMAGE_LIMITS.maxPixels }).resize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), { fit: "fill" });
       return new Uint8Array(await image.webp({ quality: 90 }).toBuffer());
@@ -95,7 +79,7 @@ async function fetchIconBytes(url: URL, fetcher: IconFetcher): Promise<Uint8Arra
     const response = await fetcher(url, { accept: "image/png,image/webp,image/jpeg,image/x-icon,image/*;q=0.5", allowPrivate: allowPrivate(), timeoutMs: 6_000 });
     try {
       if (!response.ok || response.finalUrl.protocol !== "https:") return null;
-      // Past the cap the read is refused, not cut short.
+
       return await response.bytes(ICON_MAX_BYTES);
     } finally {
       response.close();
@@ -105,7 +89,6 @@ async function fetchIconBytes(url: URL, fetcher: IconFetcher): Promise<Uint8Arra
   }
 }
 
-// The homepage's favicon as a stored rendition: the icons its HTML names, then /favicon.ico.
 export async function fetchFavicon(homepage: string, fetcher: IconFetcher = fetchPublic): Promise<Uint8Array | null> {
   let page: URL;
   try { page = new URL(homepage); } catch { return null; }
@@ -123,7 +106,7 @@ export async function fetchFavicon(homepage: string, fetcher: IconFetcher = fetc
     } finally {
       response.close();
     }
-  } catch { /* the page did not answer; its /favicon.ico is still tried */ }
+  } catch { }
   for (const candidate of [...candidates, new URL("/favicon.ico", base)]) {
     const bytes = await fetchIconBytes(candidate, fetcher);
     const rendition = bytes ? await iconRendition(bytes) : null;
@@ -132,7 +115,6 @@ export async function fetchFavicon(homepage: string, fetcher: IconFetcher = fetc
   return null;
 }
 
-// The icon is this server's WebP copy of the project's favicon. The version makes a new one show at once.
 function storeGroupIcon(slug: string, data: Uint8Array, version: number): void {
   db.transaction(() => {
     db.query("DELETE FROM uploads WHERE channel = ?").run(scope(slug));
@@ -151,18 +133,16 @@ export function forgetGroupIcon(slug: string): void {
   db.query("UPDATE channel_groups SET icon_url = '' WHERE slug = ?").run(slug);
 }
 
-// Looks the group's icon up again and stores it, or clears it when there is none. Resolves true
-// when the group has an icon afterwards. It never throws: no icon is an ordinary outcome.
 export async function refreshGroupIcon(slug: string, options: { github?: GithubFetch; fetcher?: IconFetcher; now?: number } = {}): Promise<boolean> {
   try {
     const row = db.query("SELECT repo_full_name FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string } | null;
     if (!row) return false;
     const homepage = row.repo_full_name ? await repoHomepage(row.repo_full_name, options.github) : null;
     const icon = homepage ? await fetchFavicon(homepage, options.fetcher) : null;
-    // The group can be gone, or point at another repository, by the time the fetch is back.
+
     const current = db.query("SELECT repo_full_name FROM channel_groups WHERE slug = ?").get(slug) as { repo_full_name: string } | null;
     if (!current || current.repo_full_name !== row.repo_full_name) return false;
-    // The same homepage fills an empty website.
+
     if (homepage) fillGroupWebsite(slug, homepage);
     if (!icon) { forgetGroupIcon(slug); return false; }
     storeGroupIcon(slug, icon, options.now ?? Date.now());

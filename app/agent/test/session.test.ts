@@ -58,7 +58,6 @@ test("session queues mentions, serves wait and post over the socket, reacts afte
   expect(irc.sent).toContain("JOIN #slirc");
   irc.deliver({ command: "JOIN", prefix: "pi-wolff!u@h", params: ["#slirc"], tags: {} });
 
-  // A mention with nobody waiting is queued, acknowledged in chat, and still gets the eyes.
   irc.deliver(privmsg("@pi-wolff first"));
   await Bun.sleep(30);
   expect(reacted).toEqual(["#slirc:m1"]);
@@ -69,22 +68,18 @@ test("session queues mentions, serves wait and post over the socket, reacts afte
   const queued = await ask(paths.socket, { op: "wait", timeoutMs: 5_000 });
   expect(queued).toMatchObject({ ok: true, mention: { room: "#slirc", text: "@pi-wolff first", msgid: "m1" } });
 
-  // While that task is active, the next mention gets the same warm ack and stays queued.
   irc.deliver(privmsg("@pi-wolff second", "#slirc", "m2"));
   expect(irc.sent.filter((line) => line === "PRIVMSG #slirc :Got it, I'll reply here shortly.").length).toBe(2);
   expect(await ask(paths.socket, { op: "wait", timeoutMs: 5_000 })).toMatchObject({ ok: true, mention: { msgid: "m2" } });
 
-  // A live waiter gets the next mention as it lands.
   const pending = ask(paths.socket, { op: "wait", timeoutMs: 5_000 });
   await Bun.sleep(30);
   irc.deliver(privmsg("@pi-wolff third", "#slirc", "m3"));
   expect(await pending).toMatchObject({ ok: true, mention: { msgid: "m3" } });
 
-  // Short wait times out cleanly; other people's lines are ignored.
   irc.deliver({ ...privmsg("@pi-wolff nope", "#slirc", "m4"), tags: { account: "alice", msgid: "m4" } });
   expect(await ask(paths.socket, { op: "wait", timeoutMs: 50 })).toEqual({ ok: true, timeout: true });
 
-  // Post reuses the connection; an already joined room is not joined again.
   irc.sent.length = 0;
   expect(await ask(paths.socket, { op: "post", room: "#slirc", text: "a\nb" })).toEqual({ ok: true });
   expect(irc.sent.some((line) => line.startsWith("BATCH +") && line.includes("draft/multiline #slirc"))).toBe(true);
@@ -92,7 +87,6 @@ test("session queues mentions, serves wait and post over the socket, reacts afte
   expect(await ask(paths.socket, { op: "post", room: "wolff", text: "hi" })).toEqual({ ok: true });
   expect(irc.sent).toContain("PRIVMSG wolff :hi");
 
-  // Pi retries when a socket acknowledgement is lost; the resident session posts an id once.
   irc.sent.length = 0;
   expect(await ask(paths.socket, { op: "post", room: "#slirc", text: "done", id: "pi:m3" })).toEqual({ ok: true });
   expect(await ask(paths.socket, { op: "post", room: "#slirc", text: "done", id: "pi:m3" })).toEqual({ ok: true });

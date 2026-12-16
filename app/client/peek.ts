@@ -1,8 +1,3 @@
-// Signed-out view of #open-chat in the real app shell. The server answers only for the public room
-// on the public playground (src/peek.ts); anywhere else the request is a 404 and the normal sign-in
-// card stays. The payload feeds the shared transcript state (messages, reactions, poll views, link
-// previews, avatar versions) so the room renders exactly as it does signed in. There is no IRC or
-// WebSocket connection; any control that needs an account opens the sign-in card instead.
 import { type ClientState } from "@client/client-state.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
 import { conversationId, type Message } from "@client/model.ts";
@@ -22,11 +17,9 @@ export type PeekPayload = {
 };
 
 export const PEEK_REFRESH_MS = 30_000;
-// A focus or tab switch reads again only when the last answer is older than the server's cache.
+
 const PEEK_STALE_MS = 15_000;
 
-// The public room's own address, as /<slug> or the app's room URL /#<slug>; the server
-// refuses every other channel. Read when this module loads, before the router canonicalizes it.
 const PEEK_ROOM_SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 export function peekRoomSlug(openRoom?: string): string {
@@ -39,23 +32,17 @@ export function peekPath(pathname: string, hash = "", openRoom = "#open-chat"): 
   const path = pathname.replace(/\/+$/, "") || "/";
   return path.toLowerCase() === `/${slug}` || (path === "/" && hash.toLowerCase() === `#${slug}`) ? slug : "";
 }
-// The bare root lands on the room too, but only on the public playground, which /auth/me tells
-// (its signed-out answer carries `signup` and `openRoom`). A root with a query (a device pairing
-// code, a failed magic link) or a fragment keeps the sign-in card.
+
 export function rootPeekPath(pathname: string, hash: string, search: string, playground: boolean, openRoom = "#open-chat"): string {
   const path = pathname.replace(/\/+$/, "") || "/";
   return playground && path === "/" && (!hash || hash === "#") && (!search || search === "?") ? peekRoomSlug(openRoom) : "";
 }
-// Read at load too: the router drops a pairing code or an unconfigured open-room path from the
-// address before /auth/me answers.
+
 const initialLocation = typeof location === "undefined"
   ? { pathname: "", hash: "", search: "" }
   : { pathname: location.pathname, hash: location.hash, search: location.search };
 const landing = peekPath(initialLocation.pathname, initialLocation.hash);
 
-// A channel group's public page, /#<slug>-general (or legacy /g/<slug>): the group's name,
-// description, repository and channels, with #<slug>-general as the read-only room. The server
-// answers only for an active group.
 export type PeekGroup = { slug: string; name: string; description: string; repo: string; website: string; iconUrl: string; readmeVersion: number; preview: string | null; channels: { channel: string; name: string; heading: string; link: string }[] };
 
 export function groupPath(pathname: string, hash = ""): string {
@@ -66,9 +53,7 @@ export function groupPath(pathname: string, hash = ""): string {
   const fromHash = /^#([a-z0-9][a-z0-9-]{0,14}[a-z0-9])-general$/i.exec(hash)?.[1];
   return fromHash ? fromHash.toLowerCase() : "";
 }
-// Any /#<channel> fragment or /?room=%23<channel> deep link at the root, so direct links to a
-// project's channels (like /#myarc-feedback or /?room=%23myarc-feedback&msg=…) can be read
-// signed out too; the server decides whether the room is peekable.
+
 export function channelHashPath(pathname: string, hash = "", search = ""): string {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path !== "/") return "";
@@ -91,13 +76,11 @@ export function cleanPeekGroup(value: unknown): PeekGroup | null {
   };
 }
 
-// Join on a group page means sign in first. The slug waits here, on this browser, until the
-// signed-in app picks it up; an hour later it no longer counts, so an old click never joins anything.
 const JOIN_INTENT_KEY = "slirc-join-group";
 const JOIN_INTENT_MS = 60 * 60_000;
 
 export function saveJoinIntent(slug: string, now = Date.now()): void {
-  try { localStorage.setItem(JOIN_INTENT_KEY, JSON.stringify({ slug, at: now })); } catch { /* without storage the person joins from the Channels page */ }
+  try { localStorage.setItem(JOIN_INTENT_KEY, JSON.stringify({ slug, at: now })); } catch { }
 }
 
 export function takeJoinIntent(now = Date.now()): string {
@@ -108,15 +91,13 @@ export function takeJoinIntent(now = Date.now()): string {
   } catch { return ""; }
 }
 
-// Draft typed in the authless peek composer before verifying. Kept in localStorage across the
-// OAuth redirect or email sign-in round trip, and expires after an hour like join intent.
 const PEEK_DRAFT_KEY = "slirc-peek-draft";
 
 export function savePeekDraft(channel: string, text: string, now = Date.now()): void {
   const clean = text.trim();
   const room = channel.trim().toLowerCase();
   if (!clean || !room) return;
-  try { localStorage.setItem(PEEK_DRAFT_KEY, JSON.stringify({ channel: room, text: clean, at: now })); } catch { /* ignore storage errors */ }
+  try { localStorage.setItem(PEEK_DRAFT_KEY, JSON.stringify({ channel: room, text: clean, at: now })); } catch { }
 }
 
 export function peekSavedDraft(now = Date.now()): { channel: string; text: string } | null {
@@ -130,9 +111,8 @@ export function peekSavedDraft(now = Date.now()): { channel: string; text: strin
   } catch { return null; }
 }
 
-// A pending post is only ever the text explicitly submitted; opening sign-in any other way drops it.
 export function clearPeekDraft(): void {
-  try { localStorage.removeItem(PEEK_DRAFT_KEY); } catch { /* ignore storage errors */ }
+  try { localStorage.removeItem(PEEK_DRAFT_KEY); } catch { }
 }
 
 export function takePeekDraft(channel: string, now = Date.now()): string {
@@ -150,7 +130,6 @@ export function takePeekDraft(channel: string, now = Date.now()): string {
 
 const MSGID = /^[A-Za-z0-9_-]{1,64}$/;
 
-// One payload to the transcript's own model. Ids are stable across refreshes so rows keep their DOM.
 export function peekState(body: PeekPayload) {
   const conversation = conversationId("room", body.channel);
   const messages: Message[] = [];
@@ -194,8 +173,6 @@ export function peekState(body: PeekPayload) {
   return { conversation, messages, reactions, polls, embeds, avatars };
 }
 
-// A control inside the read-only shell that needs an account. Links, the media viewer and the
-// shell's own chrome (sidebar toggle, sign-in bar) still work.
 const elementOf = (target: EventTarget | null): Element | null => (typeof Element !== "undefined" && target instanceof Element ? target : null);
 
 export function needsAccount(target: EventTarget | null): boolean {
@@ -211,7 +188,7 @@ export function createPeekView(deps: {
   scrollToBottom(force?: boolean): void;
   nextTick(callback: () => void): void;
   signedInBefore(): boolean;
-  // The bare root became the room: show its screen (on a phone the root is the Home tab).
+
   openRoom?(channel: string): void;
   fetcher?: typeof fetch;
 }) {
@@ -236,13 +213,11 @@ export function createPeekView(deps: {
       .catch(() => null);
   }
 
-  // The group page still shows the group when its room has nothing to read or the read failed.
   function showGroupWithoutMessages(): void {
     const group = ui.peekGroup;
     if (group && !ui.peekRoom) apply({ channel: group.preview ?? group.channels[0]?.channel ?? `#${group.slug}`, messages: [] });
   }
 
-  // Signed out on /g/<slug>: read the group, then its room. An unknown group keeps the sign-in card.
   async function openGroup(): Promise<void> {
     ui.peekPending = true;
     const group = await loadGroup();
@@ -269,9 +244,9 @@ export function createPeekView(deps: {
     ui.roomLabel = "";
     ui.activeThread = null;
     ui.openRooms = { [body.channel]: true };
-    // The header reads a group channel's heading and link from here, as it does signed in.
+
     if (ui.peekGroup) ui.channelGroups = [{ ...ui.peekGroup, memberCount: 0 }];
-    // Signed out has no composer, so its "sending unavailable" reason is not news here.
+
     ui.sendReason = "";
     ui.currentConversationId = state.conversation;
     ui.messages = state.messages;
@@ -312,7 +287,7 @@ export function createPeekView(deps: {
     last = null;
     inFlight = null;
     loadedAt = 0;
-    try { history.replaceState(history.state, "", `/#${next}`); } catch { /* the address is only cosmetic */ }
+    try { history.replaceState(history.state, "", `/#${next}`); } catch { }
     const hit = cache.get(next);
     if (hit) {
       last = hit.body;
@@ -342,7 +317,7 @@ export function createPeekView(deps: {
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     window.addEventListener("hashchange", onHashChange);
-    // Capture runs before any row or header handler, so nothing that needs an account fires.
+
     document.addEventListener("click", gate, true);
     document.addEventListener("touchstart", gateTouch, { capture: true, passive: true });
     document.addEventListener("keydown", gateKey, true);
@@ -354,14 +329,13 @@ export function createPeekView(deps: {
     event.stopImmediatePropagation();
     signIn();
   }
-  // A long press on a row would open the message sheet; a signed-out press does nothing there.
+
   function gateTouch(event: Event): void {
     if (!active() || !ui.peekRoom) return;
     const el = elementOf(event.target);
     if (el?.closest("#chat .msg") && !el.closest("a[href], .message-media")) event.stopImmediatePropagation();
   }
 
-  // Typing in the room focuses the peek composer so visitors can draft their message before verifying.
   function gateKey(event: KeyboardEvent): void {
     if (!active() || !ui.peekRoom || ui.peekSignIn || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     if (event.key.length !== 1 || event.key === " ") return;
@@ -374,8 +348,6 @@ export function createPeekView(deps: {
     signIn();
   }
 
-  // Only an explicit submit keeps the text as a pending post, and only text that could be sent:
-  // a draft the room would refuse says so here, before anyone leaves for the sign-in round trip.
   function submitDraft(): void {
     const draft = String(ui.peekDraft ?? "").trim();
     if (!draft || !ui.peekRoom) return;
@@ -386,8 +358,6 @@ export function createPeekView(deps: {
     openSignIn();
   }
 
-  // Escape, Keep reading, an emptied composer and every other way into sign-in cancel the pending
-  // post; the typed text stays in the composer, editable.
   function cancelDraft(): void {
     clearPeekDraft();
     ui.peekError = "";
@@ -400,8 +370,6 @@ export function createPeekView(deps: {
     openSignIn();
   }
 
-  // The sign-in card opens over the room with the email field ready. From a group page, signing
-  // in is how a visitor joins, so the group is remembered for the signed-in app.
   function openSignIn(): void {
     if (ui.peekGroup) saveJoinIntent(ui.peekGroup.slug);
     ui.peekSignIn = true;
@@ -413,8 +381,7 @@ export function createPeekView(deps: {
   }
 
   return {
-    // Called at boot: a signed-out landing on /open-chat reads the room alongside /auth/me, so the
-    // shell paints as soon as both answer. A browser that was signed in before waits for /auth/me.
+
     start(): void {
       if (groupLanding && !deps.signedInBefore()) { void openGroup(); return; }
       if (!landing || deps.signedInBefore()) return;
@@ -423,16 +390,16 @@ export function createPeekView(deps: {
       void refresh();
     },
     // /auth/me said nobody is signed in; `playground` is its public-playground signup flag and
-    // `openRoom` is the instance's configured public room (defaulting to #open-chat).
+
     signedOut(playground = false, openRoom?: string): void {
       if (groupLanding) {
         if (stopped) return;
         listen();
         void openGroup().then(() => {
           if (!active() || !ui.peekRoom) return;
-          // On a phone the root is the Home tab: show the room, then put the page's own address back.
+
           deps.openRoom?.(ui.peekRoom);
-          try { history.replaceState(history.state, "", `/#${ui.peekRoom.slice(1)}`); } catch { /* the address is only cosmetic */ }
+          try { history.replaceState(history.state, "", `/#${ui.peekRoom.slice(1)}`); } catch { }
         });
         return;
       }
@@ -459,17 +426,17 @@ export function createPeekView(deps: {
         deps.openRoom?.(`#${target}`);
       }
       listen();
-      // Signing out resets the shared transcript state; an answer that landed first is drawn again.
+
       if (last) { ui.peekRoom = ""; apply(last); } else if (!inFlight) {
         ui.peekPending = true;
         void refresh().then(() => {
           if (!hashChannel || !active() || !ui.peekRoom) return;
           deps.openRoom?.(ui.peekRoom);
-          try { history.replaceState(history.state, "", `/#${ui.peekRoom.slice(1)}`); } catch { /* the address is only cosmetic */ }
+          try { history.replaceState(history.state, "", `/#${ui.peekRoom.slice(1)}`); } catch { }
         });
       }
     },
-    // Signed in: the normal app takes over the same state.
+
     stop(): void {
       stopped = true;
       ui.peekRoom = "";
@@ -489,8 +456,7 @@ export function createPeekView(deps: {
       }
       listening = false;
     },
-    // Signed in: the group this browser asked to join from a group page, or the group page it
-    // arrived on. Answered once, so a later reconnect never joins or routes again.
+
     takeGroupLanding(): { slug: string; join: boolean } | null {
       if (groupTaken) return null;
       groupTaken = true;

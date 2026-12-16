@@ -94,7 +94,7 @@ test("a reconnect never reverts a theme chosen on this page", async () => {
   expect(b.root.dataset.theme).toBe("light");
   b.choose("dark");
   await Promise.resolve();
-  // The save may have failed or still be in flight; the server replays its old value on reconnect.
+
   b.account("immutable-id", "light");
   expect(b.root.dataset.theme).toBe("dark");
   expect(b.saved()).toBe("dark");
@@ -107,7 +107,7 @@ test("message font defaults to system sans; monospace is a saved per-device choi
   b.chooseFont("mono");
   expect(b.root.dataset.messageFont).toBe("mono");
   expect(b.font()).toBe("mono");
-  // The font stays on the device: no profile save, and the theme is untouched.
+
   expect(b.saves).toEqual([]);
   expect(b.root.dataset.themePreference).toBe("system");
   expect(b.select.value).toBe("system");

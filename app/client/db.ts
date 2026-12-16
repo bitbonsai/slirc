@@ -1,7 +1,3 @@
-// Account-scoped Dexie database: the device's durable projection of Ergo.
-// One database per (instance origin, account id) scope, so one account's cache can never be
-// hydrated into another. No migration from the older instant cache yet; see the note at the
-// bottom of this file and the honest migration gap recorded in .plans/slirc2.md.
 import Dexie, { type Table } from "dexie";
 import {
   clearsDraft,
@@ -23,7 +19,6 @@ import {
   type Tombstone,
 } from "./model.ts";
 
-// Last read server time per conversation on this device; Ergo's MARKREAD moves it across devices.
 export interface ReadMarker {
   conversationId: string;
   time: string;
@@ -32,9 +27,6 @@ export interface ReadMarker {
 export type ReactionKey = [string, string, string, string];
 export type TombstoneKey = [string, string];
 
-// Search docs are a separate projection of confirmed messages: the message table holds a bounded
-// window, this one keeps the backfilled history search reads. `terms` is a multiEntry index, which
-// is the word -> message keys index Dexie maintains for us. Redactions delete the doc.
 export interface SearchDoc {
   id: string;
   conversationId: string;
@@ -47,21 +39,17 @@ export interface SearchDoc {
   terms: string[];
 }
 
-// Where the local index stops in one conversation: the anchor for the next CHATHISTORY BEFORE page,
-// how much is indexed, and whether that conversation is finished here.
 export interface SearchCursor {
   conversationId: string;
   oldestMsgid?: string;
   oldestTime?: string;
   indexed: number;
-  /** Stopped here: the horizon, or the start of this conversation's history. */
+
   done?: boolean;
-  /** The server had nothing older, so a wider window would never ask again. */
+
   exhausted?: boolean;
 }
 
-// Bounded so one pasted wall of text cannot bloat the index; words shorter than two letters carry
-// no search weight.
 const SEARCH_TERM_LIMIT = 48;
 
 export function searchTokens(text: string): string[] {
@@ -149,13 +137,12 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
   readonly searchCursors!: Table<SearchCursor, string>;
 
   constructor(scope: AccountScope) {
-    const key = scopeKey(scope); // throws before Dexie is constructed on an invalid scope
+    const key = scopeKey(scope);
     super(`slirc2-${key}`);
     this.scope = scope;
     this.version(1).stores({
       conversations: "id, parentId",
-      // Latest confirmed history is read via [conversationId+time]; a server msgid is unique
-      // inside one conversation, and undefined serverIds are not indexed by Dexie at all.
+
       messages: "id, conversationId, [conversationId+time], &[conversationId+serverId], [conversationId+clientId]",
       operations: "id, messageId, conversationId",
       drafts: "conversationId",
@@ -163,16 +150,14 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
       reactions: "[conversationId+messageServerId+account+emoji]",
       tombstones: "[conversationId+serverId]",
     });
-    // Staged photo bytes per conversation. Additive: the v1 tables are inherited untouched.
+
     this.version(2).stores({ mediaDrafts: "conversationId" });
-    // Read markers for unread counts. Additive like v2.
+
     this.version(3).stores({ readMarkers: "conversationId" });
-    // The local search index replaces the server's SQLite FTS5 tables: docs plus per-conversation
-    // backfill cursors, both in this account's scope only.
+
     this.version(4).stores({ searchDocs: "id, *terms, conversationId, [conversationId+time]", searchCursors: "conversationId" });
   }
 
-  // Forward only: a late or replayed marker can never resurrect counts the reader already cleared.
   async advanceReadMarker(conversationId: string, time: string): Promise<boolean> {
     required(conversationId, "conversationId");
     if (!Number.isFinite(Date.parse(time))) throw new Error("Read marker time must be a timestamp");
@@ -184,14 +169,10 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     });
   }
 
-  // IRC account tags are case-mapped, so every comparison folds both sides with the scope's
-  // negotiated mapping instead of trusting raw bytes or display nick casing.
   private sameAccount(a: string, b: string): boolean {
     return foldIdentifier(a, this.scope.caseMapping) === foldIdentifier(b, this.scope.caseMapping);
   }
 
-  // Validate the exact shapes the transaction writes, before any write happens. A mismatch is an
-  // input bug, not something to persist and reconcile later.
   private assertQueueText(send: QueueText): void {
     if (!send || typeof send !== "object") throw new Error("QueueText required");
     const { message, operation } = send;
@@ -201,7 +182,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     required(message?.time, "message.time");
     if (typeof message.text !== "string") throw new Error("message.text must be a string");
     if (!SEND_STATES.has(message.state)) throw new Error(`Invalid message state: ${message.state}`);
-    // A queued send is always the authenticated account's own; never queue on someone's behalf.
+
     if (!this.sameAccount(message.authorAccount, this.scope.account)) {
       throw new Error("Queued message author must be the authenticated account");
     }
@@ -214,7 +195,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     }
     if (operation.kind !== "text") throw new Error("Only text operations are durable here");
     if (operation.text !== message.text) throw new Error("Operation and message text must agree");
-    // queueText is the enqueue transaction; later send transitions belong to outbox.ts.
+
     if (operation.state !== "queued") throw new Error("queueText requires a queued operation");
     if (message.state !== "saving" && message.state !== "queued") {
       throw new Error("A queued send starts from saving or queued");
@@ -236,15 +217,10 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     if (!Number.isFinite(operation.createdAt)) throw new Error("operation.createdAt required");
   }
 
-  // Message + operation + matching draft deletion, all or none. The transaction callback must
-  // stay synchronous with respect to the network: no fetch and no callback that leaves Dexie's
-  // zone may run here. A throw aborts every write, including the draft delete.
   async queueText(send: QueueText): Promise<void> {
     await this.queueTexts([send]);
   }
 
-  // Several sends commit together, in order: a photo set split into one message per photo is
-  // queued whole or not at all.
   async queueTexts(sends: readonly QueueText[]): Promise<void> {
     for (const send of sends) this.assertQueueText(send);
     await this.transaction("rw", this.messages, this.operations, this.drafts, this.mediaDrafts, async () => {
@@ -254,9 +230,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
 
   private async addQueuedText(send: QueueText): Promise<void> {
     const { message, operation } = send;
-    // add, never put: an existing local row or operation is a refused write, not a silent
-    // downgrade of a confirmed/sending row back to queued.
-    // A queued edit already sits in its original's place, so it never flashes at the bottom.
+
     const old = send.editOf ? await this.messages.where("[conversationId+serverId]").equals([message.conversationId, send.editOf]).first() : undefined;
     const place = send.editOf
       ? { replaces: send.editOf, ...(old ? { at: old.at ?? old.time, chain: [...(old.chain ?? []), send.editOf] } : {}) }
@@ -264,10 +238,9 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     await this.messages.add({ ...message, ...place, state: operation.state, clientId: operation.id });
     await this.operations.add({ ...operation });
     const draft = await this.drafts.get(message.conversationId);
-    // Only the revision this send was built from may be cleared; a newer edit survives.
+
     if (clearsDraft(draft, send)) await this.drafts.delete(message.conversationId);
-    // The staged media draft is consumed only when its revision matches the captured one. A
-    // newer photo staged while this send was in flight is left for that send.
+
     if (send.mediaRevision) {
       const media = await this.mediaDrafts.get(message.conversationId);
       if (media && media.revision === send.mediaRevision) await this.mediaDrafts.delete(message.conversationId);
@@ -284,8 +257,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     if (!Number.isFinite(operation.createdAt)) throw new Error("operation.createdAt required");
   }
 
-  // A redact op never removes the local message: it waits for the server's REDACT (live or a
-  // confirmed own write) to tombstone the row, so a failed delete is still visible.
   async queueRedact(operation: Operation): Promise<void> {
     this.assertRedact(operation);
     await this.transaction("rw", this.operations, async () => {
@@ -293,8 +264,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     });
   }
 
-  // Complete batches only: events and their checkpoint commit together, and an interrupted
-  // batch can never move the checkpoint past records that were not applied.
   async applyBatch(batch: CompleteBatch): Promise<void> {
     assertBatch(batch);
     if (batch.events.length === 0 && !batch.window) return;
@@ -314,10 +283,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     });
   }
 
-  // The server answered for this time window and these rows were not in its answer: they no longer
-  // exist there. Only confirmed server rows go; a queued, sending, uncertain or failed local row has
-  // no server copy to compare against and always stays. Same transaction as the page's events, so a
-  // live line applied after the page cannot be removed by it.
   private async pruneWindow(batch: CompleteBatch): Promise<void> {
     const { after, before, keep = [] } = batch.window!;
     const lo = after === undefined ? -Infinity : Date.parse(after);
@@ -335,18 +300,13 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     await this.searchDocs.bulkDelete(gone.map((row) => searchDocId(batch.conversationId, row.serverId!)));
   }
 
-  // Duplicate server msgids and client correlation ids merge into one stable local row. The row
-  // id never changes, and merge only happens inside the same conversation and for the same
-  // case-mapped author account. A clientId merge is additionally limited to the authenticated
-  // account's own optimistic row. Equal text alone is never a merge key.
   private async applyMessage(incoming: Message): Promise<void> {
-    // A message deleted earlier (even before we ever saw its text) is not resurrected by a
-    // delayed history replay. Ergo does not replay REDACT, so the tombstone is the only proof.
+
     const tombstone = incoming.serverId && await this.tombstones.get([incoming.conversationId, incoming.serverId]);
     const existing = await this.findDuplicate(incoming);
     if (!existing) {
       if (tombstone) return;
-      // A new incoming id must not overwrite an unrelated row; reject the collision instead.
+
       if (await this.messages.get(incoming.id)) {
         throw new Error(`Message id collision in ${incoming.conversationId}: ${incoming.id}`);
       }
@@ -363,7 +323,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     if (!existing.serverId && existing.clientId && existing.text !== incoming.text) {
       throw new Error("Correlation id does not match queued content");
     }
-    // A tombstoned or already-deleted row must never regain content from a delayed history replay.
+
     const deleted = !!tombstone || existing.deleted || incoming.deleted;
     const stored = { ...existing, ...incoming, id: existing.id, text: deleted ? "" : incoming.text, deleted };
     await this.messages.put(stored);
@@ -373,12 +333,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     if (confirmed?.editOf) await this.enqueueEditRedaction(incoming.conversationId, confirmed.editOf);
   }
 
-  // Ergo persists `+draft/edit` in history but a live REDACT can be missed. Associating the
-  // replacement with the replaced server msgid here makes the original stay hidden across a
-  // reload instead of resurrecting from a later history page. Order-independent: a replacement
-  // arriving before its original, and an original arriving after its replacement, both hide it.
-  // The replacement also takes the original's place: `at` is the first original's time and
-  // `chain` the server msgids it replaced, so an edit of an edit stays where the first one was.
   private async applyEditAssociation(incoming: Message, rowId: string): Promise<void> {
     if (incoming.replaces) {
       const old = await this.messages.where("[conversationId+serverId]").equals([incoming.conversationId, incoming.replaces]).first();
@@ -397,7 +351,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
         const hidden = { ...incoming, ...(self?.at ? { at: self.at, chain: self.chain } : {}), id: rowId, deleted: true };
         await this.messages.put(hidden);
         await this.syncSearchDoc(hidden);
-        // The original arrived after its replacement: move the replacement (and any edit of it) back.
+
         let at = self?.at ?? incoming.time;
         let chain = [...(self?.chain ?? []), incoming.serverId];
         let next: Message | undefined = replacement;
@@ -413,7 +367,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     }
   }
 
-  // An edit never moves later than itself; a bad clock or junk timestamp leaves it where it is.
   private async anchorEdit(rowId: string, time: string, at: string, chain: string[]): Promise<boolean> {
     const own = Date.parse(time);
     const anchor = Date.parse(at);
@@ -422,9 +375,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     return true;
   }
 
-  // A confirmed echo of our own message must not leave a queued operation behind. The operation
-  // is confirmed in the same transaction as the message row and the checkpoint. Returns the
-  // confirmed operation so an edit can atomically queue its redaction.
   private async confirmOwnOperation(incoming: Message, rowId: string): Promise<Operation | undefined> {
     if (incoming.state !== "confirmed") return undefined;
     if (!this.sameAccount(incoming.authorAccount, this.scope.account)) return undefined;
@@ -439,9 +389,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     return operation;
   }
 
-  // The replacement echo confirmed our edit: queue the original's REDACT in the SAME transaction,
-  // so it exists durably before anyone could see the replacement without the cleanup. Deduped by
-  // target; the outbox lock owner transmits it, any tab may enqueue.
   private async enqueueEditRedaction(conversationId: string, serverId: string): Promise<void> {
     const existing = await this.operations.where("conversationId").equals(conversationId)
       .filter((op) => op.kind === "redact" && op.redactId === serverId && op.state !== "failed")
@@ -462,7 +409,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
         .first();
       if (row) return row;
     }
-    // A client correlation id may only merge the authenticated account's own optimistic row.
+
     if (incoming.clientId && this.sameAccount(incoming.authorAccount, this.scope.account)) {
       const row = await this.messages
         .where("[conversationId+clientId]")
@@ -474,9 +421,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     return undefined;
   }
 
-  // The search doc is derived from the stored row, so an edit, a redaction or a merge can never leave
-  // a stale body or a resurrected one. A row with no server msgid or no body is not searchable and
-  // has no doc at all: deletion is removal, not a flag.
   private async syncSearchDoc(row: Message): Promise<void> {
     if (!row.serverId) return;
     const id = searchDocId(row.conversationId, row.serverId);
@@ -498,8 +442,6 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     });
   }
 
-  // Background backfill writes docs only: older pages grow the search index without pushing the
-  // transcript window back or moving its checkpoint. Returns how many messages it took.
   async indexSearchEvents(conversationId: string, events: readonly ProtocolEvent[]): Promise<number> {
     let indexed = 0;
     await this.transaction("rw", this.searchDocs, this.tombstones, async () => {
@@ -508,7 +450,7 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
         const message = { ...event.message, conversationId };
         if (!message.serverId) continue;
         if (message.replaces) await this.searchDocs.delete(searchDocId(conversationId, message.replaces));
-        // A tombstoned msgid is not content that came back; the redaction wins over a replayed page.
+
         if (message.deleted || await this.tombstones.get([conversationId, message.serverId])) {
           await this.searchDocs.delete(searchDocId(conversationId, message.serverId));
           continue;
@@ -522,27 +464,20 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
 
   private async applyReaction(reaction: Reaction, remove: boolean): Promise<void> {
     const key: ReactionKey = [reaction.conversationId, reaction.messageServerId, reaction.account, reaction.emoji];
-    // A reconnect commonly replays history from the last checkpoint, which can deliver an older
-    // react after a newer live unreact. The ordering comparison rejects that stale event instead
-    // of resurrecting the reaction. Rows with no recorded ordering pass through (see the helper).
+
     const existing = await this.reactions.get(key);
     if (existing && !reactionEventWins(reaction.ordering, existing.ordering)) return;
-    // Keep the row (active:false) instead of deleting: the last ordering is the only proof a later
-    // replay is stale. The projection counts active rows only.
+
     await this.reactions.put({ ...reaction, active: !remove });
   }
 
-  // Keep a tombstone whether or not the message is present yet. An early redaction is durable
-  // evidence, and delayed history for that serverId is dropped by applyMessage. A live REDACT also
-  // settles any matching queued/sending/uncertain redact operation.
   private async applyRedaction(conversationId: string, serverId: string): Promise<void> {
     await this.tombstones.put({ conversationId, serverId });
     const row = await this.messages
       .where("[conversationId+serverId]")
       .equals([conversationId, serverId])
       .first();
-    // Delete is content removal, not a flag: drop the text/media reference from IndexedDB and
-    // keep only the non-content row identity. The tombstone above is the resurrection guard.
+
     await this.searchDocs.delete(searchDocId(conversationId, serverId));
     if (row) {
       await this.messages.put({ ...row, text: "", deleted: true });
@@ -554,6 +489,3 @@ export class ClientDatabase extends Dexie implements DurableTransactions {
     for (const op of pending) await this.operations.put({ ...op, state: "confirmed" });
   }
 }
-
-// ponytail: no legacy-cache import. Migration from the instant branch's store.js schema is a
-// separate reviewed task (stage 5); this database starts empty and does not read old rows.

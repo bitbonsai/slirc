@@ -1,9 +1,7 @@
-// The instance rail's own order: sorting rows by it, moving one tile, and the drag that does it.
 import { afterEach, expect, test } from "bun:test";
 import { createRailDrag, moveWorkspace, orderWorkspaces } from "../client/workspace-order.ts";
 import { railWorkspaces, workspaceRows } from "../client/workspace-mark.ts";
 
-// Self-hosted origins, so the rows don't add the app.slirc.org offer a hosted workspace gets.
 const A = "https://a.example.org", B = "https://b.example.org", C = "https://c.example.org", D = "https://d.example.org";
 const mark = { icon: "", iconReady: false };
 const originalWindow = globalThis.window;
@@ -31,12 +29,12 @@ function fakeWindow() {
 const origins = (rows: { origin: string }[]) => rows.map((row) => row.origin);
 
 test("a saved order keeps this workspace where it was put, and a new workspace goes last", () => {
-  // Without an order this workspace comes first, as before.
+
   expect(origins(orderWorkspaces(workspaceRows(C, [A, B], mark), []))).toEqual([C, A, B]);
-  // With one, switching to C or loading again doesn't move C to the top.
+
   expect(origins(orderWorkspaces(workspaceRows(C, [A, B], mark), [A, B, C]))).toEqual([A, B, C]);
   expect(origins(orderWorkspaces(workspaceRows(A, [B, C], mark), [B, C, A]))).toEqual([B, C, A]);
-  // D isn't in the order yet, so it lands after the ones that are, without moving them.
+
   expect(origins(orderWorkspaces(workspaceRows(D, [A, B, C], mark), [B, A, C]))).toEqual([B, A, C, D]);
 });
 
@@ -53,7 +51,7 @@ test("the folded rail and the dialog follow the order, and a busy workspace stil
 test("moving a tile puts it where the other tile sat and leaves hidden rows alone", () => {
   expect(moveWorkspace([A, B, C, D], [A, B, C, D], 3, 1)).toEqual([A, D, B, C]);
   expect(moveWorkspace([A, B, C, D], [A, B, C, D], 0, 2)).toEqual([B, C, A, D]);
-  // Folded, only B and D show: swapping them keeps A and C in place.
+
   expect(moveWorkspace([A, B, C, D], [B, D], 1, 0)).toEqual([A, D, B, C]);
   expect(moveWorkspace([A, B, C, D], [B, D], 0, 1)).toEqual([A, C, D, B]);
   expect(moveWorkspace([A, B], [A, B], 1, 1)).toEqual([A, B]);
@@ -96,7 +94,6 @@ test("a click still switches; a drag reorders live, saves once on drop and swall
   expect(rail.drag.consumeClick()).toBe(false);
   expect(rail.saved).toEqual([]);
 
-  // C (top 188) dragged up past A's middle (122).
   rail.drag.pointerDown(press(2, 205), C);
   win.emit("pointermove", { pointerId: 2, clientY: 195 });
   expect(rail.drag.draggingOrigin).toBe(C);

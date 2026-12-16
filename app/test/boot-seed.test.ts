@@ -1,5 +1,3 @@
-// Guards isolated boot fixtures: opt-in must reject before DB open, fixture rooms stay labelled,
-// and resume never replays an uncertain send.
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,10 +32,10 @@ describe("boot fixture plan", () => {
 
   test("membership tracker recognises an always-on autojoin and ignores other people", () => {
     const channels = new Set<string>();
-    // Ben joining does not make eve a member.
+
     trackMembership(channels, "eve", { command: "JOIN", prefix: "ben!u@h", params: ["#dm-bitbonsai-eve"] });
     expect(channels.has("#dm-bitbonsai-eve")).toBe(false);
-    // Eve's own JOIN during connect is the autojoin ensureJoin must recognise.
+
     trackMembership(channels, "eve", { command: "JOIN", prefix: "eve!u@h", params: ["#dm-bitbonsai-eve"] });
     expect(channels.has("#dm-bitbonsai-eve")).toBe(true);
     trackMembership(channels, "eve", { command: "PART", prefix: "eve!u@h", params: ["#dm-bitbonsai-eve"] });
@@ -64,7 +62,7 @@ test("guard rejects before creating a database", () => {
   try {
     const result = Bun.spawnSync([process.execPath, "app/scripts/boot-seed.ts"], {
       cwd: repoRoot,
-      // Opt-in set, profile flag deliberately absent: the run must die before touching SQLite.
+
       env: { ...process.env, DB_PATH: database, SLIRC_BOOT_SEED: "true", SLIRC_DEV_PROFILE: "" },
       stdout: "pipe",
       stderr: "pipe",

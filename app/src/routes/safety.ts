@@ -13,7 +13,6 @@ import { createLimiter } from "../request-security.ts";
 
 export const safety = new Hono();
 
-// Ten reports an hour per account: enough for a bad evening, not enough to flood the admins' inbox.
 export const reportLimit = createLimiter({ limit: 10 });
 
 const clip = (value: unknown, max: number) => typeof value === "string" && value.trim() ? value.replace(/[\p{Cc}]+/gu, " ").trim().slice(0, max) : null;
@@ -47,8 +46,6 @@ safety.delete("/api/blocks/:nick", (c) => {
   return c.json({ blocked: blockedNicks(me.nick) });
 });
 
-// A report is stored first, then mailed to the workspace admins and the contact address, under the
-// daily mail limit. A mail that can't go out still leaves the row for an admin to find.
 safety.post("/api/reports", async (c) => {
   const me = verifiedHuman(c);
   if (!me) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
@@ -56,7 +53,7 @@ safety.post("/api/reports", async (c) => {
   const other = typeof body?.nick === "string" ? accountByNick(body.nick.replace(/^@/, "")) : null;
   if (!other || other.id === me.id) return c.json({ error: "person not found" }, 404);
   if (!reportLimit.check(me.id)) return c.json({ error: "You've sent a lot of reports. Try again later." }, 429);
-  // Only a conversation the reporter can read is named; anything else is dropped, not trusted.
+
   const rawChannel = typeof body?.channel === "string" && body.channel.startsWith("#") ? normalized(body.channel) : null;
   const channel = rawChannel && canReadChannelForModeration(me.nick, rawChannel) ? rawChannel : null;
   const msgid = channel ? clip(body?.msgid, 128) : null;
@@ -66,7 +63,7 @@ safety.post("/api/reports", async (c) => {
   const to = [...new Set([...adminNicks().map((nick) => accountByNick(nick)?.email), contactEmail()].filter((email): email is string => !!email))];
   const sent = mailsSentToday();
   if (resend && process.env.RESEND_FROM && to.length && sent !== null && sent < mailLimitAt()) {
-    // DMs and groups have internal names; the email says what kind of place it was instead.
+
     const where = channel && /^#(dm|g)-/i.test(channel) ? "a DM" : channel;
     const email = reportEmail({ reporter: me.nick, reported: other.nick, channel: where, excerpt, reason, origin: appOrigin(c.req.header("Host")) });
     try {

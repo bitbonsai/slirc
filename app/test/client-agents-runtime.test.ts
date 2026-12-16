@@ -1,6 +1,3 @@
-// Real-runtime acceptance for the AGENTS section: agent DMs move out of Direct messages, carry the
-// harness mark and display name, and a freshly paired agent appears from live events without a
-// reload. Browser APIs are shims and the server is a fetch stub.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -75,7 +72,6 @@ test("agent DMs sit under AGENTS with their harness mark, and a new pairing appe
     expect(ui.headerSubtitle()).toBe("");
     expect(ui.headerTooltip()).toBe("");
 
-    // The server pairs a new agent: its first live event names a nick this tab has never seen.
     const before = meCalls;
     paired = true;
     listeners.get("agent-updated")!({ data: JSON.stringify({ nick: "sa-9f2c", agent: { harness: "pi", name: "new pairing", repo: null, model: null } }) });
@@ -83,10 +79,9 @@ test("agent DMs sit under AGENTS with their harness mark, and a new pairing appe
     expect(meCalls).toBe(before + 1);
     expect(ui.agentList().map((row: { label: string }) => row.label)).toEqual(["new pairing", "slirc fixes"]);
     expect(ui.directList().map((item: { nick: string }) => item.nick)).toEqual(["ada"]);
-    // `sa-` has no prefix mark; the harness from the roster decides.
+
     expect(ui.avatarUrl("sa-9f2c")).toBe("/icons/agents/pi.svg");
 
-    // A rename of a known agent with a DM patches the label without another /auth/me.
     listeners.get("agent-updated")!({ data: JSON.stringify({ nick: "pi-a143", agent: { harness: "pi", name: "release prep", repo: "slirc", model: "opus-5.5" } }) });
     listeners.get("agent-updated")!({ data: "not json" });
     await settle();
@@ -131,7 +126,6 @@ test("removing an agent from its own DM lands on the default room and drops it f
     expect(ui.direct).toBe(true);
     expect(ui.channel).toBe("pi-a143");
 
-    // The offline card's button opens the shared dialog, and Cancel leaves everything as it was.
     client.agents.askRemove({ nick: "pi-a143" }, null as unknown as HTMLElement);
     expect(client.agents.removeTarget?.nick).toBe("pi-a143");
     client.agents.closeRemove();

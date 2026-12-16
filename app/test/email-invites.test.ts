@@ -22,7 +22,7 @@ beforeEach(() => {
   db.query("DELETE FROM conversation_operations").run();
   db.query("DELETE FROM email_invite_quota").run();
   db.query("DELETE FROM accounts WHERE nick != 'bitbonsai'").run();
-  // The allowance applies to members; admins have none (see the unlimited test below).
+
   db.query("UPDATE accounts SET role = 'member' WHERE nick = 'bitbonsai'").run();
   db.query("INSERT INTO accounts (nick, email, role, verified_at, created_at) VALUES ('igor', 'igor@example.com', 'member', 1, 1)").run();
   senderId = (db.query("SELECT account_id FROM accounts WHERE nick='bitbonsai'").get() as { account_id: string }).account_id;
@@ -62,7 +62,7 @@ test("admins have no allowance: an admin at zero still invites by email from eve
   expect(db.query("SELECT COUNT(*) AS count FROM invites").get()).toEqual({ count: 3 });
   const listed = await (await app.request("/api/invitations", { headers: auth("admin-session") })).json();
   expect(listed).toMatchObject({ unlimited: true, remaining: null, limit: null });
-  // A member at zero is still refused.
+
   db.query("INSERT INTO email_invite_quota (account_id, sent) VALUES ((SELECT account_id FROM accounts WHERE nick = 'igor'), 9)").run();
   expect(await (await app.request("/api/invites/email", { headers: auth("member-session") })).json()).toEqual({ remaining: 0, limit: 9, unlimited: false });
   const refused = await app.request("/api/conversations", { method: "POST", headers: { ...auth("member-session"), "Idempotency-Key": randomBytes(18).toString("hex") }, body: JSON.stringify({ recipients: [{ email: "fourth@example.com" }] }) });
@@ -206,7 +206,6 @@ test("resend after recipient verifies adds existing member without email or quot
   } });
   expect(await retry.json()).toMatchObject({ status: "added", remaining: 0 });
 });
-
 
 test("group metadata is exposed through authenticated conversation mapping", async () => {
   db.query("INSERT INTO channels (channel, owner, visibility, topic, created_at, is_group) VALUES ('#g-test', 'bitbonsai', 'secret', 'Igor', 1, 1)").run();

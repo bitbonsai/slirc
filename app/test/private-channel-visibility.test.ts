@@ -2,8 +2,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { afterEach, expect, mock, test } from "bun:test";
 
-// App-level visibility policy only: the IRC oper calls are recorded instead of sent. This proves
-// denial-before-mutation, not what Ergo does with JOIN or history afterwards.
 const created: { channel: string; owner: string; visibility: string }[] = [];
 const opened: string[] = [];
 const grants = await import("../src/grants.ts");

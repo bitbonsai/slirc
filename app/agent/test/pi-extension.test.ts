@@ -94,7 +94,7 @@ test("two saved same-cwd Pi sessions attach independently and only explicit requ
     await until(() => accepted.length === 1);
     expect(accepted).toEqual([{ binding: "binding-1", requestId: "request-one" }]);
 
-    expect(started).toEqual([]); // Accepted/injected is not native execution.
+    expect(started).toEqual([]);
     const start = one.events.get("message_start");
     await start({ message: { role: "assistant", content: one.messages[0] } }, one.ctx);
     await start({ message: { role: "user", content: "Slirc request request-one" } }, one.ctx);
@@ -110,7 +110,7 @@ test("two saved same-cwd Pi sessions attach independently and only explicit requ
     expect(replies).toEqual([{ binding: "binding-1", requestId: "request-one", text: "Done.", destination: "#private" }]);
     await expect(two.tools.get("slirc_reply").execute("call-2", { requestId: "request-one", text: "Wrong session." })).rejects.toThrow("not active");
     expect(replies).toHaveLength(1);
-    // No assistant lifecycle listener exists, so ordinary local turns cannot trigger a reply.
+
     expect(one.events.has("agent_end")).toBe(false);
   } finally {
     one.events.get("session_shutdown")?.(); two.events.get("session_shutdown")?.();
@@ -178,7 +178,7 @@ test("a Pi started by slirc-agent pairs on its own, once, and remembers the work
   const handlers = new Map<string, (event: any, ctx: any) => any>();
   const notices: string[] = [];
   slirc({ registerCommand() {}, registerTool() {}, on: (name: string, handler: any) => handlers.set(name, handler), sendUserMessage() {} } as any);
-  // A fresh session: Pi has not written its file yet.
+
   const ctx = { cwd: root, sessionManager: { getSessionId: () => "fresh", getSessionFile: () => join(root, "fresh.jsonl") }, ui: { notify: (text: string) => notices.push(text) } };
   try {
     handlers.get("session_start")!({ reason: "startup" }, ctx);
@@ -234,33 +234,33 @@ test("adapter reports session name, repo folder and model on connect and attach,
     const connect = bodies.find((item) => item.path.endsWith("/request"))!.body;
     expect([connect.sessionName, connect.repo, connect.model, connect.provider]).toEqual(["fix login", "slirc.agent-server", "gpt-5.6-sol", "openai-codex"]);
     expect(bodies.find((item) => item.path.endsWith("/attach"))!.body.metadata).toEqual({ name: "fix login", repo: "slirc.agent-server", model: "gpt-5.6-sol", provider: "openai-codex" });
-    // Only the pairing calls carry the session file, which identifies the session; nothing else does.
+
     expect(JSON.stringify(bodies.filter((item) => !item.path.endsWith("/connect") && !item.path.endsWith("/request")))).not.toContain(root);
     name = "review";
     events.get("session_info_changed")({ type: "session_info_changed", name: "review" }, ctx);
     events.get("model_select")({ type: "model_select", model: { id: "claude-opus-5-5", provider: "anthropic" } }, ctx);
-    events.get("model_select")({ type: "model_select", model: { id: "claude-opus-5-5", provider: "anthropic" } }, ctx); // Same model: nothing to send.
+    events.get("model_select")({ type: "model_select", model: { id: "claude-opus-5-5", provider: "anthropic" } }, ctx);
     await until(() => bodies.filter((item) => item.path.endsWith("/metadata")).length === 2);
     await pause(30);
     expect(bodies.filter((item) => item.path.endsWith("/metadata")).map((item) => item.body)).toEqual([
       { name: "review", repo: "slirc.agent-server", model: "gpt-5.6-sol", provider: "openai-codex" },
       { name: "review", repo: "slirc.agent-server", model: "claude-opus-5-5", provider: "anthropic" },
     ]);
-    // slirc_history reads through the authenticated lease-bound route; channel/limit/before pass through.
+
     const read = await tools.get("slirc_history").execute("call-h", { channel: "#room", limit: 20, before: "m1" }, undefined, undefined, ctx);
     expect(JSON.parse(read.content[0].text)).toEqual({ channel: "#room", query: "?channel=%23room&limit=20&before=m1", lease: "lease-1", messages: [] });
-    // slirc_owner_dms lists the owner's DMs without a nick and reads one by nick, both lease-bound.
+
     const list = await tools.get("slirc_owner_dms").execute("call-o", {}, undefined, undefined, ctx);
     expect(JSON.parse(list.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms", query: "", lease: "lease-1" });
     const dm = await tools.get("slirc_owner_dms").execute("call-o2", { nick: "ada", limit: 30, before: "m2" }, undefined, undefined, ctx);
     expect(JSON.parse(dm.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms/ada", query: "?limit=30&before=m2", lease: "lease-1", guidance: OWNER_DMS_GUIDANCE });
     expect(OWNER_DMS_GUIDANCE).toContain("markdown links");
-    // slirc_owner_dm_draft posts the draft to the owner's DM route, lease-bound; the server never sends it.
+
     const draft = await tools.get("slirc_owner_dm_draft").execute("call-dd", { nick: "ada", text: "Is the migration done?" }, undefined, undefined, ctx);
     expect(JSON.parse(draft.content[0].text)).toEqual({ path: "/api/agent/session/owner-dms/ada/draft", query: "", lease: "lease-1" });
     expect(bodies.find((item) => item.path.endsWith("/ada/draft"))!.body).toEqual({ text: "Is the migration done?" });
     expect(tools.get("slirc_owner_dm_draft").description).toContain("it never sends");
-    // slirc_send and slirc_delete go to the request's own routes; the server picks the room.
+
     expect((await tools.get("slirc_send").execute("call-s", { requestId: "req-9", text: "part 2" }, undefined, undefined, ctx)).content[0].text).toContain("m-9");
     expect((await tools.get("slirc_delete").execute("call-d", { requestId: "req-9", messageId: "m-9" }, undefined, undefined, ctx)).content[0].text).toBe("Deleted.");
     expect(bodies.filter((item) => /\/req-9\//.test(item.path)).map((item) => [item.path.split("/").pop(), item.body])).toEqual([["send", { text: "part 2" }], ["delete", { messageId: "m-9" }]]);
@@ -286,14 +286,14 @@ test("a dropped event stream reconnects quietly; only a sustained outage warns, 
     if (url.pathname.endsWith("/events")) {
       if (attachFails) return Response.json({ error: "down" }, { status: 502 });
       streams += 1;
-      // Like the real route, an immediate comment flushes the headers so the stream counts as open.
+
       return new Response(new ReadableStream({ start(controller) { current = controller; controller.enqueue(new TextEncoder().encode(": keepalive\n\n")); } }), { headers: { "Content-Type": "text/event-stream" } });
     }
     return new Response(null, { status: 204 });
   } });
   const previous = { config: process.env.PI_CODING_AGENT_DIR, warn: process.env.SLIRC_LOST_WARNING_MS, retry: process.env.SLIRC_RETRY_MS };
   process.env.PI_CODING_AGENT_DIR = join(root, "state");
-  // Scaled down from 5 s retry / 30 s warning; the warning still outlasts several reattaches.
+
   process.env.SLIRC_RETRY_MS = "200";
   process.env.SLIRC_LOST_WARNING_MS = "1200";
   const commands = new Map<string, any>();
@@ -305,12 +305,12 @@ test("a dropped event stream reconnects quietly; only a sustained outage warns, 
     { const command = commands.get("slirc"); await command.handler(`127.0.0.1:${server.port}`, ctx); await command.settled; }
     await until(() => streams === 1);
     const settled = notices.length;
-    // A transient drop (server restart, proxy timeout): back on the next reattach, nothing shown.
+
     current!.error(new Error("terminated"));
     for (let i = 0; i < 800 && streams < 2; i++) await pause(10);
     expect(streams).toBe(2);
     expect(notices.slice(settled)).toEqual([]);
-    // A longer outage warns once, then says once that it is back.
+
     attachFails = true;
     current!.error(new Error("terminated"));
     for (let i = 0; i < 1200 && !notices.includes("Slirc connection lost, retrying…"); i++) await pause(10);
@@ -351,7 +351,7 @@ test("a Slirc rename is acked, set in Pi, and its session_info_changed echo send
   slirc({
     registerCommand: (key: string, options: any) => commands.set(key, options), registerTool() {}, on: (key: string, handler: any) => events.set(key, handler), sendUserMessage() {},
     getSessionName: () => piName,
-    // Pi fires session_info_changed when the name changes; the echo must not bounce back.
+
     setSessionName: (name: string) => { named.push(name); piName = name; events.get("session_info_changed")({ type: "session_info_changed", name }); },
   } as any);
   const ctx = { cwd: root, sessionManager: { getSessionId: () => "rename-session", getSessionFile: () => file, getSessionName: () => piName }, ui: { notify() {} } };
@@ -362,7 +362,7 @@ test("a Slirc rename is acked, set in Pi, and its session_info_changed echo send
     await until(() => named.length === 1);
     await pause(50);
     expect(named).toEqual(["from slirc"]);
-    expect(posts.map((body) => body.name)).toEqual(["from slirc"]); // The ack only; no echo.
+    expect(posts.map((body) => body.name)).toEqual(["from slirc"]);
     events.get("session_info_changed")({ type: "session_info_changed", name: "renamed in pi" });
     await until(() => posts.length === 2);
     expect(posts[1].name).toBe("renamed in pi");

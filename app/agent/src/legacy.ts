@@ -5,8 +5,6 @@ import { MentionWatcher, type Mention } from "./wait.ts";
 import { acknowledge, CliError, connected, grantedRooms, join, nickOf, sendText, timeout } from "./client.ts";
 import { ask, daemonise, runPaths, Session, stopSession, type Reply } from "./session.ts";
 
-// Commands for agents paired before 3.0 that hold their own IRC credentials (the `slirc` skill
-// uses them). Session-bound agents connected with `slirc-agent <workspace>` never need these.
 export const LEGACY = ["wait", "read", "post", "session", "whoami"];
 
 export const legacyUsage = `Commands for agents paired before 3.0, with their own IRC credentials:
@@ -17,12 +15,11 @@ export const legacyUsage = `Commands for agents paired before 3.0, with their ow
   slirc-agent whoami`;
 
 function room(value: string | undefined): string {
-  // A channel (#room) or a person (nick) for direct messages.
+
   if (!value || !(/^[#&][^\x00\x07\r\n ,:]{1,63}$/.test(value) || /^[A-Za-z][A-Za-z0-9_\-\[\]\\^{}|`]{0,31}$/.test(value))) throw new CliError("room must be a #channel or a nick, with no spaces");
   return value;
 }
 
-// "25m", "90s", "2h", or a bare number of minutes.
 export function parseDuration(value: string): number {
   const match = value.trim().match(/^(\d+)\s*(ms|s|m|h)?$/);
   if (!match) throw new CliError("--timeout must look like 25m, 90s, or 2h");
@@ -75,8 +72,6 @@ export async function runLegacy(argv: string[]): Promise<void> {
   }
 }
 
-// Blocks until the owner mentions this agent in any granted room or by direct message, then prints one JSON
-// line. Exit 2 on timeout with nothing printed; exit 3 when another connect displaced this session.
 async function wait(timeoutMs: number): Promise<void> {
   const credentials = await loadCredentials();
   const viaSession = await ask(runPaths(credentials.nick).socket, { op: "wait", timeoutMs }, timeoutMs + 5_000);
@@ -112,7 +107,7 @@ async function wait(timeoutMs: number): Promise<void> {
       if (process.exitCode === undefined) throw new CliError(`Connection closed before a mention arrived. If ${credentials.nick} was connected from another place, this session was displaced.`, 3);
       return;
     }
-    // A beat before the eyes, so it reads as noticed rather than automatic.
+
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     acknowledge(client, result.room, result.msgid);
     console.log(JSON.stringify(result));
@@ -185,8 +180,7 @@ async function read(room: string, count: number, json: boolean): Promise<void> {
   const client = await connected(credentials, history.onMessage);
   try {
     await join(client, room, credentials.nick);
-    // Join and quit notices share the history with messages and are filtered out below, so
-    // ask for more than needed and keep the last `count` real messages.
+
     client.send(`CHATHISTORY LATEST ${room} * ${Math.min(Math.max(count * 4, 20), 200)}`);
     for (const message of (await timeout(history.done, "History request timed out")).slice(-count)) {
       console.log(json ? JSON.stringify(message) : `${clock(message.time)} ${message.nick}  ${message.text}`);
@@ -219,8 +213,6 @@ function unwrap(reply: Reply): Extract<Reply, { ok: true }> {
   return reply;
 }
 
-// The resident connection. `start` forks into the background and returns once the socket answers;
-// `--foreground` runs it in this terminal. wait and post use the socket whenever it is there.
 async function session(action: "start" | "stop" | "status", foreground: boolean): Promise<void> {
   const credentials = await loadCredentials();
   const paths = runPaths(credentials.nick);

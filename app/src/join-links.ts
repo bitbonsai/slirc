@@ -2,11 +2,6 @@ import { randomBytes } from "node:crypto";
 import { db } from "./db.ts";
 import { hash, normalized } from "./rooms.ts";
 
-// An open join link for one channel of a private workspace. The link is the gate: unguessable,
-// posted where the owner chooses. Opening it never counts; each visitor proves their mailbox through
-// an ordinary personal invitation the link creates. Lookups go by the token's hash; the token itself
-// is kept beside it only so the admin who made the link can copy it again, and is cleared once the
-// link is revoked or expires. JoinLink never carries it: read it with joinLinkToken.
 db.exec(`CREATE TABLE IF NOT EXISTS join_links (
   id TEXT PRIMARY KEY,
   token_hash TEXT NOT NULL UNIQUE,
@@ -21,14 +16,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS join_links (
   created_at INTEGER NOT NULL
 )`);
 try { db.exec("ALTER TABLE invites ADD COLUMN join_link_id TEXT"); } catch {}
-// Links made before this column have no token and cannot be copied again.
+
 try { db.exec("ALTER TABLE join_links ADD COLUMN token TEXT"); } catch {}
 
 export const JOIN_LINK_DEFAULT_MAX = 99;
 export const JOIN_LINK_DEFAULT_DAYS = 7;
-// Mail a link may cause in total, so a posted link cannot be used to mail strangers without end.
+
 export const SENDS_PER_JOIN = 2;
-// Open links one admin may hold at once.
+
 export const OPEN_LINKS_PER_ADMIN = 5;
 
 export type JoinLink = { id: string; channel: string; createdBy: string; createdByAccount: string; maxJoins: number; joins: number; sends: number; expiresAt: number; revokedAt: number | null; createdAt: number };
@@ -58,9 +53,6 @@ export function joinLinkByToken(token: string): JoinLink | null {
   return row(db.query("SELECT * FROM join_links WHERE token_hash = ?").get(hash(token)));
 }
 
-// Fails closed: revoked or expired is never open. Full is a separate answer, since a person who
-// already signed up through the link may still finish joining.
-// "spent" means the link sent all the mail it may, so the owner knows to make a new one.
 export function joinLinkState(link: JoinLink | null, now = Date.now()): "open" | "full" | "spent" | "closed" {
   if (!link || link.revokedAt || link.expiresAt <= now) return "closed";
   if (link.joins >= link.maxJoins) return "full";
@@ -72,7 +64,6 @@ export function openJoinLinks(ownerAccountId: string, now = Date.now()): number 
     .get(ownerAccountId, now) as { n: number }).n;
 }
 
-// One atomic step claims a place, so two people racing for the last one get exactly one.
 export function reserveJoin(id: string, now = Date.now()): boolean {
   return db.query("UPDATE join_links SET joins = joins + 1 WHERE id = ? AND joins < max_joins AND revoked_at IS NULL AND expires_at > ?").run(id, now).changes > 0;
 }
@@ -86,7 +77,6 @@ export function reserveSend(id: string, now = Date.now()): boolean {
                    WHERE id = ? AND sends < max_joins * ? AND joins < max_joins AND revoked_at IS NULL AND expires_at > ?`).run(id, SENDS_PER_JOIN, now).changes > 0;
 }
 
-// A mail that never went out gives its send back.
 export function refundSend(id: string): void {
   db.query("UPDATE join_links SET sends = sends - 1 WHERE id = ? AND sends > 0").run(id);
 }
@@ -105,14 +95,11 @@ export function markInviteFromLink(inviteId: string, linkId: string): void {
   db.query("UPDATE invites SET join_link_id = ? WHERE invitation_id = ?").run(linkId, inviteId);
 }
 
-// A pending invitation this link already mailed to the address, so a second request sends nothing.
 export function pendingLinkInvite(linkId: string, email: string, now = Date.now()): boolean {
   return !!db.query(`SELECT 1 FROM invites WHERE join_link_id = ? AND email = ? AND accepted_at IS NULL AND cancelled_at IS NULL
                      AND expires_at > ? AND delivery_state <> 'failed'`).get(linkId, email, now);
 }
 
-// The stored token of the owner's own link while it is still open to copy; null for links made
-// before tokens were kept, and for revoked or expired ones.
 export function joinLinkToken(id: string, ownerAccountId: string, now = Date.now()): string | null {
   const found = db.query("SELECT token FROM join_links WHERE id = ? AND created_by_account = ? AND revoked_at IS NULL AND expires_at > ?")
     .get(id, ownerAccountId, now) as { token: string | null } | null;

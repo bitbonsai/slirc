@@ -1,13 +1,6 @@
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 import { agentSubtitle as repoModel } from "@client/agent-roster.ts";
 
-// Profile → Agents. The page shows one command to paste into a coding agent and the Allow card for
-// a session that asked to pair: by itself when the session ran the copied command (its connect
-// code, a ticket to the server, tells Slirc whose page to show it on), or opened from the session's link or typed code. State stays local to this component
-// (never the central runtime), and every awaited update is checked against the current account scope
-// so a response that lands after an account switch cannot paint into the next account's page.
-
-// `terminal`: the command can't run pasted into this harness, so the page says to run it in a terminal.
 export interface AgentHarness { id: string; name: string; terminal?: boolean }
 
 export interface AgentCommands { workspace: string; npx: string; bunx: string; session: Record<string, string> }
@@ -30,11 +23,10 @@ export interface AgentRow {
   model?: string;
   worktree?: string;
   status?: string;
-  /** Owner setting "Read my DMs"; only session agents have it. */
+
   readDms?: boolean;
 }
 
-// A coding session asking to pair, as the Allow card shows it.
 export interface ConnectCard { id: string; harnessName: string; sessionName: string; repo: string; model: string; machine: string; code: string; expiresAt: number }
 
 export function parseCard(value: unknown): ConnectCard | null {
@@ -45,8 +37,6 @@ export function parseCard(value: unknown): ConnectCard | null {
   return id && expiresAt ? { id, harnessName: text(raw.harnessName) || text(raw.harness), sessionName: text(raw.sessionName), repo: text(raw.repo), model: text(raw.model), machine: text(raw.machine), code: text(raw.code), expiresAt } : null;
 }
 
-// A link's token rides the URL fragment, so it never reaches a server log. It is kept briefly in
-// this browser so it survives signing in, and goes as soon as the card has used it.
 const TOKEN_KEY = "slirc.agentConnect";
 const RUNNER_KEY = "slirc.agentRunner";
 const storage = () => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
@@ -71,9 +61,6 @@ function peekConnectToken(now = Date.now()): string | null {
 
 export type AgentStatusKey = "ready" | "working" | "input" | "offline" | "unverified";
 
-// Attachment state comes only from an explicit status. An IRC lastSeen is never readiness proof, so
-// a legacy row with no status is Offline (some past activity) or Attachment unverified (no evidence).
-// Only an exact "ready" is Ready: a generic "connected" is not the same claim, so it falls through.
 export function agentStatus(row: Pick<AgentRow, "status" | "lastSeen">): { key: AgentStatusKey; label: string } {
   const status = typeof row.status === "string" ? row.status.trim().toLowerCase() : "";
   if (status === "ready") return { key: "ready", label: "Ready" };
@@ -84,8 +71,6 @@ export function agentStatus(row: Pick<AgentRow, "status" | "lastSeen">): { key: 
   return { key: seen ? "offline" : "unverified", label: seen ? "Offline" : "Attachment unverified" };
 }
 
-// The Agents page when SLIRC_AGENTS_ENABLED=false: what agents are, that they are off here, and who
-// turns them on. Admins get the env line to delete and the setup guide; members are sent to an admin.
 export interface AgentsOffCopy { title: string; about: string; action: string; line?: string; link?: { href: string; label: string } }
 
 export function agentsOffCopy(isAdmin: boolean): AgentsOffCopy {
@@ -120,8 +105,6 @@ export function parseCapability(value: unknown): AgentCapability {
   };
 }
 
-// The server sends epoch milliseconds. A missing, malformed, or nonpositive value is not an expiry:
-// callers must treat null as a failed mint rather than inventing a window the server never granted.
 export function normalizeExpiry(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
@@ -151,7 +134,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
   core: Pick<ClientState, "authenticated" | "account">;
   session: ClientSession;
   openDm: (nick: string) => void;
-  /** The raw /api/agents rows, so the sidebar and avatars learn the same agents. */
+
   onRows?: (rows: unknown[]) => void;
   onRemoved?: (nick: string) => void;
 }) {
@@ -172,7 +155,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     runner: (storage()?.getItem(RUNNER_KEY) === "npx" ? "npx" : "bunx") as "npx" | "bunx",
     copied: "" as "" | "first",
     codeInput: "",
-    // The ticket in the copied command, and whether the page waits for that agent's request.
+
     ticket: null as { value: string; expiresAt: number } | null,
     waiting: false,
     card: null as ConnectCard | null,
@@ -205,26 +188,20 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     return await response.json().catch(() => ({})) as Record<string, unknown>;
   }
 
-  // The adapter reports its harness when it pairs, so the page only names the ones that work.
-  // The harnesses Slirc offers, from the server's registry (released ones only): "Pi",
-  // "Pi and Claude Code", "Pi, Claude Code and Codex". Each new harness joins by itself.
   function harnessList(): string {
     const names = (local.capability?.harnesses ?? []).map((harness) => harness.name);
     return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   }
 
-  // The separator before the harness at `index` in "Pi, Codex or Claude Code", a list `count` long.
   function harnessJoin(index: number, count = local.capability?.harnesses.length ?? 0): string {
     return index === 0 ? "" : index === count - 1 ? " or " : ", ";
   }
 
-  // Harnesses the command is pasted into, and those it runs beside in a terminal (Codex).
   const pasteHarnesses = () => (local.capability?.harnesses ?? []).filter((harness) => !harness.terminal);
   const terminalHarnesses = () => (local.capability?.harnesses ?? []).filter((harness) => harness.terminal);
 
   const liveTicket = (now = Date.now()) => local.ticket && local.ticket.expiresAt - 30_000 > now ? local.ticket : null;
 
-  // The command as copied: with the connect code once there is one, so what shows is what was copied.
   function firstLine(): string {
     const base = local.capability?.commands[local.runner] ?? "";
     const ticket = liveTicket();
@@ -238,19 +215,13 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
   }
 
   let waitTimer: ReturnType<typeof setTimeout> | null = null;
-  // The spinner gives way to the Use npx and Guide links after this. The ticket lives longer on the server (a
-  // first install needs a reload before the session asks), so a late Allow card still opens.
+
   const WAIT_MS = 2 * 60_000;
   function stopWaiting(): void {
     local.waiting = false;
     if (waitTimer !== null) { clearTimeout(waitTimer); waitTimer = null; }
   }
 
-  // The command on the page carries a connect code, so what shows is what a copy (or a hand
-  // selection) takes. One is minted when the page opens, after each copy (the copied one is in
-  // use) and a little before it expires. The server keeps tickets in memory only and the first
-  // session to use one holds it, so a code is never reused. Without one the command still works:
-  // the session shows its link and code.
   function mint(): Promise<void> {
     if (minting) return minting;
     const scope = owner();
@@ -271,8 +242,6 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     return run;
   }
 
-  // The session's request arrived on this owner's event stream, sent because it carried this
-  // page's ticket. The ticket is spent.
   function showRequest(data: unknown): void {
     if (!owner()) return;
     const card = parseCard(data);
@@ -290,7 +259,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
       if (!response.ok) return null;
       return parseCapability(await response.json().catch(() => ({})));
     } catch {
-      // No confirmed capability means no minting. The CLI-side redemption is never touched from here.
+
       return null;
     }
   }
@@ -321,7 +290,6 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     }
   }
 
-  // Opens the Allow card from a link token or a typed code.
   async function openCard(by: { token?: string; code?: string }): Promise<void> {
     const scope = owner();
     if (!scope || local.busy) return;
@@ -347,13 +315,12 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     void openCard({ code });
   }
 
-  // "Pi wants to connect", then "slirc · MacBook": the folder and the machine it runs on.
   function cardTitle(card: ConnectCard): string {
     return `${card.harnessName || "A coding session"} wants to connect`;
   }
 
   function cardSubtitle(card: ConnectCard): string {
-    // The model is left out: it is the one at pairing time, and the session can switch it before Allow.
+
     return [card.repo || card.sessionName, card.machine && card.machine !== "unknown" ? card.machine : ""].filter(Boolean).join(" · ");
   }
 
@@ -387,8 +354,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
   async function copy(): Promise<void> {
     const scope = owner();
     if (!scope || !firstLine()) return;
-    // Safari keeps the clipboard only inside the click, so the text goes in as a promise. It is the
-    // command on the page, or the next one when none is live or a new code is on its way.
+
     const text = (liveTicket() && !minting ? Promise.resolve() : mint()).then(() => firstLine());
     try {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
@@ -399,7 +365,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
       if (copyTimer !== null) clearTimeout(copyTimer);
       copyTimer = setTimeout(() => { copyTimer = null; if (local.copied === "first") local.copied = ""; }, 2_200);
       const ticket = liveTicket();
-      // The copied code is in use now: the page moves on to a new one.
+
       void mint();
       if (!ticket) return;
       local.waiting = true;
@@ -419,16 +385,10 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     return row.name || row.sessionName || row.nick;
   }
 
-  // `repo · model`, else the machine. The nick sits next to a display name in the title.
   function agentSubtitle(row: AgentRow): string {
     return repoModel(row) || row.machine;
   }
 
-  // Live `agent-updated`: patch a listed row in place; an agent this page has not listed yet reloads it.
-  // Live attachment from the server's agent-presence event. The list is loaded right after Allow,
-  // before the session attaches, so without this the new row stays Offline until a reload.
-  // The event can land before the row exists or while a list read from before the attach is in
-  // flight (right after Allow), so the latest one per nick is kept and applied to every load.
   const seenPresence = new Map<string, boolean>();
   function withPresence(row: AgentRow): AgentRow {
     const attached = seenPresence.get(row.nick.toLowerCase());
@@ -444,7 +404,6 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     if (index >= 0) local.rows[index] = withPresence(local.rows[index]!);
   }
 
-  // Removed elsewhere (another device, an admin): drop the row without a reload.
   function dropRow(nick: string): void {
     local.rows = local.rows.filter((row) => row.nick.toLowerCase() !== nick.toLowerCase());
   }
@@ -457,8 +416,6 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     if (fresh) local.rows[index] = { ...local.rows[index]!, ...Object.fromEntries(Object.entries(fresh).filter(([, value]) => value !== undefined && value !== "")) };
   }
 
-  // Owner rename. The server shows it at once and syncs it into the session when it is attached.
-  // It is edited in the row: the pencil turns the name into an input, Enter or blur saves, Esc cancels.
   function askRename(row: AgentRow, button: HTMLElement | null): void {
     if (!owner() || local.busy) return;
     renameInvoker = button;
@@ -471,7 +428,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     local.renameTarget = null;
     const button = renameInvoker;
     renameInvoker = null;
-    // Focus returns to the pencil unless the member already moved on to another control.
+
     setTimeout(() => {
       if (typeof document === "undefined") return;
       const active = document.activeElement;
@@ -482,7 +439,7 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
   async function confirmRename(): Promise<void> {
     const scope = owner(), target = local.renameTarget;
     if (!scope || !target || local.busy) return;
-    // An unchanged name is not a request.
+
     if (local.renameValue.trim().slice(0, 80) === agentTitle(target)) { closeRename(); return; }
     local.busy = true; local.error = "";
     try {
@@ -499,8 +456,6 @@ export function createAgentsPage(reactive: <T extends object>(value: T) => T, { 
     }
   }
 
-  // "Read my DMs" saves the moment it is toggled. The switch shows the new state at once and
-  // goes back if the server refuses; a second press waits for the first to land.
   const savingReadDms = new Set<string>();
   async function toggleReadDms(row: AgentRow): Promise<void> {
     const scope = owner();

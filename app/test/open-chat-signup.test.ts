@@ -1,5 +1,3 @@
-// Public playground signup and signed-out peek, end to end through the routes. Only the mail
-// provider and the oper IRC connection are faked; links, codes, limits and history parsing are real.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://app.example.test";
@@ -24,7 +22,6 @@ const history: Record<string, string[]> = {
   ],
 };
 
-// A stand-in for the oper connection: echoes its own JOIN and answers CHATHISTORY with one batch.
 function fakeReader() {
   const waiters: { pred: (m: ParsedMessage) => boolean; resolve: () => void }[] = [];
   const emit = (line: string) => {
@@ -84,7 +81,7 @@ test("an unknown address gets a provisional account named as typed, the link ver
   expect(response.status).toBe(204);
   expect(sessionCookie(response)).toBe("");
   const pending = accountByEmail("newbie@new.test")!;
-  // The nick comes from the typed name, never from the address.
+
   expect(pending.nick).toBe("ninanewbie");
   expect(pending.verifiedAt).toBeNull();
   expect(pending.provisionalExpiresAt! - Date.now()).toBeGreaterThan(60 * 60_000);
@@ -97,7 +94,7 @@ test("an unknown address gets a provisional account named as typed, the link ver
   expect(accountByEmail("newbie@new.test")!.verifiedAt).toBeTruthy();
   const me = await (await app.request("/auth/me", { headers: { Cookie: cookie } })).json();
   expect(me).toMatchObject({ authenticated: true, nick: pending.nick });
-  // The open channels every account sees plus the help bot's onboarding DM, nothing else until an invitation.
+
   const help = `#dm-help-${pending.nick}`;
   expect(db.query("SELECT channel FROM channel_members WHERE nick = ?").all(pending.nick)).toEqual([{ channel: help }]);
   expect(memberChannels(pending.nick).sort()).toEqual([...openChannels, help].sort());
@@ -145,14 +142,14 @@ test("per-mailbox and per-peer limits still hold, and +tags or Gmail dots share 
 });
 
 test("signups take a slot of the day's mail limit before the account exists", async () => {
-  // Accepted mail plus reserved signups reach the limit: the next new address gets nothing.
+
   db.query("INSERT INTO mail_counts (day, kind, accepted, count) VALUES (?, 'sign-in', 1, ?)").run(mailDay(), mailLimitAt() - 3);
-  // Each signup takes a slot, and its own mail counts again once accepted: one and two fit, three does not.
+
   for (const email of ["one@new.test", "two@new.test", "three@new.test"]) expect((await request({ email, name: "Someone" })).status).toBe(204);
   expect(accountByEmail("one@new.test")).toBeTruthy();
   expect(accountByEmail("two@new.test")).toBeTruthy();
   expect(accountByEmail("three@new.test")).toBeNull();
-  // A known address still gets its sign-in mail on a full day.
+
   mail.length = 0;
   expect((await request({ email: "mara@example.test" })).status).toBe(204);
   expect(mail).toHaveLength(1);
@@ -162,7 +159,7 @@ test("one receiving domain gets a bounded number of new signups an hour, silentl
   for (let i = 0; i < 4; i++) expect((await request({ email: `user${i}@same.new.test`, name: `User ${i}` })).status).toBe(204);
   expect(accountByEmail("user2@same.new.test")).toBeTruthy();
   expect(accountByEmail("user3@same.new.test")).toBeNull();
-  // A known address on that domain is not counted or refused.
+
   db.query("INSERT INTO accounts (nick, email, role, verified_at, created_at) VALUES ('olda', 'olda@same.new.test', 'member', 1, 1)").run();
   mail.length = 0;
   await request({ email: "olda@same.new.test" });
@@ -182,7 +179,7 @@ test("a staff or service name never becomes a new member's nick", async () => {
   const nicks = (db.query("SELECT nick FROM accounts WHERE email LIKE 'staff%' ORDER BY email").all() as { nick: string }[]).map((row) => row.nick);
   expect(nicks).toHaveLength(5);
   for (const nick of nicks) expect(nick).toMatch(/^member\d*$/);
-  // The display name falls back to the neutral nick too, so nobody starts out shown as "Admin".
+
   const names = db.query("SELECT a.nick, p.full_name FROM accounts a JOIN profiles p ON p.account = a.nick WHERE a.email LIKE 'staff%'").all() as { nick: string; full_name: string }[];
   expect(names).toHaveLength(5);
   for (const row of names) expect(row.full_name).toBe(row.nick);
@@ -246,7 +243,7 @@ test("signed out, peek carries what the transcript draws and opens only its auth
   const ada = await app.request("/avatars/ada");
   expect(ada.status).toBe(200);
   expect(ada.headers.get("content-type")).toContain("image/svg+xml");
-  // Someone who has not posted in the room stays private, as before.
+
   expect((await app.request("/avatars/mara")).status).toBe(401);
 });
 

@@ -1,4 +1,3 @@
-
 export function pairRequestUrl(origin: string, code: string): string {
   return new URL(`/pair/${encodeURIComponent(code)}`, origin).href;
 }

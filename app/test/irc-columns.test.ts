@@ -4,8 +4,6 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// A database from deploy A: the stored-password columns still exist. db.ts drops them only once
-// every row has moved to a derived password, and refuses to start otherwise.
 function deployADatabase(gen: number | null, password: string): string {
   const path = join(mkdtempSync(join(tmpdir(), "slirc-irc-columns-")), "chat.sqlite");
   const db = new Database(path);
@@ -56,7 +54,6 @@ test("once every row is derived the stored-password columns are dropped and the 
   expect((await boot(path)).status).toBe(0);
 });
 
-// A database that skipped deploy A: stored passwords and no counter column yet (dev stacks).
 function preDeployADatabase(): string {
   const path = join(mkdtempSync(join(tmpdir(), "slirc-irc-columns-")), "chat.sqlite");
   const db = new Database(path);
@@ -76,7 +73,7 @@ function preDeployADatabase(): string {
 test("migrate-founder moves a database that skipped deploy A, then the app boots", async () => {
   const path = preDeployADatabase();
   expect((await boot(path)).stderr).toContain("run bun src/migrate-founder.ts once");
-  // The migrate-founder steps with Ergo faked: every passwd and check_auth succeeds.
+
   const src = join(import.meta.dir, "../src");
   const child = Bun.spawn([process.execPath, "-e", `
     process.env.SLIRC_IRC_MIGRATION = "1";
@@ -88,7 +85,7 @@ test("migrate-founder moves a database that skipped deploy A, then the app boots
     const result = await migrateIrcPasswords(async (path, body) => { calls.push([path, body.accountName, body.passphrase]); return { success: true }; });
     console.log(JSON.stringify({ before, result, left: dropStoredIrcPasswords(), after: hasStoredIrcPasswordColumns(), calls, derived: ircPasswordFor("abc", 0) }));
   `], {
-    // An owner in USERS_JSON makes accounts.ts write the owner row on import, which fails while the stored column is NOT NULL.
+
     env: { PATH: process.env.PATH ?? "", DB_PATH: path, NODE_ENV: "test", OWNER_NICK: "ada", USERS_JSON: JSON.stringify({ ada: "ada@example.test" }) },
     stdout: "pipe", stderr: "pipe",
   });
@@ -113,7 +110,7 @@ test("migrate-founder itself moves the passwords before it loads accounts.ts", a
   const path = preDeployADatabase();
   const keyFile = join(dirname(path), "irc-key");
   writeFileSync(keyFile, "k".repeat(32));
-  // Ergo's API is mocked; the oper IRC sign-in at the end has nothing to reach and fails, after the migration.
+
   const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/migrate-founder.ts")], {
     env: { PATH: process.env.PATH ?? "", DB_PATH: path, SLIRC_IRC_KEY_FILE: keyFile, ERGO_API_MOCK: "true", ERGO_HOST: "127.0.0.1", ERGO_PORT: "1",
       OWNER_NICK: "ada", USERS_JSON: JSON.stringify({ ada: "ada@example.test" }) },

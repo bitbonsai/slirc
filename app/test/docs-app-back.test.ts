@@ -44,9 +44,6 @@ test("on a phone, back goes past docs page swaps when the app opened the docs, e
   expect(run({ coarsePhone: true }).click()).toEqual({ prevented: false, went: [], replaced: [] });
 });
 
-// Regression: in the iOS shell, history.go(-1) restored the app page from WebKit's back/forward
-// cache, WebKit reported the restore as a cancelled load, and Capacitor's errorPath dropped the
-// person on the workspace picker with "couldn't reach your workspace".
 test("in the iOS shell, back replaces the page with this origin's More tab and never touches history", () => {
   for (const env of [{ capacitor: true }, { native: true }]) {
     expect(run({ ...env, referrer: "https://chat.example.com/more" }).click()).toEqual({ prevented: true, went: [], replaced: ["https://chat.example.com/more"] });

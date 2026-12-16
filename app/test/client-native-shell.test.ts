@@ -1,5 +1,3 @@
-// "Switch workspace" belongs to the iOS shell and the Mac app. Browsers, the installed Home Screen
-// app, iOS builds without the SlircShell plugin and Mac builds without the handler never see it.
 import { expect, test } from "bun:test";
 import { readShellState, readWorkspaceUnread, reportUnread, watchWorkspaceUnread, shellNotifications, showShellNotification, saveShellWorkspaceOrder, shellOrdersWorkspaces, watchShellWorkspaces } from "../client/native-shell.ts";
 import { aboutLabel, canSwitchWorkspace, exposeWorkspaceDialog, openWorkspace, openWorkspaceLink, shellListsWorkspaces, shellOwnsStart, shellReady, shellVersion, shellWorkspaces, signedOut, switchWorkspace } from "../client/native-shell.ts";
@@ -15,7 +13,7 @@ const shell = (plugins: string[], calls: string[] = []) => ({
 test("a browser or the Home Screen app cannot switch workspace", () => {
   expect(canSwitchWorkspace({})).toBe(false);
   expect(canSwitchWorkspace(globalThis as never)).toBe(false);
-  // Capacitor's web runtime reports no native platform even if a page bundles it.
+
   expect(canSwitchWorkspace({ Capacitor: { isNativePlatform: () => false, isPluginAvailable: () => true } })).toBe(false);
 });
 
@@ -63,7 +61,7 @@ test("in the Mac app another workspace's link navigates, as in a browser", async
 test("signing out opens the Mac app's workspace prompt, and nothing elsewhere", () => {
   const calls: unknown[] = [];
   signedOut(mac(["slircShell", "slircSwitchWorkspace"], calls));
-  // The Mac app drops that workspace's page, so the next sign-in starts from a fresh one.
+
   expect(calls).toEqual([["slircSwitchWorkspace", { signedOut: true }]]);
   const old: unknown[] = [];
   signedOut(mac(["slircShell"], old));
@@ -119,7 +117,7 @@ test("the workspace dialog gets the app's saved workspaces, and none in a browse
 });
 
 test("an app build that can't list its saved workspaces skips the dialog for its own picker", () => {
-  // TestFlight build 3 has SlircShell.switchWorkspace and no SlircShell.workspaces.
+
   expect(shellListsWorkspaces(shell(["SlircShell"]))).toBe(false);
   const ios = shell(["SlircShell"]);
   (ios.Capacitor.Plugins.SlircShell as Record<string, unknown>).workspaces = async () => ({ workspaces: [] });
@@ -148,8 +146,6 @@ test("a workspace picked in the dialog goes to the iOS picker, the Mac app, or t
   expect(assigned).toEqual([origin + "/"]);
 });
 
-// Slirc menu > Switch Workspace… in the Mac app calls window.SlircOpenWorkspaces() and shows its own
-// picker unless the call returns true.
 test("the Mac menu's Switch Workspace opens the web dialog only while signed in", () => {
   const listing = { ...mac(["slircShell", "slircSwitchWorkspace"]), SlircWorkspaces: ["https://a.slirc.app"] } as Record<string, unknown>;
   let opened = 0;
@@ -164,7 +160,7 @@ test("the Mac menu's Switch Workspace opens the web dialog only while signed in"
   expect(opened).toBe(1);
   remove();
   expect(listing.SlircOpenWorkspaces).toBeUndefined();
-  // A Mac build that can't list its saved workspaces keeps its own picker.
+
   const old = mac(["slircShell", "slircSwitchWorkspace"]) as Record<string, unknown>;
   exposeWorkspaceDialog({ ...ui, workspaceDialog: false }, old);
   expect((old.SlircOpenWorkspaces as () => boolean)()).toBe(false);
@@ -177,7 +173,7 @@ test("only a shell build that can take a ready message owns the start screen, an
   expect(shellOwnsStart(withReady)).toBe(true);
   shellReady(withReady);
   expect(calls).toEqual(["ready"]);
-  // An older app, a browser and the Mac app keep the page's own boot screen and send nothing.
+
   expect(shellOwnsStart(shell(["SlircShell"]))).toBe(false);
   expect(shellOwnsStart({})).toBe(false);
   expect(shellOwnsStart(mac(["slircShell", "slircSwitchWorkspace"]))).toBe(false);
@@ -247,7 +243,7 @@ test("the page reads the shell's counts at once and again on each update", () =>
   stop();
   expect(listeners).toHaveLength(0);
   expect(seen).toEqual([{}, { "https://a.example.test": 2 }]);
-  // A browser has no such events and nothing to read.
+
   expect(() => watchWorkspaceUnread(() => {}, {})()).not.toThrow();
 });
 

@@ -1,5 +1,3 @@
-// Assembles dist/opencode: the folder `slirc-agent` copies to <config>/opencode/plugins/slirc/.
-// index.js is the server half, tui.js the TUI half, and package.json names both for OpenCode.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

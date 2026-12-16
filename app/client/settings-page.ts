@@ -19,8 +19,7 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     permission: "unsupported" as NotificationPermission | "unsupported",
     subscribed: false,
     preference: "all" as "all" | "mentions" | "none",
-    // Where notifications come from here: web push, the Mac app, the iPhone app, or an app build
-    // too old to offer them. apns is false for the iPhone app on a workspace without APNs set up.
+
     platform: "web" as "web" | "mac" | "ios" | "android" | "old-app",
     apns: true,
     fcm: true,
@@ -81,7 +80,6 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     return notificationsOn() ? "On" : "Off";
   }
 
-  // The line under the toggle when it can't turn on, in the words of the place it runs.
   function notificationHint(): string {
     if (local.notificationLoading) return "";
     if (local.permission === "denied") {
@@ -97,8 +95,6 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     return "Web push isn't available here. On iPhone, open Slirc from your Home Screen.";
   }
 
-  // The apps: permission comes from the system, and the server holds the preference and, for the
-  // iPhone, this device's token.
   async function loadShellNotifications(scope: NonNullable<ReturnType<typeof owner>>, shell: NonNullable<ReturnType<typeof shellNotifications>>): Promise<void> {
     local.platform = shell.platform;
     const state = await shell.status();
@@ -152,7 +148,7 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
     let created: PushSubscription | null = null;
     try {
       if (enable && shell) {
-        // The system asks once; after a refusal it answers denied, and the hint points to Settings.
+
         const state = await shell.request();
         if (!scope.current()) return;
         local.permission = state.permission;
@@ -170,7 +166,7 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
           await request("/push/preference", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: scope.accountId, preference: "all" }) });
         }
       } else if (enable) {
-        // Request permission before any other await, while the click still supplies user activation.
+
         const permission = window.Notification.permission === "default" ? await window.Notification.requestPermission() : window.Notification.permission;
         if (!scope.current()) return;
         local.permission = permission;
@@ -281,7 +277,7 @@ export function createSettingsPage(reactive: <T extends object>(value: T) => T, 
   }
 
   return Object.assign(local, { notificationsOn, notificationStatus, notificationHint, loadNotifications, toggleNotifications, loadSessions, askSignOut, closeSignOut, dialogKeydown, confirmSignOut, open, reset, destroy: reset,
-    // "System (SF Pro)", "Monospace (JetBrains Mono)": the fonts this device will actually use.
+
     fontLabel: (kind: MessageFont) => messageFontLabel(kind),
     sessionDate: (timestamp: number) => new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
   });

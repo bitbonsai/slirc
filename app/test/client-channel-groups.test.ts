@@ -3,8 +3,6 @@ import { createSidebarLists } from "@client/features/sidebar-lists.ts";
 import { badgeSnippet, createChannelsPage, groupSubtitle } from "@client/channels-page.ts";
 import { pickMatches, repoPickerComponent } from "@client/repo-picker.ts";
 
-// Channel groups in the client: which rows sit under a group header, what the header and heading
-// show, and that Join and Leave group call the server, part what was left, then re-read access.
 const room = (wireTarget: string) => ({ conversationId: `id-${wireTarget.slice(1)}`, kind: "room" as const, wireTarget });
 const halloy = {
   slug: "halloy", name: "Halloy", description: "An IRC client", repo: "squidowl/halloy", memberCount: 3,
@@ -117,7 +115,6 @@ test("Leave group parts every channel it left; a refusal shows the error and cha
   } finally { env.restore(); }
 });
 
-// The public group page: its address, the payload it accepts, and the hand-over after sign-in.
 import { cleanPeekGroup, groupPath, saveJoinIntent, takeJoinIntent } from "@client/peek.ts";
 
 test("/#<slug>-general and legacy /g/<slug> identify a group page", () => {
@@ -194,7 +191,6 @@ test("Connect a GitHub repo leaves only for GitHub's app page, and shows what ca
     await env.view.loadConnectResult();
     expect([env.view.connectNote, env.view.connectError]).toEqual(["acme/rocket is connected.", ""]);
 
-    // An address that is not GitHub's app page is never opened.
     env.respond(Response.json({ url: "https://evil.example/login/oauth/authorize?x" }));
     await env.view.connectRepo((url) => { left.push(url); });
     expect(left).toHaveLength(1);
@@ -202,7 +198,6 @@ test("Connect a GitHub repo leaves only for GitHub's app page, and shows what ca
   } finally { env.restore(); }
 });
 
-// Manage: the maintainer's five channels. The server answers every write with the group as it now is.
 const row = (name: string, on: boolean, extra: Record<string, unknown> = {}) => ({ name, channel: `#halloy-${name}`, on, heading: `Default ${name}.`, link: "", defaultHeading: `Default ${name}.`, defaultLink: "", written: false, ...extra });
 const managed = (rows: ReturnType<typeof row>[]) => ({ group: { slug: "halloy", name: "Halloy", channels: rows } });
 
@@ -258,7 +253,7 @@ test("Save headings sends only the channels that changed, and clearing a written
   try {
     await env.view.openManage({ ...halloy, canManage: true });
     env.view.openHeadings();
-    // A default starts empty, so its placeholder shows; a written heading starts as written. Off channels get no field.
+
     expect(env.view.drafts).toEqual({ general: { heading: "", link: "" }, feedback: { heading: "Ideas here.", link: "" } });
 
     env.view.drafts.feedback!.heading = "  ";
@@ -293,25 +288,25 @@ test("the keyboard moves through matches, Enter picks then connects, Esc closes"
   key("ArrowDown"); key("ArrowDown");
   expect(picker.active).toBe(2);
   key("ArrowUp"); key("ArrowUp"); key("ArrowUp");
-  expect(picker.active).toBe(7); // wraps to the last of the eight
+  expect(picker.active).toBe(7);
   expect(key("Escape").defaultPrevented).toBe(true);
   expect(picker.open).toBe(false);
   key("ArrowDown");
   expect([picker.open, picker.active]).toEqual([true, 0]);
   key("Enter");
   expect([picker.chosen, picker.query, picker.open]).toEqual(["mauricio/repo-1", "mauricio/repo-1", false]);
-  // Typing again drops the choice, so Connect waits for a new one.
+
   picker.query = "repo-2"; picker.typed();
   expect(picker.chosen).toBe("");
   key("Enter");
   expect(picker.chosen).toBe("mauricio/repo-2");
   key("Enter");
   expect(picked).toEqual(["mauricio/repo-2"]);
-  // While the page is busy, Connect does nothing.
+
   page.connectBusy = true;
   picker.connect();
   expect(picked).toHaveLength(1);
-  // The option binding highlights the active one and picks on press.
+
   picker.active = 1;
   const option = picker.option(1, repos[5]!);
   expect([option.id, option[":class"](), option[":aria-selected"]()]).toEqual(["repo-picker-option-1", "active", "true"]);

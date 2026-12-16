@@ -1,10 +1,3 @@
-// An admin's edit of a bot's message. The edit has to look like the bot's own edit to every client,
-// plain IRC included, so it goes out from the bot's own account: a PRIVMSG carrying
-// `+draft/edit=<old msgid>`, then a REDACT of the original with reason "edited", the same two lines
-// a person's client sends for their own edit. The bot's password is derived from its account row
-// (irc-key.ts), so no credential is stored or exposed. Only `bot` accounts qualify: the instance
-// helpers (owner NULL) and the managed bots admins create. People and agents never do.
-
 import { randomBytes } from "node:crypto";
 import { db } from "./db.ts";
 import { accountIrcPassword } from "./irc-key.ts";
@@ -26,7 +19,6 @@ export class BotEditError extends Error {
   }
 }
 
-// The bot row for a nick, or null for a person, an agent or an unknown nick.
 export function editableBot(nick: string): { nick: string; account_id: string; irc_password_gen: number | null } | null {
   if (!nick) return null;
   return db.query("SELECT nick, account_id, irc_password_gen FROM accounts WHERE nick = ? COLLATE NOCASE AND kind = 'bot'").get(nick) as
@@ -40,7 +32,6 @@ export function validEditText(text: string): boolean {
 
 const author = (m: ParsedMessage) => (m.tags.account || (m.prefix || "").split("!", 1)[0] || "").toLowerCase();
 
-// The message's author in the channel's history, or "" when Ergo no longer has it.
 async function historyAuthor(client: IrcClient, channel: string, msgid: string, timeoutMs: number): Promise<string> {
   let batch = "";
   let found = "";
@@ -49,7 +40,7 @@ async function historyAuthor(client: IrcClient, channel: string, msgid: string, 
       const ref = m.params[0] || "";
       if (ref.startsWith("+") && m.params[1] === "chathistory") { batch = ref.slice(1); return false; }
       if (batch && ref === `-${batch}`) return true;
-      // A multiline message carries its msgid on its own batch opener inside the page.
+
       if (batch && ref.startsWith("+") && m.tags.msgid === msgid) found = author(m);
       return false;
     }
@@ -62,8 +53,6 @@ async function historyAuthor(client: IrcClient, channel: string, msgid: string, 
   return found;
 }
 
-// Resolves once Ergo echoes the replacement. The original's REDACT is then best effort: Slirc clients
-// hide an edited original by its `+draft/edit` link even if the REDACT is lost, as for any edit.
 export async function editBotMessage(botNick: string, channel: string, msgid: string, text: string, guard?: () => boolean): Promise<{ msgid: string; redacted: boolean }> {
   if (!CHANNEL.test(channel)) throw new BotEditError("invalid channel", 400);
   if (!MSGID.test(msgid)) throw new BotEditError("invalid message id", 400);
@@ -85,7 +74,7 @@ export async function editBotMessage(botNick: string, channel: string, msgid: st
       return false;
     });
     client.send(`JOIN ${channel}`);
-    // A bot attached to a running session is already in the channel and gets no JOIN back.
+
     await Promise.race([joined, sleep(Math.min(timeoutMs, 2_000))]);
     if (refused) throw new BotEditError(`could not join ${channel}: ${refused}`, 502);
 

@@ -3,8 +3,6 @@ import "./fixture.ts";
 import { beforeEach, describe, expect, test, mock } from "bun:test";
 import { createHash, createHmac } from "node:crypto";
 
-// The app's side of the feature: channel provisioning and webhook posting are stubbed and
-// recorded, so this proves the binding, the signature gate and the message text, not Ergo.
 const created: string[] = [];
 const posted: { channel: string; text: string }[] = [];
 const grants = await import("../src/grants.ts");
@@ -50,7 +48,6 @@ const deliver = (repo: string, event: string, payload: unknown, signature?: stri
   });
 };
 
-// A bound project, with its one-time secret, for the webhook tests.
 async function project(repo = "acme/rocket") {
   const response = await bindRepo(repo);
   expect(response.status).toBe(201);
@@ -94,7 +91,7 @@ describe("repo parsing and channel names", () => {
     expect(projects.parseRepo("acme/..")).toBeNull();
     expect(projects.parseRepo("ac me/rocket")).toBeNull();
     expect(projects.parseRepo(42)).toBeNull();
-    // A pasted address is accepted where a person types the repository.
+
     expect(projects.parseRepoInput("https://github.com/acme/rocket")).toEqual({ owner: "acme", name: "rocket" });
     expect(projects.parseRepoInput("github.com/acme/rocket.git/")).toEqual({ owner: "acme", name: "rocket" });
     expect(projects.parseRepoInput("acme/rocket")).toEqual({ owner: "acme", name: "rocket" });
@@ -160,18 +157,16 @@ describe("POST /api/projects", () => {
     expect((await bindRepo("dm/dm-secret")).status).toBe(400);
     expect((await bindRepo("t/t-thread")).status).toBe(400);
     expect((await bindRepo("g/g-group")).status).toBe(400);
-    // Open channel #help is skipped/never hijacked; falls back to #acme-help.
+
     const openFallback = await bindRepo("acme/help");
     expect(openFallback.status).toBe(201);
     expect((await openFallback.json() as { channel: string }).channel).toBe("#acme-help");
     expect(db.query("SELECT 1 FROM channels WHERE channel = '#help'").get()).toBeNull();
     db.exec("DELETE FROM project_repos; DELETE FROM channels; DELETE FROM channel_members");
 
-    // Missing CSRF header or Origin returns 403.
     const noCsrf = await bindRepo("acme/rocket", { ...headers, "Content-Type": "application/json" });
     expect(noCsrf.status).toBe(403);
 
-    // Oversized body (>8192 bytes) returns 413.
     const oversized = await app.request("/api/projects", {
       method: "POST",
       headers: jsonHeaders,

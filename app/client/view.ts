@@ -1,6 +1,3 @@
-// Which screen the shell shows. One place for the route chain the partials and the runtime used to
-// repeat. `view` is a plain object of getters over the reactive client state, so a template reads
-// `view.showsComposer` and re-runs when any flag it touched changes.
 export type ViewState = {
   authenticated: boolean;
   booting: boolean;
@@ -31,21 +28,21 @@ const ICONS: Record<PageName, string> = {
 
 export function createView(ui: ViewState) {
   return {
-    // Settings pages that swap the desktop left sidebar to Settings navigation.
+
     get inSettings(): boolean {
       return ui.profileRoute || ui.preferencesRoute || ui.settingsRoute || ui.invitationsRoute || ui.ircRoute || ui.agentsRoute || ui.adminRoute;
     },
-    // One of the pages opened from More (or the desktop settings sidebar).
+
     get onPage(): boolean {
       return this.inSettings || ui.channelsRoute;
     },
-    // Any route that replaces the conversation, including join and admission.
+
     get routed(): boolean {
       return this.onPage || ui.joinRoute || ui.admissionRoute;
     },
     get isProfile(): boolean { return ui.profileRoute; },
     get isSettings(): boolean { return ui.settingsRoute; },
-    // The page showing, in the order the header has always checked them; null on a conversation.
+
     get page(): PageName | null {
       if (ui.adminRoute) return "admin";
       if (ui.agentsRoute) return "agents";
@@ -59,7 +56,7 @@ export function createView(ui: ViewState) {
     },
     get pageTitle(): string { return TITLES[this.page ?? "profile"]; },
     get pageIcon(): string { return ICONS[this.page ?? "profile"]; },
-    // The conversation is the screen: no page on top and, on a phone, no tab screen.
+
     get inConversation(): boolean {
       return !this.onPage && (ui.isDesktop || ui.mobileNav === null);
     },
@@ -76,11 +73,11 @@ export function createView(ui: ViewState) {
     get showsComposer(): boolean {
       return ui.authenticated && this.inConversation && !ui.activeChannelArchived();
     },
-    // Toasts sit above the composer on a conversation and at the bottom edge everywhere else.
+
     get composerSpace(): boolean {
       return ui.authenticated && this.inConversation;
     },
-    // The phone tab bar: tab roots and More pages, never a conversation.
+
     get showsTabBar(): boolean {
       return !!ui.mobileNav || this.onPage;
     },

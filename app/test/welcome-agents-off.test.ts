@@ -2,7 +2,6 @@ import "./fixture.ts";
 
 import { expect, test } from "bun:test";
 
-// The agent card goes when the instance turns agents off. The flag is read at import.
 process.chdir(new URL("..", import.meta.url).pathname);
 process.env.SLIRC_AGENTS_ENABLED = "false";
 const { app } = await import("../src/server.ts");

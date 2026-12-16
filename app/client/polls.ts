@@ -1,9 +1,3 @@
-// Poll cards. The poll helper announces a poll as plain lines (what IRC clients read) carrying the
-// client-only tag +slirc/poll=<id>; Slirc draws a card from GET /api/polls/:id instead. Anyone can
-// put a client-only tag on their own line, so only a tagged line from the helper itself, for a poll
-// of the same channel, becomes a card; anything else renders as the text it is. Tallies the helper
-// posts for IRC clients (+slirc/poll-tally=<id>) are hidden here because the card is already live.
-
 import { foldIdentifier, type Message } from "@client/model.ts";
 import { MAX_OPTION, MAX_OPTIONS, MAX_QUESTION, MIN_OPTIONS, parsePoll, pollIntent, type PollRefusal } from "../shared/poll-parse.ts";
 
@@ -37,7 +31,6 @@ export type PollView = {
   canClose: boolean;
 };
 
-// The poll a line names, from its tags: a card announcement or a tally. Ids are plain digits.
 export function pollMark(tags: Record<string, string | undefined>): Message["poll"] | undefined {
   const card = tags[POLL_TAG];
   if (card && /^\d{1,9}$/.test(card)) return { id: Number(card), kind: "card" };
@@ -48,24 +41,20 @@ export function pollMark(tags: Record<string, string | undefined>): Message["pol
 
 const fromHelper = (message: Pick<Message, "authorNick">) => foldIdentifier(message.authorNick) === POLL_HELPER;
 
-// A tally the helper posted for IRC clients; the transcript leaves it out.
 export function isPollTally(message: Pick<Message, "poll" | "authorNick">): boolean {
   return message.poll?.kind === "tally" && fromHelper(message);
 }
 
-// The poll id a line should draw as a card, or null for an ordinary message.
 export function cardPollId(message: Pick<Message, "poll" | "authorNick">): number | null {
   return message.poll?.kind === "card" && fromHelper(message) ? message.poll.id : null;
 }
 
-// The picks after tapping `option` (1-based): one answer moves or is taken back; several toggle.
 export function nextPicks(view: Pick<PollView, "multi" | "mine">, option: number): number[] {
   const chosen = view.mine.includes(option);
   if (!view.multi) return chosen ? [] : [option];
   return chosen ? view.mine.filter((pick) => pick !== option) : [...view.mine, option].sort((a, b) => a - b);
 }
 
-// What the card shows before the server answers: the tap applied to the counts it already has.
 export function optimistic(view: PollView, picks: number[], me: string): PollView {
   const before = new Set(view.mine);
   const after = new Set(picks);
@@ -80,21 +69,19 @@ export function optimistic(view: PollView, picks: number[], me: string): PollVie
   return { ...view, options, mine: [...picks].sort((a, b) => a - b), voters: Math.max(0, voters) };
 }
 
-// Bar width: the share of people who picked this option, so bars of a multi-answer poll stay at most full.
 export function share(view: Pick<PollView, "voters">, option: Pick<PollOption, "count">): number {
   return view.voters ? Math.round((option.count / view.voters) * 100) : 0;
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-// The line under the question: how to answer and, for a timed poll, when it ends.
 export function pollHint(view: PollView, now = Date.now()): string {
   if (view.closedAt !== null) return `Closed · ${plural(view.voters, "vote")}`;
   const how = view.multi ? "Select one or more" : "Select one";
   if (view.closesAt === null) return how;
-  // Past its time but not yet closed by the server: the result is on its way.
+
   if (view.closesAt <= now) return `${how} · Closing`;
-  // Rounded to the unit it reads in, so a fresh one-hour poll says "1 hour", not "60 minutes".
+
   const left = Math.max(0, view.closesAt - now);
   const minutes = Math.max(1, Math.ceil(left / 60_000));
   const hours = Math.round(left / 3_600_000);
@@ -102,7 +89,6 @@ export function pollHint(view: PollView, now = Date.now()): string {
   return `${how} · Closes in ${when}`;
 }
 
-// The screen-reader name of one answer: label, count, and whether it is yours or the winner.
 export function optionLabel(view: PollView, index: number): string {
   const option = view.options[index]!;
   const parts = [option.label, plural(option.count, "vote")];
@@ -120,7 +106,6 @@ export function voteTime(at: number, now = Date.now()): string {
 
 type DraftOption = { key: number; text: string };
 
-// Options as the server takes them: trimmed, blanks dropped. Null when the dialog cannot send yet.
 export function draftPayload(question: string, options: DraftOption[]): { question: string; options: string[] } | null {
   const q = question.trim();
   const list = options.map((option) => option.text.trim()).filter(Boolean);
@@ -128,12 +113,8 @@ export function draftPayload(question: string, options: DraftOption[]): { questi
   return { question: q, options: list };
 }
 
-// What the New poll dialog opens with when a typed poll would be refused, and the field to fix first.
 export type PollPrefill = { question: string; options: string[]; closesIn: number | null; hint: string; focus: "question" | "closes" | number };
 
-// `@poll …` text the helper would refuse as a new poll, read into the dialog. Bare `@poll` opens it
-// empty. Null for a valid poll and for the helper's other commands (help, results, close, a vote),
-// which still go to the channel.
 export function pollPrefill(text: string, now = Date.now()): PollPrefill | null {
   const match = /^@poll\b[\s,:]*([\s\S]*)$/i.exec(text.trim());
   if (!match) return null;
@@ -148,11 +129,11 @@ export function pollPrefill(text: string, now = Date.now()): PollPrefill | null 
 
 function fromRefusal({ error, draft, field, index }: PollRefusal): PollPrefill {
   const options = draft.options.slice(0, MAX_OPTIONS);
-  // The dialog lists its own choices for when a poll closes; a typed span outside them is dropped.
+
   const closesIn = CLOSES_IN.some((choice) => choice.value === draft.closesIn) ? draft.closesIn : null;
   if (field === "question") return { question: draft.question, options, closesIn, hint: draft.question ? error : "Write a question.", focus: "question" };
   if (field === "closes") return { question: draft.question, options, closesIn, hint: error, focus: "closes" };
-  // Too few options: point at the first empty row, without the typed syntax ("commas or or").
+
   if (options.length < MIN_OPTIONS) return { question: draft.question, options, closesIn, hint: "Add at least two options.", focus: options.length };
   return { question: draft.question, options, closesIn, hint: error, focus: Math.min(index ?? 0, options.length - 1) };
 }
@@ -168,7 +149,7 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
   enabled: () => boolean;
   me: () => string;
-  // The channel a conversation id belongs to, and the one the composer is on (null outside a channel).
+
   wireFor: (conversationId: string) => string | null;
   composerChannel: () => string | null;
   nextTick: (callback?: () => void) => Promise<void>;
@@ -176,7 +157,7 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
 }) {
   const request = (...args: Parameters<typeof fetch>) => (deps.fetch ?? fetch)(...args);
   let keySeq = 0;
-  // Each load or vote bumps its poll's sequence, so a slow answer never overwrites a newer one.
+
   const seq = new Map<number, number>();
   const loading = new Set<number>();
   let invoker: HTMLElement | null = null;
@@ -199,7 +180,7 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     sending: false,
     error: "",
     dragging: -1,
-    // Polite screen-reader news: a move in the dialog, a poll sent or closed.
+
     status: "",
   });
 
@@ -216,13 +197,12 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
       if (!response.ok) return;
       local.views[id] = await response.json() as PollView;
     } catch {
-      // Offline: keep whatever the card showed; the next live event or reconnect loads it again.
+
     } finally {
       loading.delete(id);
     }
   }
 
-  // A loaded poll this conversation may draw: polls on, and the poll belongs to its channel.
   function drawable(id: number, conversationId: string): PollView | null {
     const view = local.views[id];
     if (!deps.enabled() || !view || view === "missing") return null;
@@ -230,7 +210,6 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     return wire && foldIdentifier(wire) === foldIdentifier(view.channel) ? view : null;
   }
 
-  // The card for a message, "loading" while its first read is on the way, or null for plain text.
   function card(message: Message): PollView | "loading" | null {
     if (!deps.enabled()) return null;
     const id = cardPollId(message);
@@ -242,7 +221,6 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     return drawable(id, message.conversationId);
   }
 
-  // A closing tally hides only while its poll's card is drawn; otherwise it is the only result shown.
   const hidesTally = (message: Message) => isPollTally(message) && !!drawable(message.poll!.id, message.conversationId);
 
   async function vote(view: PollView, option: number): Promise<void> {
@@ -285,11 +263,10 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     }
   }
 
-  // A live "poll" event: someone voted or the poll closed. Only polls this tab shows are read again.
   function changed(id: number): void {
     if (local.views[id] && local.views[id] !== "missing") void load(id);
   }
-  // The live stream reconnected: anything could have changed while it was down.
+
   function refreshAll(): void {
     for (const key of Object.keys(local.views)) changed(Number(key));
   }
@@ -314,11 +291,8 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
   };
   const voterName = (nick: string) => foldIdentifier(nick) === foldIdentifier(deps.me()) ? "You" : nick;
 
-  // The composer's + menu offers Poll only in a channel on a server with polls on.
   const canCreate = () => deps.enabled() && !!deps.composerChannel();
 
-  // `prefill` is a typed poll the helper would refuse: the dialog opens with what it said and the
-  // cursor on the first thing to fix.
   function openDialog(from?: EventTarget | null, prefill?: PollPrefill): void {
     local.plusOpen = false;
     if (!canCreate()) return;
@@ -363,7 +337,7 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     local.options = local.options.filter((_option, n) => n !== index);
     void focusOption(Math.min(index, local.options.length - 1));
   }
-  // Enter in an option moves to the next one, adding a row at the end.
+
   function optionKeydown(event: KeyboardEvent, index: number): void {
     if (event.key !== "Enter" || event.isComposing) return;
     event.preventDefault();
@@ -376,7 +350,7 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     local.options = next;
     local.status = `Moved to position ${to + 1} of ${next.length}`;
   }
-  // The drag handle is also a button: Up and Down move the option, for keyboards and screen readers.
+
   function handleKeydown(event: KeyboardEvent, index: number): void {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
@@ -384,8 +358,7 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     move(index, to);
     void deps.nextTick(() => document.querySelectorAll<HTMLElement>(".poll-option-handle")[Math.max(0, Math.min(to, local.options.length - 1))]?.focus());
   }
-  // Pointer drag on the handle, for mouse and touch alike: the row follows the pointer across the
-  // midpoints of its neighbours.
+
   function dragStart(event: PointerEvent, index: number): void {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -450,8 +423,6 @@ export function createPolls(reactive: <T extends object>(value: T) => T, deps: {
     local.dialogOpen = false;
   }
 
-  // Views handed over whole, from the signed-out peek: no read of its own, and a listed id without
-  // a view stays plain text instead of asking /api/polls.
   function prime(views: Record<number, PollView | "missing">): void {
     for (const [key, view] of Object.entries(views)) {
       const id = Number(key);

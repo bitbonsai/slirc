@@ -11,39 +11,30 @@ import { isConcat, wireParts } from "../shared/multiline.ts";
 import { readRelayHistory } from "./relay-history.ts";
 import { peekMessages } from "./peek.ts";
 
-// Verified live state of one room the agent has joined. `verified` means Ergo reported +s and +i for
-// a private channel (and every thread ancestor) before the JOIN was sent; a later MODE that drops
-// either flag evicts it. `publicRoom` marks an open/workspace attachment, which carries no private
-// proof and is usable only while its owner-only grant stands.
 type RoomState = { secret: boolean; inviteOnly: boolean; verified: boolean; publicRoom: boolean; ownerOnly: boolean };
-// One in-flight multiline echo. Lines are matched in order against the reserved text; only the
-// matching closing BATCH with every line present may mark the reply terminal.
+
 type EchoAssembly = { cid: string; destination: string; expected: string[]; received: string[]; lastMsgid: string; requestId: string };
 type Typing = { target: string; timer: ReturnType<typeof setInterval> };
-// One CHATHISTORY answer being collected. Queries run one at a time per runtime, so the batch is ours.
+
 export type HistoryEntry = { messageId: string; nick: string; text: string; time: string };
-// The reply_cid stays inside the transport: it is matched for resend dedupe, never returned as context.
+
 type RawHistoryEntry = HistoryEntry & { cid: string };
 type HistoryQuery = { channel: string; batch?: string; inner: Map<string, { entry: RawHistoryEntry; lines: string[] }>; items: RawHistoryEntry[]; complete: boolean; finish: () => void };
 type Runtime = {
   client: IrcClient; joined: Set<string>; rooms: Map<string, RoomState>; dmReady: boolean; listeners: Set<() => void>; echoes: Map<string, EchoAssembly>;
   typing: Map<string, Typing>; history: HistoryQuery | null; historyQueue: Promise<unknown>; redacted: Set<string>;
-  // Extra messages awaiting their echoed msgid, by cid, and agent deletions awaiting Ergo's answer, by msgid.
+
   posts: Map<string, (msgid: string) => void>; deletions: Map<string, (failure?: string) => void>;
 };
 const runtimes = new Map<string, Runtime>();
 const connecting = new Map<string, Promise<void>>();
 
-// Typing refresh, the wait for a write's echo before it turns uncertain, the IRC reconnect delay and
-// the room-history read budget. Tests shorten these; production never changes them.
 export const transportTimers = { typingRefreshMs: 3_000, echoTimeoutMs: 15_000, roomHoldMs: 5_000, reconnectMs: 5_000, historyTimeoutMs: 2_000, awayGraceMs: 120_000, awaySteadyMs: 10 * 60_000 };
 export const ROOM_CONTEXT_LIMIT = 50;
 export const MAX_HISTORY_LIMIT = 100;
-// Ergo answers CHATHISTORY in milliseconds; a silent server must not hold an accept for long.
+
 const MAX_HISTORY_TEXT = 2_000;
 
-// Route CHATHISTORY batch lines (including nested multiline batches) into the open query. They
-// never reach request handling: history is context, not work.
 function captureHistory(runtime: Runtime, message: { command: string; params: string[]; tags: Record<string, string>; prefix?: string }): boolean {
   const query = runtime.history;
   if (!query) return false;
@@ -83,8 +74,6 @@ function captureHistory(runtime: Runtime, message: { command: string; params: st
   return true;
 }
 
-// Ascending messages strictly before `before` (`msgid=…`, `timestamp=…` or `*`), as Ergo returns them.
-// `complete` is true only when Ergo closed the history batch, not on a timeout or FAIL.
 function queryHistory(runtime: Runtime, channel: string, before: string, limit: number, command: "BEFORE" | "AROUND" = "BEFORE"): Promise<{ items: RawHistoryEntry[]; complete: boolean }> {
   const run = runtime.historyQueue.then(() => new Promise<{ items: RawHistoryEntry[]; complete: boolean }>((resolve) => {
     const query: HistoryQuery = { channel: normalized(channel), inner: new Map(), items: [], complete: false, finish: () => {} };
@@ -105,16 +94,12 @@ async function roomHistory(runtime: Runtime, channel: string, before: string, li
   return (await queryHistory(runtime, channel, before, limit)).items.map(({ cid: _cid, ...entry }) => entry);
 }
 
-// Whether a message with this reply_cid is in the room's latest history. `checked` is false when
-// Ergo did not answer completely, so a caller never treats silence as "not sent".
 async function historyByCid(runtime: Runtime, channel: string, cid: string): Promise<{ checked: boolean; msgid: string | null }> {
   const { items, complete } = await queryHistory(runtime, channel, "*", MAX_HISTORY_LIMIT);
   const hit = items.find((entry) => entry.cid === cid);
   return { checked: complete || !!hit, msgid: hit ? hit.messageId || cid : null };
 }
 
-// Room messages since the agent last spoke there, oldest first, bounded by count and stored size.
-// A DM carries no extra context: the whole conversation is the owner talking to this agent.
 async function requestContext(binding: Binding, channel: string, msgid: string): Promise<HistoryEntry[]> {
   const runtime = runtimes.get(binding.id);
   const room = normalized(channel);
@@ -127,7 +112,6 @@ async function requestContext(binding: Binding, channel: string, msgid: string):
   return context;
 }
 
-// Open channels are readable without attachment. The retired `#t-` rooms never are.
 function openHistoryChannel(room: string): boolean {
   if (/^#t-/i.test(room)) return false;
   const info = channelInfo(room);
@@ -141,8 +125,6 @@ async function openHistoryAllowed(binding: Binding, leaseId: string, room: strin
     && validLease(binding, leaseId) && !!authorizedBindingById(binding.id);
 }
 
-// Reading an open channel does not attach the agent or allow it to post there. Private reads
-// still require the delivery grant. Both paths recheck access after Ergo answers.
 export async function readRoomHistory(binding: Binding, leaseId: string, channel: string, before: string, limit: number): Promise<HistoryEntry[] | null | "unavailable"> {
   const room = normalized(channel);
   const runtime = runtimes.get(binding.id);
@@ -163,8 +145,6 @@ export async function readRoomHistory(binding: Binding, leaseId: string, channel
   return entries;
 }
 
-// IRCv3 typing while accepted work runs, refreshed until the request leaves `accepted` (reply, fail,
-// uncertainty, eviction). Client-only tags need message-tags on this connection; otherwise silent.
 function startTyping(binding: Binding, requestId: string, destination: string): void {
   const runtime = runtimes.get(binding.id);
   if (!runtime || runtime.typing.has(requestId) || !runtime.client.enabledCapabilities.has("message-tags")) return;
@@ -193,11 +173,8 @@ function clearTyping(runtime: Runtime): void {
   runtime.typing.clear();
 }
 
-// ponytail: one bounded queue per binding; raise if the owner genuinely needs a larger backlog.
 export const MAX_QUEUED_REQUESTS = 50;
 
-// Owner-only, content-free snapshots. A live lease and the real private DM are required even
-// for a queued label. Replacing the snapshot clears terminal, revoked and disconnected work.
 export function ownerAgentRequestStates(nick: string) {
   const owner = accountByNick(nick);
   const requests: { channel: string; messageId: string; state: "Queued" | "Working" }[] = [];
@@ -241,43 +218,34 @@ export function subscribeAgent(bindingId: string, wake: () => void): () => void 
   return () => runtime.listeners.delete(wake);
 }
 
-// Attachment is only real once the DM JOIN has been observed. A connected socket or a sent JOIN
-// write is not proof, so readiness/introduction stays blocked until then.
 export function agentRuntimeConnected(bindingId: string): boolean {
   const runtime = runtimes.get(bindingId);
   return !!runtime?.client && runtime.dmReady;
 }
 
-// Presence dot for an agent account: its bound session holds a live lease and the transport saw
-// the DM JOIN. Legacy agents with no ready binding are never attached; IRC presence proves nothing.
 export function agentAttached(nick: string, now = Date.now()): boolean {
   const binding = db.query("SELECT id FROM agent_session_bindings WHERE nick=? COLLATE NOCASE AND status='ready' AND lease_id IS NOT NULL AND lease_expires_at>?")
     .get(nick, now) as { id: string } | null;
   return !!binding && agentRuntimeConnected(binding.id);
 }
 
-// Last attachment announced per agent nick, so lease renewals and repeat syncs publish nothing.
 const announcedPresence = new Map<string, boolean>();
-// A sleeping laptop wakes for a minute or so every hour and its session reattaches each time. One
-// notice covers the whole stretch: after a notice, the next drop owes another only once the session
-// had stayed attached for awaySteadyMs. Binding id -> when it last attached; ids already told.
+
 const attachedSince = new Map<string, number>();
 const toldAway = new Set<string>();
 
-// Tell the owner and everyone sharing a room with the agent when its attachment actually flips.
-// Lease expiry has no event of its own, so the app entrypoint also runs this on a short timer.
 export function syncAgentPresence(now = Date.now()): void {
   for (const { id, nick, owner_nick: owner, status } of db.query("SELECT id, nick, owner_nick, status FROM agent_session_bindings").all() as { id: string; nick: string; owner_nick: string; status: string }[]) {
     const key = nick.toLowerCase();
     if (status === "revoked" && !announcedPresence.has(key)) continue;
     const attached = agentAttached(nick, now);
-    // Any attached sweep clears an owed notice, so a quick reconnect never leaves one behind.
+
     if (attached) clearAway(id);
     const before = announcedPresence.get(key);
     if (before === attached) continue;
     announcedPresence.set(key, attached);
     if (attached) attachedSince.set(id, now);
-    // Only a drop this process saw starts a notice here. A restart's owed notices were marked in the database by resetAgentSessionState.
+
     if (!attached && before === true) {
       if (now - (attachedSince.get(id) ?? now) >= transportTimers.awaySteadyMs) toldAway.delete(id);
       if (!toldAway.has(id)) markAway(id, now);
@@ -285,12 +253,11 @@ export function syncAgentPresence(now = Date.now()): void {
     for (const person of agentAudience(nick, owner)) publish(person, "agent-presence", { nick, attached });
   }
   tellAway(now);
-  // Lease expiry has no callback; the same sweep removes stale execution labels.
+
   const owners = db.query("SELECT DISTINCT owner_nick FROM agent_session_bindings").all() as { owner_nick: string }[];
   for (const { owner_nick } of owners) syncAgentRequestStates(owner_nick);
 }
 
-// The offline notice is owed from `away_since` (epoch ms) in the database, so a restart keeps it.
 function markAway(bindingId: string, now: number): void {
   db.query("UPDATE agent_session_bindings SET away_since=COALESCE(away_since, ?) WHERE id=? AND status='ready'").run(now, bindingId);
 }
@@ -299,25 +266,22 @@ function clearAway(bindingId: string): void {
   db.query("UPDATE agent_session_bindings SET away_since=NULL WHERE id=? AND away_since IS NOT NULL").run(bindingId);
 }
 
-// What an agent says in its owner's DM once its session has been gone for the grace period: how
-// to bring that exact session back, and where to delete the agent.
 export function awayNotice(binding: Pick<Binding, "harness" | "session_id" | "session_file">, origin = configuredAppOrigin()): string {
   const name = harnessById(binding.harness)?.name;
   const id = /^[A-Za-z0-9_-]{1,128}$/.test(binding.session_id) ? binding.session_id : "";
   const quoted = (path: string) => /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
-  // The command never ends a sentence, so copying it picks up no full stop.
+
   let back = "Resume it in the folder it ran in";
   if (binding.harness === "pi" && id) back = `Run pi --session ${id}`;
   if (binding.harness === "claude" && id) {
-    // The Claude Code listener sends its folder as the session file.
+
     const folder = binding.session_file.startsWith("/") ? binding.session_file : "";
     back = folder ? `Run cd ${quoted(folder)} && claude --resume ${id}` : `Run claude --resume ${id} in the folder it ran in`;
   }
-  // The agent itself is speaking, so it says "my" throughout.
+
   return `My ${name ? `${name} ` : ""}session went offline. ${back} to bring me back. To delete me, use Remove on ${origin}/agents`;
 }
 
-// The client-only tag lets Slirc draw the notice as a card; IRC clients read the same plain line.
 function awayLine(binding: Binding): string {
   return `@+slirc/agent-offline=${binding.harness} PRIVMSG ${binding.dm} :${awayNotice(binding)}`;
 }
@@ -328,8 +292,6 @@ function within<T>(promise: Promise<T>, ms = 5_000): Promise<T> {
     .finally(() => clearTimeout(timer));
 }
 
-// No live runtime: connect as the agent with the credentials its runtime uses, join the DM the same
-// verified way, post the line and leave once the server echoes it back. Never a public channel.
 async function postAwayDetached(binding: Binding): Promise<boolean> {
   const dm = normalized(binding.dm || "");
   if (!validTarget(binding, dm, dm) || !await verifyPrivateChain([dm])) return false;
@@ -357,8 +319,6 @@ async function postAwayDetached(binding: Binding): Promise<boolean> {
   }
 }
 
-// Owed notices whose grace period has passed. A quick reconnect cleared its mark already; a revoked
-// or removed agent says nothing and loses the mark. Each notice is posted once, then cleared.
 const awayPosting = new Set<string>();
 function tellAway(now: number): void {
   const due = db.query("SELECT * FROM agent_session_bindings WHERE away_since IS NOT NULL AND away_since <= ?")
@@ -382,8 +342,6 @@ function agentRooms(binding: Binding): string[] {
   return memberChannels(binding.nick).filter((room) => agentCanReadChannel(binding.nick, room));
 }
 
-// The channel whose live private-mode proof must hold. Legacy thread rooms were the only reason
-// this walked a chain; a channel stands alone now.
 function roomChain(channel: string): string[] {
   return [normalized(channel)];
 }
@@ -396,8 +354,6 @@ async function verifyPrivateChain(chain: string[]): Promise<boolean> {
   return true;
 }
 
-// Verify, then JOIN. Private rooms never emit a JOIN without the live +s/+i proof; open and
-// workspace rooms are joined plainly and carry the owner-only grant instead.
 async function joinRoom(runtime: Runtime, binding: Binding, channel: string): Promise<boolean> {
   const room = normalized(channel);
   if (runtime.joined.has(room)) return true;
@@ -416,8 +372,6 @@ async function joinRoom(runtime: Runtime, binding: Binding, channel: string): Pr
   return runtime.client.send(`JOIN ${room}`);
 }
 
-// A channel the transport may deliver through: joined, and either a live-verified private room or
-// an open/workspace room whose owner-only grant still stands.
 function deliveryAllowed(binding: Binding, channel: string): boolean {
   const runtime = runtimes.get(binding.id);
   const room = normalized(channel);
@@ -427,8 +381,6 @@ function deliveryAllowed(binding: Binding, channel: string): boolean {
   return state.verified && state.secret && state.inviteOnly;
 }
 
-// Stop using a room whose live private state is gone (MODE change, KICK, PART, revoked grant) and
-// drop the cached request content that referred to it. Accepted work becomes uncertain, not rerunnable.
 function evictRoom(runtime: Runtime, binding: Binding, channel: string, reason = "Private access changed"): void {
   const room = normalized(channel);
   if (!runtime.joined.has(room) && !runtime.rooms.has(room)) return;
@@ -446,7 +398,6 @@ function evictRoom(runtime: Runtime, binding: Binding, channel: string, reason =
   wakeAgent(binding.id);
 }
 
-// Narrow server hook: a new invite grant must be joined without waiting for a reconnect.
 export async function joinAgentRoomForNick(nick: string, channel: string): Promise<void> {
   const binding = db.query("SELECT * FROM agent_session_bindings WHERE nick=? AND status='ready'").get(nick) as Binding | null;
   const runtime = binding && runtimes.get(binding.id);
@@ -454,7 +405,6 @@ export async function joinAgentRoomForNick(nick: string, channel: string): Promi
   await joinRoom(runtime, binding, normalized(channel));
 }
 
-// Narrow server hook: a removal/kick must stop delivery and clear revoked context immediately.
 export function evictAgentRoomForNick(nick: string, channel: string): void {
   const binding = db.query("SELECT * FROM agent_session_bindings WHERE nick=? AND status='ready'").get(nick) as Binding | null;
   const runtime = binding && runtimes.get(binding.id);
@@ -462,9 +412,7 @@ export function evictAgentRoomForNick(nick: string, channel: string): void {
 }
 
 function ownerMention(binding: Binding, joined: Set<string>, message: { command: string; params: string[]; tags: Record<string,string> }): { room: string; text: string; msgid: string; context: unknown[] } | null {
-  // CRITICAL: a channel trigger is always the owner's own authenticated account tag. An open or
-  // workspace attachment is owner-only, so a stranger's message there, even one that mentions the
-  // agent, is history and never work. slirc_history still lets the owner's agent read the room.
+
   if (message.command !== "PRIVMSG" || message.tags.account?.toLowerCase() !== binding.owner_nick.toLowerCase()) return null;
   const room = normalized(message.params[0] || "");
   if (!joined.has(room) || !message.tags.msgid) return null;
@@ -487,8 +435,7 @@ function createRequest(binding: Binding, mention: { room: string; text: string; 
   const author = accountByNick(binding.owner_nick);
   if (!author || author.id !== binding.owner_account_id || mention.text.length > 8_000) return null;
   const source = normalized(mention.room);
-  // Strict target (own DM, an explicit secret/thread grant, or an owner-only open/workspace room)
-  // plus live delivery proof; a revoked or unproven room never creates work.
+
   if (!validTarget(binding, source, source) || !deliveryAllowed(binding, source)) return null;
   const queued = db.query(`SELECT COUNT(*) AS n FROM agent_session_requests
     WHERE binding_id=? AND status IN ('pending','offered','needs_confirmation')`).get(binding.id) as { n: number };
@@ -506,9 +453,6 @@ function createRequest(binding: Binding, mention: { room: string; text: string; 
   return id;
 }
 
-// Owner-only forward: the maintainer hands one message from a room they can read to their own
-// agent with an optional note. The agent answers publicly in that same room. Only the binding's
-// owner account may call this, and the agent must already be attached there.
 export async function forwardToAgent(binding: Binding, ownerAccountId: string, channel: string, messageId: string, note = ""): Promise<{ id: string } | { error: string; status: number }> {
   if (binding.owner_account_id !== ownerAccountId || !authorizedBindingById(binding.id) || binding.status !== "ready") return { error: "agent not found", status: 404 };
   const room = normalized(channel);
@@ -559,19 +503,17 @@ async function connectTransport(binding: Binding): Promise<void> {
       .run(Date.now(), binding.id, requestId);
     wakeAgent(binding.id);
   };
-  // Authoritative echo of our own send. Only a matching destination, correlation, sender and exact
-  // content may confirm; a multiline is terminal only on its matching closing BATCH with every line.
+
   const handleSelfEcho = (message: { command: string; params: string[]; tags: Record<string, string>; prefix?: string }): boolean => {
     const cid = message.tags["+slirc/cid"] || "";
     const batch = message.tags.batch || "";
-    // An extra message (sendToRequest) learns its msgid from its echoed line or multiline opener.
+
     const post = cid && message.tags.msgid ? runtime.posts.get(cid) : undefined;
     if (post && (message.command === "PRIVMSG" || (message.command === "BATCH" && message.params[0]?.startsWith("+")))) post(message.tags.msgid);
     if (message.command === "BATCH" && message.params[0]?.startsWith("+") && message.params[1] === "draft/multiline") {
       const ref = message.params[0].slice(1);
       const target = normalized(message.params[2] || "");
-      // Ergo assigns its own batch ref and strips the cid from the lines, keeping it on the echoed
-      // opener. Correlate the opener by cid and key the assembly by the server-assigned ref.
+
       const row = cid ? db.query("SELECT id,reply_channel,reply_cid,reply_text FROM agent_session_requests WHERE binding_id=? AND reply_cid=? AND status IN ('replying','failing')").get(binding.id, cid) as any : null;
       if (row && target === normalized(row.reply_channel) && echoes.size < 32) {
         echoes.set(`${binding.id}:${ref}`, { cid: row.reply_cid, destination: target, expected: replyParts(String(row.reply_text ?? ""), row.reply_channel).map((part) => part.text), received: [], lastMsgid: message.tags.msgid || "", requestId: row.id });
@@ -602,8 +544,7 @@ async function connectTransport(binding: Binding): Promise<void> {
         }
       }
       if (batch) {
-        // Ergo echoes multiline lines with only a server batch tag (no msgid, no cid): a line is
-        // acknowledged only inside its echoed opener assembly.
+
         const assembly = echoes.get(`${binding.id}:${batch}`);
         if (assembly) {
           const index = assembly.received.length;
@@ -624,7 +565,7 @@ async function connectTransport(binding: Binding): Promise<void> {
     return false;
   };
   const client = new IrcClient({
-    // Same trusted container-network endpoint as the existing grants connection.
+
     host, port,
     nick: binding.nick, realname: "Slirc session agent", saslUser: binding.nick, saslPass: bindingIrcPassword(binding),
     capabilities: ["account-tag", "server-time", "message-tags", "batch", "draft/multiline", "draft/message-redaction", "echo-message"],
@@ -650,14 +591,14 @@ async function connectTransport(binding: Binding): Promise<void> {
           batch.rejected = true;
           batch.lines = [];
         } else {
-          // A concat part continues the line before it (a long line cut to fit Ergo's 512 bytes).
+
           if (isConcat(message.tags) && batch.lines.length) batch.lines[batch.lines.length - 1] += text;
           else batch.lines.push(text);
           batch.lastMsgid = message.tags.msgid;
         }
         return;
       }
-      // Unknown/rejected batches must never turn their remaining lines into independent requests.
+
       if (message.command === "PRIVMSG" && message.tags.batch
         && message.prefix?.split("!", 1)[0].toLowerCase() !== binding.nick.toLowerCase()) return;
       if (message.command === "BATCH" && message.params[0]?.startsWith("-") && multiline.has(message.params[0].slice(1))) {
@@ -667,7 +608,7 @@ async function connectTransport(binding: Binding): Promise<void> {
         const text = batch.lines.join("\n");
         const assembled = { command: "PRIVMSG", params: [batch.target, text], tags: { ...batch.tags }, prefix: batch.prefix };
         if (!batch.tags.msgid) assembled.tags.msgid = batch.lastMsgid || "";
-        // Feed assembled requests, edits, and owner confirmations through the same guarded path below.
+
         message = assembled as typeof message;
       }
       if (message.command === "JOIN" && self) {
@@ -676,7 +617,7 @@ async function connectTransport(binding: Binding): Promise<void> {
         if (room === dm) {
           runtime.dmReady = true;
           syncAgentPresence();
-          // Readiness is now confirmed; deliver the one-time introduction that attach could not.
+
           const lease = db.query("SELECT lease_id FROM agent_session_bindings WHERE id=? AND status='ready' AND lease_id IS NOT NULL AND lease_expires_at>?")
             .get(binding.id, Date.now()) as { lease_id: string } | null;
           if (lease) { try { introduceAgent(binding, lease.lease_id); } catch {} sendPendingReview(binding, lease.lease_id); }
@@ -699,7 +640,7 @@ async function connectTransport(binding: Binding): Promise<void> {
             else if (flag === "s") state.secret = adding;
             else if (flag === "i") state.inviteOnly = adding;
           }
-          // Unknown or changed private state fails closed: drop the room and its cached requests.
+
           if (!state.secret || !state.inviteOnly) evictRoom(runtime, binding, room, "Channel is no longer private");
         }
       }
@@ -712,13 +653,10 @@ async function connectTransport(binding: Binding): Promise<void> {
         const channel = normalized(message.params[0] || "");
         const msgid = message.params[1] || "";
         if (self) runtime.deletions.get(msgid)?.();
-        // Context fetched later must not bring deleted text back.
+
         runtime.redacted.add(msgid);
         if (runtime.redacted.size > 500) runtime.redacted.delete(runtime.redacted.values().next().value!);
-        // A REDACT observed on the authoritative server connection is an authoritative deletion:
-        // Ergo only emits it after validating author/moderation permission. Do not gate it on the
-        // owner account tag, because a moderator or server redaction does not carry one; the event
-        // itself is the proof, and a client tag is never trusted as one.
+
         const rows = db.query("SELECT id,current_msgid,status,context,text FROM agent_session_requests WHERE binding_id=? AND source_channel=?")
           .all(binding.id, channel) as { id: string; current_msgid: string; status: string; context: string; text: string }[];
         db.transaction(() => {
@@ -727,10 +665,9 @@ async function connectTransport(binding: Binding): Promise<void> {
             try { context = JSON.parse(row.context); } catch {}
             const clean = context.filter((entry) => entry?.messageId !== msgid);
             const current = row.current_msgid === msgid;
-            if (!current && clean.length === context.length) continue; // unrelated message
+            if (!current && clean.length === context.length) continue;
             const cancellable = ["pending","offered","needs_confirmation"].includes(row.status);
-            // Unaccepted work is cancelled. Accepted/in-flight keeps its delivery/execution state
-            // but loses the deleted source text. Terminal records only lose the deleted content.
+
             const status = current && cancellable ? "cancelled" : row.status;
             db.query(`UPDATE agent_session_requests SET status=?,text=?,context=?,updated_at=? WHERE id=? AND binding_id=?`)
               .run(status, current ? "" : row.text, JSON.stringify(clean), Date.now(), row.id, binding.id);
@@ -752,12 +689,11 @@ async function connectTransport(binding: Binding): Promise<void> {
         const editText = message.params[1];
         if (editOf && msgid && editText) {
           const outcome = db.transaction(() => {
-            // Pre-acceptance: latest text and message ID, new revision, confirmation invalidated.
+
             const pending = db.query(`UPDATE agent_session_requests SET current_msgid=?,revision=revision+1,text=?,context='[]',status='needs_confirmation',confirm_revision=NULL,updated_at=?
               WHERE binding_id=? AND source_channel=? AND current_msgid=? AND author_account_id=? AND status IN ('pending','offered','needs_confirmation')`)
               .run(msgid, editText.slice(0, 8_000), Date.now(), binding.id, channel, editOf, binding.owner_account_id);
-            // Post-acceptance: track the replacement ID/revision and clear source context, but never
-            // cancel or requeue accepted/in-flight execution.
+
             const active = db.query(`UPDATE agent_session_requests SET current_msgid=?,revision=revision+1,text=?,context='[]',updated_at=?
               WHERE binding_id=? AND source_channel=? AND current_msgid=? AND author_account_id=? AND status IN ('accepted','replying','failing')`)
               .run(msgid, editText.slice(0, 8_000), Date.now(), binding.id, channel, editOf, binding.owner_account_id);
@@ -797,9 +733,6 @@ async function connectTransport(binding: Binding): Promise<void> {
   for (const room of agentRooms(binding)) await joinRoom(runtime, binding, room);
 }
 
-// Owner review list for requests that arrived while no adapter was attached. Sent once per adapter
-// lease (from attach, or from the DM JOIN when attach came first), bounded to five previews, and
-// never an automatic replay: only an owner `confirm` in the DM authorizes work.
 const reviewedLeases = new Map<string, string>();
 export function sendPendingReview(binding: Binding, leaseId: string): boolean {
   const runtime = runtimes.get(binding.id);
@@ -816,7 +749,7 @@ export function sendPendingReview(binding: Binding, leaseId: string): boolean {
 export function introduceAgent(binding: Binding, leaseId: string): string {
   if (!validLease(binding, leaseId)) throw new Error("agent session is not attached");
   const runtime = runtimes.get(binding.id);
-  // Confirmed DM membership, not a socket or a JOIN write, is the readiness signal.
+
   if (!runtime?.dmReady || !deliveryAllowed(binding, binding.dm || "")) return "pending";
   const cid = crypto.randomUUID();
   const session = binding.session_name ? ` session "${binding.session_name.replace(/[\r\n]/g, " ").slice(0, 80)}"` : " session";
@@ -846,18 +779,12 @@ export async function offeredRequests(binding: Binding): Promise<unknown[]> {
   const unsafe = await pruneUnsafeRequests(binding);
   const rows = db.query(`SELECT id,source_channel,reply_channel,current_msgid,revision,text,context,status FROM agent_session_requests
     WHERE binding_id=? AND status='offered' ORDER BY created_at LIMIT 50`).all(binding.id) as { source_channel: string; reply_channel: string }[];
-  // Recheck current membership/room state on every read, and never expose a channel whose live
-  // private proof failed even if the guarded DB transition skipped it for a newer revision.
+
   return rows.filter((row) => !unsafe.has(normalized(row.source_channel)) && !unsafe.has(normalized(row.reply_channel))
     && validTarget(binding, row.source_channel, row.reply_channel)
     && deliveryAllowed(binding, row.source_channel) && deliveryAllowed(binding, row.reply_channel));
 }
 
-// Terminal outcomes are never rewritten. A request whose room is no longer provably private has its
-// cached content cleared: unaccepted work is cancelled, accepted/in-flight work becomes uncertain.
-// The decision is applied in a transaction against the current row (status + revision), because an
-// awaited probe lets an accept/reply/edit land first. Returns the channels proven unsafe this pass
-// so the caller cannot expose them even when a newer revision skipped the write.
 async function pruneUnsafeRequests(binding: Binding): Promise<Set<string>> {
   const rows = db.query(`SELECT id,source_channel,reply_channel,status,revision FROM agent_session_requests
     WHERE binding_id=? AND status IN ('pending','offered','needs_confirmation','accepted','replying','failing')`).all(binding.id) as { id: string; source_channel: string; reply_channel: string; status: string; revision: number }[];
@@ -890,10 +817,10 @@ async function pruneUnsafeRequests(binding: Binding): Promise<Set<string>> {
         const destination = normalized(row.reply_channel);
         if (!unsafe.has(source) && !unsafe.has(destination)) continue;
         const current = db.query("SELECT status,revision FROM agent_session_requests WHERE id=? AND binding_id=?").get(row.id, binding.id) as { status: string; revision: number } | null;
-        // A newer revision means an edit landed during the probe: leave it for the next pass.
+
         if (!current || current.revision !== row.revision) continue;
         if (["replied","failed","cancelled","uncertain"].includes(current.status)) continue;
-        // Re-evaluate synchronously: if the room is safe again and the live probe never failed it, skip.
+
         if (!syncUnsafe(source) && liveChecked.get(source) !== true && !syncUnsafe(destination) && liveChecked.get(destination) !== true) continue;
         const cancellable = ["pending","offered","needs_confirmation"].includes(current.status);
         const allowed = cancellable ? "('pending','offered','needs_confirmation')" : "('accepted','replying','failing')";
@@ -908,30 +835,24 @@ async function pruneUnsafeRequests(binding: Binding): Promise<Set<string>> {
   return unsafe;
 }
 
-// Full live proof across the room and every thread ancestor. The transport's joined-room state is
-// necessary but not sufficient: an ancestor mode change is only observable by re-probing Ergo.
 async function deliveryChainLive(binding: Binding, channel: string): Promise<boolean> {
   const room = normalized(channel);
   if (!validTarget(binding, room, room) || !deliveryAllowed(binding, room)) return false;
-  // An owner-only open/workspace room has no private flags to re-probe; its grant is rechecked in
-  // deliveryAllowed above. Private rooms still need the full live +s/+i chain.
+
   return runtimes.get(binding.id)?.rooms.get(room)?.publicRoom ? true : verifyPrivateChain(roomChain(room));
 }
 
 export async function acceptRequest(binding: Binding, leaseId: string, id: string, revision: number): Promise<any | null> {
   if (!validLease(binding, leaseId)) return null;
-  // One unresolved accepted/executing request per binding. Siblings bind to their own binding id
-  // and are unaffected; additional work stays server-side offered until the active one is terminal.
+
   if (hasActiveRequest(binding.id)) return null;
   const probe = db.query("SELECT source_channel,current_msgid FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as { source_channel: string; current_msgid: string } | null;
   if (!probe || !await deliveryChainLive(binding, probe.source_channel)) return null;
-  // A mention in a room carries what was said there since the agent last replied. An edit during
-  // this await bumps the revision, so the transaction below refuses the stale context.
+
   const context = await requestContext(binding, probe.source_channel, probe.current_msgid);
   const now = Date.now();
   const row = db.transaction(() => {
-    // Revalidate after the awaited live probes: a lease that expired, was revoked, or was replaced
-    // mid-check must not accept, and neither must a binding whose immutable accounts are gone.
+
     if (!validLease(binding, leaseId)) return null;
     if (!authorizedBindingById(binding.id)) return null;
     if (hasActiveRequest(binding.id)) return null;
@@ -947,12 +868,10 @@ export async function acceptRequest(binding: Binding, leaseId: string, id: strin
   })();
   if (!row) return null;
   startTyping(binding, row.id, row.reply_channel);
-  // Only the owner can author a request, so the author is the owner's nick.
+
   return { id: row.id, revision, source: row.source_channel, destination: row.reply_channel, author: binding.owner_nick, text: row.text, context };
 }
 
-// Only the accepting live Pi lease may acknowledge a native start. This does not change the
-// delivery state machine or make uncertain work eligible for replay.
 export function startRequest(binding: Binding, leaseId: string, id: string): boolean {
   if (binding.harness !== "pi" || !validLease(binding, leaseId) || !authorizedBindingById(binding.id)) return false;
   const row = db.query("SELECT source_channel,reply_channel FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as { source_channel: string; reply_channel: string } | null;
@@ -963,25 +882,19 @@ export function startRequest(binding: Binding, leaseId: string, id: string): boo
   return !!result.changes;
 }
 
-// Active = accepted but not yet terminal (replied/failed/cancelled/uncertain).
 function hasActiveRequest(bindingId: string): boolean {
   return !!db.query("SELECT 1 FROM agent_session_requests WHERE binding_id=? AND status IN ('accepted','replying','failing') LIMIT 1").get(bindingId);
 }
 
-// Classify a refused accept for the adapter so a busy sibling stays eligible instead of being
-// poisoned as uncertain. This is advisory: the transaction above is the authoritative gate.
 export function acceptRefusal(binding: Binding, id: string, revision: number): "busy" | "stale" {
   const request = db.query("SELECT status,revision FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as { status: string; revision: number } | null;
   if (hasActiveRequest(binding.id) && request && request.revision === revision && ["offered", "needs_confirmation"].includes(request.status)) return "busy";
   return "stale";
 }
 
-// One explicit startup reset, called only from the app entrypoint. A new process is a continuity
-// gap: leases are dropped and every unaccepted/in-flight request becomes a content-free uncertainty
-// record. Never call this as an import side effect. Terminal rows are untouched.
 export function resetAgentSessionState(now = Date.now()): void {
   db.transaction(() => {
-    // A session attached when the process stopped is detached now: its offline notice is owed unless it reattaches within the grace period.
+
     db.query("UPDATE agent_session_bindings SET away_since=COALESCE(away_since, ?) WHERE status='ready' AND lease_id IS NOT NULL").run(now);
     db.query("UPDATE agent_session_bindings SET lease_id=NULL,lease_nonce=NULL,lease_expires_at=NULL WHERE status='ready'").run();
     db.query(`UPDATE agent_session_requests SET status='uncertain', text='', context='[]', confirm_revision=NULL, updated_at=?
@@ -994,42 +907,36 @@ export function validTarget(binding: Binding, source: string, destination: strin
   if (room !== normalized(destination)) return false;
   const info = channelInfo(room);
   if (!info && !isOpenChannel(room)) return false;
-  // A direct room is only valid when it is this binding's real DM; a name starting `#dm-` proves nothing.
+
   if (info?.visibility === "direct" && room !== normalized(binding.dm || "")) return false;
   if (!agentCanReadChannel(binding.nick, room)) return false;
-  // Owner-only attachments stay tied to the owner's own access: open rooms are readable by all,
-  // workspace rooms need the owner's membership, and private rooms keep the agent's rules.
+
   if (isOpenChannel(room)) return true;
   if (info?.visibility === "workspace") return isMember(binding.owner_nick, room);
   return agentCanReadChannel(binding.owner_nick, room);
 }
 
-// Ergo's multiline max-bytes (4096 in every Slirc config): a larger batch is refused whole. Each
-// reply line is cut to fit Ergo's 512-byte line (see shared/multiline.ts) and the echo is matched
-// against those same parts.
 export const MAX_REPLY_BYTES = 4_000;
 export const replyParts = (text: string, target: string): { text: string; concat: boolean }[] => wireParts(text, target);
 
 async function submitRequestText(binding: Binding, leaseId: string, id: string, text: string, failing = false, hold: (until: Promise<unknown>) => void = () => {}): Promise<string> {
   if (!validLease(binding, leaseId)) throw new Error("session lease expired");
   if (!text.trim() || /[\0\r]/.test(text)) throw new Error("reply text is invalid");
-  // Validate wire shape before reserving so a reserved reply is exactly what will be sent.
+
   if (text.split("\n").length > 30 || Buffer.byteLength(text, "utf8") > MAX_REPLY_BYTES) throw new Error(`reply is too long: at most 30 lines and ${MAX_REPLY_BYTES} bytes`);
   const request = db.query("SELECT source_channel,reply_channel FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as { source_channel: string; reply_channel: string } | null;
   if (!request) throw new Error("request is not accepted by this session");
-  // Fixed destination: the recorded reply channel when still authorized, otherwise the owner DM for
-  // an explicit failure. Every candidate is re-proved live (room plus ancestors) before sending.
+
   const replyOk = validTarget(binding, request.source_channel, request.reply_channel) && deliveryAllowed(binding, request.reply_channel);
   const destination = replyOk ? request.reply_channel : failing && binding.dm ? binding.dm : "";
   if (!destination || !await deliveryChainLive(binding, destination)) throw new Error("reply destination is no longer authorized");
   const runtime = runtimes.get(binding.id);
-  // Capability and limits are enforced before any reservation or socket write.
+
   if (!runtime?.client.enabledCapabilities.has("echo-message")) throw new Error("reply transport unavailable");
   const parts = replyParts(text, destination);
   if (parts.length > 1 && !runtime.client.enabledCapabilities.has("draft/multiline")) throw new Error("multiline replies are not supported by this IRC connection");
   const batch = parts.length > 1 ? `m-${crypto.randomUUID().slice(0, 8)}` : "";
-  // Before an uncertain reply is resent, look for the first send in the room by its reply_cid. Ergo
-  // may have stored it while only the echo match failed; resending would post it twice.
+
   const prior = db.query("SELECT status,reply_cid,reply_text,reply_channel FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as
     { status: string; reply_cid: string | null; reply_text: string | null; reply_channel: string } | null;
   if (prior?.status === "uncertain" && prior.reply_cid && prior.reply_text === text) {
@@ -1042,13 +949,12 @@ async function submitRequestText(binding: Binding, leaseId: string, id: string, 
     }
   }
   const reserved = db.transaction(() => {
-    // Same post-await revalidation as accept: no send for a stale/revoked/replaced lease or binding.
+
     if (!validLease(binding, leaseId)) throw new Error("session lease expired");
     if (!authorizedBindingById(binding.id)) throw new Error("binding is no longer authorized");
     const row = db.query("SELECT * FROM agent_session_requests WHERE id=? AND binding_id=?").get(id,binding.id) as any;
     if (!row) throw new Error("request is not accepted by this session");
-    // An uncertain reply keeps its text and reply_cid. The same text is resent under that same cid,
-    // from any current lease: the agent already answered, so it is not rerun.
+
     const retry = row.status === "uncertain" && !!row.reply_cid;
     if (row.reply_cid) {
       if (row.reply_text !== text) throw new Error("request already has a different reply");
@@ -1065,7 +971,7 @@ async function submitRequestText(binding: Binding, leaseId: string, id: string, 
   if (!reserved.send) return reserved.row.status;
   const { row } = reserved;
   stopTyping(runtime, id);
-  // The room stays held until the echo, so a message queued after this one lands after it.
+
   hold(awaitEcho(runtime, row.reply_cid));
   let sent = true;
   if (batch) sent = runtime.client.send(`@+slirc/cid=${row.reply_cid} BATCH +${batch} draft/multiline ${row.reply_channel}`);
@@ -1087,12 +993,8 @@ async function submitRequestText(binding: Binding, leaseId: string, id: string, 
   return failing ? "failing" : "replying";
 }
 
-// Messages from one binding to one room go out one at a time, in the order their calls arrived:
-// each is written to IRC only after the one before it echoed or timed out. The room is read
-// synchronously on arrival, before any await, so two HTTP calls at once keep their order.
 const roomOutbox = new Map<string, Promise<void>>();
-// A task may hold the room past its own return with `hold`: a reply answers its caller at once
-// but keeps the room until its echo.
+
 function inRoomOrder<T>(binding: Binding, id: string, task: (hold: (until: Promise<unknown>) => void) => Promise<T>): Promise<T> {
   const row = db.query("SELECT reply_channel FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as { reply_channel: string } | null;
   const key = `${binding.id}\n${row ? normalized(row.reply_channel) : `request:${id}`}`;
@@ -1104,8 +1006,6 @@ function inRoomOrder<T>(binding: Binding, id: string, task: (hold: (until: Promi
   return run;
 }
 
-// Resolves with the msgid of our own line or multiline opener carrying this cid once it echoes, or
-// "" after a short timeout.
 function awaitEcho(runtime: Runtime, cid: string): Promise<string> {
   return new Promise<string>((resolve) => {
     const timer = setTimeout(() => resolve(""), Math.min(transportTimers.roomHoldMs, transportTimers.echoTimeoutMs));
@@ -1123,7 +1023,7 @@ export function failRequest(binding: Binding, leaseId: string, id: string, reaso
 }
 
 export function confirmOfflineRequest(binding: Binding, id: string, revision: number): boolean {
-  // Exact current revision and current source/destination/ancestor access, or no confirmation.
+
   const row = db.query(`SELECT source_channel,reply_channel,revision FROM agent_session_requests
     WHERE id=? AND binding_id=? AND author_account_id=? AND status='needs_confirmation'`)
     .get(id, binding.id, binding.owner_account_id) as { source_channel: string; reply_channel: string; revision: number } | null;
@@ -1136,10 +1036,6 @@ export function confirmOfflineRequest(binding: Binding, id: string, revision: nu
   return result.changes > 0;
 }
 
-// The room of a request this session accepted, for extra messages and deletions. It is the
-// request's fixed reply room, re-proved live like a reply; nothing else is reachable. An active
-// request needs the lease that accepted it; an answered one stays open to follow-ups from the
-// session's current lease.
 async function requestRoom(binding: Binding, leaseId: string, id: string): Promise<{ room: string; runtime: Runtime }> {
   if (!validLease(binding, leaseId)) throw new Error("session lease expired");
   const row = db.query("SELECT source_channel,reply_channel,status,lease_id FROM agent_session_requests WHERE id=? AND binding_id=?").get(id, binding.id) as
@@ -1155,9 +1051,6 @@ async function requestRoom(binding: Binding, leaseId: string, id: string): Promi
   return { room: row.reply_channel, runtime };
 }
 
-// One more message to a request's room: part of a long answer, before or after slirc_reply, or a
-// follow-up once it is answered. It never changes the request's state. It waits its turn in the room
-// (see inRoomOrder). Resolves with the echoed msgid, so the agent can delete it later.
 export function sendToRequest(binding: Binding, leaseId: string, id: string, text: string): Promise<{ status: "sent" | "uncertain"; messageId: string | null }> {
   return inRoomOrder(binding, id, () => sendInRoom(binding, leaseId, id, text));
 }
@@ -1184,8 +1077,6 @@ async function sendInRoom(binding: Binding, leaseId: string, id: string, text: s
   return { status: messageId ? "sent" : "uncertain", messageId: messageId || null };
 }
 
-// Deletes one of this agent's own messages in a request's room. Ergo's history must show the
-// agent as the sender: an agent may hold op in its rooms, so Ergo's own check is not enough.
 export async function deleteOwnMessage(binding: Binding, leaseId: string, id: string, messageId: string): Promise<"deleted" | "gone"> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(messageId)) throw new Error("invalid message id");
   const { room, runtime } = await requestRoom(binding, leaseId, id);

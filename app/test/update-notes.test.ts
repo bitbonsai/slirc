@@ -23,7 +23,7 @@ describe("instanceFacts", () => {
       const facts = notes.instanceFacts();
       expect(facts).toContain("- poll helper (runs polls): on");
       expect(facts).toContain("- remind helper (sets reminders): off");
-      // links is retired with its library: it is not offered as a helper line any more.
+
       expect(facts).not.toContain("links helper");
       expect(facts).toContain("- coding agents in channels: off");
       expect(facts).toContain("- other bots: none besides the helpers above");
@@ -55,7 +55,6 @@ test("records the last covered commit", () => {
   expect(notes.lastCommit()).toBe("47977a72");
 });
 
-// A bare IRC server: SASL, JOIN and echo-message, enough to prove the post waits for its echo.
 function fakeIrc(refuseJoin = false, { store = true, refuseBatch = false } = {}) {
   const lines: string[] = [];
   const stored: string[] = [];
@@ -109,7 +108,7 @@ describe("postNote", () => {
       for (let i = 0; i < 50 && !irc.lines.includes("QUIT :bye"); i++) await Bun.sleep(10);
       expect(irc.lines).toContain("NS SET ALWAYS-ON false");
       expect(irc.lines).toContain("JOIN #open-chat");
-      // Two lines go as one multiline batch, so the app shows one message.
+
       expect(irc.lines.some((line) => /^BATCH \+\S+ draft\/multiline #open-chat$/.test(line))).toBe(true);
       expect(irc.lines.some((line) => line.endsWith(" PRIVMSG #open-chat :We made the connect code easier to copy."))).toBe(true);
       expect(irc.lines.some((line) => line.endsWith(" PRIVMSG #open-chat :Old messages now clear on every device."))).toBe(true);

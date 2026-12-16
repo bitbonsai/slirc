@@ -2,8 +2,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { afterAll, afterEach, expect, mock, test } from "bun:test";
 
-// Channel list changes reach each affected person's other tabs as a `channels` event. IRC oper
-// calls are stubbed; this proves who hears about what, not what Ergo does afterwards.
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({
   ...grants,

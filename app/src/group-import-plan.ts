@@ -1,9 +1,3 @@
-// What a group export zip asks an import to do, read and checked before anything is touched.
-// The zip is untrusted input: its format and version must be known, every file in it must be one
-// the export format names, and every channel, thread and upload name is validated here before it
-// is used as a channel name, a database key or a path. The layout is in group-export.ts (FORMAT).
-// This file opens no database, so the history step can run without the app's environment.
-
 import { ZipReader, type ZipEntry } from "./zip-reader.ts";
 
 export const IMPORT_FORMAT = "slirc-group-export";
@@ -24,9 +18,9 @@ export type ImportPlan = {
   group: { slug: string; name: string; description: string; repo: string; website: string };
   keepNames: boolean;
   channels: PlanChannel[];
-  /** Always empty: old `#t-*` thread channels are refused. */
+
   threads: { channel: string }[];
-  // Where a channel of the export lands on this instance, or null when it is not part of it.
+
   target(channel: string): string | null;
 };
 
@@ -68,10 +62,8 @@ export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } 
   }
   const targets = new Map(channels.map((channel) => [channel.source, channel.target]));
 
-  // Reply threads ride along in reply-threads/; the old `#t-*` thread channels have no home here.
   if (manifest.threads.length) fail("This export holds old thread channels, which this Slirc no longer imports. Export again from a current Slirc.");
 
-  // Nothing unexpected may ride along: every other file must be one the format names.
   for (const entry of zip.entries) {
     if (used.has(entry.name)) continue;
     const upload = /^uploads\/([^/]+)$/.exec(entry.name)?.[1];
@@ -80,7 +72,7 @@ export async function readPlan(zip: ZipReader, options: { keepNames?: boolean } 
   }
 
   return {
-    group: { slug, name: text(manifest.group.name, 40) || slug, // Older exports kept a second text, readmeIntro; it stands in when there is no description.
+    group: { slug, name: text(manifest.group.name, 40) || slug,
       description: text(manifest.group.description, 200) || text(manifest.group.readmeIntro, 200), website: link(manifest.group.website), repo: /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(manifest.group.repo ?? "") ? manifest.group.repo : "" },
     keepNames, channels, threads: [],
     target: (channel) => targets.get(channel) ?? null,

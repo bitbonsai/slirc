@@ -17,7 +17,6 @@ export function createLinkActions(reactive: <T extends object>(value: T) => T, {
     linkPopup: null as null | { messageId: string; href: string; raw: string; occurrence: number; rect: { top: number; left: number; right: number; bottom: number } },
   });
 
-  // Right-click on desktop and long-press on the phone; a plain click opens the link itself.
   function openLinkPopup(anchor: HTMLElement, message: Message, segment: { href?: string; raw?: string; sourceStart?: number }): void {
     if (!segment.href) return;
     openPopup(dismissPopup);

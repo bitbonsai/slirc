@@ -17,8 +17,6 @@ import { Hono } from "hono";
 
 export const joinlinks = new Hono();
 
-// The invite guest route stays anti-enumerating, but can no longer provision or admit accounts.
-// Existing members still receive a sign-in link; unknown addresses get the same response.
 async function enterAsGuest(c: any, next: string) {
   const { email } = await c.req.json().catch(() => ({}));
   const known = typeof email === "string" ? accountByEmail(email) : null;
@@ -26,10 +24,6 @@ async function enterAsGuest(c: any, next: string) {
   return c.json({ pending: true, devLink }, 202);
 }
 
-// --- Open join links ------------------------------------------------------------------------------
-// An admin makes a link for one channel and posts it where they like. A visitor gives an email
-// address and gets one mail: an ordinary invitation for a new address, or a sign-in link for an
-// address that already has an account. The answer is the same either way.
 const joinLinkPeerLimit = createLimiter({ limit: 20 });
 
 const joinLinkAddressLimit = createLimiter({ limit: 3 });
@@ -38,7 +32,6 @@ const joinLinkPerLinkLimit = createLimiter({ limit: 60 });
 
 const joinLinkCsrf = (c: any) => sameOriginJson(c, "X-Slirc-Join");
 
-// The link still works only while its maker is a verified admin who belongs to its channel.
 function joinLinkOwner(link: NonNullable<ReturnType<typeof joinLinkById>>) {
   const owner = accountByNick(link.createdBy);
   const info = channelInfo(link.channel);
@@ -47,8 +40,6 @@ function joinLinkOwner(link: NonNullable<ReturnType<typeof joinLinkById>>) {
   return { owner, info };
 }
 
-// The page a link opens. GET changes nothing, so a chat preview fetching it costs no place and no mail.
-// A signed-in member of the link's channel goes straight to the channel, whatever the link's state.
 joinlinks.get("/j/:token", async (c) => {
   const link = joinLinkByToken(c.req.param("token"));
   c.header("Cache-Control", "no-store");
@@ -75,12 +66,11 @@ joinlinks.post("/api/join-links/:token/request", async (c) => {
   if (typeof rawEmail !== "string" || !validEmail(rawEmail)) return c.json({ error: "Enter a valid email address." }, 400);
   const email = normalizeEmail(rawEmail);
   const mailbox = canonicalMailbox(rawEmail);
-  // Without trusted proxies every visitor shares the proxy's address, so a per-IP bucket would let
-  // one person lock the link for everyone. Then only the per-address and per-link limits apply.
+
   const perIp = trustedProxies().size > 0 ? joinLinkPeerLimit.check(peerKey(c)) : true;
   if (!perIp || !joinLinkAddressLimit.check(mailbox) || !joinLinkPerLinkLimit.check(link.id)) return c.json({ error: "Too many requests. Try again later." }, 429);
   const sent = (devLink?: string) => c.json(devLinks && devLink ? { sent: true, devLink } : { sent: true }, 202);
-  // One mail per person: a pending invitation from this link already reached this address.
+
   if (pendingLinkInvite(link.id, email)) return sent();
   const existing = accountByEmail(email);
   if ((existing && existing.kind !== "human") || isRemovedEmail(email)) return sent();
@@ -89,10 +79,10 @@ joinlinks.post("/api/join-links/:token/request", async (c) => {
   const destination = { type: valid.info.isGroup ? "group" as const : "channel" as const, channel: valid.info.channel };
   const invite = createEmailInvite({ inviter: valid.owner.nick, inviterAccountId: valid.owner.id, email, destination });
   markInviteFromLink(invite.id, link.id);
-  // An existing account signs in instead of making a second one, and takes no place.
+
   if (existing?.verifiedAt) {
     const result = await sendInvitationVerification(existing, invite.token, c.req.header("Host"));
-    // "limited": a sign-in mail went out a moment ago. Keep it pending so it is not sent again.
+
     recordEmailInviteDelivery(invite.token, result.status === "sent" ? "sent" : result.status === "limited" ? "uncertain" : "failed");
     if (result.status === "failed") { refundSend(link.id); return c.json({ error: "Could not send the email. Try again." }, 500); }
     return sent("devLink" in result ? result.devLink : undefined);
@@ -112,7 +102,7 @@ joinlinks.get("/api/join-links", (c) => {
   const account = verifiedHuman(c);
   if (!account) return c.json({ error: "verified account required" }, currentUser(c) ? 403 : 401);
   if (account.role !== "admin") return c.json({ links: [] });
-  // Only the admin who made a link reads its URL back, and only here. Older links have none.
+
   const origin = appOrigin(c.req.header("Host"));
   return c.json({ links: listJoinLinks(account.id).map((link) => {
     const token = joinLinkToken(link.id, account.id);
@@ -150,7 +140,7 @@ joinlinks.get("/api/join/:token", (c) => {
   const token = c.req.param("token");
   const emailInvite = emailInviteByToken(token, Date.now(), true);
   if (emailInvite) return c.json({ destination: { type: emailInvite.destination, channel: emailInvite.channel }, requiresVerifiedEmail: true });
-  // A non-email token can only be a legacy reusable channel link, which no longer grants access.
+
   return c.json({ error: "This invite link is no longer available. Ask for a personal email invitation." }, 410);
 });
 
@@ -180,7 +170,7 @@ joinlinks.post("/api/join/:token", async (c) => {
     }
     const linkId = joinLinkIdForInvite(token);
     if (linkId && joinLinkState(joinLinkById(linkId)) === "closed") return c.json({ error: "This join link is closed." }, 410);
-    // Claim before any asynchronous grant so cancellation cannot race a membership/DM grant.
+
     if (!acceptEmailInvite(token, nick, recipient.id, recipient.email)) return c.json({ error: "invitation expired or unavailable" }, 409);
     try {
       let destination: Record<string, unknown>;
@@ -202,6 +192,6 @@ joinlinks.post("/api/join/:token", async (c) => {
       return appError(c, error, "could not accept invitation");
     }
   }
-  // Reusable copied room links are disabled, so only bounded email invitations can be accepted.
+
   return c.json({ error: "This invite link is no longer available. Ask for a personal email invitation." }, 410);
 });

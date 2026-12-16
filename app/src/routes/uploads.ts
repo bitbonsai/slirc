@@ -13,35 +13,26 @@ import { bindingForRequest } from "../http/agent-support.ts";
 
 export const uploads = new Hono();
 
-// Media uploads: stills are normalized here, videos are stored as sent; SQLite holds them
-// as blobs. Ids are random, so URLs are unlisted — access still follows the room.
 const UPLOAD_LIMITS: Record<string, number> = { image: IMAGE_LIMITS.maxOriginalBytes, video: 30 * 1024 * 1024 };
 
 const BUILTIN_EMOJI = new Set(emojiRows.map((row) => row[0]));
 
-// The whole JSON envelope arrives before kind is known, so it must admit the legacy
-// 30 MiB video as base64 (4/3) plus field overhead. Both the streamed read and the
-// per-kind checks below bound what is actually retained.
 const MAX_UPLOAD_REQUEST_BYTES = Math.ceil((UPLOAD_LIMITS.video * 4) / 3) + 512 * 1024;
 
 uploads.post("/api/uploads", async (c) => {
   const nick = currentUser(c);
   const account = nick ? accountByNick(nick) : null;
   if (!account) return c.json({ error: "not signed in" }, 401);
-  // A slot is taken before the body is buffered and held through normalize and
-  // write, so concurrent uploads cannot stack request buffers or native decode
-  // memory. withUploadSlot also bounds a stalled body read and releases in finally.
+
   return withUploadSlot(async (signal) => {
     const read = await readBoundedJson(c, MAX_UPLOAD_REQUEST_BYTES, signal);
     if (!read.ok) return c.json({ error: read.error }, read.status);
-    // Reject prototype-key payloads rather than letting them near object shape checks.
+
     for (const key of ["__proto__", "prototype", "constructor"]) {
       if (Object.prototype.hasOwnProperty.call(read.value, key)) return c.json({ error: "invalid request" }, 400);
     }
     const { channel, kind, mime, data, accountId } = read.value as { channel?: unknown; kind?: unknown; mime?: unknown; data?: unknown; accountId?: unknown };
-    // New clients send the immutable account id so a session or account revoked
-    // mid-flight cannot hand this photo to another identity. Legacy requests omit
-    // it and stay compatible (the current PWA does not send it).
+
     if (accountId !== undefined && accountId !== account.id) {
       return c.json({ error: "Account changed. Reload before uploading a photo." }, 409);
     }
@@ -49,18 +40,16 @@ uploads.post("/api/uploads", async (c) => {
     if (typeof channel !== "string" || !/^#[a-z0-9][a-z0-9_-]{0,63}$/i.test(channel) || !canReadUploadChannel(account.nick, channel)) {
       return c.json({ error: "not a member of that room" }, 403);
     }
-    // Exact primitive enum before any lookup: UPLOAD_LIMITS is a plain object, so
-    // `constructor`/`toString`/`__proto__` would otherwise be truthy inherited keys.
+
     if (kind !== "image" && kind !== "video") return c.json({ error: "invalid upload kind" }, 400);
     const allowed = UPLOAD_LIMITS[kind];
-    // MIME family must match the kind, so kind:"video" cannot smuggle undecompressed
-    // image bytes past the image normalizer.
+
     const mimeOk = typeof mime === "string" && (kind === "image"
       ? /^image\/(jpeg|png|webp|gif)$/i.test(mime)
       : /^video\/(mp4|webm|quicktime)$/i.test(mime));
     if (!mimeOk) return c.json({ error: "unsupported file type" }, 400);
     if (typeof data !== "string" || data.length === 0) return c.json({ error: "missing data" }, 400);
-    // Bound the base64 string before atob allocates the decoded bytes.
+
     if (data.length > Math.ceil((allowed * 4) / 3) + 4) return c.json({ error: "file too large" }, 413);
     let bytes: Uint8Array;
     try {
@@ -82,16 +71,13 @@ uploads.post("/api/uploads", async (c) => {
         return c.json({ error: "invalid image" }, 400);
       }
     } else {
-      // A video keeps the size its uploader read from the clip: the server stores videos as sent
-      // and never decodes them. It only reserves the frame, so an absurd value is dropped, not
-      // refused, and the message still carries the video.
+
       const [width, height] = [read.value.width, read.value.height];
       if ([width, height].every((value) => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 8_192)) {
         dimensions = { width: width as number, height: height as number };
       }
     }
-    // A session or membership can be revoked while the image decodes; re-read
-    // both before committing so a revoked upload is never written as readable.
+
     const stillNick = currentUser(c);
     const stillAccount = stillNick ? accountByNick(stillNick) : null;
     if (!stillAccount || stillAccount.id !== account.id || !canReadUploadChannel(stillAccount.nick, scope)) {
@@ -109,22 +95,16 @@ uploads.post("/api/uploads", async (c) => {
 
 uploads.get("/api/emoji", (c) => {
   c.header("Cache-Control", "no-store");
-  // Emoji are tenant data in a private workspace: only a signed-in account may list them.
+
   if (slircMode() === "private_workspace" && !currentUser(c)) return c.json({ error: "not signed in" }, 401);
   const rows = db.query("SELECT name, upload_id, added_by FROM custom_emoji ORDER BY name").all() as { name: string; upload_id: string; added_by: string }[];
   return c.json(rows.map((row) => ({ name: row.name, url: `/uploads/${row.upload_id}?type=image`, addedBy: row.added_by })));
 });
 
-// No instance-wide cap: each member may add this many emoji per rolling 24 hours,
-// counted from custom_emoji rows, so a deleted emoji frees its place.
 const EMOJI_ADDS_PER_DAY = 50;
 
-// The animated shape carries up to 128 KB as base64 (4/3) plus field overhead.
 const MAX_EMOJI_REQUEST_BYTES = 200 * 1024;
 
-// Animated emoji bytes are not tied to a room. "emoji" is not a channel, so
-// canReadUploadChannel refuses it and the bytes stay readable only while the
-// custom_emoji row points at them.
 const EMOJI_UPLOAD_CHANNEL = "emoji";
 
 uploads.post("/api/emoji", async (c) => {
@@ -142,8 +122,7 @@ uploads.post("/api/emoji", async (c) => {
     if (recent.count >= EMOJI_ADDS_PER_DAY) {
       return c.json({ error: `You can add ${EMOJI_ADDS_PER_DAY} custom emoji a day. Try again later.` }, 429);
     }
-    // Two shapes: { name, uploadId } names a still already normalized by /api/uploads;
-    // { name, mime, data } carries an animated file stored as sent. mime is ignored.
+
     let animated: { bytes: Uint8Array; mime: string } | null = null;
     let uploadId = "";
     if (typeof body.data === "string") {
@@ -161,8 +140,7 @@ uploads.post("/api/emoji", async (c) => {
       if (!upload) return c.json({ error: "image upload not found" }, 404);
     }
     if (db.query("SELECT 1 FROM custom_emoji WHERE name = ?").get(name)) return c.json({ error: `:${name}: already exists.` }, 409);
-    // The storage budget is checked in the same transaction as the insert, so two adds
-    // cannot both fit under the line and land together over it.
+
     const budget = emojiBudgetBytes();
     const added = db.transaction(() => {
       const used = db.query("SELECT COALESCE(SUM(length(u.data)), 0) AS bytes FROM custom_emoji e JOIN uploads u ON u.id = e.upload_id").get() as { bytes: number };
@@ -214,10 +192,9 @@ function workspaceIconAdmin(c: Context) {
 
 uploads.get("/api/workspace-icon", (c) => {
   const size = c.req.query("size") === "256" ? 256 : 64;
-  // Short and public: a new icon reaches other browsers within a minute, and the ETag makes the
-  // recheck a 304. The page that saves an icon adds ?v= so its own tab shows it at once.
+
   c.header("Cache-Control", "public, max-age=60");
-  // Other workspaces load this in an <img>, so it must be readable cross-origin.
+
   c.header("Cross-Origin-Resource-Policy", "cross-origin");
   const row = db.query("SELECT data, created_at FROM uploads WHERE channel = ? AND kind = ?").get(WORKSPACE_ICON_SCOPE, `icon-${size}`) as { data: Uint8Array; created_at: number } | null;
   if (!row) return c.body(null, 404);
@@ -244,9 +221,9 @@ uploads.post("/api/admin/workspace-icon", async (c) => {
     } catch {
       return c.json({ error: "invalid data" }, 400);
     }
-    // The declared type is only a first filter; the renditions sniff the real format from the bytes.
+
     const renditions = await workspaceIconRenditions(bytes);
-    // The admin's role can be taken away while the image decodes: check again before writing.
+
     const still = verifiedHuman(c);
     if (!still || still.id !== check.admin!.id || still.role !== "admin") return c.json({ error: "admin required" }, 403);
     const version = Date.now();
@@ -272,8 +249,6 @@ uploads.delete("/api/admin/workspace-icon", (c) => {
   return c.body(null, 204);
 });
 
-// Pixel sizes of photos already stored, so a reader reserves each picture's box before its bytes
-// arrive. The same membership rule as /uploads/:id; anything unreadable or unknown is left out.
 uploads.get("/api/uploads/dims", (c) => {
   c.header("Cache-Control", "private, max-age=86400");
   const nick = currentUser(c);
@@ -289,26 +264,22 @@ uploads.get("/api/uploads/dims", (c) => {
 
 uploads.get("/uploads/:id", (c) => {
   const id = c.req.param("id");
-  // Never let a browser re-sniff a stored upload into an active type.
+
   c.header("X-Content-Type-Options", "nosniff");
   const row = db.query("SELECT channel, mime, data FROM uploads WHERE id = ?").get(id) as { channel: string; mime: string; data: Uint8Array } | null;
   if (!row) return c.body(null, 404);
-  // Global custom emoji are public by design; everything else follows current
-  // room/thread membership, so revocation and parent deletion fail closed.
+
   const customEmoji = !!db.query("SELECT 1 FROM custom_emoji WHERE upload_id = ?").get(id);
   const nick = currentUser(c);
-  // A session agent has no cookie; it sends its binding secret as a Bearer token and may read
-  // only media from conversations it could read through Slirc's agent rules.
+
   const binding = nick ? null : bindingForRequest(c);
   const allowed = customEmoji || canReadUploadChannel(nick ?? null, row.channel)
     || (!!binding && agentCanReadChannel(binding.nick, row.channel));
   if (!allowed) return c.body(null, nick || binding ? 403 : 401);
-  // Emoji bytes are tenant data in a private workspace, never a public asset.
+
   const privateEmoji = customEmoji && slircMode() === "private_workspace";
   if (privateEmoji && !nick && !binding) return c.body(null, 401);
-  // Public assets (open rooms, anonymous-readable threads, public-mode custom emoji) may be
-  // cached briefly; private media revalidates because authorization can change between reads.
-  // Agent reads are never cached.
+
   const publicRead = !binding && !privateEmoji && (customEmoji || canReadUploadChannel(null, row.channel));
   c.header("Cache-Control", publicRead ? "public, max-age=300" : "private, no-store");
   for (const [name, value] of Object.entries(untrustedMediaHeaders(row.mime, "upload"))) c.header(name, value);

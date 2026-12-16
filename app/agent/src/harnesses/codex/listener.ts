@@ -10,20 +10,8 @@ import { expandWorkspace, originFor, readLastWorkspace, saveLastWorkspace } from
 import { alive, boundMark, dir, liveFile, short } from "./shared.ts";
 import { codexProcesses, owners } from "./owners.ts";
 
-// The Slirc listener for one Codex thread. A Slirc hook starts it detached when the thread is
-// bound or when the person types `slirc <workspace>`. It holds the Slirc connection, delivers each
-// request with `codex queue`, and serves the hooks and the MCP server on a private Unix socket
-// whose address and token sit in a 0600 file named after the thread. Codex runs hooks under its
-// app-server daemon, and a thread can live there after its TUI closes.
-//
-// The session goes offline like any other agent when its TUI closes: the listener watches the TUI
-// windows that own the thread (see owners.ts), the daemon and the thread's end (SessionEnd),
-// detaches when any of them goes, and waits dormant for an hour before it exits. Reopening the
-// thread (`codex resume <id>`, or a prompt typed in it) attaches it again.
-
 export type Config = { sessionId: string; cwd: string; model: string; daemonPid: number; codex?: string };
 
-// One listener per thread: an exclusive lock file holding our pid. A dead holder is taken over.
 export function takeLock(path: string): boolean {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -47,8 +35,6 @@ async function body(req: IncomingMessage): Promise<any> {
   return text ? JSON.parse(text) : {};
 }
 
-// Puts a prompt on the thread's queue in the Codex daemon. An idle thread starts a turn with it at
-// once; a busy one runs it after the current turn.
 export function queue(codex: string, sessionId: string, message: string, env: NodeJS.ProcessEnv): Promise<void> {
   return new Promise((done, fail) => {
     const child = spawn(codex, ["queue", "--thread", sessionId, "--message", message], { env, stdio: ["ignore", "ignore", "pipe"] });
@@ -62,7 +48,7 @@ export function queue(codex: string, sessionId: string, message: string, env: No
 export async function main(config: Config, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const home = dir(env);
   mkdirSync(join(home, "live"), { recursive: true, mode: 0o700 });
-  // `codex resume <id>` reopens a thread anywhere, so the id is its own session file.
+
   const identity: Identity = { sessionId: config.sessionId, sessionFile: `codex:${config.sessionId}` };
   const path = statePath(home, config.sessionId);
   const lock = join(home, "live", `${short(config.sessionId)}.lock`);
@@ -72,16 +58,16 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   const token = randomBytes(24).toString("hex");
   const metadata: Metadata = { name: "", repo: repoName(config.cwd), model: config.model, provider: "openai" };
   const codex = config.codex || "codex";
-  // receipt -> request, then turn -> request once the turn that carries it starts.
+
   const receipts = new Map<string, string>();
   const turns = new Map<string, string>();
-  // Notices wait here until the next hook in this thread shows them; Codex has no toast.
+
   const notices: string[] = [];
   const note = (message: string) => { notices.push(message.replace(/^Slirc: /, "")); if (notices.length > 5) notices.shift(); };
   const markBound = () => { mkdirSync(dirname(boundMark(env, config.sessionId)), { recursive: true, mode: 0o700 }); writeFileSync(boundMark(env, config.sessionId), ""); };
 
   let client: SessionClient | undefined;
-  // Set while the session is offline because no TUI shows the thread.
+
   let offlineSince: number | undefined;
   let pairing = false;
   let pending: PairLink | undefined;
@@ -94,7 +80,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     version: VERSION,
     noun: "Codex session",
     deliver: async (prompt, request) => {
-      // A single-use receipt ties the turn the UserPromptSubmit hook sees to this delivery.
+
       const receipt = randomUUID();
       receipts.set(receipt, request.id);
       await queue(codex, config.sessionId, `${prompt}\n\nSlirc delivery receipt: ${receipt}`, env);
@@ -131,8 +117,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   const open = (id: string) => ["accepted", "injected"].includes(client?.state.requests[id]?.status ?? "");
 
   const routes: Record<string, (args: any) => Promise<unknown>> = {
-    // `slirc` or `slirc <workspace>`, typed by the person and caught by the UserPromptSubmit hook.
-    // Answers within 5 seconds with the link, or says it is asking; the outcome comes as a notice.
+
     "/connect": async (args) => {
       const typed = String(args.workspace ?? "").trim();
       if (!typed && client?.active) return { text: `Connected to ${new URL(client.state.origin).host} as ${client.state.binding?.nick}.` };
@@ -162,7 +147,7 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
       await client.started(id).catch(() => note("Slirc could not update the request status."));
       return { started: true, id };
     },
-    // A turn ended. A request it carried that got no outcome is failed, so the next one isn't stuck.
+
     "/settle": async (args) => {
       const id = turns.get(String(args.turnId));
       if (!id) return { settled: false };
@@ -208,9 +193,6 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
   }
   const exit = (reason?: string) => { void shutdown(reason).finally(() => process.exit(0)); };
 
-  // Online while a TUI shows the thread. `seen` stays false until one is found, so a client that
-  // isn't a TUI process (or a ps that fails) never takes the session offline.
-  // About ten seconds without a window before going offline, however often it looks.
   const poll = Number(env.SLIRC_CODEX_OWNER_POLL_MS || 5_000);
   let seen = false;
   let misses = 0;
@@ -240,31 +222,27 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
     else if (Date.now() - offlineSince > Number(env.SLIRC_CODEX_DORMANT_MS || 3_600_000)) exit();
   };
   const look = async (byFolder: boolean) => { const procs = await codexProcesses(); return procs && owners(config.sessionId, config.cwd, procs, byFolder); };
-  // Dormant, only a TUI that names the thread counts: a new `codex` in the same folder is another one.
-  // One look at a time, so a slow ps never piles up.
+
   let looking = false;
   setInterval(() => {
     if (looking) return;
     looking = true;
     void look(offlineSince === undefined).then(watch, () => undefined).finally(() => { looking = false; });
   }, poll).unref();
-  // A hook saw the person use this thread: it is open somewhere, so look by folder too.
-  // A hook ran in this thread (resumed, or a prompt typed in it): it is open again.
+
   routes["/active"] = async (args) => {
     if (Number.isInteger(args.daemonPid) && args.daemonPid > 0) config.daemonPid = args.daemonPid;
     if (offlineSince !== undefined && !switching && !pairing) await (switching = online().finally(() => { switching = undefined; }));
     return {};
   };
-  // The daemon shut the thread down (SessionEnd), as it does when the last window leaves an idle
-  // thread. Offline and dormant, like a closed window: `codex resume <id>` reopens it.
+
   routes["/detach"] = async () => {
     if (offlineSince === undefined && !switching) await (switching = offline("The Codex session ended before replying.").finally(() => { switching = undefined; }));
     return {};
   };
   routes["/watching"] = async () => ({ seen, offline: offlineSince !== undefined });
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => exit());
-  // Closing a terminal can take the daemon down with its TUI. Then the thread is gone from memory
-  // but not from disk: offline, dormant, until `codex resume <id>` brings it back in a new daemon.
+
   setInterval(() => {
     if (!config.daemonPid || alive(config.daemonPid) || switching) return;
     config.daemonPid = 0;
@@ -274,5 +252,5 @@ export async function main(config: Config, env: NodeJS.ProcessEnv = process.env)
 
   client = await SessionClient.resume(adapter, path, identity, metadata);
   if (client) { markBound(); await client.attach(); }
-  // The socket server keeps the process alive until a signal, a detach or the daemon leaving.
+
 }

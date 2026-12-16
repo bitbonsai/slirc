@@ -1,6 +1,3 @@
-// While the socket is connecting, the chat dims so a slow connection reads as connecting, not
-// broken. Input stays live: the outbox queues what people type (instant.md rule 2). A blip shorter
-// than the delay never dims; connecting clears it at once.
 export const CONNECTING_DIM_DELAY_MS = 300;
 
 export function createConnectingDim(apply: (on: boolean) => void, delayMs = CONNECTING_DIM_DELAY_MS) {

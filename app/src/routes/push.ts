@@ -25,14 +25,12 @@ push.post("/push/subscribe", async (c) => {
             ON CONFLICT(endpoint) DO UPDATE SET nick=excluded.nick, p256dh=excluded.p256dh,
               auth=excluded.auth, preference=excluded.preference, updated_at=excluded.updated_at`)
     .run(sub.endpoint, nick, sub.keys.p256dh, sub.keys.auth, preference, Date.now());
-  // The toggle is per person, not per device: one switch, every browser.
+
   db.query("INSERT INTO notification_prefs (nick, preference) VALUES (?, ?) ON CONFLICT(nick) DO UPDATE SET preference = excluded.preference")
     .run(nick, preference);
   return c.body(null, 204);
 });
 
-// Mobile app device tokens (APNs for iOS, FCM for Android), per account like a browser's
-// subscription. Turning on from the app stores the token and sets the person's preference to all.
 push.post("/push/native", async (c) => {
   const nick = currentUser(c);
   if (!nick) return c.json({ error: "not signed in" }, 401);
@@ -74,7 +72,7 @@ push.get("/push/preference", (c) => {
   const row = db.query("SELECT preference FROM notification_prefs WHERE nick = ?").get(nick) as { preference: string } | null;
   const fingerprint = c.req.query("subscription");
   const subscribed = fingerprint ? (db.query("SELECT endpoint FROM subscriptions WHERE nick = ?").all(nick) as { endpoint: string }[]).some((row) => hash(row.endpoint) === fingerprint) : undefined;
-  // ?device= is a mobile app asking about its own token, by its SHA-256 like ?subscription=.
+
   const device = c.req.query("device");
   if (device !== undefined) {
     const registered = (db.query("SELECT token FROM native_devices WHERE nick = ?").all(nick) as { token: string }[]).some((row) => hash(row.token) === device);

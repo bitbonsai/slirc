@@ -1,6 +1,3 @@
-// Row logic the phone lists and the desktop rail share. Mounted with x-data="conversationRows" on the
-// rail's list and on the phone's Home and DMs screens. Each mount gets its own copy, and `this` reaches
-// the client scope (direct, channel, isMuted and the open* handlers), the way the tab bar does.
 type Item = { kind?: string; nick?: string; channel?: string; wireTarget?: string; conversationId?: string };
 type Thread = { title: string; label: string; unread: number };
 type Class = (string | false)[];
@@ -23,19 +20,19 @@ const dmMuted = (s: RowsScope, item: Item): boolean => s.isMuted("dm:" + dmId(s,
 
 export function conversationRowsComponent() {
   return {
-    // A starred row is a DM or a room; each opens through its own handler.
+
     openStarred(this: RowsScope, item: Item): void {
       if (item.kind === "dm") this.openDirect(item.nick!);
       else this.openRoom(item.wireTarget!);
     },
-    // The conversation id of a direct-message row, which the list items carry only as a channel.
+
     dmId(this: RowsScope, item: Item): string {
       return dmId(this, item);
     },
     rowTip(this: RowsScope, nick: string): string {
       return nick + " · " + this.avatarStatusLabel(nick);
     },
-    // The aria-label of a phone row's star button.
+
     starLabel(this: RowsScope, id: string, noun: string): string {
       return (this.isStarred(id) ? "Unstar " : "Star ") + noun;
     },
@@ -43,7 +40,6 @@ export function conversationRowsComponent() {
       return "Open thread: " + thread.title + ", " + thread.label + (thread.unread ? ", " + thread.unread + " unread" : "");
     },
 
-    // Desktop rail: the open row is lit and a muted row is dimmed.
     starredClass(this: RowsScope, item: Item): Class {
       const dm = item.kind === "dm";
       const active = dm ? directActive(this, item.nick!) : roomActive(this, item.wireTarget!);
@@ -59,7 +55,6 @@ export function conversationRowsComponent() {
       return [directActive(this, item.nick!) && "active", dmMuted(this, item) && "muted-room"];
     },
 
-    // Phone lists light no row. Only starred DMs and DM rows dim when muted.
     starredPhoneClass(this: RowsScope, item: Item): string | false {
       return item.kind === "dm" && this.isMuted("dm:" + item.conversationId) && "muted-room";
     },

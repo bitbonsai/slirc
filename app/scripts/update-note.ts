@@ -1,15 +1,3 @@
-// Post a short note to the open channel (or a named channel) about what a release changed for users.
-//
-//   bun scripts/update-note.ts last                                    print the last commit a note covered
-//   bun scripts/update-note.ts facts                                   print what this instance offers
-//   echo "We fixed ..." | bun scripts/update-note.ts say [--channel #c] [--dry-run]
-//   bun scripts/update-note.ts record --to <sha>                       mark <sha> as covered, posting nothing
-//
-// `say` posts the text on stdin as the `updates` bot as written and records nothing. Several lines
-// go as one message. --dry-run prints the note and changes nothing.
-//
-// Runs in the app container, where the database and Ergo settings already are.
-
 import { openRoom } from "../src/welcome.ts";
 import { handNote, instanceFacts, lastCommit, postNote, recordCommit } from "../src/update-notes.ts";
 

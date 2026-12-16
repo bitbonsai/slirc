@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { harnesses } from "../src/harnesses/index.ts";
 
-// Every registered harness module keeps the contract in src/harnesses/types.ts. A new module is
-// checked here the moment it is added to the registry.
 for (const harness of harnesses) {
   test(`${harness.id}: identity, released flag and commands are well formed`, () => {
     expect(harness.id).toMatch(/^[a-z][a-z0-9-]{0,15}$/);

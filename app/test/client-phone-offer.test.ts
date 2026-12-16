@@ -1,5 +1,3 @@
-// Phone pairing by QR, client side: the desktop card, the scanned-link landing, and the scanner's
-// acceptance rule. Fakes only; camera and real-device behaviour are checked on a phone.
 import { describe, expect, test } from "bun:test";
 import { createPhoneOffer, dismissPhoneShortcut, landOffer, offerToken, otherWorkspacePairLink, phoneShortcutDismissed, redeemOffer } from "../client/phone-offer.ts";
 import { createQrScanner } from "../client/qr-scanner.ts";
@@ -184,7 +182,7 @@ describe("desktop card", () => {
     await settle();
     expect(calls).toEqual(["POST /api/pair/offer"]);
     offer.close();
-    // The offer was spent, so closing has nothing to cancel.
+
     expect(calls).toEqual(["POST /api/pair/offer"]);
   });
 
@@ -252,7 +250,7 @@ describe("sidebar shortcut", () => {
     expect(phoneShortcutDismissed("", storage)).toBe(false);
     dismissPhoneShortcut("", storage);
     expect(store.size).toBe(1);
-    // Storage that throws (private mode) never breaks the sidebar.
+
     const broken = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("denied"); } };
     expect(phoneShortcutDismissed("acct-1", broken)).toBe(false);
     expect(() => dismissPhoneShortcut("acct-1", broken)).not.toThrow();

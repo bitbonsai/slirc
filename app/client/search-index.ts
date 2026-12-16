@@ -1,11 +1,3 @@
-// The device's own search: a word index in this account's IndexedDB, filled newest-first in the
-// background, and the queries that read it. Replaces the retired server-side FTS5 tables, so a
-// search never leaves the browser and works for history the tab never opened.
-//
-// Two halves:
-//   - searchIndexed(): read the docs the message pipeline already wrote.
-//   - createSearchIndexer(): walk each authorized room/DM backwards with CHATHISTORY BEFORE, docs
-//     only, pausing whenever the person is doing something (Ergo allows 2 commands a second).
 import { searchTokens, type ClientDatabase, type SearchCursor, type SearchDoc } from "@client/db.ts";
 import type { AuthorizedConversation, SyncEngine } from "@client/sync.ts";
 import type { GlobalApiSearchHit, ParsedGlobalSearchQuery, SearchKind } from "@client/search.ts";
@@ -19,13 +11,13 @@ export const INDEXED_SEARCH_MAX_LIMIT = 50;
 
 export interface SearchTarget {
   conversationId: string;
-  /** Wire target, sent to the router when a hit is opened. */
+
   channel: string;
-  /** `#channel` or `@nick`. */
+
   label: string;
   isDirect: boolean;
   directNick: string;
-  /** A blocked person's conversation is not searched, matching the server's old behaviour. */
+
   blocked: boolean;
 }
 
@@ -33,7 +25,7 @@ export interface IndexedSearchOptions {
   kind?: SearchKind | null;
   limit?: number;
   offset?: number;
-  /** Folded nicks and accounts whose messages stay hidden. */
+
   blocked?: readonly string[];
 }
 
@@ -51,7 +43,6 @@ function fold(value: string): string {
   return value.trim().toLowerCase().replace(/^[@#]/, "");
 }
 
-// `in:#chan`, `in:@nick` or a bare word: channel first, DM peer second, like the old server filter.
 function matchesInFilter(target: SearchTarget, filter: string): boolean {
   const needle = fold(filter);
   if (!needle) return false;
@@ -60,16 +51,11 @@ function matchesInFilter(target: SearchTarget, filter: string): boolean {
   return channel === needle || channel.replace(/^#/, "") === needle;
 }
 
-// Newest first; equal times fall back to the msgid so the order is stable between queries.
 function newestFirst(a: SearchDoc, b: SearchDoc): number {
   if (a.time !== b.time) return a.time < b.time ? 1 : -1;
   return a.serverId < b.serverId ? 1 : a.serverId > b.serverId ? -1 : 0;
 }
 
-/**
- * Query the local index. An empty query with no kind or author filter returns nothing, so typing in
- * the palette never dumps the whole cache.
- */
 export async function searchIndexed(
   db: ClientDatabase,
   targets: readonly SearchTarget[],
@@ -90,14 +76,12 @@ export async function searchIndexed(
 
   let candidates: SearchDoc[];
   if (terms.length) {
-    // The multiEntry index answers "which messages carry any of these words" — once per matching
-    // word, so the same doc arrives several times — and every word must match.
+
     const found = new Map<string, SearchDoc>();
     for (const doc of await db.searchDocs.where("terms").anyOf(terms).toArray()) found.set(doc.id, doc);
     candidates = [...found.values()].filter((doc) => byConversation.has(doc.conversationId) && terms.every((term) => doc.terms.includes(term)));
   } else if (from || kind) {
-    // No words to narrow with, so this scan is the whole readable scope. ponytail: fine for the
-    // 50k-doc cap; add a per-conversation reverse cursor if a kind-only query ever feels slow.
+
     candidates = await db.searchDocs.where("conversationId").anyOf([...byConversation.keys()]).toArray();
   } else {
     return { rows: [], total: 0 };
@@ -126,15 +110,11 @@ export async function searchIndexed(
   return { rows, total: matched.length };
 }
 
-// ---------------------------------------------------------------------------------------------
-// Background backfill
-// ---------------------------------------------------------------------------------------------
-
 export const SEARCH_INDEX_FIRST_PAGE = 200;
 export const SEARCH_INDEX_WAVE = 500;
 export const SEARCH_INDEX_BUDGET = 50_000;
 export const SEARCH_INDEX_MONTHS = 6;
-/** Fired (on window) whenever the person sends, joins or opens a thread. */
+
 export const SEARCH_INDEX_ACTIVITY_EVENT = "slirc:user-activity";
 
 const DAY_MS = 86_400_000;
@@ -148,7 +128,6 @@ export interface SearchIndexStatus {
 
 export const SEARCH_INDEX_IDLE: SearchIndexStatus = { running: false, indexed: 0, percent: 0, capped: false };
 
-/** Backfill holds off for this long after a send, a join or an opened thread. */
 export const SEARCH_INDEX_QUIET_MS = 2_000;
 
 export function noteUserActivity(): void {
@@ -166,18 +145,18 @@ export interface SearchIndexerOptions {
   budget?: number;
   months?: number;
   quietMs?: number;
-  /** Breathing room between pages: one CHATHISTORY at a time is well inside Ergo's fakelag. */
+
   paceMs?: number;
-  /** Wait before retrying when a page could not be asked for (busy, not ready, refused). */
+
   retryMs?: number;
 }
 
 export interface SearchIndexer {
   start(): void;
   stop(): void;
-  /** Live chat wins: hold the backfill for quietMs. */
+
   pause(): void;
-  /** Past the cap: extend the window and the budget, then carry on walking backwards. */
+
   more(): void;
   status(): SearchIndexStatus;
 }
@@ -205,8 +184,6 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
 
   const horizonMs = (): number => months * 30 * DAY_MS;
 
-  // Rooms and DMs only: a thread room is a slice of a conversation whose parent the person is
-  // already a member of, and its own backfill would spend the budget on duplicates.
   const backfillable = (): AuthorizedConversation[] =>
     options.conversations().filter((conversation) => conversation.kind !== "thread");
 
@@ -250,7 +227,6 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
     return Date.parse(cursor.oldestTime ?? "") <= now() - horizonMs();
   }
 
-  // Round robin, skipping conversations that are done or not caught up on this connection yet.
   function nextRoom(sync: SyncEngine, rooms: readonly AuthorizedConversation[]): AuthorizedConversation | null {
     for (let step = 0; step < rooms.length; step++) {
       const candidate = rooms[(turn + step) % rooms.length]!;
@@ -270,7 +246,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
       if (db !== scope) {
         scope = db;
         cursors = await db.searchCursors.toArray();
-        // A saved cursor may have aged past the horizon since the last session.
+
         for (const cursor of cursors) if (reachedHorizon(cursor)) cursor.done = true;
         stalls.clear();
         publish({ running: true });
@@ -282,7 +258,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
       const rooms = backfillable();
       if (totalIndexed() >= budget) break;
       const room = nextRoom(sync, rooms);
-      if (!room) break; // Finished, or parked until the next onReady.
+      if (!room) break;
 
       const cursor = cursorFor(room.conversationId);
       const anchor = cursor.oldestTime ? new Date(Date.parse(cursor.oldestTime) - 1).toISOString() : undefined;
@@ -298,7 +274,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
         done: cursor.exhausted,
         exhausted: cursor.exhausted,
       };
-      // A short page, or one with nothing in it, is the start of this conversation's history.
+
       if (!slice.hasMore || !slice.oldest) {
         next.done = true;
         next.exhausted = true;
@@ -307,7 +283,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
       } else if (next.oldestTime !== cursor.oldestTime) {
         stalls.delete(room.conversationId);
       } else {
-        // The page answered the same anchor: stop rather than ask for it forever.
+
         const tries = (stalls.get(room.conversationId) ?? 0) + 1;
         stalls.set(room.conversationId, tries);
         if (tries >= 3) next.done = true;
@@ -323,7 +299,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
 
   function start(): void {
     if (running) return;
-    // onReady can fire for every room on reconnect. Only wake for unfinished work.
+
     if (scope && scope === options.db()) {
       if (totalIndexed() >= budget || backfillable().every(({ conversationId }) => cursorFor(conversationId).done)) return;
     }
@@ -347,7 +323,7 @@ export function createSearchIndexer(options: SearchIndexerOptions): SearchIndexe
   function more(): void {
     budget += SEARCH_INDEX_BUDGET;
     months += SEARCH_INDEX_MONTHS;
-    // Only the horizon blocked these rooms. One whose history simply ended stays finished.
+
     for (const cursor of cursors) if (!cursor.exhausted) cursor.done = false;
     const db = options.db();
     if (db) for (const cursor of cursors) void db.searchCursors.put(cursor);

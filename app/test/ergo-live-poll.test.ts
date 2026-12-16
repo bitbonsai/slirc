@@ -1,10 +1,3 @@
-// Poll announcements against a real Ergo, the stock Slirc image. The card depends on the client-only
-// +slirc/poll tag the helper puts on its multiline BATCH opener, so these tests check that Ergo
-// relays it live and keeps it when CHATHISTORY replays the batch on reload. They also send a
-// question in emoji: under the character limit, but past 512 bytes on the wire.
-//
-// Same container setup as ergo-live-multiline.test.ts: started from the image already on this
-// machine (never pulled) and removed afterwards; without podman or docker, or the image, it skips.
 import "./fixture.ts";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { connect, type Socket } from "node:net";
@@ -46,8 +39,6 @@ afterAll(() => {
   if (imagePresent) Bun.spawnSync([runtime!, "rm", "-f", name], { stdout: "ignore", stderr: "ignore" });
 });
 
-// A registered client with the helper's capabilities, joined to one channel. `collect` gathers
-// every parsed line until `done` says stop.
 async function client(nick: string, channel: string) {
   const socket: Socket = connect(port, "127.0.0.1");
   let buffer = "";
@@ -84,7 +75,6 @@ async function client(nick: string, channel: string) {
   return { write, until, close() { write("QUIT :done"); socket.end(); } };
 }
 
-// What the helper's say() writes for a multiline message with tags on the opener.
 const announcement = (ref: string, channel: string, lines: string[], tags = "+slirc/poll=7") => [
   `@${tags} BATCH +${ref} draft/multiline ${channel}`,
   ...lines.map((line) => `@batch=${ref} PRIVMSG ${channel} :${line}`),
@@ -105,7 +95,6 @@ live("the +slirc/poll tag on a multiline opener reaches the room and survives a 
     expect(opener.tags["+slirc/poll"]).toBe("7");
     expect(seen.filter((message) => message.command === "PRIVMSG").map((message) => message.params[1])).toEqual(lines);
 
-    // A reload reads the room back through CHATHISTORY: the replayed multiline batch keeps the tag.
     let outer = "";
     const replay = reader.until((message) => {
       if (message.command === "BATCH" && message.params[1] === "chathistory") outer = message.params[0]!.slice(1);
@@ -123,12 +112,11 @@ live("an 800-byte emoji question is refused with 417, and the byte cap keeps ann
   const helper = await client("poll", channel);
   try {
     const raw = `Poll by ${"r".repeat(30)}: ${"😀".repeat(200)}`;
-    // Ergo answers the long line with 417 but still echoes the rest of the batch, so wait for the
-    // batch to close; stopping at the 417 lets that echo end the next wait early.
+
     const refused = helper.until((message) => message.command === "FAIL" || (message.command === "BATCH" && message.params[0]?.startsWith("-")));
     for (const line of announcement("P2", channel, [raw, "1. a", "2. b"])) helper.write(line);
     expect((await refused).some((message) => message.command === "417" || message.command === "FAIL")).toBe(true);
-    // The longest question the server accepts now, in 4-byte characters, from the longest nick.
+
     const question = `${"😀".repeat(Math.floor((polls.MAX_QUESTION_BYTES - 1) / 4))}?`;
     expect(polls.parsePoll(`${question} a, b`)).not.toHaveProperty("error");
     expect(polls.parsePoll(`😀${question} a, b`)).toHaveProperty("error");

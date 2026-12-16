@@ -1,5 +1,3 @@
-// The one-off export keeps a tenant's own Notes rows and legacy #t-* thread rows readable after the
-// tables leave the schema: read-only, JSON out, counts reported, and nothing else touched.
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -12,7 +10,6 @@ const scratch = () => {
   return { dir, path: join(dir, "chat.sqlite"), done: () => rmSync(dir, { recursive: true, force: true }) };
 };
 
-// The pre-removal schema, so an upgraded database exports exactly what a fresh one no longer has.
 const oldSchema = (db: Database) => {
   db.exec(`CREATE TABLE notes (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, body TEXT NOT NULL,
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
@@ -25,7 +22,7 @@ const oldSchema = (db: Database) => {
   db.query("INSERT INTO notes VALUES (?, ?, ?, ?, ?)").run("n3", "acc-ben", "second account", 14, 14);
   db.query("INSERT INTO threads VALUES ('#t-abc123', '#room', 'root-1', 'Release', 'https://example.com/1', 'eve', 'hi', 't', 'eve', 20, 21)").run();
   db.query("INSERT INTO threads VALUES ('#t-def456', '#room', 'root-2', 'Plan', '', '', '', '', 'ben', 22, 23)").run();
-  // A row that is not the legacy channel shape stays out of the export.
+
   db.query("INSERT INTO threads VALUES ('#room', '', '', 'not a thread', '', '', '', '', 'eve', 24, 24)").run();
 };
 

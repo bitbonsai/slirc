@@ -1,4 +1,3 @@
-// Multi-instance cross-origin session auth, client bearer tokens, relay upgrade, and CORS rules.
 import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -52,7 +51,6 @@ describe("POST /auth/client-token and Bearer authentication", () => {
     expect(body.nick).toBe("bitbonsai");
     expect(body.accountId).toBeTruthy();
 
-    // Stored hashed with a 30-day expires_at, never plaintext.
     const row = db
       .query("SELECT token_hash, session_hash, nick, expires_at FROM client_tokens WHERE token_hash = ?")
       .get(hash(body.token)) as { token_hash: string; session_hash: string; nick: string; expires_at: number | null } | null;
@@ -65,7 +63,6 @@ describe("POST /auth/client-token and Bearer authentication", () => {
     expect(row!.expires_at).toBeGreaterThanOrEqual(before + thirtyDaysMs - 5_000);
     expect(row!.expires_at).toBeLessThanOrEqual(Date.now() + thirtyDaysMs + 5_000);
 
-    // Authenticating /auth/me via Bearer resolves the same account and does not set cookies.
     const meRes = await app.request("/auth/me", {
       headers: { Authorization: `Bearer ${body.token}` },
     });
@@ -76,12 +73,10 @@ describe("POST /auth/client-token and Bearer authentication", () => {
     expect(me.nick).toBe("bitbonsai");
     expect(me.accountId).toBe(body.accountId);
 
-    // Bearer tokens are scoped to /auth/me, /auth/logout, and /irc: other routes reject them.
     expect((await app.request("/api/sessions", { headers: { Authorization: `Bearer ${body.token}` } })).status).toBe(401);
     expect((await app.request("/api/projects", { headers: { Authorization: `Bearer ${body.token}` } })).status).toBe(401);
     expect((await app.request("/api/events", { headers: { Authorization: `Bearer ${body.token}` } })).status).toBe(401);
 
-    // Expired client tokens are rejected.
     db.query("UPDATE client_tokens SET expires_at = ? WHERE token_hash = ?").run(Date.now() - 1_000, hash(body.token));
     expect(sessionByToken(body.token)).toBeNull();
     const expiredMe = await app.request("/auth/me", {
@@ -147,12 +142,11 @@ describe("POST /auth/client-token and Bearer authentication", () => {
     }
     const count = (db.query("SELECT COUNT(*) AS n FROM client_tokens WHERE session_hash = ?").get(hash("cap-session")) as { n: number }).n;
     expect(count).toBe(10);
-    // Oldest two were evicted; newest remains valid.
+
     expect(sessionByToken(issuedTokens[0]!)).toBeNull();
     expect(sessionByToken(issuedTokens[1]!)).toBeNull();
     expect(sessionByToken(issuedTokens[11]!)?.nick).toBe("bitbonsai");
 
-    // Exhaust the per-session rate limit (20/min).
     let limited = false;
     for (let i = 0; i < 15; i++) {
       const res = await app.request("/auth/client-token", {
@@ -178,7 +172,6 @@ describe("POST /auth/client-token and Bearer authentication", () => {
       })
     ).json()) as { token: string };
 
-    // Sign out with session cookie revokes the parent session AND its client tokens.
     const logoutRes = await app.request("/auth/logout", {
       method: "POST",
       headers: { Cookie: "slirc_session=owner-session" },
@@ -206,7 +199,6 @@ describe("POST /auth/client-token and Bearer authentication", () => {
     });
     expect(logoutRes.status).toBe(204);
 
-    // Bearer token is revoked, while the browser session cookie remains valid.
     expect(sessionByToken(issued.token)).toBeNull();
     expect(sessionByToken("owner-session")?.nick).toBe("bitbonsai");
   });
@@ -239,7 +231,6 @@ describe("CORS headers for cross-origin client requests", () => {
       expect(getRes.headers.get("Access-Control-Allow-Origin")).toBe(origin);
       expect(getRes.headers.get("Access-Control-Allow-Credentials")).toBe("false");
 
-      // Other routes must not emit CORS headers even for allowed origins.
       const apiRes = await app.request("/api/projects", {
         headers: { Origin: origin },
       });
@@ -296,14 +287,12 @@ describe("Cross-origin WebSocket relay upgrade", () => {
       mode: "private_workspace",
     };
 
-    // Query ?token= is rejected (tokens must not travel in URLs).
     const queryReq = new Request(`https://remote.slirc.app/irc?token=${encodeURIComponent(issued.token)}`, {
       headers: { Origin: "https://app.slirc.org" },
     });
     const queryRes = handleRelayUpgrade(queryReq, "/irc", () => true, deps, "127.0.0.1");
     expect(queryRes?.status).toBe(401);
 
-    // Sec-WebSocket-Protocol slirc-token.<token> from allowed origin succeeds and echoes the protocol.
     let upgradedOptions: { data: any; headers?: Record<string, string> } | null = null;
     const protoReq = new Request("https://remote.slirc.app/irc", {
       headers: {
@@ -327,7 +316,6 @@ describe("Cross-origin WebSocket relay upgrade", () => {
       "Sec-WebSocket-Protocol": `slirc-token.${issued.token}`,
     });
 
-    // Cookie alone cross-origin is rejected with 401 (no CSWSH).
     const cookieCrossOrigin = new Request("https://remote.slirc.app/irc", {
       headers: {
         Origin: "https://app.slirc.org",
@@ -337,7 +325,6 @@ describe("Cross-origin WebSocket relay upgrade", () => {
     const cookieRes = handleRelayUpgrade(cookieCrossOrigin, "/irc", () => true, deps, "127.0.0.1");
     expect(cookieRes?.status).toBe(401);
 
-    // Disallowed origin with valid token is rejected with 403.
     const evilReq = new Request("https://remote.slirc.app/irc", {
       headers: {
         Origin: "https://evil.example",

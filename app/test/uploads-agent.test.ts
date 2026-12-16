@@ -1,6 +1,3 @@
-// Session agents read uploads with their binding secret as a Bearer token. Access follows the
-// agent's own read rules (agentCanReadChannel), custom emoji keep their mode rules, and agent
-// responses are never cached.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";

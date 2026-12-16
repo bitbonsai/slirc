@@ -1,5 +1,3 @@
-// The classes of one message row: grouping with the row above, pending sends, the open menu or thread,
-// action lines.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { conversationId, type Message } from "../client/model.ts";

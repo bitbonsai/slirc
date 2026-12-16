@@ -1,22 +1,3 @@
-// Recovery sync: the layer that takes an authenticated socket, resolves the caller's complete
-// authorized conversation list, JOINs each conversation, catches it up from the durable cursor, and
-// only then publishes readiness. It owns no socket: the bridge injects `send` and feeds inbound
-// bytes through `push`, which runs the batch assembler from ./irc.ts.
-//
-// Contract for the delivery lane (outbox.ts): readiness is read through `isReady(conversationId)`
-// and the injected `onReady`/`onUnready` hooks. This module never imports outbox.ts, so there is no
-// cycle between the two.
-//
-// Choices worth stating:
-//   - The caller enumerates every authorized conversation. `CHATHISTORY TARGETS` is capped (50), so
-//     it is not used for discovery; a 51st room must not be silently lost.
-//   - A room resumes from its durable checkpoint by time (the stored msgid may have been deleted
-//     since), then pages forward by the final applied server msgid, so equal timestamps cannot
-//     skip inside one sync.
-//   - A complete batch is applied with its checkpoint in one Dexie transaction (db.applyBatch). A
-//     rejected page, a cycling cursor, or a thrown transaction leaves the room unready and its
-//     checkpoint untouched. An empty complete batch is "caught up", never a failure.
-
 import Dexie from "dexie";
 import { isConcat, joinParts } from "../shared/multiline.ts";
 import type { ClientDatabase } from "./db.ts";
@@ -33,9 +14,9 @@ import {
 import { BatchAssembler, type BatchItem, type IrcBatch, type IrcMessage } from "./irc.ts";
 
 export interface AuthorizedConversation {
-  /** Stable internal conversation id (see model.conversationId), never the wire target. */
+
   conversationId: string;
-  /** IRC name the server owns: `#room`, `#dm-a-b`, `#t-...`. */
+
   wireTarget: string;
   kind?: "room" | "dm" | "thread";
 }
@@ -43,19 +24,18 @@ export interface AuthorizedConversation {
 export interface SyncHooks {
   onReady?(conversation: AuthorizedConversation): void;
   onUnready?(conversation: AuthorizedConversation): void;
-  /** We were kicked from this conversation, for example because its thread was deleted. */
+
   onKicked?(conversation: AuthorizedConversation): void;
   onError?(conversation: AuthorizedConversation | undefined, error: Error): void;
-  /** WHOIS replies for a lookup the page owns; numerics never map to a conversation. */
+
   onWhois?(message: IrcMessage): void;
-  /** A live line for an authorized conversation, before it becomes a durable event. History replay
-   *  never reaches this hook, so ephemeral signals like typing cannot come from a chathistory page. */
+
   onLive?(conversation: AuthorizedConversation, message: IrcMessage): void;
-  /** Server read marker for an authorized conversation: a server time, or "" for `*` (none set). */
+
   onReadMarker?(conversation: AuthorizedConversation, timestamp: string): void;
-  /** Ergo refused a REDACT this connection sent, for example a message the sender may not delete. */
+
   onRedactRefused?(msgid: string, reason: string): void;
-  /** The relay's word filter refused a message this connection sent: `FAIL PRIVMSG CONTENT_REFUSED <target> <cid>`. */
+
   onSendRefused?(cid: string, reason: string): void;
 }
 
@@ -63,17 +43,16 @@ export interface SyncOptions {
   db: ClientDatabase;
   send(line: string): boolean;
   hooks?: SyncHooks;
-  /** Our authenticated nick, when the bridge knows it; self-JOIN/PART/KICK matching is stricter. */
+
   nick?: string;
   now?: () => Date;
   pageLimit?: number;
   maxPages?: number;
   msgidCursor?: boolean;
-  /** Delay before NAMES-probing a JOIN that got no echo; 0 disables probing (tests). */
+
   namesProbeMs?: number;
 }
 
-/** The narrow readiness surface delivery may depend on. */
 export interface ReadinessSource {
   isReady(conversationId: string): boolean;
 }
@@ -83,7 +62,6 @@ export interface LoadOlderResult {
   hasMore: boolean;
 }
 
-/** One background search-index page: how much landed, where it starts, and whether more exists. */
 export interface HistorySlice {
   loaded: number;
   oldest?: { msgid?: string; time?: string };
@@ -118,17 +96,15 @@ interface PendingRoom {
   awaiting: boolean;
   pages: number;
   cursor?: Cursor;
-  // The durable checkpoint this sync resumed from. If the first page does not contain it, the
-  // server lost it (deleted, or history reset), so one LATEST page re-checks what the cache shows.
+
   resumedFrom?: string;
   verify?: "pending" | "sent";
-  // msgids applied from live lines while a page was in flight; a page window never prunes them.
+
   live: Set<string>;
-  // Ergo multiclient can leave a connection already in a channel, so its JOIN produces no echo.
-  // A bounded NAMES probe confirms the self nick before history; see armProbe().
+
   probeTimer?: ReturnType<typeof setTimeout>;
   probes: number;
-  // Callers of catchUp() waiting for this room's pages: true once they landed, false if dropped.
+
   waiters?: ((ok: boolean) => void)[];
 }
 
@@ -149,10 +125,6 @@ export function buildJoinCommand(target: string): string {
   return `JOIN ${target}`;
 }
 
-// Ergo fakelag counts every line after the burst of 5 and then allows 2 a second, and JOIN has no
-// command budget. On reconnect, always-on reattach has already joined every room, so one JOIN line
-// per conversation was all no-ops that held MONITOR and CHATHISTORY behind them: 22 rooms took 8.5 s
-// to show history. One comma-list JOIN per ~400 bytes stays inside the 512-byte IRC line limit.
 export function buildJoinCommands(targets: string[], maxLength = 400): string[] {
   const lines: string[] = [];
   let line = "";
@@ -176,7 +148,6 @@ export function buildAfterCommand(target: string, cursor: Cursor, limit: number)
   return `CHATHISTORY AFTER ${target} ${anchor} ${limit}`;
 }
 
-// A shared message link may point past the cached window: one page centred on it, any age.
 export function buildAroundCommand(target: string, serverId: string, limit: number): string {
   return `CHATHISTORY AROUND ${target} msgid=${serverId} ${limit}`;
 }
@@ -190,8 +161,6 @@ export function buildMarkReadCommand(target: string, timestamp: string): string 
   return `MARKREAD ${target} timestamp=${timestamp}`;
 }
 
-// Ergo pushes `MARKREAD <target> timestamp=<t>` on JOIN and when another session moves the marker,
-// or `MARKREAD <target> *` when none is set. Anything else reads as unset.
 export function parseMarkRead(params: readonly string[]): { target: string; timestamp: string } {
   const raw = params[1] ?? "";
   const timestamp = raw.startsWith("timestamp=") ? raw.slice("timestamp=".length) : "";
@@ -199,7 +168,7 @@ export function parseMarkRead(params: readonly string[]): { target: string; time
 }
 
 function messageId(conversationId: string, serverId: string | undefined): string {
-  // Ergo can reuse one event msgid across channels; IndexedDB row ids cannot.
+
   if (serverId) return `srv:${JSON.stringify([conversationId, serverId])}`;
   const uuid = globalThis.crypto?.randomUUID?.();
   return uuid ?? `hist-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -210,8 +179,6 @@ function positionOf(message: IrcMessage): { serverId: string; time: string } | u
   return { serverId: message.tags.msgid, time: message.tags.time };
 }
 
-// A replacement message carries `+draft/edit=<old server msgid>`. Only a well-formed msgid is
-// trusted; anything else is ignored so junk cannot tombstone an unrelated row.
 function editTarget(tags: Record<string, string | undefined>): string | undefined {
   const raw = tags["+draft/edit"];
   return raw && /^[a-z0-9_-]{1,512}$/i.test(raw) ? raw : undefined;
@@ -269,7 +236,7 @@ function eventFromLine(conversationId: string, message: IrcMessage, reactionCont
     const unreact = message.tags["+draft/unreact"];
     const replyTo = replyTarget(message.tags);
     if (!replyTo || (!react && !unreact)) return null;
-    // The reaction's own position is its TAGMSG msgid/time, never the reacted-to message's id.
+
     return {
       type: "reaction",
       position,
@@ -299,9 +266,6 @@ function eventFromLine(conversationId: string, message: IrcMessage, reactionCont
   return null;
 }
 
-// A nested `draft/multiline` batch is one message: join the inner PRIVMSG texts with newlines and
-// take `+slirc/cid` from the opener (C1). Its server msgid is the opener's, falling back to the
-// last inner line on a server that tags differently.
 function multilineMessage(conversationId: string, batch: IrcBatch): Message | null {
   const lines = batch.items
     .filter((item): item is { kind: "line"; message: IrcMessage } => item.kind === "line")
@@ -334,13 +298,13 @@ export function eventsFromBatch(conversationId: string, batch: IrcBatch): Protoc
     position: message.serverId ? { serverId: message.serverId, time: message.time } : undefined,
     message,
   });
-  // The passed batch itself may be a multiline message (a live send), not a history container.
+
   if (batch.type === "draft/multiline") {
     const message = multilineMessage(conversationId, batch);
     return message ? [messageEvent(message)] : [];
   }
   const events: ProtocolEvent[] = [];
-  // Reactions replayed inside one complete batch keep the server's batch order.
+
   let reactionSeq = 0;
   const walk = (items: BatchItem[]): void => {
     for (const item of items) {
@@ -362,9 +326,6 @@ export function eventsFromBatch(conversationId: string, batch: IrcBatch): Protoc
   return events;
 }
 
-// The checkpoint is the last applied server record, taken from that event's own position (or, for
-// a message, the message's serverId/time). A page with only query metadata, or no server-recorded
-// event, advances nothing. The db only commits a checkpoint that matches an event in the batch.
 export function checkpointOf(conversationId: string, events: ProtocolEvent[]): SyncProgress | undefined {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i];
@@ -407,19 +368,15 @@ export class SyncEngine implements ReadinessSource {
   private readonly ready = new Set<string>();
   private readonly pending = new Map<string, PendingRoom>();
   private readonly olderRequests = new Map<string, OlderRequest>();
-  // Background search-index pages. Kept apart from olderRequests so a "Load older" tap and the
-  // backfill can never answer each other's batch; at most one page per target is in flight.
+
   private readonly indexRequests = new Map<string, IndexRequest>();
   private readonly exhausted = new Set<string>();
   private readonly inflight = new Set<Promise<void>>();
-  // A timed-out lookup keeps its slot until the answer arrives so a late reply cannot be
-  // mistaken for another request's page.
+
   private readonly arounds = new Map<string, { serverId: string; epoch: number; resolve: (found: boolean | null) => void }>();
   private authenticated = false;
   private epoch = 0;
-  // Live reaction arrivals need a monotonic tiebreak so equal server timestamps still obey the
-  // order the client actually received them in. Date.now() seeds it so the value keeps increasing
-  // across a reload and cannot fall behind a previous session's stored ordering.
+
   private liveReactionSeq = 0;
 
   private nextLiveSeq(): number {
@@ -446,7 +403,6 @@ export class SyncEngine implements ReadinessSource {
     return this.opts.maxPages ?? 1000;
   }
 
-  /** Feed raw socket bytes; framing, tag escapes and batch completion live in the assembler. */
   push(chunk: string | Uint8Array): void {
     this.assembler.push(chunk);
   }
@@ -467,8 +423,6 @@ export class SyncEngine implements ReadinessSource {
     return this.olderRequests.has(id) || this.indexRequests.has(id) || this.arounds.has(id);
   }
 
-  // CHATHISTORY replies identify the conversation, not the request. Reserve a refresh even
-  // while reading its checkpoint or applying a page that may lead to another request.
   private historyBusy(id: string): boolean {
     const room = this.pending.get(id);
     return !!(room?.awaiting || room?.waiters) || this.lookupBusy(id);
@@ -479,7 +433,6 @@ export class SyncEngine implements ReadinessSource {
     if (room?.waiters && !room.joined) this.track(this.startSync(room));
   }
 
-  /** Fetch one older page via CHATHISTORY BEFORE without touching forward sync progress or pruning. */
   loadOlder(conversationId: string): Promise<LoadOlderResult> {
     const existing = this.olderRequests.get(conversationId);
     if (existing) return existing.promise;
@@ -521,13 +474,6 @@ export class SyncEngine implements ReadinessSource {
     return promise;
   }
 
-  /**
-   * One background page of older history for the local search index, oldest-first backwards from
-   * `anchor` (undefined asks for the newest page). Docs only: no message rows, no checkpoint and no
-   * prune window, so this never moves the transcript. Resolves null when it cannot ask right now
-   * (not connected, not ready, or another page for that conversation is in flight); the caller
-   * retries later. Errors carry the server's refusal.
-   */
   indexHistory(conversationId: string, anchor: string | undefined, limit = 500): Promise<HistorySlice | null> {
     const conversation = this.authorized.get(conversationId);
     if (!conversation || !this.isReady(conversationId) || this.historyBusy(conversationId)) return Promise.resolve(null);
@@ -541,7 +487,7 @@ export class SyncEngine implements ReadinessSource {
     }).finally(() => this.resumeRefresh(conversationId));
   }
 
-  /** The caller's complete authorized set: every conversation to join and catch up. Not capped. */  recover(conversations: AuthorizedConversation[]): void {
+  recover(conversations: AuthorizedConversation[]): void {
     const previous = new Map(this.authorized);
     for (const id of [...this.ready]) this.unready(id);
     this.clearPending();
@@ -560,12 +506,6 @@ export class SyncEngine implements ReadinessSource {
     if (this.authenticated) this.join([...this.authorized.values()]);
   }
 
-  /**
-   * Incremental authorized-set update for a sender that discovered queued work for a
-   * conversation it never opened. Adds/removes conversations without disturbing the readiness
-   * of ones already known, so repeated calls add no duplicate JOIN or history request. New
-   * conversations join only when the connection is authenticated; otherwise 001 joins them.
-   */
   ensure(conversations: AuthorizedConversation[]): void {
     const wanted = new Map(conversations.map((conversation) => [conversation.conversationId, conversation]));
     const joining: AuthorizedConversation[] = [];
@@ -582,8 +522,7 @@ export class SyncEngine implements ReadinessSource {
       const existing = this.authorized.get(conversation.conversationId);
       if (existing) {
         if (existing.wireTarget === conversation.wireTarget) continue;
-        // The server-owned target changed: the old JOIN and its history no longer describe this
-        // conversation, so drop readiness/pending and recover fresh against the new target.
+
         this.unready(conversation.conversationId);
         this.exhausted.delete(conversation.conversationId);
         this.dropRoom(conversation.conversationId);
@@ -601,12 +540,6 @@ export class SyncEngine implements ReadinessSource {
     if (this.authenticated) this.join(joining);
   }
 
-  /**
-   * Pull-to-refresh: page anything newer than the stored checkpoint for conversations that are
-   * already ready, on the current connection and without a new JOIN. Resolves true once every page
-   * has landed, false when one failed or the connection dropped first. A conversation still in its
-   * first sync is skipped: that sync is already fetching.
-   */
   catchUp(conversationIds: string[]): Promise<boolean> {
     if (!this.authenticated) return Promise.resolve(false);
     const waits: Promise<boolean>[] = [];
@@ -616,7 +549,7 @@ export class SyncEngine implements ReadinessSource {
       waits.push(new Promise<boolean>((resolve) => {
         const current = this.pending.get(id);
         if (current?.waiters) { current.waiters.push(resolve); return; }
-        // Queue behind a lookup instead of dropping it and consuming its reply as a refresh.
+
         const room: PendingRoom = { conversation, epoch: this.epoch, joined: false, awaiting: false, pages: 0, probes: 0, live: new Set(), waiters: [resolve] };
         this.pending.set(id, room);
         this.track(this.startSync(room));
@@ -625,12 +558,6 @@ export class SyncEngine implements ReadinessSource {
     return Promise.all(waits).then((results) => results.every(Boolean));
   }
 
-  /**
-   * Load the history around one message of a ready conversation, for a shared link. Resolves true
-   * when the server returned that message, false when it did not (deleted, or never there), null
-   * when it could not ask: not ready, a sync page in flight, or the connection dropped. Rows land
-   * without a checkpoint or prune window, so they never move the sync cursor or delete anything.
-   */
   around(conversationId: string, serverId: string, limit = 100): Promise<boolean | null> {
     const conversation = this.authorized.get(conversationId);
     if (!conversation || !this.isReady(conversationId) || this.historyBusy(conversationId)) return Promise.resolve(null);
@@ -652,7 +579,7 @@ export class SyncEngine implements ReadinessSource {
     const query = this.arounds.get(conversation.conversationId);
     if (!query) return;
     if (query.epoch !== this.epoch) { query.resolve(null); return; }
-    // The reply has arrived; the slot is free even while the rows commit.
+
     this.arounds.delete(conversation.conversationId);
     const events = eventsFromBatch(conversation.conversationId, batch);
     const found = events.some((event) => event.type === "message" && event.message.serverId === query.serverId);
@@ -671,7 +598,6 @@ export class SyncEngine implements ReadinessSource {
     for (const resolve of waiters ?? []) resolve(ok);
   }
 
-  /** 001: authenticated. Every authorized conversation is (re)joined and re-synced from scratch. */
   onWelcome(): void {
     for (const query of [...this.arounds.values()]) query.resolve(null);
     this.arounds.clear();
@@ -682,7 +608,6 @@ export class SyncEngine implements ReadinessSource {
     this.join([...this.authorized.values()]);
   }
 
-  /** Disconnect: drop unfinished protocol state, clear readiness, and invalidate late batches. */
   onDisconnect(): void {
     this.assembler.reset("disconnect");
     for (const query of [...this.arounds.values()]) query.resolve(null);
@@ -740,7 +665,7 @@ export class SyncEngine implements ReadinessSource {
         this.opts.hooks?.onWhois?.(message);
         return;
       case "MARKREAD": {
-        // A read position is metadata, never a message row; unknown targets are not authorization.
+
         const { target, timestamp } = parseMarkRead(message.params);
         const conversation = target ? this.byTarget.get(foldTarget(target)) : undefined;
         if (conversation) this.opts.hooks?.onReadMarker?.(conversation, timestamp);
@@ -749,7 +674,7 @@ export class SyncEngine implements ReadinessSource {
       case "AWAY":
       case "301":
       case "302":
-        // Presence lines belong to presence.ts; an away message is never a conversation target.
+
         return;
       default:
         break;
@@ -812,7 +737,6 @@ export class SyncEngine implements ReadinessSource {
     for (const line of buildJoinCommands(conversations.map((conversation) => this.begin(conversation)))) this.opts.send(line);
   }
 
-  // Arms one room and returns its target; join() sends the targets together.
   private begin(conversation: AuthorizedConversation): string {
     this.dropRoom(conversation.conversationId);
     const room: PendingRoom = {
@@ -825,16 +749,11 @@ export class SyncEngine implements ReadinessSource {
       live: new Set(),
     };
     this.pending.set(conversation.conversationId, room);
-    // Metadata authorizes the JOIN; the server reply proves membership. A self-JOIN seen before
-    // authorization is deliberately not reused: it is not proof the server still holds the
-    // membership, whereas the bounded NAMES probe below is.
+
     this.armProbe(room);
     return conversation.wireTarget;
   }
 
-  // A JOIN to a channel the connection already holds is a no-op on Ergo (multiclient shares the
-  // nick's membership) and can produce no reply at all. Probe with NAMES: the 353 list names the
-  // members, so the self nick there is the membership proof that lets history start.
   private armProbe(room: PendingRoom): void {
     const delay = this.opts.namesProbeMs ?? 1_500;
     if (delay <= 0 || room.probes >= 3) return;
@@ -885,17 +804,13 @@ export class SyncEngine implements ReadinessSource {
     const target = message.params[0];
     if (!target) return;
     const conversation = this.byTarget.get(foldTarget(target));
-    // An unknown target is not authorization; a JOIN echo for it is ignored. The NAMES probe
-    // after begin() is what recovers a membership the server no longer echoes.
+
     if (!conversation) return;
     const room = this.pending.get(conversation.conversationId);
     if (!room || room.joined || room.epoch !== this.epoch) return;
     this.track(this.startSync(room));
   }
 
-  // NAMES is not an authorization check and 366 only ends a reply, so history starts only when a
-  // 353 for a target in the authoritative set actually lists our own nick. NAMES never marks a
-  // conversation ready by itself; the history page still gates the wire send.
   private onNames(message: IrcMessage): void {
     if (message.command !== "353") return;
     const target = message.params[2];
@@ -908,7 +823,7 @@ export class SyncEngine implements ReadinessSource {
   }
 
   private namesIncludeSelf(names: string): boolean {
-    // No known identity means no possible proof: a NAMES reply cannot be attributed to us.
+
     if (!this.opts.nick) return false;
     const self = foldIdentifier(this.opts.nick, "ascii");
     return names.split(" ").some((raw) => {
@@ -923,7 +838,7 @@ export class SyncEngine implements ReadinessSource {
     const conversation = this.byTarget.get(foldTarget(target));
     if (!conversation) return;
     if (message.command === "PART" && !this.isSelf(message)) return;
-    // A KICK only unreadies us when we are the kicked nick (params[1]); unknown nick stays lenient.
+
     if (message.command === "KICK" && this.opts.nick && message.params[1] !== this.opts.nick) return;
     this.unready(conversation.conversationId);
     this.dropRoom(conversation.conversationId);
@@ -931,12 +846,11 @@ export class SyncEngine implements ReadinessSource {
   }
 
   private onFail(message: IrcMessage): void {
-    // FAIL REDACT <code> <target> <msgid> :<description>
+
     if (message.params[0] === "REDACT") {
       const msgid = message.params[3];
       if (!msgid) return;
-      // Ergo has no such message (deleted elsewhere, or history reset): the delete already holds.
-      // Apply it locally like a REDACT echo, which also settles the in-flight operation.
+
       const conversation = message.params[2] ? this.byTarget.get(foldTarget(message.params[2])) : undefined;
       if (message.params[1] === "UNKNOWN_MSGID" && conversation) {
         this.track(this.applyEvents(conversation, [{ type: "redaction", conversationId: conversation.conversationId, serverId: msgid }], undefined));
@@ -951,7 +865,7 @@ export class SyncEngine implements ReadinessSource {
       return;
     }
     if (message.params[0] !== "CHATHISTORY") return;
-    // `FAIL CHATHISTORY <code> <target>`, or with the subcommand before the target.
+
     let conversation: AuthorizedConversation | undefined;
     for (const target of message.params.slice(2, 4)) {
       if (!conversation && target && target !== "*") conversation = this.byTarget.get(foldTarget(target));
@@ -980,7 +894,7 @@ export class SyncEngine implements ReadinessSource {
       }
     }
     if (!conversation) return;
-    // A refused link lookup only means that message is not there; the conversation stays ready.
+
     const query = this.arounds.get(conversation.conversationId);
     if (query) { query.resolve(false); return; }
     const reason = message.params.at(-1) || "history request refused";
@@ -988,16 +902,14 @@ export class SyncEngine implements ReadinessSource {
   }
 
   private async startSync(room: PendingRoom): Promise<void> {
-    if (room.joined) return; // JOIN echo, self-JOIN and NAMES can race; recover history only once
+    if (room.joined) return;
     if (this.lookupBusy(room.conversation.conversationId)) return;
     room.joined = true;
     this.clearProbe(room);
     const saved = await this.opts.db.progress.get(room.conversation.conversationId);
     if (!this.authenticated || this.epoch !== room.epoch || this.pending.get(room.conversation.conversationId) !== room) return;
     room.joined = true;
-    // Resume by time, never by the stored msgid. Ergo answers AFTER an unknown msgid (a deleted
-    // message, or the redacted original of an edit) with an empty batch, which reads as caught up
-    // forever. One millisecond back covers equal-time neighbours; replayed rows dedup by msgid.
+
     if (saved) {
       room.cursor = { timestamp: new Date(Date.parse(saved.time) - 1).toISOString() };
       room.resumedFrom = saved.serverId;
@@ -1047,8 +959,6 @@ export class SyncEngine implements ReadinessSource {
       const page: CompleteBatch = { conversationId, events, complete: true, checkpoint, window };
       await this.opts.db.applyBatch(page);
 
-      // Re-read the durable checkpoint: db.applyBatch may reject an older time, so the engine's
-      // cursor must follow stored progress, never the page's own (possibly regressing) position.
       const stored = await this.opts.db.progress.get(conversationId);
       if (!current()) return;
       const nextCursor: Cursor | undefined = stored
@@ -1117,9 +1027,6 @@ export class SyncEngine implements ReadinessSource {
     }
   }
 
-  // The span this page answered for, exclusive at both ends: equal-time neighbours past the edge may
-  // sit on the next page. AFTER starts past its cursor; LATEST and a short last page reach the end.
-  // A full LATEST page starts at its oldest message, anything older was simply not asked for.
   private pageWindow(room: PendingRoom, latest: boolean, full: boolean, events: ProtocolEvent[]): CompleteBatch["window"] {
     const times = events.map((event) => event.position?.time ?? (event.type === "message" ? event.message.time : undefined))
       .filter((time): time is string => !!time && Number.isFinite(Date.parse(time)))
@@ -1183,7 +1090,6 @@ export class SyncEngine implements ReadinessSource {
     void guarded.finally(() => this.inflight.delete(guarded));
   }
 
-  /** Test/bridge barrier: resolve once every in-flight page or live apply has settled. */
   async whenIdle(): Promise<void> {
     while (this.inflight.size > 0) await Promise.all([...this.inflight]);
   }

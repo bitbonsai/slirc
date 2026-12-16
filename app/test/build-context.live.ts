@@ -3,7 +3,6 @@ import { mkdtemp, mkdir, copyFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Explicit opt-in: uses only harmless fixtures and local scratch image, no pull or live volumes.
 test.skipIf(process.env.SLIRC_CONTAINER_TESTS !== "1")("actual COPY excludes secrets, state and host dependencies", async () => {
   const dir = await mkdtemp(join(tmpdir(), "slirc-context-"));
   const image = `localhost/slirc-context-test:${crypto.randomUUID()}`;
@@ -31,7 +30,7 @@ test.skipIf(process.env.SLIRC_CONTAINER_TESTS !== "1")("actual COPY excludes sec
     for (const path of included) expect(files.has(`context/${path}`)).toBe(true);
   } finally {
     if (container) run("podman", "rm", container);
-    // Remove only this test's image; never prune the shared engine.
+
     Bun.spawnSync(["podman", "rmi", image], { stdout: "ignore", stderr: "ignore" });
     await rm(dir, { recursive: true, force: true });
   }

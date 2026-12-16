@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, test } from "bun:test";
 const { db } = await import("../src/db.ts");
 const polls = await import("../src/polls.ts");
 
-// Close to now: a poll past its closing time is closed, so test polls must still be running.
 const NOW = Math.floor(Date.now() / 60_000) * 60_000;
 const HOUR = 3_600_000;
 

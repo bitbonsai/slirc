@@ -1,20 +1,17 @@
-// Sign-in end to end through the routes: ask for a link, read it out of the mail, open it, use
-// the session, sign out. Only the mail provider is faked; the link and code are the real ones.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://app.example.test";
 process.env.RESEND_API_KEY = "test-key";
 process.env.RESEND_FROM = "Slirc <noreply@example.test>";
 delete process.env.MAGIC_LINK_LOG;
-// A private workspace: an unknown address must still get nothing (open-chat-signup.test.ts covers
-// the public playground's signup).
+
 process.env.SLIRC_MODE = "private_workspace";
 process.env.OPEN_CHANNELS = "";
 
 import { beforeEach, expect, mock, test } from "bun:test";
 
 const mail: { to: string; text: string }[] = [];
-// Signing in opens the help DM; its oper calls are out of scope here.
+
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({ ...grants, createDirectChannel: async () => {}, readDirectChannelReady: async () => false }));
 mock.module("resend", () => ({ Resend: class { emails = { send: async (message: any) => { mail.push(message); return { data: { id: "test" }, error: null }; } }; } }));
@@ -58,7 +55,6 @@ test("a mailed link signs in once, the session reads the account, and sign-out e
   expect(sessions).toHaveLength(1);
   expect(sessions[0].current).toBe(true);
 
-  // The same link cannot open a second session.
   const replay = await app.request(link.pathname + link.search);
   expect(replay.headers.get("set-cookie") || "").not.toMatch(/slirc_session=[^;]/);
   expect((db.query("SELECT COUNT(*) n FROM sessions WHERE nick = 'mara'").get() as { n: number }).n).toBe(1);

@@ -1,6 +1,3 @@
-// Client checks: real /auth/me mapping, text validation, and the bridge's
-// control/framing lifecycle feeding the sync assembler exactly once. fake-indexeddb must load
-// before the Dexie-backed modules, so the client modules are imported dynamically.
 import "fake-indexeddb/auto";
 import { afterEach, expect, spyOn, test } from "bun:test";
 
@@ -34,10 +31,6 @@ function open(accountId = "acct-1") {
   return db;
 }
 
-// ---------------------------------------------------------------------------
-// Text validation: one line, bounded bytes.
-// ---------------------------------------------------------------------------
-
 test("single-line text inside the byte cap is accepted", () => {
   expect(validateText("hello").ok).toBe(true);
   expect(validateText("a".repeat(MAX_TEXT_BYTES)).ok).toBe(true);
@@ -52,14 +45,12 @@ test("CR, LF, NUL, DEL, empty, and oversized text are rejected", () => {
   expect(validateText("").ok).toBe(false);
   expect(validateText("   ").ok).toBe(false);
   expect(validateText("a".repeat(MAX_TEXT_BYTES + 1)).ok).toBe(false);
-  // Multi-byte characters count as bytes, not code units.
+
   expect(validateText("é".repeat(MAX_TEXT_BYTES / 2)).ok).toBe(true);
   expect(validateText("é".repeat(MAX_TEXT_BYTES / 2 + 1)).ok).toBe(false);
 });
 
-// ---------------------------------------------------------------------------
 // /auth/me mapping: immutable account id plus #dev-test membership, no guest cache.
-// ---------------------------------------------------------------------------
 
 test("a guest gets no scope", () => {
   const result = clientAccess({ authenticated: false, channels: ["#dev-test"] }, "https://slirc.test");
@@ -109,7 +100,7 @@ test("recovery adopts grants only for the captured account scope", () => {
   if (!eve.ok || !ben.ok) return;
   const captured = scopeKey(eve.scope);
   expect(recoveryTargets(eve, captured)?.map((item) => item.wireTarget)).toContain("#dev-test");
-  // The cookie moved to Ben without this tab reconnecting: never adopt Ben's grants for Eve.
+
   expect(recoveryTargets(ben, captured)).toBeNull();
   expect(recoveryTargets({ ok: false, reason: "session expired" }, captured)).toBeNull();
 });
@@ -206,10 +197,6 @@ test("missing required capabilities are reported", () => {
   expect(missing).toEqual(["echo-message", "draft/event-playback"]);
 });
 
-// ---------------------------------------------------------------------------
-// Bridge framing + control, and the single event lane into sync.
-// ---------------------------------------------------------------------------
-
 test("optional multiline is requested when offered but never required", () => {
   const h = bridgeHarness();
   h.bridge.onOpen();
@@ -285,7 +272,7 @@ test("one PRIVMSG reaches the durable projection exactly once", async () => {
   const room = { conversationId: conversationId("room", "#dev-test"), wireTarget: "#dev-test", kind: "room" as const };
   const sync = createSyncEngine({ db, send: () => true, nick: "bitbonsai" });
   sync.recover([room]);
-  // Same wiring the page uses: the bridge pushes each complete line into the sync assembler once.
+
   const routed = new RelayBridge({
     nick: "bitbonsai",
     saslToken: "x",
@@ -297,10 +284,6 @@ test("one PRIVMSG reaches the durable projection exactly once", async () => {
   expect(await db.messages.count()).toBe(1);
   expect((await db.messages.toArray())[0]?.text).toBe("hi");
 });
-
-// ---------------------------------------------------------------------------
-// Draft durability: the send snapshot is captured before awaits, and newer input survives.
-// ---------------------------------------------------------------------------
 
 function composerHarness() {
   const rows = new Map<string, { revision: string; text: string }>();
@@ -320,7 +303,7 @@ test.each(["second", "first"])("newer edit %s during a blocked send keeps its ow
 
   const committing = composer.commit(async (snapshot) => {
     seen.push(snapshot.revision);
-    // Mirror db.queueText: only the captured revision's row may be removed.
+
     const row = rows.get("#dev-test");
     if (row?.revision === snapshot.revision) rows.delete("#dev-test");
     await gate;
@@ -330,7 +313,7 @@ test.each(["second", "first"])("newer edit %s during a blocked send keeps its ow
   release();
   expect(await committing).toBe(true);
 
-  expect(seen).toEqual(["rev-1"]); // the send used the captured revision, not a re-read one
+  expect(seen).toEqual(["rev-1"]);
   expect(composer.text).toBe(newerText);
   expect(composer.revision).toBe("rev-2");
   expect(rows.get("#dev-test")?.text).toBe(newerText);
@@ -427,10 +410,10 @@ test("review is only enabled for a complete six-digit code", () => {
 });
 
 test("a typed digit replaces its slot even with the caret at the end", () => {
-  // The browser hands the field value old+new ("69"); taking only InputEvent.data keeps 9.
+
   expect(pairDigitInput("insertText", "9", "69")).toBe("9");
   expect(editPairCode("123456", 5, pairDigitInput("insertText", "9", "69"))).toEqual({ value: "123459", focus: 5 });
-  // Paste and autofill still carry the full text.
+
   expect(pairDigitInput("insertFromPaste", "123456", "6")).toBe("6");
   expect(pairDigitInput("insertReplacementText", "123 456", "6")).toBe("6");
   expect(pairDigitInput("insertText", "ab", "69")).toBe("69");
@@ -550,17 +533,13 @@ test("Composer.load refuses to resurrect sent text after a successful commit", a
   const { composer } = composerHarness();
   composer.edit("hello");
   expect(await composer.commit(async () => {})).toBe(true);
-  // After the send, the composer is empty. A late load of the stored draft must not bring it back.
+
   expect(composer.text).toBe("");
   expect(composer.revision).toBeNull();
   composer.load({ conversationId: "#dev-test", revision: "stored-pre-send", text: "old draft", updatedAt: 1 });
   expect(composer.text).toBe("");
   expect(composer.revision).toBeNull();
 });
-
-// ---------------------------------------------------------------------------
-// Shipped-PWA presentation helpers: grouping, date labels, avatars, Enter, mount routes.
-// ---------------------------------------------------------------------------
 
 const localIso = (day: number, hour: number, minute = 0) => new Date(2026, 8, day, hour, minute).toISOString();
 const now = new Date(2026, 8, 27, 12, 0);
@@ -594,10 +573,10 @@ test("avatar versions from server rows are kept per folded nick and junk is skip
 test("bots, the service nick and agent accounts get local marks before the avatar endpoint", () => {
   expect(avatarUrl("slirc")).toBe("/icons/slirc.svg");
   expect(avatarUrl("help")).toMatch(/^data:image\/svg\+xml,/);
-  // A different helper keeps its own mark, not the first one's.
+
   expect(avatarUrl("remind")).toMatch(/^data:image\/svg\+xml,/);
   expect(avatarUrl("remind")).not.toBe(avatarUrl("help"));
-  // The update notes bot is not a running helper but draws the same mark, in its own yellow.
+
   expect(decodeURIComponent(avatarUrl("updates"))).toContain("#f9e2af");
   expect(decodeURIComponent(avatarUrl("hook"))).toContain("#89b4fa");
   expect(avatarUrl("PI-abc123")).toBe("/icons/agents/pi.svg");
@@ -617,7 +596,7 @@ test("profile photos resize before encoding, allow PNG fallback, and release fai
     document: { createElement: () => canvas },
   });
   try {
-    // Input can exceed the wire limit: it gets resized, not rejected for being a phone photo.
+
     const photo = new File([new Uint8Array(5 * 1024 * 1024)], "phone.jpg", { type: "image/jpeg" });
     expect(await prepareProfilePhoto(photo)).toEqual({ mime: "image/webp", data: "AQ==" });
     expect(drawn).toEqual([0, 0, 640, 480]);
@@ -677,7 +656,7 @@ test("near-bottom follows a growing list, not a reader scrolled up", () => {
 test("message arrow navigation stops at the newest/oldest without wrapping", () => {
   expect(nextMessageIndex(1, 3, "ArrowUp")).toBe(0);
   expect(nextMessageIndex(1, 3, "ArrowDown")).toBe(2);
-  // Oldest row: ArrowUp stays put. Newest row: ArrowDown hands back to the composer.
+
   expect(nextMessageIndex(0, 3, "ArrowUp")).toBe("stay");
   expect(nextMessageIndex(2, 3, "ArrowDown")).toBe("composer");
   expect(nextMessageIndex(0, 1, "ArrowDown")).toBe("composer");
@@ -686,19 +665,19 @@ test("message arrow navigation stops at the newest/oldest without wrapping", () 
 
 test("popups flip above a low trigger and clamp to the visual viewport", () => {
   const viewport = { top: 0, left: 0, right: 400, bottom: 800 };
-  // Room below: place under the trigger.
+
   expect(placePopup({ top: 100, left: 40, right: 140, bottom: 124 }, { width: 200, height: 80 }, viewport)).toEqual({ top: 130, left: 40, maxHeight: undefined });
-  // Last row near the composer: not enough below, so flip above.
+
   expect(placePopup({ top: 700, left: 40, right: 140, bottom: 724 }, { width: 200, height: 80 }, viewport).top).toBe(614);
-  // Composer covers bottom of viewport; popup must use its top as the usable edge.
+
   const chatViewport = usablePopupViewport(viewport, 300);
   expect(chatViewport.bottom).toBe(292);
-  // A fixed header bounds the top the same way.
+
   expect(usablePopupViewport(viewport, 700, 52)).toEqual({ top: 60, left: 0, right: 400, bottom: 692 });
   expect(placePopup({ top: 245, left: 40, right: 140, bottom: 265 }, { width: 200, height: 100 }, chatViewport).top).toBe(139);
-  // Right edge clamps inside the viewport.
+
   expect(placePopup({ top: 100, left: 380, right: 480, bottom: 124 }, { width: 200, height: 80 }, viewport).left).toBe(196);
-  // Neither side fits: cap the height so the popup scrolls instead of overflowing.
+
   const tiny = placePopup({ top: 140, left: 10, right: 110, bottom: 164 }, { width: 200, height: 300 }, { top: 0, left: 0, right: 400, bottom: 300 });
   expect(tiny.maxHeight).toBeGreaterThan(0);
   expect(tiny.maxHeight).toBeLessThan(300);
@@ -707,31 +686,30 @@ test("popups flip above a low trigger and clamp to the visual viewport", () => {
 test("native anchor popups derive safe names and a side-aware fallback", () => {
   const viewport = { top: 0, left: 0, right: 400, bottom: 800 };
   const trigger = { top: 100, left: 40, right: 140, bottom: 124 };
-  // Names stay a valid dashed-ident and distinct ids cannot collapse after punctuation stripping.
+
   const name = popupAnchorName("msg/1:2");
   expect(name).toMatch(/^--slirc-popup-[A-Za-z0-9_-]+$/);
   expect(popupAnchorName("msg/1:2")).toBe(name);
   expect(popupAnchorName("msg.1.2")).not.toBe(name);
   expect(popupAnchorName("<<>>")).toBe("--slirc-popup-3c-3c-3e-3e");
-  // Side flips only when below is too short and above is roomier; the same decision drives both paths.
+
   expect(popupSide(trigger, { width: 200, height: 80 }, viewport)).toBe("below");
   expect(popupSide({ ...trigger, top: 700, bottom: 724 }, { width: 200, height: 80 }, viewport)).toBe("above");
   expect(popupMaxHeight({ ...trigger, top: 700, bottom: 724 }, { width: 200, height: 80 }, viewport, "above")).toBeUndefined();
-  // Native placement keeps the anchor reference and the chosen block edge.
+
   expect(anchorPopupStyle("--slirc-popup-x", "above")).toContain("bottom: calc(anchor(top) + 6px)");
   expect(anchorPopupStyle("--slirc-popup-x", "below")).toContain("top: calc(anchor(bottom) + 6px)");
   expect(anchorPopupStyle("--slirc-popup-x", "below")).toContain("position-try-fallbacks: flip-inline");
-  // A menu with room on its right opens from the trigger's left edge; one that would overflow opens from
-  // the trigger's right edge instead of running off the screen.
+
   expect(popupInlineSide(trigger, { width: 200, height: 80 }, viewport)).toBe("start");
   expect(popupInlineSide({ ...trigger, left: 300, right: 400 }, { width: 200, height: 80 }, viewport)).toBe("end");
   expect(anchorPopupStyle("--slirc-popup-x", "below", "end")).toContain("right: anchor(right)");
   expect(anchorPopupStyle("--slirc-popup-x", "below", "start")).toContain("left: anchor(left)");
-  // A runtime without complete CSS anchor support falls back to the pixel path.
+
   expect(supportsAnchorPositioning({})).toBe(false);
   expect(supportsAnchorPositioning({ supports: (property) => property !== "position-try-fallbacks" })).toBe(false);
   expect(supportsAnchorPositioning({ supports: () => true })).toBe(true);
-  // WebKit misplaces anchored popups inside a scrolled transcript, so it takes the pixel path too.
+
   const safari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15";
   const chrome = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
   expect(supportsAnchorPositioning({ supports: () => true }, safari)).toBe(false);
@@ -774,7 +752,7 @@ test("a link to a message here shows a short label and keeps the full URL; other
     { text: "see " }, { text: "View in #demo-dev", href: room, raw: room, sourceStart: 4, route: true },
     { text: " and " }, { text: "https://example.test/a", href: "https://example.test/a", raw: "https://example.test/a", sourceStart: 52 },
   ]);
-  // A Markdown link keeps the label its author wrote.
+
   expect(displaySegments(`[here](${room})`, textSegments, label)[0]).toMatchObject({ text: "here", href: room });
 });
 
@@ -785,9 +763,9 @@ test("a line starting with > shows as a quote block, with a link that ends it ke
     { text: "@bitbonsai can you review this?", quote: true },
     { text: "View in #demo-dev", href: room, raw: room, sourceStart: 34, route: true },
   ]);
-  // The Quote action's format: the quote, then the reply on the next line.
+
   expect(displaySegments("> rita: ship it?\nyes, today", textSegments)).toEqual([{ text: "rita: ship it?", quote: true }, { text: "yes, today" }]);
-  // Not a quote: no space after >, an empty quote, or inside a code fence.
+
   expect(displaySegments(">implying", textSegments).some((segment) => segment.quote)).toBe(false);
   expect(displaySegments("> ", textSegments).some((segment) => segment.quote)).toBe(false);
   expect(displaySegments("```\n> code\n```", textSegments).some((segment) => segment.quote)).toBe(false);
@@ -799,10 +777,10 @@ test("lines starting with - , * or a number show as list items with their own in
   expect(segments.map((segment) => segment.marker ?? null)).toEqual([null, "•", "•", "12.", null]);
   expect(segments[0]).toEqual({ text: "plan:\n" });
   expect(segments[1]!.parts).toEqual([{ text: "ship", format: "strong", raw: "**ship**", sourceStart: 8 }, { text: " it" }]);
-  // Offsets still point into the source, so link actions find the right occurrence.
+
   expect(segments[2]!.parts![1]).toMatchObject({ href: "https://example.test/a", sourceStart: text.indexOf("https") });
   expect(segments[4]).toEqual({ text: "thanks" });
-  // Not a list: no space, an empty marker, bold at line start, or inside a code fence.
+
   for (const plain of ["-dash", "- ", "**bold** text", "1.5 litres", "```\n- code\n```"]) {
     expect(displaySegments(plain, textSegments).some((segment) => segment.marker)).toBe(false);
   }
@@ -825,13 +803,13 @@ test("Enter on a list line continues the list, counts up, and ends it on an empt
   expect(listEnter("- milk", 6)).toEqual({ start: 6, end: 6, insert: "\n- " });
   expect(listEnter("todo\n* eggs", 11)).toEqual({ start: 11, end: 11, insert: "\n* " });
   expect(listEnter("9. nine", 7)).toEqual({ start: 7, end: 7, insert: "\n10. " });
-  // "• " lists pasted from notes continue and end the same way.
+
   expect(listEnter("• milk", 6)).toEqual({ start: 6, end: 6, insert: "\n• " });
   expect(listEnter("• milk\n• ", 9)).toEqual({ start: 7, end: 9, insert: "" });
-  // Mid-item splits the item; the caret inside the marker is a plain newline.
+
   expect(listEnter("- milk", 4)).toEqual({ start: 4, end: 4, insert: "\n- " });
   expect(listEnter("- milk", 1)).toBeNull();
-  // An empty item removes its marker and leaves the line empty.
+
   expect(listEnter("- milk\n- ", 9)).toEqual({ start: 7, end: 9, insert: "" });
   expect(listEnter("1. a\n2.  \nafter", 9)).toEqual({ start: 5, end: 9, insert: "" });
   expect(listEnter("plain text", 10)).toBeNull();
@@ -907,19 +885,18 @@ test("client mount urls are canonical root routes", () => {
   expect(routeFromMount("/", "#dev-test")).toBe("/#dev-test");
   expect(routeFromMount("/dm/eve", "")).toBe("/dm/eve");
   expect(routeFromMount("/", "", "?room=%23dev-test&msg=m1")).toBe("/?room=%23dev-test&msg=m1");
-  // The server redirects a `#/…` fragment to the app root; the alias must still canonicalize
-  // there instead of falling back to Home.
+
   expect(routeFromMount("/", "#/dm/ada")).toBe("/dm/ada");
   expect(routeFromMount("/", "#/dm/ada?msg=x")).toBe("/dm/ada?msg=x");
   expect(routeFromMount("/", "#/profile")).toBe("/profile");
   expect(routeFromMount("/", "#/dms")).toBe("/dms");
   expect(routeFromMount("/", "#/more")).toBe("/more");
-  // A plain room hash is not the alias form and stays a room route.
+
   expect(routeFromMount("/", "#dev-test")).toBe("/#dev-test");
-  // Public rooms are real routes, not a Home fallback.
+
   expect(parseRoute(routeFromMount("/open-chat", ""), "https://app.slirc.org")).toEqual({ kind: "room", room: "#open-chat" });
   expect(parseRoute(routeFromMount("/help", ""), "https://app.slirc.org")).toEqual({ kind: "room", room: "#help" });
-  // The redirected DM alias resolves to a DM screen, not Home.
+
   expect(parseRoute(routeFromMount("/", "#/dm/ada"), "https://app.slirc.org")).toEqual({ kind: "dm", nick: "ada" });
 });
 
@@ -931,9 +908,6 @@ test("sign-in next returns a safe root route, never a hardcoded mount", () => {
   expect(signInNext("https://evil.example/x", "https://app.slirc.org")).toBe("/");
 });
 
-// Giphy rendering decision: only https Giphy media gets the clamped one-line link and loses the
-// generic OG card. Every other URL, including an http or lookalike host, keeps normal behavior;
-// the wire text and href are never rewritten here.
 test("only https Giphy media is treated as the inline GIF for rendering", () => {
   expect(isGiphyUrl("https://media.giphy.com/media/abc/giphy.gif")).toBe(true);
   expect(isGiphyUrl("https://media1.giphy.com/media/abc/giphy.gif")).toBe(true);
@@ -958,8 +932,6 @@ test("history chevrons derive from the router position, disabled at the ends", (
   expect(historyAvailability(2, 2)).toEqual({ back: true, forward: false });
 });
 
-// Direct-entry fallback: a reload on /profile (or any routed screen with no conversation behind it)
-// still needs a real authorized conversation in the desktop pane.
 test("direct-entry fallback prefers the default room, then any room, then a DM, else null", () => {
   const room = (wire: string) => ({ conversationId: conversationId("room", wire), wireTarget: wire, kind: "room" as const });
   const dm = (wire: string) => ({ conversationId: conversationId("dm", wire), wireTarget: wire, kind: "dm" as const });
@@ -969,21 +941,18 @@ test("direct-entry fallback prefers the default room, then any room, then a DM, 
   expect(defaultConversationIdFor([])).toBeNull();
 });
 
-// Giphy picker logic (separate from a sent message's Giphy URL): normalization preserves the
-// genuine count, the fade tracks real overflow, Enter semantics never fall through to a send, and
-// the panel lines up with the composer.
 test("giphy results normalization drops invalid rows and keeps a genuine count within the DOM cap", () => {
   const body = { gifs: [
     { preview: "https://media.giphy.com/a.gif", url: "https://media.giphy.com/a.gif", title: "a" },
     null,
-    { url: "https://media.giphy.com/b.gif" }, // missing preview
+    { url: "https://media.giphy.com/b.gif" },
     { preview: "https://media.giphy.com/c.gif", url: "https://media.giphy.com/c.gif", title: "c" },
     "nope",
   ] };
   const rows = giphyResultsFrom(body);
   expect(rows.map((row) => row.url)).toEqual(["https://media.giphy.com/a.gif", "https://media.giphy.com/c.gif"]);
   expect(rows).toHaveLength(2);
-  // The cap bounds DOM only; the returned length is what the picker reports.
+
   expect(giphyResultsFrom(body, 1)).toHaveLength(1);
   expect(giphyResultsFrom({})).toEqual([]);
   expect(giphyResultsFrom(null)).toEqual([]);
@@ -999,10 +968,10 @@ test("giphy results keep a valid size and drop a bad one", () => {
 
 test("the right fade shows only while the strip still has content to the right", () => {
   expect(hasMoreRight(0, 600, 300)).toBe(true);
-  expect(hasMoreRight(250, 600, 300)).toBe(true); // 600-300-250 = 50 > 1
-  expect(hasMoreRight(300, 600, 300)).toBe(false); // fully scrolled
-  expect(hasMoreRight(299.5, 600, 300)).toBe(false); // sub-pixel remainder is not overflow
-  expect(hasMoreRight(0, 300, 300)).toBe(false); // no overflow at all
+  expect(hasMoreRight(250, 600, 300)).toBe(true);
+  expect(hasMoreRight(300, 600, 300)).toBe(false);
+  expect(hasMoreRight(299.5, 600, 300)).toBe(false);
+  expect(hasMoreRight(0, 300, 300)).toBe(false);
   expect(hasMoreRight(0, 0, 0)).toBe(false);
 });
 
@@ -1015,7 +984,7 @@ test("Enter while the Giphy picker is open picks or is swallowed, never sends th
   expect(giphyPickerIntent(key("ArrowLeft"), 2)).toBe("prev");
   expect(giphyPickerIntent(key("ArrowRight"), 0)).toBe("ignore");
   expect(giphyPickerIntent(key("ArrowLeft"), 0)).toBe("ignore");
-  // Composition and modifiers are not ours: the composer keeps its normal behavior.
+
   expect(giphyPickerIntent({ key: "Enter", isComposing: true }, 3)).toBeNull();
   expect(giphyPickerIntent({ key: "Enter", ctrlKey: true }, 3)).toBeNull();
   expect(giphyPickerIntent({ key: "Enter", metaKey: true }, 3)).toBeNull();
@@ -1027,16 +996,14 @@ test("the Giphy tray and slash palette share composer placement", () => {
   const composer = { left: 40, width: 500, top: 600 };
   const desktop = composerPopupPlacement(composer, true, { width: 1200, height: 800 });
   expect(desktop).toEqual({ left: 40, right: null, width: 384, bottom: 208 });
-  // Right-edge clamp keeps the panel inside the viewport.
+
   expect(composerPopupPlacement({ left: 1000, width: 500, top: 600 }, true, { width: 1200, height: 800 }).left).toBe(808);
-  // A narrow composer never grows past its own width.
+
   expect(composerPopupPlacement({ left: 10, width: 260, top: 600 }, true, { width: 1200, height: 800 }).width).toBe(260);
-  // Phones span the width as an 8px sheet on both edges.
+
   expect(composerPopupPlacement(composer, false, { width: 390, height: 800 })).toEqual({ left: 8, right: 8, width: null, bottom: 208 });
 });
 
-// Tooltip: one shared surface, text from data-tooltip or the control's aria-label, placed inside the
-// viewport and never allowed to overflow the right edge or fall behind the composer.
 function fakeEl(attrs: Record<string, string>) {
   return { getAttribute: (name: string) => attrs[name] ?? null };
 }
@@ -1051,15 +1018,15 @@ test("tooltip text prefers data-tooltip and falls back to the accessible name", 
 test("tooltip placement prefers above, flips below, and clamps into the viewport", () => {
   const viewport = { width: 1000, height: 800 };
   const tip = { width: 100, height: 30 };
-  // Centered above the trigger.
+
   expect(tooltipPlacement({ left: 450, top: 400, right: 550, bottom: 430, width: 100, height: 30 }, tip, viewport)).toEqual({ left: 450, top: 364, placement: "top" });
-  // No room above: flips below.
+
   expect(tooltipPlacement({ left: 450, top: 10, right: 550, bottom: 40, width: 100, height: 30 }, tip, viewport)).toMatchObject({ top: 46, placement: "bottom" });
-  // Right edge clamps so the tip stays inside the margin.
+
   expect(tooltipPlacement({ left: 980, top: 400, right: 990, bottom: 430, width: 10, height: 30 }, tip, viewport).left).toBe(892);
-  // Left edge clamps too.
+
   expect(tooltipPlacement({ left: 0, top: 400, right: 10, bottom: 430, width: 10, height: 30 }, tip, viewport).left).toBe(8);
-  // A trigger below the fold stays clamped above the bottom margin.
+
   expect(tooltipPlacement({ left: 450, top: 800, right: 550, bottom: 805, width: 100, height: 5 }, tip, viewport).top).toBe(762);
 });
 
@@ -1069,12 +1036,12 @@ test("giphy picker sync derives the fade from the live scroll box", () => {
   picker._results = { getClientRects: () => [1], scrollLeft: 0, scrollWidth: 600, clientWidth: 300 };
   picker.sync();
   expect(picker.moreRight).toBe(true);
-  picker._results.scrollLeft = 300; // fully scrolled
+  picker._results.scrollLeft = 300;
   picker.sync();
   expect(picker.moreRight).toBe(false);
   picker._results = { getClientRects: () => [], scrollLeft: 0, scrollWidth: 600, clientWidth: 300 };
   picker.sync();
-  expect(picker.moreRight).toBe(false); // hidden row has no overflow
+  expect(picker.moreRight).toBe(false);
   picker._results = null;
   picker.sync();
   expect(picker.moreRight).toBe(false);
@@ -1087,11 +1054,11 @@ test("giphy picker owns the horizontal selection index", () => {
   picker.$refs = { results: { querySelector: () => null } };
   picker.move(1); expect(picker.index).toBe(1);
   picker.move(1); expect(picker.index).toBe(2);
-  picker.move(1); expect(picker.index).toBe(0); // wraps
+  picker.move(1); expect(picker.index).toBe(0);
   picker.move(-1); expect(picker.index).toBe(2);
   picker.reset(); expect(picker.index).toBe(0);
   picker.reset([]);
-  picker.move(1); expect(picker.index).toBe(0); // empty list is a no-op
+  picker.move(1); expect(picker.index).toBe(0);
 });
 
 test("slash help component owns matching, selection, and dismissal", () => {
@@ -1102,14 +1069,14 @@ test("slash help component owns matching, selection, and dismissal", () => {
   expect(help.matches().map((command: any) => command.name)).toEqual(["giphy"]);
   help.composer = "/";
   expect(help.matches().map((command: any) => command.name)).toContain("remind");
-  // An instance that does not run remind does not offer /remind.
+
   help.helpers = ["help"];
   expect(help.matches().map((command: any) => command.name)).not.toContain("remind");
   delete help.helpers;
   help.index = 0;
   help.move(1); expect(help.index).toBe(1);
   help.move(-1); expect(help.index).toBe(0);
-  help.move(-1); expect(help.index).toBe(help.matches().length - 1); // wraps
+  help.move(-1); expect(help.index).toBe(help.matches().length - 1);
   help.dismiss();
   expect(help.matches()).toEqual([]);
   help.reset();

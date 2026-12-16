@@ -1,4 +1,3 @@
-// GET /api/admin/status: admins read the ops-status.json the host writes beside the database.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -81,7 +80,7 @@ test("a tenant file shows only its certificates and instance, with thresholds", 
   const pairs = Object.fromEntries(view.sections[1]!.pairs.map((pair) => [pair.term, pair.value]));
   expect(pairs.Backup).toEqual({ text: "no daily backup", tone: "bad" });
   expect(pairs["Mail today"]!.tone).toBe("warn");
-  // Only the series the instance has become rows; absent ones are left out.
+
   expect(view.sections[1]!.tables[0]!.rows.map((row) => row[0]!.text)).toEqual(["Errors and warnings", "Mail sent"]);
 });
 

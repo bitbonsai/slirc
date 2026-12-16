@@ -4,8 +4,6 @@ import { Hono } from "hono";
 
 export const welcome = new Hono();
 
-// Founder-only welcome control and queue. Everyone else gets 404, so the setting and the queue
-// are invisible and unusable to them; the opt-in is never inferred from role alone.
 welcome.get("/api/welcome", (c) => {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
@@ -27,8 +25,7 @@ welcome.get("/api/welcome/jobs", (c) => {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
   if (!isFounder(account)) return c.json({ error: "not found" }, 404);
-  // `enabled` lets the founder's client ack an already-sent row while refusing to claim or send
-  // once the switch is off.
+
   return c.json({ enabled: welcomeEnabled(), jobs: welcomeJobs(account!) });
 });
 
@@ -54,8 +51,6 @@ welcome.post("/api/welcome/jobs/:id/delivered", async (c) => {
   return c.json({ ok: true });
 });
 
-// Only a refused or never-enqueued delivery returns a job to pending. An uncertain send keeps its
-// claim, so another device cannot silently re-send a message that may already exist.
 welcome.post("/api/welcome/jobs/:id/release", async (c) => {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);

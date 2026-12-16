@@ -5,7 +5,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Real image storage, in a disposable directory, never the local stack's avatars.
 const directory = await mkdtemp(join(tmpdir(), "slirc-avatar-test-"));
 process.env.DB_PATH = join(directory, "chat.sqlite");
 process.env.SLIRC_HELPERS_ENABLED = "false";
@@ -41,7 +40,7 @@ test("a valid photo is served, invalid replacement preserves it, and legacy uplo
   expect(profile.avatarUrl).toMatch(/^\/avatars\/bitbonsai\?v=\d+$/);
   const served = await app.request(profile.avatarUrl, { headers: { Cookie: `slirc_session=${token}` } });
   expect(served.status).toBe(200);
-  // Stored as a re-encoded WebP, like message photos, so metadata never survives.
+
   expect(served.headers.get("content-type")).toBe("image/webp");
   const stored = Buffer.from(await served.arrayBuffer());
   expect((await new Bun.Image(stored).metadata()).format).toBe("webp");
@@ -62,13 +61,11 @@ test("each upload bumps the version, and only versioned avatar URLs are cached f
   const cache = async (path: string) => (await app.request(path, { headers })).headers.get("cache-control");
   expect(await cache(second.avatarUrl)).toBe("private, max-age=31536000, immutable");
   expect(await cache("/avatars/bitbonsai")).toBe("private, max-age=300");
-  // No photo: the generated initial is never versioned, so a later upload shows within minutes.
+
   expect(await cache("/avatars/nophoto")).toBe("private, max-age=300");
   expect(await cache("/avatars/nophoto?v=1")).toBe("private, max-age=31536000, immutable");
 });
 
-// A real decompression bomb: a 10000x10000 grayscale PNG whose IDAT inflates to 100 MB of zeros
-// but ships as about 100 KB. Deflated in slices so the test never holds the raw pixels.
 async function bombPng(side: number) {
   const { createDeflate, crc32 } = await import("node:zlib");
   const chunk = (type: string, body: Buffer) => {
@@ -82,12 +79,12 @@ async function bombPng(side: number) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(side, 0);
   ihdr.writeUInt32BE(side, 4);
-  ihdr[8] = 8; // bit depth; colour type 0 (grayscale), default compression, filter, no interlace
+  ihdr[8] = 8;
   const deflate = createDeflate({ level: 9 });
   const parts: Buffer[] = [];
   deflate.on("data", (part: Buffer) => parts.push(part));
   const done = new Promise((resolve) => deflate.on("end", resolve));
-  // 100 filtered rows per write: about 1 MB of zeros, reused.
+
   const rows = Buffer.alloc((side + 1) * 100);
   for (let y = 0; y < side; y += 100) {
     if (!deflate.write(rows)) await new Promise((resolve) => deflate.once("drain", resolve));
@@ -107,7 +104,7 @@ test("a decompression-bomb photo is refused with a clear error and memory stays 
   const response = await upload({ mime: "image/png", data: bomb.toString("base64"), accountId });
   expect(response.status).toBe(413);
   expect((await response.json()).error).toBe("That image has too many pixels.");
-  // Decoding it would allocate 100 MB of pixels at least (545 MB RSS before the fix).
+
   expect(process.memoryUsage().rss - rss).toBeLessThan(50 * 1024 * 1024);
   expect(Buffer.from(await Bun.file(join(directory, "avatars", "bitbonsai")).arrayBuffer()).equals(Buffer.from(before))).toBe(true);
 });
@@ -129,12 +126,10 @@ test("/avatars/:account hides stored photos of non-discoverable accounts", async
   await Bun.write(bobPath, await Bun.file(join(directory, "avatars", "bitbonsai")).arrayBuffer());
   db.query("INSERT INTO profiles (account, avatar_path, avatar_mime, avatar_version) VALUES ('bob', ?, 'image/webp', 1)").run(bobPath);
 
-  // Ada shares no room with Bob: she gets the generic initial SVG, not Bob's uploaded photo.
   const hidden = await app.request("/avatars/bob", { headers: { Cookie: `slirc_session=${adaToken}` } });
   expect(hidden.status).toBe(200);
   expect(hidden.headers.get("content-type")).toBe("image/svg+xml");
 
-  // Once they share a room, Ada sees Bob's uploaded WebP photo.
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#shared', 'bitbonsai', 'secret', 1)").run();
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#shared', 'ada'), ('#shared', 'bob')").run();
   const visible = await app.request("/avatars/bob", { headers: { Cookie: `slirc_session=${adaToken}` } });

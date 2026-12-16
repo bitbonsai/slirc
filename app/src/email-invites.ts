@@ -4,8 +4,7 @@ import { hash, normalized } from "./rooms.ts";
 
 export const emailInviteLimit = () => Math.max(0, Math.floor(Number(process.env.EMAIL_INVITE_LIMIT || 9)));
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
-// One inbox however it is spelled, for rate limits only (never stored or mailed): +tags dropped,
-// and Gmail's dots and googlemail.com folded.
+
 export function canonicalMailbox(email: string): string {
   const [local = "", domain = ""] = normalizeEmail(email).split(/@(?=[^@]*$)/);
   const gmail = domain === "gmail.com" || domain === "googlemail.com";
@@ -19,12 +18,10 @@ export type EmailInvite = { id: string; email: string; channel: string | null; d
 
 type Quota = { sent: number; reserved: number };
 
-// Admins have no allowance. Mail counting (mail-count.ts) and the request rate limits still apply.
 export function unlimitedEmailInvites(accountId: string): boolean {
   return !!db.query("SELECT 1 FROM accounts WHERE account_id = ? AND role = 'admin' AND kind = 'human' AND removed_at IS NULL").get(accountId);
 }
 
-// What the invite screens show: the allowance left, or unlimited for an admin.
 export function emailInviteAllowance(accountId: string): { remaining: number | null; limit: number | null; unlimited: boolean } {
   if (unlimitedEmailInvites(accountId)) return { remaining: null, limit: null, unlimited: true };
   return { remaining: emailInvitesRemaining(accountId), limit: emailInviteLimit(), unlimited: false };
@@ -35,7 +32,6 @@ export function emailInvitesRemaining(accountId: string): number {
   return Math.max(0, emailInviteLimit() - (row?.sent || 0) - (row?.reserved || 0));
 }
 
-// Reservation and lifetime accounting survive invitation cancellation/deletion.
 export function reserveEmailInvites(accountId: string, amount: number): boolean {
   if (amount <= 0 || unlimitedEmailInvites(accountId)) return true;
   const limit = emailInviteLimit();
@@ -188,7 +184,6 @@ export function completeConversationOperation(accountId: string, key: string, re
     .run(JSON.stringify(response), status, Date.now(), accountId, key);
 }
 
-// Update invite state after initial send; quota reservation is settled separately.
 export function recordEmailInviteDelivery(token: string, outcome: "sent" | "failed" | "uncertain"): void {
   db.query(`UPDATE invites SET delivery_state = ?, sent_at = CASE WHEN ? = 'failed' THEN sent_at ELSE ? END,
     sends = sends + CASE WHEN ? = 'failed' THEN 0 ELSE 1 END WHERE token_hash = ?`)

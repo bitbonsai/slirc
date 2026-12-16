@@ -111,15 +111,11 @@ def deploy(args):
     if not quadlet:
         require(policy in ("unless-stopped", "always", "no"), "Unsupported app restart policy")
     image = f"localhost/slirc-app:{commit}"
-    # Build and verify the shipped artifact before downtime. No checkout bind in migration.
     run("podman", "build", "-t", image, str(checkout / "app"))
     run("podman", "run", "--rm", "--network", "none", "--entrypoint", "sh", image,
         "-c", "test -f /app/src/direct-readiness.ts && test -f /app/src/grants.ts && test -f /app/src/main.ts")
-    # Resolve every import the server makes inside the image, so a file .dockerignore leaves out stops
-    # the deploy here instead of crash-looping the new container (agent harness registry, 16 Nov 2026).
     run("podman", "run", "--rm", "--network", "none", "--entrypoint", "bun", image,
         "build", "/app/src/main.ts", "--target=bun", "--outdir=/tmp/import-check")
-    # The instance's IRC password key, kept outside the backed-up config folder.
     irc_key = os.environ.get("SLIRC_IRC_KEY_PATH") or str(Path.home() / ".config/slirc-keys" / args.app / "irc-key")
     require(Path(irc_key).is_file(), f"IRC key {irc_key} is missing; create it with openssl rand -out {irc_key} 32")
     compose_env = {**os.environ, "SLIRC_CONFIG_DIR": str(config), "SLIRC_APP_CONTAINER": args.app,
@@ -131,7 +127,6 @@ def deploy(args):
     replaced = False
     paused = False
     try:
-        # Save and disable restart before stopping; never remove the old container on proof failure.
         print(f"Maintenance checkpoint: old app {old_id}; restart policy {policy}; image {app['Image']}", flush=True)
         paused = True
         if quadlet:
@@ -164,8 +159,6 @@ def deploy(args):
             check_writers(old_id, args.volume, quadlet_service=quadlet_service)
         run("podman", "rm", migration_id, stdout=subprocess.DEVNULL)
         migration_id = None
-        # From here the runtime can replace the old container. A subsequent failure needs an
-        # operator rollback to the printed image, not a second app competing for the volume.
         print(f"Readiness verified. Previous app image for rollback: {app['Image']}", flush=True)
         replaced = True
         if quadlet:
@@ -176,12 +169,10 @@ def deploy(args):
             run("systemctl", "--user", "daemon-reload", stdout=subprocess.DEVNULL)
             run("systemctl", "--user", "start", quadlet_service, stdout=subprocess.DEVNULL)
         else:
-            # Pinned address, so SLIRC_TRUSTED_PROXIES keeps naming the app across recreates (deploy/README.md).
             run("podman-compose", "--in-pod=false", "-p", args.app, "-f", str(checkout / "deploy/app.compose.yaml"),
                 "-f", str(checkout / "deploy/app.fixed-ip.compose.yaml"), "up", "-d", "--no-build", "--force-recreate", env=compose_env)
     finally:
         if migration_id:
-            # Captured ID belongs only to this invocation; closing SQLite rolls back pending writes.
             run("podman", "rm", "--force", migration_id, stdout=subprocess.DEVNULL)
         if paused and not replaced:
             if quadlet:
@@ -200,12 +191,10 @@ def main():
     parser.add_argument("--port", type=int, required=True)
     args = parser.parse_args()
     try:
-        # Serialize this maintenance recipe; another invocation must not restart its old app.
         with open(Path(args.config_dir) / "app-deploy.lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             deploy(args)
     except (AssertionError, OSError, subprocess.CalledProcessError) as error:
-        # Never dump inspect JSON or env-file contents: they contain credentials.
         print(f"App deployment stopped: {error}", flush=True)
         raise SystemExit(1)
 

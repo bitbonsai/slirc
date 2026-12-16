@@ -54,9 +54,9 @@ describe("docs answers", () => {
 
   test.each([
     ["chatter", "zzzz"],
-    // "today" appears once in about.md, so this used to answer with that passage.
+
     ["a greeting that accidentally matches one word", "how are you today"],
-    // `doing` and `today` land in different paragraphs of about.md.
+
     ["scattered one-word matches", "how are we doing today?"],
   ])("%s gets a reaction, not an answer", async (_name, question) => {
     const answer = await answerFromDocs(question);
@@ -75,7 +75,7 @@ describe("docs answers", () => {
     const answer = await answerFromDocs("can zzzz frobnicate?");
     expect(answer.kind).toBe("unknown");
     expect(answer.text).toContain("could not find that in the docs");
-    // The client only linkifies absolute urls, and swallows trailing punctuation into the href.
+
     expect(answer.text).toContain(` ${docsUrl()} `);
     expect(answer.source).toBe("");
   });
@@ -99,15 +99,14 @@ test("help answers drop relative links and em dashes but keep absolute links", (
   expect(plainRelativeLinks(raw)).toBe("Pairing isn't available yet, view agents at Open Agents. See [the guide](https://docs.slirc.org/agents).");
 });
 
-// The beta help DM where the bot said "I could not find that in the docs" to questions the docs cover.
 describe("retrieval for real questions", () => {
   const sections = (question: string) => searchDocs(question, corpus(), 6).map((hit) => `${hit.doc} > ${hit.section || ""}`);
-  // What an answer is built from: the matched sections, best first.
+
   const context = (question: string) => searchDocs(question, corpus(), 6).map((hit) => `## ${hit.title} › ${hit.section || ""}\n${hit.text}`).join("\n\n");
 
   test("what Slirc is", () => {
     expect(sections("what even is slirc")[0]).toBe("home > What is Slirc?");
-    // The first passages come from the overview itself, not another guide that happens to say Slirc.
+
     expect(searchDocs("what even is slirc", corpus(), 6).slice(0, 2).every((hit) => hit.doc === "home")).toBe(true);
   });
 

@@ -1,4 +1,3 @@
-// Admin page Refresh: it always reloads or says why it can't, and never stays on "Refreshing…".
 import { afterEach, expect, test } from "bun:test";
 import { createAdminPage, webhookChannelGroups } from "@client/admin-page.ts";
 
@@ -42,7 +41,6 @@ test("a request whose session changed mid-flight still clears Refreshing…", as
   expect(admin.error).toBe("");
 });
 
-// The Agents list: closed until asked for, and Remove all empties it in one request.
 const agents = [
   { nick: "pi-ada", owner: "ada", name: "fixer", harness: "pi", status: "ready", channels: ["#vault"] },
   { nick: "pi-ben", owner: "ben", name: "builder", harness: "claude", status: "offline", channels: [] },
@@ -76,8 +74,8 @@ test("Agents start collapsed, the toggle opens them, and Remove all asks first",
   admin.closeRemoveAllAgents();
   expect(admin.removeAllOpen).toBe(false);
   await Promise.resolve();
-  expect(calls.at(-1)?.url).toBe("focus"); // Cancel puts focus back on the Remove all button
-  expect(calls.filter((call) => call.method === "DELETE")).toEqual([]); // nothing is removed until it is confirmed
+  expect(calls.at(-1)?.url).toBe("focus");
+  expect(calls.filter((call) => call.method === "DELETE")).toEqual([]);
 });
 
 test("Remove all sends one guarded request and clears the list", async () => {
@@ -111,7 +109,6 @@ test("a failed Remove all keeps the list, the dialog and the error", async () =>
   expect(admin.removeAllOpen).toBe(false);
 });
 
-// Removing a webhook asks first: its URL is the only way to post, so one stray click should not kill it.
 const hooks = [{ id: "h1", channel: "#alerts", label: "Sentry", lastUsedAt: null }];
 
 function hookPage() {
@@ -137,7 +134,7 @@ test("Remove on a webhook asks first, and Cancel puts focus back on it", async (
   expect(admin.hookRemoveTarget).toBe(null);
   await Promise.resolve();
   expect(focusCalls).toEqual(["focus"]);
-  expect(calls.filter((call) => call.method === "DELETE")).toEqual([]); // nothing is removed until it is confirmed
+  expect(calls.filter((call) => call.method === "DELETE")).toEqual([]);
 });
 
 test("confirming Remove sends one guarded request and closes the dialog", async () => {
@@ -166,7 +163,6 @@ test("a failed Remove keeps the hook, the dialog and the error", async () => {
   expect(admin.hookBusy).toBe("");
 });
 
-// Admin shows one page at a time: desktop opens on General, a phone on the list of pages.
 test("desktop opens on General, a phone on the list, and reset clears the page", () => {
   answer({ status: null });
   const session = { scope: () => ({ account: "ada" }), key: () => "ada", stopped: () => false, signingOut: () => false } as any;
@@ -176,7 +172,7 @@ test("desktop opens on General, a phone on the list, and reset clears the page",
   expect(desktop.pageTitle()).toBe("General");
 
   desktop.page = "bots";
-  desktop.open(); // a reconnect reopens the page without moving the admin off it
+  desktop.open();
   expect(desktop.page).toBe("bots");
   expect(desktop.pageTitle()).toBe("Bots & webhooks");
   desktop.reset();
@@ -225,4 +221,3 @@ test("Open on a webhook joins when needed, reconnects, then opens the room", asy
   expect(calls).toEqual(['POST /api/webhooks/open {"channel":"#alerts"}', "connect", "open #alerts"]);
   expect(admin.hookBusy).toBe("");
 });
-

@@ -8,9 +8,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 
-// Group import: a real export zip (built by the exporter from a fake history) goes into an empty
-// app database and into a history database with Ergo's own schema. Ergo is stubbed, so this proves
-// the checks, the renaming, the rows and that a second run adds nothing, not Ergo reading them back.
 const created: string[] = [];
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({
@@ -55,7 +52,6 @@ const history: Record<string, string[][]> = {
 };
 const read = (channel: string) => (async function* () { for (const page of history[channel] ?? []) yield page.map((raw) => parseLine(raw)); })();
 
-// The source instance: a group with an upload and a reply thread, exported for real.
 async function exportZip(): Promise<string> {
   db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
   await makeProject({ description: "An IRC client" });
@@ -69,13 +65,11 @@ async function exportZip(): Promise<string> {
   return path;
 }
 
-// The fresh instance: nothing but the owner's account.
 function freshApp(): void {
   created.length = 0;
   db.exec("DELETE FROM channel_group_members; DELETE FROM channel_groups; DELETE FROM channels; DELETE FROM channel_members; DELETE FROM uploads; DELETE FROM reply_threads; DELETE FROM reply_thread_msgs");
 }
 
-// An empty history database as Ergo v2.19.1 creates it.
 function ergoDb(version = "2"): string {
   const path = join(work, `ergo-${Math.random().toString(16).slice(2)}.db`);
   const ergo = new Database(path);
@@ -140,9 +134,9 @@ describe("reading the zip", () => {
       { channel: "#halloy-general", name: "nope", file: "channels/halloy-general.jsonl" },
       { channel: "#halloy-BAD NAME", name: "BAD NAME", file: "channels/halloy-BAD NAME.jsonl" },
     ]) await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ channels: [channel] }) }))).rejects.toThrow(/not a valid channel|unexpected file/);
-    // #halloy-t-x would become #t-x, a name only threads may have.
+
     await expect(planOf(await zipOf({ "channels/halloy-t-x.jsonl": "", "manifest.json": manifest({ channels: [{ channel: "#halloy-t-x", name: "t-x", file: "channels/halloy-t-x.jsonl" }] }) }))).rejects.toThrow("--keep-names");
-    // Old exports carried channel threads; this Slirc imports reply threads only.
+
     await expect(planOf(await zipOf({ ...file, "manifest.json": manifest({ threads: [{ channel: "#t-a", parent: "#halloy-general", root: "m1", file: "threads/t-a.jsonl" }] }) }))).rejects.toThrow("no longer imports");
   });
 });
@@ -165,19 +159,18 @@ describe("history", () => {
     const general = rows(path, "#general");
     expect(general.map((row) => row.msgid)).toEqual(["m1", "m3", "m4", "m5", "m6"]);
     expect(general.every((row) => row.kind === "blob")).toBe(true);
-    // Byte for byte the shape of a native row, with Go's HTML escapes, key order and null fields.
+
     const lt = String.fromCharCode(92) + "u003c", gt = String.fromCharCode(92) + "u003e", amp = String.fromCharCode(92) + "u0026";
     expect(general[0]!.data).toBe(`{"Type":1,"Nick":"ada!~u@imported.invalid","AccountName":"ada","Message":{"Message":"hello ${lt}b${gt} ${amp} co","Msgid":"m1","Split":null,"Time":"2026-11-01T09:01:00Z"},"Tags":{"+slirc/cid":"c1"},"Params":[""]}`);
     expect(general[1]!.data).toBe('{"Type":1,"Nick":"ada!~u@imported.invalid","AccountName":"ada","Message":{"Message":"","Msgid":"m3","Split":[{"Message":"first line","Concat":false},{"Message":" and more","Concat":true}],"Time":"2026-11-02T10:00:00.123Z"},"Tags":{"+slirc/cid":"c3"},"Params":[""]}');
     expect(general[2]!.data).toBe('{"Type":8,"Nick":"bob!~u@imported.invalid","AccountName":"bob","Message":{"Message":"","Msgid":"m4","Split":null,"Time":"2026-11-02T10:00:00.123000001Z"},"Tags":{"+draft/react":"👍","+draft/reply":"m1"},"Params":[""]}');
     expect(JSON.parse(general[3]!.data)).toMatchObject({ Type: 1, Message: { Message: "hello, edited", Time: "2026-11-02T10:00:00.123000002Z" }, Tags: { "+draft/edit": "m1" } });
     expect(JSON.parse(general[4]!.data)).toMatchObject({ Type: 2, Nick: "guest!~u@imported.invalid", AccountName: "*", Tags: null, Message: { Message: "a notice", Time: "2026-11-02T10:03:00Z" } });
-    // Three messages in one millisecond stay in file order, a nanosecond apart, and every
-    // nanotime is the row's own Time.
+
     expect(general.map((row) => row.nanotime)).toEqual(["1793523660000000000", "1793613600123000000", "1793613600123000001", "1793613600123000002", "1793613780000000000"]);
     for (const row of general) expect(nanotimeOf(JSON.parse(row.data).Message.Time)!.toString()).toBe(row.nanotime);
     expect(rows(path, "#halloy-general")).toEqual([]);
-    // No host from the old server is ever written.
+
     expect(general.map((row) => row.data).join("")).not.toContain("198.51.100.7");
   });
 
@@ -217,7 +210,7 @@ describe("history", () => {
     await expect(importHistory(exported, join(work, "missing.db"), { ergoStopped: true })).rejects.toThrow("does not exist");
     await expect(importHistory(exported, ergoDb("3"), { ergoStopped: true })).rejects.toThrow("version 3.2");
     expect(rows(path, "#general")).toEqual([]);
-    // A running Ergo keeps a connection open, which holds a lock on the file.
+
     const held = new Database(path);
     held.exec("BEGIN; SELECT * FROM history");
     try { expect(() => openHistoryDb(path)).toThrow("Ergo must be stopped"); } finally { held.exec("COMMIT"); held.close(); }
@@ -238,7 +231,7 @@ describe("channels, uploads and reply threads", () => {
     expect({ ...upload, data: [...upload.data] }).toEqual({ id: "upGeneral", nick: "ada", channel: "#general", kind: "image", mime: "image/png", data: [1, 2, 3, 4], created_at: 10, width: 2, height: 3 });
     expect(db.query("SELECT * FROM reply_threads").all()).toEqual([{ root_msgid: "m1", channel: "#general", root_author: "ada" }]);
     expect(db.query("SELECT * FROM reply_thread_msgs").all()).toEqual([{ msgid: "m7", root_msgid: "m1", nick: "bob", at: 20 }]);
-    // Accounts do not travel, and no group is made when names are not kept.
+
     expect(db.query("SELECT COUNT(*) AS n FROM accounts").get()).toEqual(accounts);
     expect(channelGroup("halloy")).toBeNull();
 
@@ -276,7 +269,7 @@ describe("channels, uploads and reply threads", () => {
     expect(created).toEqual([]);
     expect(db.query("SELECT COUNT(*) AS n FROM uploads").get()).toEqual({ n: 0 });
     db.query("UPDATE channels SET visibility = 'workspace' WHERE channel = '#issues'").run();
-    // An existing public channel is used as it is.
+
     const report = await run();
     expect(report.channels.find((channel) => channel.channel === "#issues")).toMatchObject({ created: false });
     expect(created).not.toContain("#issues bitbonsai workspace");

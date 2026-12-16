@@ -1,6 +1,3 @@
-// Owner-only agent attachment to open channels. A maintainer attaches their paired session agent to
-// an open room; only that owner's own messages wake it, and the owner can forward one message from
-// the room to it. Strangers never dispatch work, even when they mention the agent.
 import "./fixture.ts";
 import { beforeEach, expect, mock, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -16,7 +13,7 @@ mock.module("../src/irc.ts", () => ({
     async connect() {}
     send(line: string) {
       sent.push(line);
-      // The peer answers a forwarded-message lookup with one history entry.
+
       if (line.startsWith("CHATHISTORY AROUND")) {
         const [, , channel, ref] = line.split(" ");
         const msgid = ref.startsWith("msgid=") ? ref.slice(6) : "";
@@ -95,7 +92,7 @@ test("an owner attaches their agent to an open channel as an owner-only grant", 
   const response = await attach();
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ channel: "#help", nick: binding.nick, added: true });
-  // The grant is written with the mandatory owner-only flag and the transport joins the open room.
+
   expect(grant()).toEqual({ owner_only: 1 });
   expect(sent.slice(before)).toContain(`JOIN #help`);
   expect(transport.agentRuntimeConnected(binding.id)).toBe(true);
@@ -128,17 +125,17 @@ test("the owner forwards a specific message to their agent; anyone else gets 403
   const before = requests().length;
   const url = `/api/agents/${binding.id}/forward`;
   const body = JSON.stringify({ channel: "#help", messageId: "stranger-1", note: "Please help with this report." });
-  // Missing CSRF headers returns 403.
+
   const noCsrf = await app.request(url, { method: "POST", headers: ownerToken, body });
   expect(noCsrf.status).toBe(403);
-  // Oversized body (>8192 bytes) returns 413.
+
   const oversized = await app.request(url, {
     method: "POST",
     headers: ownerForward,
     body: JSON.stringify({ channel: "#help", messageId: "stranger-1", note: "x".repeat(9_000) }),
   });
   expect(oversized.status).toBe(413);
-  // A non-owner cannot use the owner's binding, even with a valid session.
+
   const denied = await app.request(url, { method: "POST", headers: strangerForward, body });
   expect(denied.status).toBe(403);
   expect(requests()).toHaveLength(before);
@@ -161,7 +158,6 @@ test("offeredRequests keeps owner-only open-channel work without private mode, a
     const offered = await transport.offeredRequests(binding);
     expect(offered.length).toBe(1);
 
-    // Dropping the owner_only grant denies delivery even though #help is an open channel.
     db.query("UPDATE channel_members SET owner_only = 0 WHERE channel = '#help' AND nick = ?").run(binding.nick);
     const afterRevoke = await transport.offeredRequests(binding);
     expect(afterRevoke).toEqual([]);

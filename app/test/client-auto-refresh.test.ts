@@ -1,4 +1,3 @@
-// Auto refresh after a deploy: reload when nothing is lost, offer a toast otherwise, never loop.
 import { expect, test } from "bun:test";
 import { createAutoRefresh, loadedBuild, IDLE_MS, UPDATE_STICKY_ID, UPDATE_TEXT } from "../client/auto-refresh.ts";
 import { type StickyNote } from "../client/reminder-notice.ts";
@@ -22,7 +21,7 @@ function make(options: { loaded?: string; served?: string; hidden?: boolean; bus
     setTimer: (callback, ms) => { const id = ++nextId; timers.push({ at: clock + ms, callback, id }); return id as never; },
     clearTimer: (id) => { const index = timers.findIndex((timer) => timer.id === (id as never)); if (index >= 0) timers.splice(index, 1); },
   });
-  // Fake clock: runs every timer due by the new time, in order.
+
   const advance = (ms: number) => {
     const end = clock + ms;
     for (;;) {
@@ -133,7 +132,7 @@ test("a reload that comes back on the old build never reloads again", async () =
   const first = make({ hidden: true, storage });
   await first.refresh.check();
   expect(first.state.reloads).toBe(1);
-  // The reloaded page still runs "old" while the server says "new".
+
   const second = make({ hidden: true, storage });
   await second.refresh.check();
   second.refresh.visibility();

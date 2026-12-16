@@ -1,17 +1,12 @@
-/* Inside the iOS shell the native overlay holds the mark, so the page has no boot screen of its own and the
-   sign-in mark is already in place under that overlay. */
 html[data-shell] .boot-screen { display: none; }
 html[data-shell].booting .auth-card .login-logo { opacity: 1; transform: none; }
-/* The shell boots directly: the boot screen is opaque while .booting and fades out once as a whole. */
+
 body[data-client-root] > .boot-screen { transition: opacity var(--dur-boot-exit) ease-out, visibility 0s linear var(--dur-boot-exit); }
 html.booting body[data-client-root] > .boot-screen { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   body[data-client-root] > .boot-screen { transition: none; }
 }
-/* Native <details> opens and closes smoothly instead of snapping. `interpolate-size` makes the
-   `auto` keyword animatable, and transitioning `content-visibility` with `allow-discrete` keeps the
-   content painted through the closing frame. Engines without `::details-content` keep today's
-   instant open/close, so this is a progressive enhancement with no JS, timers or height math. */
+
 @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
   details { interpolate-size: allow-keywords; }
   details::details-content {
@@ -29,7 +24,7 @@ html.booting body[data-client-root] > .boot-screen { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   details::details-content { transition: none; }
 }
-/* Overlay ladder. Viewport menus mount outside the clipped navigation rail. */
+
 :root {
   --z-content: 1; --z-local: 2; --z-control: 3; --z-sticky: 6; --z-message: 7; --z-bottom-panel: 15;
   --z-side-panel: 19; --z-header: 20; --z-docked-sidebar: 21; --z-docked-header: 22; --z-mobile-screen: 24;
@@ -40,11 +35,10 @@ html.booting body[data-client-root] > .boot-screen { transition: none; }
 }
 html.booting .auth-modal { z-index: var(--z-boot-dialog); background: transparent; backdrop-filter: none; }
 html.booting .auth-card { border-color: transparent; background: transparent; box-shadow: none; }
-/* The sign-in mark's alt text is text too: it must not show while the image loads during start. */
+
 html.booting .auth-card .login-logo { font-size: 0; color: transparent; }
 html.booting .auth-card > :not(.login-logo) { visibility: hidden; opacity: 0; pointer-events: none; }
 
-/* Placeholders sit clearly behind typed values in both dark and light themes. */
 input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); opacity: 1; }
 
 header {

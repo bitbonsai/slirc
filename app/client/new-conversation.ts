@@ -1,11 +1,6 @@
 import { validSignInEmail } from "@client/pairing.ts";
 import { type ClientSession, type ClientState } from "@client/client-state.ts";
 
-// "New conversation" dialog. Collects recipients only; the server resolves exact email matches,
-// deduplicates to immutable accounts, picks the destination (pair DM, private group) and owns
-// membership/grant/email side effects. Uncertain submits keep their frozen idempotency key so a
-// retry replays the stored outcome instead of sending a second invitation.
-// kind "bot" marks a helper (help, remind) the server offers for a DM only.
 export interface NewConversationPerson { accountId: string; nick: string; displayName: string; avatarUrl: string; kind?: string }
 export type NewConversationRecipient =
   | { kind: "account"; accountId: string; nick: string; displayName: string }
@@ -39,15 +34,13 @@ export function conversationRecipientKey(recipients: readonly NewConversationRec
   return JSON.stringify(recipientPayload(recipients));
 }
 
-// Whether the server definitely recorded this attempt. Anything ambiguous (a processing 409,
-// malformed body, gateway/5xx) must keep the frozen key so a retry replays instead of duplicating.
 export function conversationOutcomeIsRecorded(status: number, body: unknown): boolean {
   const parsed = body && typeof body === "object" ? body as Record<string, unknown> : null;
   if (!parsed) return false;
   if (status >= 200 && status < 300) return Array.isArray(parsed.recipients) || "conversation" in parsed || parsed.pending === true;
   if (status === 400 || status === 403 || status === 404 || status === 429) return true;
   if (status === 409) return /different payload/i.test(String(parsed.error || ""));
-  // 500 now; 502 is what operations stored before the switch replay with.
+
   if (status === 500 || status === 502) return Array.isArray(parsed.recipients);
   return false;
 }
@@ -106,9 +99,9 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
     settled: false,
     submitSucceeded: false,
     pending: null as { key: string; recipientKey: string } | null,
-    // Highlighted row in the people list; arrow keys move it and Enter opens it.
+
     active: 0,
-    // The query the current results answer, so Enter never picks from an older search.
+
     searchedQuery: "",
   });
 
@@ -140,7 +133,6 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
     void loadAllowance();
   }
 
-  // Email only: `/invite @name` adds existing people inline, without this dialog.
   function openInvite(channel: string, email = ""): void {
     open();
     if (!core.authenticated || local.busy) return;
@@ -172,7 +164,7 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
       if (typeof body.remaining === "number") local.remaining = body.remaining;
       if (typeof body.limit === "number") local.limit = body.limit;
       if (typeof body.unlimited === "boolean") { local.unlimited = body.unlimited; if (body.unlimited) local.limit = 0; }
-    } catch { /* allowance is best-effort; submit still enforces it */ }
+    } catch { }
   }
 
   function isSelected(accountId: string): boolean {
@@ -184,8 +176,6 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
     return local.recipients.some((recipient) => recipient.kind === "email" && recipient.email.toLowerCase() === value);
   }
 
-  // Switching intent starts a fresh request: existing reset drops selection/search/outcomes, then we
-  // park focus on the control that mode needs. Best-effort only; the dialog may not be mounted.
   function setMode(mode: NewConversationMode): void {
     if (local.busy) return;
     const card = dialog()?.querySelector<HTMLElement>(".new-conversation-card");
@@ -202,9 +192,6 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
     });
   }
 
-  // Direct intent is a single-person picker: picking closes the dialog and runs the existing
-  // optimistic openDirect path. No /api/conversations POST and no connect() wait; group/invite keep
-  // the multi-recipient selection + submit flow untouched.
   function choosePerson(person: NewConversationPerson): void {
     if (local.busy || !validNewConversationPerson(person)) return;
     if (local.mode === "direct" && !local.destination) {
@@ -219,18 +206,14 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
     addPerson(person);
   }
 
-  // Any selection edit starts a new logical request: drop the frozen key and prior outcome.
   function selectionChanged(): void {
     local.settled = false; local.submitSucceeded = false; local.outcomes = []; local.error = ""; local.note = ""; local.pending = null;
   }
 
-  // What the list shows: search results once 2 characters are typed, contacts before that.
   function visiblePeople(): NewConversationPerson[] {
     return local.query.trim().length >= 2 ? local.results : contactSuggestions();
   }
 
-  // Arrow keys move the highlight; Enter opens the highlighted person, so with one result Enter
-  // starts the DM. Enter before the debounced search ran searches first.
   async function keydown(event: KeyboardEvent): Promise<void> {
     if (local.busy || isEmailQuery() || local.destination) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -269,7 +252,7 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
       const body = await response.json().catch(() => ({}));
       if (seq !== searchSeq || !inScope(key)) return;
       if (!response.ok) throw new Error(body.error || "Search failed.");
-      // Helpers only take DMs, so a group or channel invite never lists them.
+
       const direct = local.mode === "direct" && !local.destination;
       local.results = Array.isArray(body.people) ? body.people.filter((person: unknown) => validNewConversationPerson(person) && (direct || person.kind !== "bot")) : [];
       local.searchedQuery = rawQuery;
@@ -338,8 +321,7 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
       try { body = await response.json(); } catch { body = null; }
       if (!inScope(key)) return;
       const parsed = body && typeof body === "object" ? body as Record<string, any> : null;
-      // Release the frozen key only when the server recorded a definite outcome. A processing 409,
-      // malformed body or gateway error keeps it so the retry cannot create a second group/email.
+
       if (conversationOutcomeIsRecorded(response.status, parsed)) local.pending = null;
       if (parsed) {
         if (typeof parsed.remaining === "number") local.remaining = parsed.remaining;
@@ -362,7 +344,7 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
       }
       local.settled = true;
       local.submitSucceeded = response.ok;
-      // Never route on a non-2xx response, even if a partial body carries a conversation.
+
       if (response.ok && local.destination && !needsAttention) { await complete(null); return; }
       if (response.ok && parsed.conversation && !needsAttention) { await complete(parsed.conversation as ConversationResult); return; }
       if (!parsed.conversation) {
@@ -378,7 +360,7 @@ export function createNewConversation(reactive: <T extends object>(value: T) => 
       }
     } catch {
       if (inScope(key)) local.error = "Could not reach the server. Retry sends the same request.";
-      // local.pending stays set so the retry reuses the idempotency key.
+
     } finally {
       if (inScope(key)) local.busy = false;
     }

@@ -2,8 +2,6 @@ import "./fixture.ts";
 import { createHash } from "node:crypto";
 import { expect, mock, test } from "bun:test";
 
-// Agent display metadata: what the adapter reports, how it is cleaned, where it is exposed, and the
-// live `agent-updated` event. Local IRC mock; no Ergo.
 const irc = await import("../src/irc.ts");
 mock.module("../src/irc.ts", () => ({
   ...irc,
@@ -71,8 +69,8 @@ test("metadata route is lease-bound, sanitizes and bounds input, and publishes a
     expect(agent.repo).toBe("api-server");
     expect(agent.model).toBe("claude-opus-5-5");
     expect(agent.provider).toBe("anthropic");
-    await post({ name: agent.name }); // Unchanged: silent.
-    await post({ name: "" }); // Cleared name falls back to the repo folder.
+    await post({ name: agent.name });
+    await post({ name: "" });
     expect(seen[owner.nick]).toEqual([
       { nick: binding.nick, agent },
       { nick: binding.nick, agent: { ...agent, name: "api-server" } },
@@ -102,7 +100,7 @@ test("attach carries a metadata snapshot, and every agent row exposes the same s
 });
 
 test("owner rename shows at once, reaches the live session over SSE, and the adapter echo closes the loop", async () => {
-  // Someone else cannot rename this agent.
+
   db.query("INSERT OR IGNORE INTO accounts (nick,email,role,kind,created_at) VALUES ('rename-stranger','rename-stranger@example.invalid','member','human',?)").run(Date.now());
   db.query("INSERT OR IGNORE INTO sessions (token_hash, nick, created_at) VALUES (?, 'rename-stranger', ?)").run(createHash("sha256").update("rename-stranger-session").digest("hex"), Date.now());
   const rename = (name: unknown, headers = cookie) => app.request(`/api/agents/${binding.nick}/name`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
@@ -118,7 +116,6 @@ test("owner rename shows at once, reaches the live session over SSE, and the ada
     expect((await response.json()).agent.name).toBe("deploy fixes");
     expect(seen).toEqual([{ nick: binding.nick, agent: expect.objectContaining({ name: "deploy fixes" }) }]);
 
-    // The attached adapter receives it on its event stream.
     const events = await app.request("/api/agent/session/events", { headers: { Authorization: `Bearer ${secret}`, "X-Slirc-Agent-Lease": lease } });
     const reader = events.body!.getReader();
     let text = "";
@@ -131,14 +128,13 @@ test("owner rename shows at once, reaches the live session over SSE, and the ada
     await reader.cancel();
     expect(text).toContain(`event: rename\ndata: {"name":"deploy fixes"}`);
 
-    // Until the adapter acks, its stale local name cannot undo the owner's rename.
     const meta = (body: unknown) => app.request("/api/agent/session/metadata", { method: "POST", body: JSON.stringify(body), headers: { Authorization: `Bearer ${secret}`, "X-Slirc-Agent-Lease": lease, "Content-Type": "application/json" } });
     expect((await (await meta({ name: "review" })).json()).agent.name).toBe("deploy fixes");
-    // The ack (same name) clears the pending rename and publishes nothing new.
+
     expect((await (await meta({ name: "deploy fixes" })).json()).agent.name).toBe("deploy fixes");
     expect(seen).toHaveLength(1);
     expect((db.query("SELECT rename_pending FROM agent_session_bindings WHERE id=?").get(binding.id) as any).rename_pending).toBeNull();
-    // After that, a rename inside the session flows back to Slirc as before.
+
     expect((await (await meta({ name: "local rename" })).json()).agent.name).toBe("local rename");
     expect(seen).toHaveLength(2);
   } finally {

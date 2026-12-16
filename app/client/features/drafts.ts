@@ -25,7 +25,7 @@ export function createDrafts(deps: DraftsDeps) {
       const drafts = await expectedDb.drafts.toArray();
       if (rs.db === expectedDb && !rs.stopped) ui.drafts = draftNavigationItems(drafts, rs.authorized, ui.directs, ui.threads,
         [...rs.pendingDms].map(([conversationId, entry]) => ({ conversationId, nick: entry.nick })));
-    } catch { /* Keep last visible rows; a later edit or navigation retries the read. */ }
+    } catch { }
   }
 
   function updateDraftNavigation(draft: Draft): void {
@@ -47,7 +47,6 @@ export function createDrafts(deps: DraftsDeps) {
     return visibleDraftNavigationItems(ui.drafts, ui.currentConversationId, hideActive);
   }
 
-  // Drop a pending "focus this draft" request, unless it is for the conversation being opened.
   function clearDraftFocus(except?: string | null): void {
     if (focusDraftConversationId && focusDraftConversationId !== except) focusDraftConversationId = null;
   }

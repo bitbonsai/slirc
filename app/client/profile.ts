@@ -13,7 +13,7 @@ export async function prepareProfilePhoto(file: File): Promise<{ mime: string; d
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not prepare this photo.");
-    // ponytail: resized stills, no crop editor. Canvas also strips the photo's original metadata.
+
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const encoded = canvas.toDataURL("image/webp", 0.85);
     const match = /^data:(image\/(?:webp|png));base64,(.+)$/.exec(encoded);

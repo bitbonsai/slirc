@@ -1,5 +1,3 @@
-// Pull-to-refresh: the gesture's threshold and edge cases (pull-refresh.ts), and the catch-up the
-// release runs (SyncEngine.catchUp over a fake-indexeddb ClientDatabase). One file per process.
 import { afterEach, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 
@@ -91,8 +89,6 @@ test("no pull below the real top, at the screen edges, sideways, or while typing
   }
 });
 
-// --- catch-up -------------------------------------------------------------------------------
-
 const T = "2026-11-25T10:00:00.000Z";
 const T2 = "2026-11-25T10:05:00.000Z";
 const dbs: InstanceType<typeof ClientDatabase>[] = [];
@@ -132,7 +128,7 @@ test("catch-up pages history after the stored checkpoint without a new JOIN", as
   expect(await done).toBe(true);
   expect((await db.messages.toArray()).map((row) => row.serverId).sort()).toEqual(["m1", "m2"]);
   expect(engine.isReady(cid)).toBe(true);
-  expect(ready).toEqual([cid]); // no second onReady: the room never went unready
+  expect(ready).toEqual([cid]);
 });
 
 test("catch-up fails when the connection drops before the page lands", async () => {

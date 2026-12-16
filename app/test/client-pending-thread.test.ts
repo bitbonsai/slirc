@@ -1,5 +1,3 @@
-// "Reply in thread" opens a pending view before the server creates the child channel. Abandoning
-// it (failure, or the reader leaving) hands the parent composer back without losing any text.
 import { expect, test } from "bun:test";
 
 const { pendingThreadFallbackText } = await import("@client/threads.ts");

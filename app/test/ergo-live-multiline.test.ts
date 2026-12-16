@@ -1,12 +1,3 @@
-// Long lines in multiline messages against a real Ergo, the stock Slirc image. Unit tests passed
-// while Ergo refused the batch: it checks each line as relayed, ":<nick>!<user>@<host> PRIVMSG
-// <target> :<text>", against 512 bytes and fails the whole batch with 417 otherwise. These tests
-// send exactly what the web client and the agent transport put on the wire and require Ergo's
-// echo to carry the full text back.
-//
-// The container is started here from the image already on this machine (it is never pulled) and
-// removed afterwards. Without podman or docker, or without the image, the tests skip.
-// Override the image with SLIRC_TEST_ERGO_IMAGE.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { connect, type Socket } from "node:net";
 import type { Operation } from "@client/model.ts";
@@ -23,8 +14,6 @@ if (!imagePresent) console.warn(`ergo-live-multiline: skipped (${runtime ? `imag
 const name = `slirc-test-ergo-${process.pid}`;
 let port = 0;
 
-// Stock config with the plaintext listener opened to the container network; nothing else changes,
-// so line, multiline and nick limits are Ergo's defaults, the same as Slirc's configs.
 const start = `sed -e 's/"127.0.0.1:6667":/":6667":/' -e '/"\\[::1\\]:6667":/d' -e 's|path: languages|path: /ircd-bin/languages|' /ircd-bin/default.yaml > /ircd/ircd.yaml && /ircd-bin/ergo mkcerts >/dev/null 2>&1 && exec /ircd-bin/ergo run`;
 
 beforeAll(async () => {
@@ -53,8 +42,6 @@ afterAll(() => {
 
 type Echo = { cid: string; text: string } | { refused: string };
 
-// One registered client in one channel. `send` writes raw wire lines and resolves with Ergo's echo
-// of the multiline batch (its text joined back) or the error that refused it.
 async function session(nick: string, channel: string) {
   const socket: Socket = connect(port, "127.0.0.1");
   let buffer = "";
@@ -114,11 +101,10 @@ async function session(nick: string, channel: string) {
   };
 }
 
-// The longest nick Ergo allows, and the longest real target: a Slirc DM channel.
 const NICK = "n".repeat(31) + "1";
 const DM = "#dm-13caae5e514de9efd3c0b91757249879c0f203fe2ce59f51eaadf863";
 const words = Array.from({ length: 110 }, (_, i) => `word${String(i).padStart(3, "0")}`).join(" ");
-const LONG = `test 3 long: ${words}\nsecond line after the long one`; // first line 892 bytes, as on calango
+const LONG = `test 3 long: ${words}\nsecond line after the long one`;
 
 live("the web client's multiline message with an 892-byte line reaches the room whole", async () => {
   const client = await session(`w${NICK.slice(1)}`, "#calango");
@@ -142,7 +128,7 @@ live("the agent's reply with long, blank and multibyte lines reaches a DM whole 
 live("the old budget, which left out the relayed source, is refused by Ergo with 417", async () => {
   const client = await session(`o${NICK.slice(1)}`, "#calango");
   try {
-    // 3.1.2's cut: 512 - 10 - "PRIVMSG <target> :". Ergo adds the source when it checks.
+
     const oldPart = "x".repeat(512 - 10 - Buffer.byteLength("PRIVMSG #calango :"));
     const outcome = await client.send(["BATCH +B3 draft/multiline #calango", `@batch=B3 PRIVMSG #calango :${oldPart}`, "@batch=B3 PRIVMSG #calango :tail", "BATCH -B3"]);
     expect(outcome).toMatchObject({ refused: expect.stringContaining(" 417 ") });

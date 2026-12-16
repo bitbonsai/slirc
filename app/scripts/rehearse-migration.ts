@@ -1,5 +1,3 @@
-// Run from app/: bun scripts/rehearse-migration.ts /path/to/consistent-app-snapshot.sqlite
-// Never pass a live database: the input must come from SQLite's backup API.
 import { Database } from "bun:sqlite";
 import { chmodSync, copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +29,7 @@ try {
       cwd: new URL("..", import.meta.url).pathname,
       env: { ...process.env, DB_PATH: path }, stdout: "pipe", stderr: "pipe",
     });
-    // Do not print migration stderr: a failed SQL statement may contain private data.
+
     assert.equal(result.exitCode, 0, `migration run ${run} failed; private snapshot remains untouched`);
     const migrated = new Database(path, { readonly: true });
     assert.deepEqual(migrated.query("PRAGMA integrity_check").values(), [["ok"]]);

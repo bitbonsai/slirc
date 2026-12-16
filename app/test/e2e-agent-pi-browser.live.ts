@@ -2,8 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// Opt-in: this uses a live dev app and Ergo, a private browser, and a real Pi runtime.
-// Only the model is replaced. Creates labelled @example.test fixtures; never resets server data.
 const run = process.env.SLIRC_PI_BROWSER_E2E === "true" ? test : test.skip;
 const origin = process.env.SLIRC_E2E_ORIGIN || "https://dev.example.test:8443";
 const host = new URL(origin).host;
@@ -129,8 +127,7 @@ run("browser pairs Pi, exchanges DMs, queues busy work, and resumes the same DM 
 
   try {
     await browser("open", origin);
-    // Auth setup is local-only: this endpoint returns a link only in the isolated dev profile.
-    // Redeem inside the browser so neither the token nor cookie appears in CLI output.
+
     expect(await evaluate(`(async () => {
       const response = await fetch('/auth/request', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({email:${JSON.stringify(`${marker}@example.test`)}}) });
       const data = await response.json();
@@ -143,15 +140,15 @@ run("browser pairs Pi, exchanges DMs, queues busy work, and resumes the same DM 
     })()`)).toBe(true);
     await browser("open", `${origin}/agents`);
     await browser("wait", "--text", "First time on this computer");
-    // The session line names this workspace, so /slirc <workspace> pairs with no other input.
+
     const command = await evaluate("[...document.querySelectorAll('code')].find(el => el.getClientRects().length && el.innerText.startsWith('/slirc')).innerText");
     expect(command).toBe(`/slirc ${host}`);
 
     let pi = startPi();
-    await prompt(pi, `${marker}-local-setup`); // A saved session exists before pairing.
+    await prompt(pi, `${marker}-local-setup`);
     const saved = await rpc(pi, { type: "get_state" });
     await rpc(pi, { type: "prompt", message: command });
-    // Pi shows the link; the owner opens it and allows the session on the card.
+
     const link = await until(() => pi.events.find((event) => event.type === "extension_ui_request" && /#connect=/.test(event.message || "")), "Pi link");
     const url = link.message.match(/open (\S+) to connect/)![1];
     await browser("open", url);
@@ -192,7 +189,7 @@ run("browser pairs Pi, exchanges DMs, queues busy work, and resumes the same DM 
     await until(() => releaseRemote, "controlled remote turn");
     await waitStatus(busy, "Working");
     expect(await evaluate(statusJs(busy))).toEqual(["Working"]);
-    // Reopening the DM restores current state, not a stale browser-only busy flag.
+
     await browser("open", `${origin}/dm/${nick}`);
     await waitStatus(busy, "Working");
     expect(await evaluate(statusJs(busy))).toEqual(["Working"]);

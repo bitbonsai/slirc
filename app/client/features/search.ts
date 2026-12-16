@@ -25,7 +25,7 @@ export interface SearchDeps {
   contactList: () => string[];
   activeChannelArchived: () => boolean;
   offlineFolded: (message: Message) => boolean;
-  /** Nicks this member blocked; their messages and conversations stay out of search. */
+
   blockedNicks: () => string[];
   replaceComposerText: (text: string) => void;
 }
@@ -33,8 +33,6 @@ export interface SearchDeps {
 export function createSearch(deps: SearchDeps) {
   const { state: rs, ui, openPopup, polls, isGroupRoom, isOpenRoom, unreadCount, roomLabelFor, conversationIdForDm, contactList, activeChannelArchived, offlineFolded, blockedNicks, replaceComposerText } = deps;
 
-  // Every authorized conversation as the local index sees it: a wire target to open, a label to
-  // show, and the peer for a DM (whose blocked state hides it from results).
   function searchTargets(): SearchTarget[] {
     const peers = new Map<string, string>();
     for (const item of ui.directs as { nick: string; channel: string }[]) peers.set(conversationIdForDm(item.channel), item.nick);
@@ -53,7 +51,6 @@ export function createSearch(deps: SearchDeps) {
     });
   }
 
-  // Cmd/Ctrl+K: channels (starred ones too), groups, DMs including agents, then contacts.
   function openJump(): void {
     if (!ui.authenticated) return;
     const isGroup = (wire: string) => isGroupRoom(wire);
@@ -115,8 +112,7 @@ export function createSearch(deps: SearchDeps) {
             hidden: (message) => polls().hidesTally(message) || offlineFolded(message),
           });
         },
-        // Everywhere: the device's own index, no request. Readable conversations are filtered here,
-        // so leaving a channel or blocking someone hides their hits immediately.
+
         searchGlobal: async (query: string, kind: SearchKind | null = null) => {
           const parsed = parseGlobalSearchQuery(query);
           const parsedTerms = { from: parsed.from, terms: parsed.terms };
@@ -125,9 +121,9 @@ export function createSearch(deps: SearchDeps) {
           const { rows, total } = await searchIndexed(db, searchTargets(), parsed, { kind, blocked: blockedNicks() });
           return { hits: mapGlobalSearchHits(rows, query, { embeds: ui.embeds }), total, parsed: parsedTerms };
         },
-        // Past the 6-month / 50k cap: keep walking backwards on this device.
+
         searchOlder: () => ui.searchIndexMore(),
-        // Cards for links this device has not rendered yet: ask the server once per link while the palette is open.
+
         previews: async (urls: string[]) => {
           const fresh = urls.filter((url) => !ui.embeds[url] && !previewTried.has(url)).slice(0, 12);
           for (const url of fresh) previewTried.add(url);
@@ -137,7 +133,7 @@ export function createSearch(deps: SearchDeps) {
               const response = await fetch("/api/embed", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
               const meta = response.ok ? embedMetaFromResponse(await response.json()) : null;
               if (meta) found[url] = meta;
-            } catch { /* the card stays a plain host line */ }
+            } catch { }
           }));
           if (!Object.keys(found).length) return false;
           ui.embeds = { ...ui.embeds, ...found };
@@ -151,8 +147,6 @@ export function createSearch(deps: SearchDeps) {
     }));
   }
 
-  // Alt+Up / Alt+Down recall. The recall ends when the text no longer matches what it put in the
-  // composer (you typed) or the conversation changed.
   let recall: (Recall & { conversationId: string; text: string }) | null = null;
 
   function recallSent(direction: -1 | 1): boolean {

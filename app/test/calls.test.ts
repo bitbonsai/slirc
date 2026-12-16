@@ -1,5 +1,3 @@
-// Calls in DMs: provider presets, custom URL checks, room names without nicks, and what /call does
-// in a DM, a group DM, a channel, and with calls off.
 import { describe, expect, test } from "bun:test";
 import { CALL_PROVIDERS, CALL_STALE_MS, isCallStale, parseCallMessage, callMessage, callRoom, callUrl, callsConfig, cleanCallSettings, cleanCallsConfig, customCallUrlError, startCall } from "../shared/calls.ts";
 
@@ -95,7 +93,7 @@ describe("/call", () => {
       text: "Started a call (stand up): https://calls.example.com/slirc-dm-12345678?topic=stand%20up",
     });
     expect(startCall(on, "group", "slirc", "12345678", "", companion)).toHaveProperty("url");
-    // The companion is the point of the call, so it outlives the provider being off; rooms stay DMs.
+
     expect(startCall(callsConfig({ provider: "off", customUrl: "" }), "dm", "slirc", "12345678", "", companion)).toHaveProperty("url");
     expect(startCall(on, "channel", "slirc", "12345678", "", companion)).toEqual({ notice: "Calls are only available in DMs." });
   });

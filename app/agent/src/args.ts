@@ -50,7 +50,6 @@ export function helpFor(topic?: string): string {
   return (topic && topics[topic]) || usage;
 }
 
-// A connect code from the Agents page. Internally (and to the server) it is still a ticket.
 const validCode = (value: string) => /^[A-Za-z0-9_-]{8,64}$/.test(value);
 const BAD_CODE = "That isn't a connect code from your Agents page. Copy the command there again.";
 
@@ -76,14 +75,12 @@ function parseFlags(input: string[], allowWorkspace: boolean) {
       ticket = arg === "--ticket" ? input[++index] : arg.slice(9);
       if (!ticket) throw new Error(BAD_CODE);
     }
-    // A connect code can start with "-" (older Slirc minted those). In the code slot, after the
-    // workspace, one that looks like a code is the code, not an option.
+
     else if (allowWorkspace && positional.length === 1 && !arg.startsWith("--") && validCode(arg)) positional.push(arg);
     else if (arg.startsWith("-")) throw new Error(`Unknown option ${arg}. Run slirc-agent --help to see the options${allowWorkspace && validCode(arg) ? `, or give a connect code as --ticket=${arg}` : ""}.`);
     else positional.push(arg);
   }
-  // Two positionals are the workspace and the connect code. `--ticket`, from 3.2.0's copied
-  // command, still works.
+
   if (positional.length > (allowWorkspace ? 2 : 0)) throw new Error(allowWorkspace ? "Give a workspace name and, from your Agents page, a connect code: slirc-agent calango <code>." : "This command takes no workspace name.");
   if (positional[1] !== undefined) {
     if (ticket !== undefined) throw new Error(BAD_CODE);
@@ -103,7 +100,7 @@ export function parseArgs(argv: string[]): Command {
     if (first === "status") return { name: "status", unreleased: flags.unreleased };
     return { name: first, unreleased: flags.unreleased, dryRun: flags.dryRun, ...(flags.harness ? { harness: flags.harness } : {}) };
   }
-  // `connect` is accepted for people used to the 2.x command.
+
   const flags = parseFlags(first === "connect" ? rest : argv, true);
   if (flags.help) return { name: "help" };
   if (/^\d{6}$/.test(flags.workspace)) throw new Error("Slirc no longer gives out six-digit codes. Run slirc-agent <workspace>, using the workspace name on your Agents page.");

@@ -21,10 +21,6 @@ export function isLegacyThreadAnnouncement(message: Message): boolean {
   return LEGACY_ANNOUNCEMENT_TEXT.test(message.text);
 }
 
-// Build a per-conversation index of IRCv3 `+reply` threads from the currently loaded messages.
-// Replies are flattened to their top-level root message (like Slack), even if an external IRC
-// client replies to a child message. Messages whose root is present in the loaded window are
-// hidden from the main timeline unless explicitly marked `broadcast` (+slirc/broadcast=1).
 export function buildReplyIndex(messages: readonly Message[]): ReplyIndex {
   const byServerId = new Map<string, Message>();
   for (const message of messages) {
@@ -41,7 +37,7 @@ export function buildReplyIndex(messages: readonly Message[]): ReplyIndex {
 
   for (const message of messages) {
     if (message.deleted || !message.replyTo || isLegacyThreadAnnouncement(message)) continue;
-    // Walk up replyTo links to flatten multi-level replies to the top-level root.
+
     let targetId: string | undefined = message.replyTo;
     let rootMessage: Message | undefined;
     const seen = new Set<string>();
@@ -56,7 +52,7 @@ export function buildReplyIndex(messages: readonly Message[]): ReplyIndex {
     }
 
     if (!rootMessage?.serverId) continue;
-    // Never treat a message as a reply to itself.
+
     if (rootMessage.id === message.id) continue;
 
     const rootId = rootMessage.serverId;

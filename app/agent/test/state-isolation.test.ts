@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { stateDir } from "../src/adapter-core.ts";
 import { lastWorkspacePath, saveLastWorkspace } from "../../shared/workspace.ts";
 
-// test/support/isolate-state.ts (preloaded) keeps tests off the real Slirc state.
 const realLast = join(homedir(), ".local", "state", "slirc", "workspace");
 const mtime = () => { try { return statSync(realLast).mtimeMs; } catch { return undefined; } };
 

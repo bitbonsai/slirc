@@ -27,30 +27,30 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
   coarse: boolean;
   giphy: Pick<ReturnType<typeof createGiphyPicker>, "giphyOpen" | "giphyResults" | "giphyError">;
   emoji: Pick<ReturnType<typeof createEmojiPicker>, "isOpen" | "move" | "dismiss" | "choose" | "reset" | "syncCaret" | "arm" | "cancel">;
-  /** Alt+Up / Alt+Down: put an earlier sent message in the composer. True when it did. */
+
   recallSent?: (direction: -1 | 1) => boolean;
-  /** Composer text changed: the typing owner throttles active and stops on empty. */
+
   onActivity: (text: string) => void;
-  /** The composer lost focus: end our own typing state. */
+
   onBlur: () => void;
-  /** Enter or Escape in an empty composer answers an open Add note. True when it did. */
+
   answerAddPrompt?: (key: string) => boolean;
-  /** Resolve a `#channel` mention to its canonical `#channel`, or null when unavailable. */
+
   resolveChannel?: (channel: string) => string | null;
-  /** Project icon URL for a channel chip, or empty string for a `#` prefix. */
+
   channelIcon?: (channel: string) => string;
-  /** App origin for building in-app channel hrefs. */
+
   origin?: string;
-  /** Selector for this editor's contenteditable element (defaults to "#input"). */
+
   inputSelector?: string;
-  /** Draft getter/setter when bound to a secondary surface such as the reply-thread panel. */
+
   getText?: () => string;
   setText?: (text: string) => void;
-  /** Whether this editor owns the global visualViewport / --composer-space layout variables. */
+
   manageViewport?: boolean;
-  /** Called on unhandled Escape (e.g. closing the reply-thread panel). */
+
   onEscape?: () => void;
-  /** Called after input/caret updates with the source-text caret offset. */
+
   onCaretChange?: (offset: number) => void;
 }) {
   const readText = (): string => (getText ? getText() : String(core.composer ?? ""));
@@ -86,12 +86,11 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     const input = getInput();
     if (!input) return;
     const before = serializeComposer(input);
-    // On a list line the new line starts with the next marker; an empty item ends the list.
+
     const caret = composerSelectionOffset(input);
     const list = window.getSelection()?.isCollapsed && !composerInsideCodeFence() ? listEnter(before, caret) : null;
     if (list && list.end > list.start) {
-      // Select the empty item by characters: after a typed newline the DOM holds <br>/<div>, so
-      // source offsets do not map onto text nodes. The item itself is plain marker and spaces.
+
       const selection = window.getSelection()!;
       for (let i = caret; i < list.end; i++) selection.modify("move", "forward", "character");
       for (let i = list.start; i < list.end; i++) selection.modify("extend", "backward", "character");
@@ -130,9 +129,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       void send();
       return;
     }
-    // The open Giphy picker owns Enter: it picks the highlighted GIF, or swallows Enter when there
-    // is nothing to pick, so a `/giphy …` draft can never send as a plain message. Arrows move the
-    // horizontal selection; IME composition and modifiers are left alone.
+
     if (giphy.giphyOpen) {
       const intent = giphyPickerIntent(event, giphy.giphyResults.length);
       if (intent) {
@@ -144,7 +141,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
         return;
       }
     }
-    // The mention list owns Enter/arrows while open, the same way the slash list does.
+
     if (core.mentionOpen && !event.isComposing) {
       if (event.key === "ArrowDown") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-move", { detail: { delta: 1 } })); return; }
       if (event.key === "ArrowUp") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:mention-move", { detail: { delta: -1 } })); return; }
@@ -157,12 +154,11 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       if (event.key === "Escape") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:channel-dismiss")); return; }
       if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:channel-choose")); return; }
     }
-    // The slash component owns the highlight; the composer forwards narrow key intents and reads
-    // only the shared openness flag for its ArrowUp behavior.
+
     if (core.slashOpen && !event.isComposing) {
       if (event.key === "ArrowDown") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:slash-move", { detail: { delta: 1 } })); return; }
       if (event.key === "ArrowUp") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:slash-move", { detail: { delta: -1 } })); return; }
-      // Escape hides the list without wiping the draft.
+
       if (event.key === "Escape") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:slash-dismiss")); return; }
       if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); window.dispatchEvent(new CustomEvent("slirc:slash-choose")); return; }
     }
@@ -171,7 +167,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       if (event.key === "Escape") { event.preventDefault(); emoji.dismiss(); return; }
       if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) { event.preventDefault(); emoji.choose(); return; }
     }
-    // Escape while editing cancels and restores the previous draft.
+
     if (core.editingMessageId && event.key === "Escape" && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       cancelEdit();
@@ -182,7 +178,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       onEscape();
       return;
     }
-    // Alt+Up / Alt+Down walk your sent messages, shell style. Plain Up (below) selects a message.
+
     if (composerRecallDirection({
       key: event.key, isComposing: event.isComposing, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
       menuOpen: giphy.giphyOpen || core.slashOpen || core.mentionOpen || core.channelOpen || emoji.isOpen(),
@@ -190,8 +186,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       event.preventDefault();
       return;
     }
-    // Desktop ArrowUp from an empty composer (no open list, no IME, no modifier) enters the
-    // newest message so the row handlers can take over.
+
     if (composerArrowUpTarget({
       isDesktop: !coarse, key: event.key, isComposing: event.isComposing,
       ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey,
@@ -200,7 +195,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       event.preventDefault();
       return;
     }
-    // An open Add note and an empty composer: Enter confirms it and Escape dismisses it, focus stays here.
+
     if ((event.key === "Enter" || event.key === "Escape") && !event.shiftKey && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey
       && !readText().trim() && answerAddPrompt(event.key)) {
       event.preventDefault();
@@ -359,7 +354,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
           const outside = document.createRange();
           outside.setStartAfter(format); outside.collapse(true);
           selection?.removeAllRanges(); selection?.addRange(outside);
-          // Chromium otherwise carries this inline style into the next typed character.
+
           const command = format.tagName === "STRONG" || format.tagName === "B" ? "bold" : format.tagName === "EM" || format.tagName === "I" ? "italic" : "removeFormat";
           document.execCommand(command);
           return;
@@ -458,9 +453,6 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     composerInputCaret = { input, offset: composerSelectionOffset(input) };
   }
 
-  // Browsers put a caret that sits after an inline element at the end of a line back inside it, so
-  // text typed after a closed `code`, **bold**, *italic* or channel chip lands in the span. Move
-  // what was typed at the span's end into the plain text that follows, and keep the caret after it.
   function ejectTypedSuffix(input: HTMLElement): void {
     const selection = window.getSelection();
     const anchor = selection?.isCollapsed ? selection.anchorNode : null;
@@ -474,7 +466,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     before.selectNodeContents(format); before.setEnd(anchor, selection.anchorOffset);
     if (before.toString().length !== now.length) return;
     const suffix = now.slice(original.length);
-    // Keep channel characters attached to a channel chip so extending `#dev` to `#dev-open` unwraps it.
+
     if (format.dataset.channel && /^[a-z0-9_-]/i.test(suffix)) return;
     if (format.dataset.channel) anchor.nodeValue = original;
     else format.textContent = original;
@@ -504,7 +496,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
     window.dispatchEvent(new CustomEvent("slirc:slash-reset"));
     if (giphy.giphyOpen) closeGiphy();
     if (!core.editingMessageId && roomId()) rememberText(text);
-    // An edit is not a draft: it must not overwrite the conversation's saved draft or draft cache.
+
     if (!core.editingMessageId) {
       const composer = draftComposer();
       const conversationId = roomId();
@@ -591,8 +583,7 @@ export function createComposerEditor(reactive: <T extends object>(value: T) => T
       const vv = window.visualViewport;
       const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
       document.documentElement.style.setProperty("--kb", `${kb}px`);
-      // iOS pans the visual viewport up to keep the caret above the keyboard, which carries fixed
-      // bars with it. The phone header shifts down by the same amount so Back stays on screen.
+
       document.documentElement.style.setProperty("--vv-top", `${vv ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
       const focusing = !!input && document.activeElement === input;
       document.body.classList.toggle("kb-open", kb > 0 || (coarse && focusing));

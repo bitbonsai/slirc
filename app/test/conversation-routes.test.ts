@@ -60,7 +60,7 @@ beforeEach(() => {
   db.query("DELETE FROM channel_members").run();
   db.query("DELETE FROM channels WHERE channel LIKE '#g-%'").run();
   db.query("DELETE FROM accounts WHERE nick != 'bitbonsai'").run();
-  // Quota checks below need a member sender; admins have no allowance.
+
   db.query("UPDATE accounts SET role = 'member' WHERE nick = 'bitbonsai'").run();
   db.query("INSERT INTO accounts (nick,email,role,verified_at,created_at) VALUES ('igor','igor@example.com','member',1,1)").run();
   igorId = (db.query("SELECT account_id FROM accounts WHERE nick='igor'").get() as { account_id: string }).account_id;
@@ -86,7 +86,7 @@ test("DELETE DM closes only current account view; POST reopens shared channel an
 test("mixed recipients create group invites for unknown emails and acceptance lands in group", async () => {
   const log = spyOn(console, "log").mockImplementation(() => {});
   const key = randomBytes(18).toString("hex");
-  // igor is discoverable only through a shared room; there is no global human directory.
+
   db.query("INSERT INTO channels (channel, owner, visibility, created_at) VALUES ('#g-shared', 'bitbonsai', 'secret', 1)").run();
   db.query("INSERT INTO channel_members (channel, nick) VALUES ('#g-shared', 'bitbonsai'), ('#g-shared', 'igor')").run();
   const response = await app.request("/api/conversations", { method: "POST", headers: {
@@ -226,7 +226,7 @@ test("invitation signup for an address that already has an account mails a sign-
     body: JSON.stringify({ token: invite.token, name: "Ignored" }) });
   expect(signup.status).toBe(202);
   expect(await signup.json()).toEqual({ sent: true });
-  // A forwarded invitation must not open someone's existing account.
+
   expect(signup.headers.get("set-cookie")).toBeNull();
   expect(messages.at(-1).to).toBe(existing.email);
   const verificationUrl = messages.at(-1).text.match(/https:\/\/[^\s]+\/auth\/verify\?[^\s]+/)?.[0];
@@ -239,7 +239,7 @@ test("invitation signup signs a new address in on the spot and refuses cross-sit
   invites.recordEmailInviteDelivery(invite.token, "sent");
   const body = JSON.stringify({ token: invite.token, name: "New Person" });
   const sameSite = { Origin: "https://app.example.test", "X-Slirc-Invitation": "1", "Content-Type": "application/json" };
-  // A cross-site form or fetch cannot send the custom header or the right Origin: no account, no session.
+
   for (const headers of [{ "Content-Type": "application/json" }, { ...sameSite, Origin: "https://evil.example" }, { ...sameSite, "X-Slirc-Invitation": "0" }]) {
     const refused = await app.request("/auth/invitation/request", { method: "POST", headers, body });
     expect(refused.status).toBe(403);
@@ -251,7 +251,7 @@ test("invitation signup signs a new address in on the spot and refuses cross-sit
   expect(signup.status).toBe(200);
   const person = accounts.accountByEmail("new-person@example.test")!;
   expect(await signup.json()).toEqual({ signedIn: true, accountId: person.id, nick: person.nick });
-  // The invitation link proved the mailbox: verified, signed in, and no second email.
+
   expect(person.verifiedAt).toBeTruthy();
   expect(messages).toHaveLength(sent);
   const cookie = signup.headers.get("set-cookie")?.match(/slirc_session=([^;]+)/)?.[1];
@@ -263,8 +263,7 @@ test("invitation signup signs a new address in on the spot and refuses cross-sit
 
   const publicSignup = await app.request("/auth/request", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: "not-invited@example.test" }) });
-  // This file runs as the public playground, which signs up an unknown address: provisional,
-  // unverified and without a session until the mailed link proves it (open-chat-signup.test.ts).
+
   expect(publicSignup.status).toBe(204);
   await settleSignIns();
   expect(publicSignup.headers.get("set-cookie") || "").not.toMatch(/slirc_session=[^;]/);
@@ -280,7 +279,7 @@ test("invitation emails flatten control characters in the inviter's profile name
   expect(response.status).toBe(200);
   const sent = messages.at(-1);
   expect(sent.to).toBe("header-test@example.test");
-  // One line, no injected header, and the verified address sits next to the name.
+
   expect(sent.subject).not.toMatch(/[\r\n\u0085\u2028\u2029]/);
   expect(sent.subject).toBe("Mallory Bcc: victim@example.test Eve <b>x</b> invited you to chat on app.example.test");
   expect(sent.text).toContain("Mallory Bcc: victim@example.test Eve <b>x</b> (");
@@ -288,7 +287,6 @@ test("invitation emails flatten control characters in the inviter's profile name
   expect(sent.html).not.toContain("<b>x</b>");
 });
 
-// The invitation page never learns the invited address, so it types the mailed code with the token.
 const inviteCodeHeaders = { Origin: "https://app.example.test", "X-Slirc-Invitation": "1", "Content-Type": "application/json" };
 const emailCodeHeaders = { Origin: "https://app.example.test", "X-Slirc-Sign-In": "1", "Content-Type": "application/json" };
 const postInviteCode = (body: unknown, headers: Record<string, string> = inviteCodeHeaders) =>
@@ -317,7 +315,7 @@ test("the code mailed for an invitation signs the invited account in with only t
   expect(response.headers.get("set-cookie")).toContain("slirc_acct=igor");
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(db.query("SELECT 1 FROM magic_links WHERE nick = 'igor'").get()).toBeNull();
-  // The session it opened can accept the invitation, as the link path does.
+
   const session = response.headers.get("set-cookie")!.match(/slirc_session=([^;]+)/)![1];
   const accepted = await app.request(`/api/join/${invite.token}`, { method: "POST", headers: auth(session) });
   expect(accepted.status).toBe(200);
@@ -339,7 +337,7 @@ test("an invitation code needs the same-origin invitation header, and never both
   expect(both.status).toBe(400);
   expect(await both.json()).toEqual({ error: "That code is wrong or expired. Try again, or request a new one." });
   expect(both.headers.get("set-cookie")).toBeNull();
-  // Neither refusal spent the code.
+
   expect((await postInviteCode({ invitation: invite.token, code: "135790" })).status).toBe(200);
 });
 
@@ -351,8 +349,7 @@ test("invitation codes miss like email codes: same answers, five misses burn the
   const invite = inviteFor(existing.email);
   mintCode("igor", "246802");
   const wrong = { error: "That code is wrong or expired. Try again, or request a new one." };
-  // Unknown, malformed, cancelled and expired invitations answer exactly like a wrong code and
-  // do not touch the account's live code.
+
   const cancelled = inviteFor("cancelled@example.test");
   db.query("UPDATE invites SET cancelled_at = ? WHERE invitation_id = ?").run(Date.now(), cancelled.id);
   const expired = inviteFor(existing.email);
@@ -364,22 +361,22 @@ test("invitation codes miss like email codes: same answers, five misses burn the
     expect(response.headers.get("set-cookie")).toBeNull();
   }
   expect((db.query("SELECT attempts FROM magic_links WHERE nick = 'igor'").get() as { attempts: number }).attempts).toBe(0);
-  // An invitation addressed to someone else cannot spend or guess igor's code.
+
   const other = inviteFor("owner@example.com");
   const crossed = await postInviteCode({ invitation: other.token, code: "246802" });
   expect(crossed.status).toBe(400);
   expect(crossed.headers.get("set-cookie")).toBeNull();
   expect((db.query("SELECT attempts FROM magic_links WHERE nick = 'igor'").get() as { attempts: number }).attempts).toBe(0);
-  // An address with no account yet has no code to type.
+
   expect(await (await postInviteCode({ invitation: inviteFor("nobody-yet@example.test").token, code: "246802" })).json()).toEqual(wrong);
-  // Misses through the token and through the email count on the same row.
+
   for (let i = 0; i < 3; i++) expect(await (await postInviteCode({ invitation: invite.token, code: "000000" })).json()).toEqual(wrong);
   for (let i = 0; i < 2; i++) await app.request("/auth/code", { method: "POST", headers: emailCodeHeaders, body: JSON.stringify({ email: existing.email, code: "000000" }) });
   expect(db.query("SELECT 1 FROM magic_links WHERE nick = 'igor'").get()).toBeNull();
   const late = await postInviteCode({ invitation: invite.token, code: "246802" });
   expect(late.status).toBe(400);
   expect(await late.json()).toEqual(wrong);
-  // Only the fixture session exists: no attempt above opened one.
+
   expect(db.query("SELECT COUNT(*) AS count FROM sessions WHERE nick = 'igor'").get()).toEqual({ count: 1 });
 });
 
@@ -399,7 +396,7 @@ test("an invitation code never reaches an unverified account or one the invitati
   resetRateLimits();
   db.query("DELETE FROM magic_links").run();
   const wrong = { error: "That code is wrong or expired. Try again, or request a new one." };
-  // Bound to another account id: the invited address resolves to igor, the binding says otherwise.
+
   const existing = accounts.accountByNick("igor")!;
   const bound = invites.createEmailInvite({ inviter: "bitbonsai", inviterAccountId: ownerId(), email: existing.email, destination: { type: "dm", channel: null }, recipientAccountId: ownerId() });
   invites.recordEmailInviteDelivery(bound.token, "sent");
@@ -409,7 +406,7 @@ test("an invitation code never reaches an unverified account or one the invitati
   expect(await mismatch.json()).toEqual(wrong);
   expect(mismatch.headers.get("set-cookie")).toBeNull();
   expect((db.query("SELECT attempts FROM magic_links WHERE nick = 'igor'").get() as { attempts: number }).attempts).toBe(0);
-  // An existing but unverified account: the right code still does not sign it in through a token.
+
   db.query("INSERT INTO accounts (nick, email, role, verified_at, provisional_expires_at, created_at) VALUES ('nova', 'nova@example.test', 'member', NULL, ?, 1)").run(Date.now() + 60_000);
   try {
     const invite = inviteFor("nova@example.test");

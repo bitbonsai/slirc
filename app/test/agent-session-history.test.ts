@@ -1,8 +1,6 @@
 import "./fixture.ts";
 import { expect, mock, test } from "bun:test";
 
-// Channel context on accepted room mentions and the agent's read-only history route. The IRC peer
-// is a local protocol mock that answers CHATHISTORY with a scripted batch.
 const irc = await import("../src/irc.ts");
 let options: any;
 const sent: string[] = [];
@@ -62,7 +60,7 @@ db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?
 for (const nick of [owner.nick, binding.nick]) db.query("INSERT INTO channel_members (channel,nick) VALUES (?,?)").run(binding.dm, nick);
 for (const room of ["#history-room", "#history-other"]) db.query("INSERT INTO channels (channel,owner,visibility,created_at) VALUES (?,?,'secret',?)").run(room, owner.nick, Date.now());
 for (const nick of [owner.nick, binding.nick, "history-friend"]) db.query("INSERT INTO channel_members (channel,nick) VALUES ('#history-room',?)").run(nick);
-db.query("INSERT INTO channel_members (channel,nick) VALUES ('#history-other',?)").run(owner.nick); // The agent is not a member.
+db.query("INSERT INTO channel_members (channel,nick) VALUES ('#history-other',?)").run(owner.nick);
 await connectAgentTransport(binding);
 const emit = (command: string, params: string[], tags: Record<string, string> = {}, prefix = `${owner.nick}!u@host`) => options.onMessage({ command, params, tags, prefix });
 emit("JOIN", [binding.dm], {}, `${binding.nick}!u@host`);
@@ -87,7 +85,7 @@ test("a room mention is accepted with the messages since the agent's last reply 
     { messageId: "ctx-1", nick: "history-friend", text: "the build is red", time: "2026-10-14T09:00:03.000Z" },
     { messageId: "ctx-2", nick: owner.nick, text: "log line one\nlog line two", time: "2026-10-14T09:00:04.000Z" },
   ]);
-  // History lines are context only; none became a request.
+
   expect((db.query("SELECT COUNT(*) AS n FROM agent_session_requests").get() as { n: number }).n).toBe(1);
   db.query("UPDATE agent_session_requests SET status='replied' WHERE id=?").run(row.id);
 });
@@ -109,14 +107,14 @@ test("history route reads only rooms the agent may deliver through, with a cappe
   expect(sent.slice(before)).toContain("CHATHISTORY BEFORE #history-room msgid=mention-1 100");
   const body = await response.json();
   expect(body.messages.map((item: any) => item.messageId)).toEqual(["old-1", "agent-1", "ctx-1", "ctx-2"]);
-  // Not a member, and an unknown room: refused before any CHATHISTORY is sent.
+
   const denied = sent.length;
   expect((await history("?channel=%23history-other")).status).toBe(403);
   expect((await history("?channel=%23nowhere")).status).toBe(403);
   expect(sent.slice(denied).some((line) => line.startsWith("CHATHISTORY"))).toBe(false);
   expect((await history("?channel=%23history-room&before=bad%20cursor")).status).toBe(400);
   expect((await history("?channel=history-room")).status).toBe(400);
-  // Removal from the room ends access at once.
+
   db.query("DELETE FROM channel_members WHERE channel='#history-room' AND nick=?").run(binding.nick);
   expect((await history("?channel=%23history-room")).status).toBe(403);
 });

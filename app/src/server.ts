@@ -58,9 +58,8 @@ assertDirectReadiness(db);
 
 const app = new Hono();
 
-// Explicit CORS for cross-origin multi-instance clients, scoped strictly to /auth/me,
 // /auth/logout, and /irc. Only allowed origins get reflected, and
-// Access-Control-Allow-Credentials is always false (bearer-only, never cookies cross-origin).
+
 const multiInstanceCors = async (c: any, next: () => Promise<void>) => {
   const origin = c.req.header("Origin");
   const isDevCors = devLinks || process.env.NODE_ENV === "development" || process.env.SLIRC_DEV_PROFILE === "slirc2";
@@ -91,19 +90,16 @@ app.use("/auth/me", multiInstanceCors);
 app.use("/auth/logout", multiInstanceCors);
 app.use("/irc", multiInstanceCors);
 
-// LAN HTTP is test-only. Do not let Safari's PWA cache hide source changes from phone testing.
 app.use("*", async (c, next) => {
   if (devLinks && c.req.method === "GET") {
     c.header("Cache-Control", "no-store");
-    // Dev-only phone layout: it keys off (pointer: coarse), which a desktop browser never
-    // reports, so the phone screens cannot be checked without a device. ?phone=1 sets the cookie.
+
     const phone = c.req.query("phone");
     if (phone !== undefined) setCookie(c, "slirc_phone", phone === "1" ? "1" : "", { path: "/", sameSite: "Lax" });
   }
   await next();
 });
-// The shell and its service worker must never come from a stale HTTP cache: Safari otherwise keeps
-// an old index.html (and an old sw.js, so no new CACHE name is ever seen) long past a deploy.
+
 app.use("*", async (c, next) => {
   await next();
   const isShell = c.req.path === "/sw.js" || (c.res.headers.get("content-type") || "").includes("text/html");
@@ -113,11 +109,6 @@ app.use("*", async (c, next) => {
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
 });
 
-// Second line against injected markup: pages run only scripts served from this origin, never inline
-// ones or event-handler attributes. The vendored standard Alpine build compiles its x-* expressions
-// with new Function, hence 'unsafe-eval'; the CSP build cannot parse the shell's expressions. Inline
-// <style> and style attributes stay allowed. Frames are limited to the player hosts the media dialog
-// embeds. Responses that set their own policy (untrusted media) keep it.
 export function contentSecurityPolicy(): string {
   return [
     "default-src 'self'",
@@ -139,8 +130,6 @@ app.use("*", async (c, next) => {
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
 });
 
-// The app sets its own cache headers for the files a page loads, so nothing depends on what a
-// proxy does by default with a .js or .css address.
 app.use("*", async (c, next) => {
   await next();
   const path = c.req.path;
@@ -180,7 +169,6 @@ app.route("/", companionRoutes);
 
 for (const account of allAccounts()) void cacheGravatar(account.nick);
 
-// Best effort: an invite that cannot open the DM is still a joined channel.
 async function ensureDirectConversation(nick: string, other: string): Promise<void> {
   try {
     await openDirectConversation(nick, other);
@@ -189,19 +177,15 @@ async function ensureDirectConversation(nick: string, other: string): Promise<vo
   }
 }
 
-// Read once at start so a bad SLIRC_EMOJI_BUDGET_BYTES stops the app instead of the first add.
 emojiBudgetBytes();
 
-// The docs site is served by Caddy from app/public on its own host; see caddy/slirc.caddy.
-// Client shell: the one index.html document is served directly at every canonical route, with
-// head injection for the pieces the shared template cannot know about. No boot.html wrapper.
 function injectCandidateHead(html: string): string {
   const head: string[] = [];
   if (!/rel="manifest"/.test(html)) head.push('<link rel="manifest" href="/manifest.webmanifest" />');
   if (!html.includes("sw-register.js")) head.push('<script src="/sw-register.js"></script>');
   return head.length ? html.replace("</head>", `${head.join("")}</head>`) : html;
 }
-// The shell says whether this workspace has an icon, and which one, so the client asks
+
 // /api/workspace-icon only when there is one: a missing icon is a 404 the console reports.
 function injectWorkspaceIcon(html: string): string {
   const version = workspaceIconVersion();
@@ -221,41 +205,35 @@ async function clientBundle(c: Context) {
   return c.body(build.body, 200, { "Content-Type": "text/javascript; charset=utf-8" });
 }
 
-// Phone tabs are routes (/ is Home, /dms, /more) so a reload lands where you were.
 for (const tab of ["/", "/dms", "/more"]) {
   app.get(tab, clientShell);
 }
 for (const pub of publicRoomPaths()) app.get(`/${pub}`, serveShell);
-// Static docs site: /docs and /docs/<guide> serve directory index.html files.
+
 for (const doc of ["", "about", "agents", "bots", "channels", "clients", "comparison", "getting-started", "messages", "notifications", "privacy", "threads"]) {
   const path = doc ? `/docs/${doc}` : "/docs";
   const file = doc ? `/docs/${doc}/index.html` : "/docs/index.html";
   app.get(path, serveStatic({ root: "./public", rewriteRequestPath: () => file }));
   app.get(`${path}/`, serveStatic({ root: "./public", rewriteRequestPath: () => file }));
 }
-// First steps for a new member, linked from the help DM. Public, no account data: the page names
-// this instance and its IRC server, both from server config, never from the request Host.
+
 app.get("/welcome", async (c) => {
   const irc = ircConnectionMeta();
-  // Only released harnesses are named as working; the agent package's registry is the one list.
+
   const today = offeredHarnesses().map((harness) => harness.name);
   const named = today.length < 2 ? today.join("") : `${today.slice(0, -1).join(", ")} and ${today.at(-1)}`;
   const agentsToday = today.length ? `${named} ${today.length > 1 ? "work" : "works"} today.` : "";
   const fill: Record<string, string> = { host: instanceHost(), ircHost: irc.host, ircPort: String(irc.port), agentsToday };
   let html = await Bun.file("./public/welcome.html").text();
-  // No advertised IRC server: drop the card rather than show a blank address.
+
   if (!irc.host || irc.local) html = html.replace(/<li data-irc>[\s\S]*?<\/li>/, "");
-  // Agents off on this instance, or none shipped: no agent card.
+
   if (!agentSessionCapabilities.enabled || !today.length) html = html.replace(/<li data-agents>[\s\S]*?<\/li>/, "");
   html = html.replace(/\{\{(host|ircHost|ircPort|agentsToday)\}\}/g, (_, key: string) => escapeHtml(fill[key]));
   c.header("Cache-Control", "no-cache");
   return c.html(await versionShell(html));
 });
-// Universal Links. iOS opens these paths in the Slirc app instead of Safari when the app is
-// installed and its entitlement names this host. Apple's CDN fetches the file from every such host
-// and follows no redirects. The paths are the links people get by email, QR code or chat: the
-// workspace root, where a message link keeps its room in the fragment, DMs, phone pairing, join and
-// invitation links, sign-in links and admission links. Docs and every other page stay in the browser.
+
 const APPLE_APPLINK_COMPONENTS = ["/", "/dm/*", "/pair", "/pair/*", "/j/*", "/join/*", "/auth/verify", "/admission"].map((path) => ({ "/": path }));
 
 export function appleAppIds(raw = process.env.APPLE_APP_IDS): string[] {
@@ -269,8 +247,6 @@ app.get("/.well-known/apple-app-site-association", (c) => {
   return c.json({ applinks: { details: [{ appIDs, components: APPLE_APPLINK_COMPONENTS }] } });
 });
 
-// Android App Links. ANDROID_APP_LINKS lists comma-separated "<package>:<SHA256_FINGERPRINT>"
-// entries (or set ANDROID_PACKAGE_NAME and ANDROID_SHA256_FINGERPRINTS).
 export function androidAssetLinks(env: NodeJS.ProcessEnv = process.env): Array<{
   relation: string[];
   target: { namespace: "android_app"; package_name: string; sha256_cert_fingerprints: string[] };
@@ -304,12 +280,10 @@ app.get("/.well-known/assetlinks.json", (c) => {
   c.header("Cache-Control", "public, max-age=3600");
   return c.json(links);
 });
-// llms.txt convention: agents look at the site root first.
+
 app.get("/llms.txt", (c) => c.redirect("/docs/llms.txt", 302));
 app.get("/join/:token", serveShell);
-// A channel group's public page: the shell, with a read-only preview of its #general. Unknown and
-// suspended groups are not found. Admin-made groups may be indexed; when groups come through an
-// approval queue, a group still waiting should send X-Robots-Tag: noindex, nofollow from here.
+
 app.get("/g/:slug", (c) => {
   const slug = c.req.param("slug").toLowerCase();
   return publicGroup(slug) ? c.redirect(`/#${slug}-general`, 302) : c.notFound();
@@ -317,17 +291,15 @@ app.get("/g/:slug", (c) => {
 app.get("/admission", serveShell);
 // /new is where a maintainer starts a project: the Channels page, with Connect a GitHub repo.
 for (const route of ["/profile", "/preferences", "/settings", "/channels", "/new", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
-// A direct-message link is /dm/<nick>, a channel is /#<channel>.
-// Your own nick is not a DM: /dm/<you> opens your profile.
+
 app.get("/dm/:nick", async (c) => {
   const nick = currentUser(c);
   if (nick && nick.toLowerCase() === c.req.param("nick").toLowerCase()) return c.redirect("/profile", 302);
   return serveShell(c);
 });
-// Phone pairing by QR lands here with the token in the fragment. This GET only serves the shell and
-// never signs anyone in: page script POSTs the token, so previews and scanners cannot spend an offer.
+
 app.get("/pair", serveShell);
-// Pairing from the link lands on the root query the client reads, not a client path.
+
 app.get("/pair/:code", (c) => c.redirect(`/?pair=${encodeURIComponent(c.req.param("code"))}`, 302));
 
 app.get("/client.js", clientBundle);
@@ -337,16 +309,12 @@ app.get("/video-encode.js", async (c) => {
   c.header("Cache-Control", await assetCacheControl("/video-encode.js", c.req.query("v")));
   return c.body(build.body, 200, { "Content-Type": "text/javascript; charset=utf-8" });
 });
-// Keep installed clients' bootstrap URL pointed at the current shell.
+
 app.get("/index.html", clientShell);
 
-// Old installed clients update through /sw.js. Retire shell caches without touching drafts or outbox.
 app.get("/boot.html", (c) => c.redirect("/", 302));
 app.get("/sw.js", async (c) => c.body(await Bun.file("./public/sw.js").text(), 200, { "Content-Type": "text/javascript; charset=utf-8" }));
 
-// Dev-only: serve the stylesheet with the coarse-pointer queries widened, so ?phone=1 shows the phone
-// layout in a desktop browser. Rewriting is what makes this work at all: the `not (pointer: coarse)`
-// blocks have to be neutralised too, and a second stylesheet cannot un-apply them.
 app.get("/style.css", async (c, next) => {
   const forced = devLinks && (c.req.header("Cookie") || "").includes("slirc_phone=1");
   if (!forced) return next();
@@ -362,10 +330,9 @@ app.get("*", serveStatic({ root: "./public" }));
 export { app };
 
 const port = Number(process.env.PORT || 8080);
-// Bun closes idle keep-alive sockets after 10s by default. Safari reuses the dead
-// socket for the next POST and surfaces "Load failed" instead of retrying. 255s is Bun's max.
+
 // /irc is the authenticated IRC relay (relay.ts), mounted on the app's own origin in every
-// environment.
+
 const baseRelayDeps = {
   sessionByToken,
   ircPasswordFor: (nick: string) => accountByNick(nick)?.ircPassword,
@@ -380,14 +347,13 @@ const baseRelayDeps = {
 };
 const relayHandlers = relayWebsocketHandlers(baseRelayDeps);
 if (process.env.NODE_ENV !== "test") {
-  // One explicit continuity-gap reset owned by the app entrypoint (never an import side effect).
+
   resetAgentSessionState();
   for (const binding of db.query("SELECT * FROM agent_session_bindings WHERE status='ready'").all() as Binding[]) {
     void connectAgentTransport(binding).catch(() => console.error(`session transport unavailable for ${binding.id}`));
   }
 }
 
-// No IRC key, no start: every IRC password derives from it (irc-key.ts).
 ircKey();
 const server = process.env.NODE_ENV === "test" ? null : Bun.serve<RelaySocketData>({
   port,

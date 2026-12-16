@@ -1,7 +1,3 @@
-// A dropped attempt is normal on a phone: the PWA opens or resumes before the network is back, and
-// the first retries fail too. The first failure starts a grace period; further failures inside it
-// stay quiet, and only the grace running out without a connection shows the error. The grace spans
-// the first two reconnect rounds (2s, then 4s later) plus time to connect. Connecting clears it.
 export const CONNECTION_ERROR = "Could not reach the server. Retrying…";
 
 export interface ConnectionNoticeOptions {

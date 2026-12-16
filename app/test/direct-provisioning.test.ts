@@ -123,9 +123,9 @@ test("auth never probes or publishes legacy mappings; the operator verifies them
 test("a persisted failed reservation stays unauthorized through a fresh module load and retries the same identity", async () => {
   peer("restart");
   const reservation = rooms.createDirectConversation("bitbonsai", "restart", "bitbonsai", false);
-  // Equivalent persisted state after a process died before publication. Only the runtime lock is new.
+
   const restarted = await import(`../src/direct.ts?restart=${Date.now()}`);
-  legacyReady = true; // even a successful legacy probe cannot publish an explicit reservation
+  legacyReady = true;
   expect((await me()).directs).not.toContainEqual(reservation);
   const gate = deferred();
   provision = async (channel) => { expect(channel).toBe(reservation.channel); await gate.promise; };
@@ -180,7 +180,7 @@ test("server authorization then IRC membership and history must all precede outb
     await refresh();
     expect(lines).toContain(`JOIN ${wire}`);
     expect(sends()).toEqual([]);
-    // A bare NAMES terminator does not prove that this account joined.
+
     sync.push(`:test 366 bitbonsai ${wire} :End of NAMES\r\n`);
     await sync.whenIdle();
     await outbox.notifyReady();

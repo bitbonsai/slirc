@@ -1,5 +1,3 @@
-// Companion apps: the admin's list, its URL rules, the admin and CSRF gates, the signed handoff
-// token, and the forwarded-command route.
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -170,7 +168,7 @@ describe("POST /api/companions/:slug/handoff", () => {
 });
 
 describe("GET /companions/:slug/handoff", () => {
-  // One click in the sidebar, no script: the redirect itself carries the token.
+
   test("a member's click is redirected to the companion with a token it can verify", async () => {
     await put("admin", { companions: [{ slug: "links", label: "Links", url: "/apps/links", slashCommand: null, icon: "link" }] });
     const response = await app.request("/companions/links/handoff", { headers: { Cookie: "slirc_session=member" }, redirect: "manual" });

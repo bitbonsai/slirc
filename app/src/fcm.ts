@@ -1,6 +1,3 @@
-// Android push through Firebase Cloud Messaging HTTP v1, authenticated with a Google service
-// account key from fcmConfig(). Uses data-only messages so SlircMessagingService controls
-// foreground suppression and notification tap routing.
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { fcmConfig, type FcmConfig } from "./config.ts";
 

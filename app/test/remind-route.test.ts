@@ -1,6 +1,3 @@
-// POST /api/reminders: /remind from the app sets the reminder directly and answers with the
-// confirmation for a notice. No IRC: the asker's remind DM already exists.
-
 import "./fixture.ts";
 
 const ORIGIN = "https://slirc.test";

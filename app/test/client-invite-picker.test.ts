@@ -1,5 +1,3 @@
-// People autocomplete for `/invite ev` and `/invite @ev`: when the picker takes over, where its list
-// comes from (people search, never the mention sources), filtering, stale answers, and the pick.
 import { expect, test } from "bun:test";
 import { inviteCandidates, inviteToken, mentionToken } from "@client/mentions.ts";
 import { INVITE_SEARCH_DELAY_MS, mentionPickerComponent } from "@client/composer-pickers.ts";
@@ -42,7 +40,7 @@ test("only /invite plus a partial nick switches the picker to people search", ()
   expect(inviteToken("/invite @eve hello")).toBeNull();
   expect(inviteToken("/invite @eve ")).toBeNull();
   expect(inviteToken("hi @ev")).toBeNull();
-  // Ordinary mentions keep their own token.
+
   expect(mentionToken("hi @ev")).toEqual({ query: "ev", start: 3 });
 });
 
@@ -111,7 +109,7 @@ test("a dismissed list comes back for the next token, not for the one that was d
   component.sync();
   await settle();
   expect(queries).toEqual([]);
-  // Another popup (the slash list) can dismiss this one; clearing the token brings it back.
+
   component.composer = "/invite";
   component.sync();
   expect(component.dismissed).toBe(false);
@@ -144,9 +142,9 @@ test("a bare /invite @ lists your agents, direct peers and contacts, minus peopl
   component.sync();
   await settle();
   expect(component.matches()).toEqual(["bit", "dan", "carol"]);
-  // Nothing to search for yet, so no request goes out.
+
   expect(queries).toEqual([]);
-  // A bare "/invite " with no @ stays closed, and typing on switches to people search.
+
   component.composer = "/invite ";
   expect(component.matches()).toEqual([]);
   component.composer = "/invite @ev";

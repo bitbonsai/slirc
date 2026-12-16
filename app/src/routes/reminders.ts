@@ -12,9 +12,7 @@ import { Hono } from "hono";
 export const reminders = new Hono();
 
 // /remind from the app: set the reminder directly and answer with the confirmation, so it shows as a
-// notice where the person typed instead of a message in the remind DM. The reminder still fires in
-// that DM, the same as an @remind mention. A list is several lines, so remind posts it in the DM and
-// `open` tells the app to go there instead of showing a notice.
+
 const remindLimit = createLimiter({ limit: 20, windowMs: 60_000 });
 
 reminders.use("/api/reminders", bodyLimit({ maxSize: 2_048 }));
@@ -28,10 +26,7 @@ reminders.post("/api/reminders", async (c) => {
   const body = await c.req.json().catch(() => ({})) as { text?: unknown; fireAt?: unknown };
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!text || text.length > 500) return c.json({ error: "When should I remind you? Try /remind in 20m stretch." }, 400);
-  // Remind me → Custom… sends the picked time as epoch ms and the text is only what to remember. It
-  // must be ahead of this server's clock, with no skew allowance: the client already refuses past
-  // picks by its own clock, so a client clock running behind only bounces picks closer than the skew.
-  // At most a year out.
+
   const now = Date.now();
   const fireAt = body.fireAt;
   if (fireAt !== undefined && (typeof fireAt !== "number" || !Number.isFinite(fireAt) || fireAt <= now)) return c.json({ error: "Pick a time in the future." }, 400);
@@ -50,8 +45,6 @@ reminders.post("/api/reminders", async (c) => {
   }
 });
 
-// The browser reports its IANA zone so @remind reads "tomorrow 9:00" and words confirmations on the
-// asker's clock. Same-origin JSON only; the zone is validated before it is stored.
 reminders.put("/api/time-zone", async (c) => {
   c.header("Cache-Control", "no-store");
   const nick = currentUser(c);

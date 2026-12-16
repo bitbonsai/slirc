@@ -67,10 +67,6 @@ export function helpDialogComponent(): Record<string, unknown> {
   };
 }
 
-// Cmd+K palette. The parent hands it the rows at open time; picking one comes back as
-// `slirc:jump-pick` because the parent owns routing. Focus stays in the input (a combobox) and
-// aria-activedescendant names the highlighted option, so screen readers follow the arrows.
-// Closing without a pick puts focus back where it was.
 export function jumpDialogComponent(): Record<string, unknown> {
   return {
     query: "",
@@ -160,11 +156,10 @@ export interface ChannelSearchOpenDetail {
   searchGlobal?: (query: string, kind?: SearchKind | null) => Promise<SearchResult>;
   previews?: (urls: string[]) => Promise<boolean>;
   loadOlder: () => Promise<LoadOlderResult>;
-  /** Index past the 6-month / 50k cap on this device. */
+
   searchOlder?: () => void;
 }
 
-// Cmd+F (Ctrl+F off Apple) channel search palette over cached messages and workspace-wide FTS5 search.
 export function channelSearchDialogComponent(): Record<string, unknown> {
   return {
     conversationId: "",
@@ -196,7 +191,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
     _searchOlderFn: null as (() => void) | null,
     init(this: any): void {
       this._dialog = document.querySelector<HTMLDialogElement>("#channel-search-dialog");
-      // The panel grows and shrinks with its content: the body height follows the inner block and CSS eases it.
+
       const body = this.$refs.body as HTMLElement | undefined;
       const inner = this.$refs.inner as HTMLElement | undefined;
       if (body && inner && typeof ResizeObserver !== "undefined") {
@@ -206,7 +201,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       this._onOpen = (event: Event): void => {
         const detail = (event as CustomEvent<ChannelSearchOpenDetail>).detail;
         const requestedScope: SearchScope = detail.scope ?? (detail.hasLocal === false ? "all" : "local");
-        // Pressing Cmd+Shift+F while open in local scope widens to All instead of closing.
+
         if (this._dialog?.open) {
           if (requestedScope === "all" && this.scope !== "all" && this._searchGlobalFn) {
             this.scope = "all";
@@ -289,7 +284,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       if (this.exhausted) return `Start of ${this.label}`;
       return "Loaded messages only";
     },
-    // Past the cap: extend the window, then search again with whatever has landed so far.
+
     searchOlder(this: any): void {
       this._searchOlderFn?.();
       if (this.hasQuery) void this.runSearch();
@@ -333,7 +328,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
       const target = event.target;
       if (target instanceof HTMLInputElement) this.query = target.value;
       this.loadError = "";
-      // Typing an explicit `in:` filter widens to workspace search automatically.
+
       if (this.scope === "local" && this._searchGlobalFn && parseGlobalSearchQuery(this.query).inFilter) {
         this.scope = "all";
       }
@@ -383,7 +378,7 @@ export function channelSearchDialogComponent(): Record<string, unknown> {
         if (seq === this._seq) this.searching = false;
       }
     },
-    // Link hits with no known preview ask the server once, then the list is searched again with the cards.
+
     async fillPreviews(this: any, seq: number): Promise<void> {
       if (!this._previewFn) return;
       const urls = this.hits.flatMap((hit: SearchHit) => hit.link && !hit.link.title ? [hit.link.url] : []);

@@ -1,12 +1,7 @@
-/* Fade only: a live arrival already slides up with #messages, and a rise on top of that doubles the motion. */
 @keyframes msg-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes intro-in { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
 .chat #messages { padding-bottom: calc(var(--composer-space, calc(5rem + env(safe-area-inset-bottom))) + .5rem); }
 
-/* The list runs under the header and the translucent composer, so messages scroll behind their
-   blur. The top padding keeps the first message and the banners clear of the header (1rem chat
-   padding plus a .5rem gap); the bottom padding keeps the newest line clear of the composer.
-   Phones size the bottom padding in their own block below. */
 .chat {
   position: fixed;
   font-family: var(--msg);
@@ -19,15 +14,13 @@
   -ms-overflow-style: none;
 }
 .chat::-webkit-scrollbar, .giphy-results::-webkit-scrollbar { display: none; }
-/* Conversation hugs the composer like a phone messenger; older messages scroll up. */
+
 #messages { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-/* Smooth arrivals (scrollToBottom in client/transcript.ts): the list is held where it was and eases up to rest. */
+
 #messages.sliding { transition: translate var(--dur-base) cubic-bezier(.2, .7, .2, 1); }
 @media (prefers-reduced-motion: reduce) { #messages.sliding { transition: none; } }
 .message-entry { display: contents; }
-/* Inline Add / Ignore note under a message or after /invite. Only this tab ever sees it. */
-/* Inline Add / Dismiss note: one quiet local-only line under the names, marked by a thin bar; the
-   eye-off mark says only you see it. Wraps on narrow screens. */
+
 .add-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .2rem 0 .55rem calc(.25rem + 2rem + 9px); padding: .2rem 0 .2rem .7rem; border-left: 2px solid color-mix(in srgb, var(--brand) 45%, transparent); color: var(--text); font: var(--text-sm)/1.45 var(--ui); }
 .add-prompt-text { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .add-prompt-who { display: inline-flex; align-items: center; gap: .3rem; padding: 0 .4rem 0 .15rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font-weight: 600; vertical-align: middle; }
@@ -60,25 +53,17 @@
   outline: none;
   scroll-margin-top: calc(var(--header-h) + .75rem);
 }
-/* .kb-focus: rows reached with the arrow keys. WebKit leaves :focus-visible off a row that script
-   focuses after a mouse click (into the composer, say), so the class carries the highlight there. */
+
 .msg:focus-visible, .msg.kb-focus:focus { background: color-mix(in srgb, var(--panel-hi) 38%, transparent); }
-/* Message link / thread parent link: one row below the fixed header gets a tint that fades out over
-   2s. With reduced motion the tint holds still until transcript.ts clears it at 2s. */
+
 .msg.focus-flash { background: color-mix(in srgb, var(--brand) 20%, transparent); }
 @keyframes focus-flash { from { background: transparent; } 20%, 60% { background: color-mix(in srgb, var(--brand) 20%, transparent); } to { background: transparent; } }
-/* Starts once the rows have faded in (msg-in), so the tint is seen rising, not already there. */
+
 @media (prefers-reduced-motion: no-preference) { .msg.focus-flash { animation: focus-flash 2.2s ease-in-out .3s both; } }
-/* The finished entrance animation would otherwise cap the menu's backdrop blur at this row. The row hosts
-   a fixed popup on the floating layer; it cannot paint over #composer or the header because .chat is
-   position: fixed and therefore its own stacking context, which is why the popup geometry
-   (visualViewportRect in popups.ts) keeps the menu clear of both fixed edges instead. */
-/* The panel's own copy of the menu, teleported to <body>; placeMenuUnder (popups.ts) sets top and right from the More button. */
+
 .message-menu.reply-thread-menu { position: fixed; z-index: var(--z-floating); left: auto; bottom: auto; translate: none; }
 .msg.menu-open { z-index: var(--z-floating); animation: none; }
-/* The row whose reply thread is open in the side panel: the link tint held steady until the panel closes. */
-/* .thread-open carries the transition too: a thread opened from a shared link sets replyThreadRootId without openReplyThread, and
-   @starting-style fades in a row that is first drawn already open. */
+
 .msg.thread-fade, .msg.thread-open { transition: background-color var(--dur-reveal) var(--ease-standard); }
 @starting-style { .msg.thread-open { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.thread-fade, .msg.thread-open { transition: none; } }
@@ -110,8 +95,7 @@
   transition: opacity var(--dur-micro) var(--ease-standard), background-color var(--dur-micro) var(--ease-standard), color var(--dur-micro) var(--ease-standard);
 }
 .msg:hover .message-add, .msg:focus-within .message-add, .msg.menu-open .message-add { opacity: .9; }
-/* No transform on these triggers: the picker/menu anchor to the button's box, so a hover/active
-   scale would drag the open popup a few pixels. Color and background carry the feedback instead. */
+
 .message-add:hover, .message-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
 .message-add:active { opacity: 1; background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--brand); }
 .message-add.stamp { animation: stamp var(--dur-reaction) cubic-bezier(.12,.8,.25,1); }

@@ -12,8 +12,6 @@ import { Hono } from "hono";
 
 export const admin = new Hono();
 
-// Email is the identity that magic links verify, so people cannot change their own. An admin can
-// fix a lost inbox with PATCH /api/admin/accounts/:nick.
 admin.patch("/api/admin/accounts/:nick", async (c) => {
   const requester = currentUser(c);
   const admin = requester ? accountByNick(requester) : null;
@@ -21,20 +19,18 @@ admin.patch("/api/admin/accounts/:nick", async (c) => {
   if (admin.role !== "admin") return c.json({ error: "admin required" }, 403);
   const target = accountByNick(c.req.param("nick"));
   if (!target) return c.json({ error: "account not found" }, 404);
-  // Moving another admin's address to one you read would let you sign in as them.
+
   if (target.kind !== "human" || (target.role === "admin" && target.nick.toLowerCase() !== admin.nick.toLowerCase())) return c.json({ error: "You can't change this account's email." }, 403);
   const { email } = await c.req.json().catch(() => ({}));
   const next = typeof email === "string" ? email.trim().toLowerCase() : "";
   if (!validEmail(next)) return c.json({ error: "Enter a valid email address." }, 400);
   if (next !== target.email && accountByEmail(next)) return c.json({ error: "That email is already in use." }, 409);
   db.query("UPDATE accounts SET email = ? WHERE nick = ?").run(next, target.nick);
-  // New address, new Gravatar lookup: drop the cached miss so the next profile load refetches.
+
   db.query("UPDATE profiles SET gravatar_checked_at = NULL WHERE account = ? AND avatar_path IS NULL").run(target.nick);
   return c.json({ nick: target.nick, email: next });
 });
 
-// Remove a person from this instance. The app half runs first so they are signed out and kept out
-// even if Ergo is slow; repeating the call after a failure retries the IRC half. Their messages stay.
 admin.delete("/api/admin/accounts/:nick", async (c) => {
   const admin = verifiedHuman(c);
   if (!admin) return c.json({ error: "not signed in" }, 401);
@@ -43,7 +39,7 @@ admin.delete("/api/admin/accounts/:nick", async (c) => {
     { nick: string; role: string; kind: string; removed_at: number | null } | null;
   if (!target || target.kind !== "human") return c.json({ error: "person not found" }, 404);
   if (target.nick.toLowerCase() === admin.nick.toLowerCase()) return c.json({ error: "You can't remove yourself." }, 400);
-  // Admins can't remove each other, so the last admin always stays too.
+
   if (target.role === "admin") return c.json({ error: "You can't remove another admin." }, 403);
   const targetAccountId = accountByNick(target.nick)?.id;
   const channels = markRemoved(target.nick);
@@ -51,12 +47,11 @@ admin.delete("/api/admin/accounts/:nick", async (c) => {
     await removePersonFromIrc(target.nick, targetAccountId, channels);
     return c.body(null, 204);
   } catch (error) {
-    // 500, not 502: Cloudflare swaps an origin 502 for its own error page, and the dialog loses this message.
+
     return c.json({ error: error instanceof Error ? error.message : "Could not finish removing this person. Try again." }, 500);
   }
 });
 
-// Where /call opens a room in DMs. Admin only, and the same-origin JSON guard as the workspace icon.
 admin.put("/api/admin/calls", async (c) => {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
@@ -68,7 +63,6 @@ admin.put("/api/admin/calls", async (c) => {
   return c.json(result);
 });
 
-// Every agent on the instance, whoever owns it, for the admin People page.
 admin.get("/api/admin/agents", (c) => {
   const admin = verifiedHuman(c);
   if (!admin) return c.json({ error: "not signed in" }, 401);
@@ -83,8 +77,6 @@ admin.get("/api/admin/agents", (c) => {
   }));
 });
 
-// Empty the whole list in one request. Ergo removal is slow per agent, so it runs one at a time and
-// answers with how many went when one fails, which the page shows beside the error.
 admin.delete("/api/admin/agents", async (c) => {
   const admin = verifiedHuman(c);
   if (!admin) return c.json({ error: "not signed in" }, 401);
@@ -114,7 +106,6 @@ admin.delete("/api/admin/agents/:nick", async (c) => {
   }
 });
 
-// Counts and states the host's cron job writes beside the database every five minutes.
 admin.get("/api/admin/status", async (c) => {
   const requester = currentUser(c);
   const admin = requester ? accountByNick(requester) : null;

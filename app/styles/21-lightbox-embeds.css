@@ -1,14 +1,11 @@
-/* Photo and player lightbox. Every size is in viewport units: the dialog is fit-content, so a
-   percentage max-height inside it has nothing definite to resolve against and the picture would
-   overflow and be cropped. --lightbox-bar is the footer's height (padding plus one button row). */
 .lightbox { --lightbox-bar: 3.25rem; padding: 0; border: 0; border-radius: var(--radius-md); overflow: visible; background: #050508ee; color: var(--text); box-shadow: 0 2rem 6rem #000c; }
 .lightbox[open] { display: flex; flex-direction: column; position: fixed; inset: 0; width: fit-content; max-width: 92vw; height: fit-content; max-height: 94dvh; margin: auto; }
 .lightbox::backdrop { background: #050508cc; backdrop-filter: var(--blur-light); }
 .lightbox-media { display: grid; place-items: center; min-height: 0; border-radius: var(--radius-md); overflow: hidden; background: #000; color-scheme: dark; user-select: none; -webkit-user-select: none; }
-/* Fit: the whole picture, scaled down to the viewport, never up. */
+
 .lightbox-media img, .lightbox-media video { display: block; width: auto; height: auto; max-width: 92vw; max-height: calc(94dvh - var(--lightbox-bar)); object-fit: contain; }
 .lightbox-media img { cursor: zoom-in; }
-/* Players: as much of the viewport as 16:9 allows, whichever side binds. */
+
 .lightbox-media iframe { --ar: 1.7778; display: block; width: min(92vw, calc(82dvh * var(--ar)), 1400px); aspect-ratio: var(--ar); height: auto; border: 0; border-radius: var(--radius-md); background: #000; color-scheme: dark; }
 .lightbox-media iframe.compact { width: min(92vw, 40rem); }
 .lightbox-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .25rem 0; }
@@ -20,13 +17,12 @@
 .lightbox-btn:focus-visible { opacity: 1; background: var(--panel-hi); color: var(--text); outline: none; }
 @media (hover: hover) { .lightbox-footer:hover .lightbox-btn { opacity: 1; } .lightbox-btn:hover { background: var(--panel-hi); color: var(--text); outline: none; } }
 .lightbox-btn:active { transform: scale(.92); }
-/* Fill the window: the whole picture, as large as the window allows. */
+
 .lightbox.maximized[open], .lightbox.zoomed[open] { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
 .lightbox.maximized .lightbox-media, .lightbox.zoomed .lightbox-media { flex: 1 1 auto; border-radius: 0; }
 .lightbox.maximized .lightbox-media img, .lightbox.maximized .lightbox-media video, .lightbox.maximized .lightbox-media iframe { width: 100vw; height: calc(100dvh - var(--lightbox-bar)); max-width: none; max-height: none; aspect-ratio: auto; object-fit: contain; }
 .lightbox.maximized .lightbox-footer, .lightbox.zoomed .lightbox-footer { padding-left: .75rem; padding-right: .75rem; }
-/* Real size: the picture at its natural pixels, panned by scrolling, dragging or touch. Auto margins
-   in a flex box center a small picture without cutting off the start of a large one. */
+
 .lightbox.zoomed .lightbox-media { display: flex; overflow: auto; overscroll-behavior: contain; }
 .lightbox.zoomed .lightbox-media img { flex: none; margin: auto; width: auto; height: auto; max-width: none; max-height: none; cursor: grab; }
 .lightbox.zoomed .lightbox-media.panning img { cursor: grabbing; }
@@ -61,8 +57,7 @@
   cursor: pointer;
 }
 .embed-thumb img, .msg .body .embed-thumb img { display: block; width: 100%; height: auto; max-width: none; max-height: none; aspect-ratio: 16 / 9; border-radius: 0; object-fit: cover; }
-/* Spotify's strip stops reflowing under 300px and crops. Narrow columns keep the strip at 300px and scale it
-   down in steps; the negative margin makes the card follow the visual height. */
+
 @container (max-width: 300px) {
   .embed-card:has(.embed-inline) { overflow: hidden; }
 }
@@ -97,4 +92,3 @@
   border-bottom: .55rem solid transparent;
 }
 .embed-thumb:hover .embed-play::before { transform: scale(1.12); }
-

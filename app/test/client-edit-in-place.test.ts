@@ -1,5 +1,3 @@
-// Edits stay where the original was: live and history order, chains, an original older than the
-// loaded window, a queued edit and folded reactions.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import type { AccountScope, CompleteBatch, Message, QueueText } from "@client/model.ts";
@@ -138,4 +136,3 @@ test("reactions given before an edit stay on the edited message, once per person
     { emoji: "🔥", count: 1, mine: false, accounts: ["carol"] },
   ]);
 });
-

@@ -1,14 +1,3 @@
-// "Can read my DMs": an owner lets one of their agents read the DMs the owner is in, read-only.
-//
-// The agent never joins those DMs. Its own IRC connection stays outside them (Ergo's +si and the
-// DM's two +I entries keep it out), so it has no way to post, react, edit or delete there. Reads go
-// through the server: a short session of the `slirc` relay account, which already sits in every DM
-// for notifications, asks Ergo for one page of CHATHISTORY and leaves. The relay is a multiclient
-// account, so the extra session adds no JOIN, PART or QUIT that anyone in the DM could see.
-//
-// Every read checks the binding, the owner's setting and the DM pair again, before and after the
-// await, so turning the setting off stops the next read at once.
-
 import { db } from "./db.ts";
 import { type ParsedMessage } from "./irc.ts";
 import { authorizedBindingById, type Binding } from "./agent-session.ts";
@@ -25,7 +14,6 @@ export type OwnerDmReader = (channel: string, before: string, limit: number) => 
 let reader: OwnerDmReader = readRelayHistory;
 export function setOwnerDmReaderForTests(next: OwnerDmReader = readRelayHistory): void { reader = next; }
 
-// The binding as it stands now, only while it is ready, authorized and the owner has the setting on.
 export function ownerDmBinding(id: string): Binding | null {
   const binding = authorizedBindingById(id);
   return binding?.status === "ready" && binding.read_owner_dms === 1 ? binding : null;
@@ -35,23 +23,17 @@ export function setOwnerDmAccess(bindingId: string, enabled: boolean): void {
   db.query("UPDATE agent_session_bindings SET read_owner_dms=? WHERE id=?").run(enabled ? 1 : 0, bindingId);
 }
 
-// The owner's own open DMs. The agent's own DM is left out: it reads that one with slirc_history.
 const ownerDmRows = (binding: Binding) => directConversations(binding.owner_nick)
   .filter((dm) => dm.nick.toLowerCase() !== binding.nick.toLowerCase());
 
-// Listed by the other person's nick; the agent never learns or names a channel.
 export const ownerDms = (binding: Binding): { nick: string }[] => ownerDmRows(binding).map((dm) => ({ nick: dm.nick }));
 
-// The other person's nick as the owner's DM list has it, or null when the owner has no DM with them.
 export const ownerDmPeer = (binding: Binding, peer: string): string | null =>
   ownerDmRows(binding).find((dm) => dm.nick.toLowerCase() === peer.toLowerCase())?.nick ?? null;
 
 const ownerDmChannel = (binding: Binding, peer: string): string | null =>
   ownerDmRows(binding).find((dm) => dm.nick.toLowerCase() === peer.toLowerCase())?.channel ?? null;
 
-// A draft for the owner to review in their DM with `peer`. It is never posted: it only goes to the
-// owner's own signed-in tabs, which put it in that DM's composer. Null when access is gone or the
-// DM isn't the owner's.
 export function draftOwnerDm(bindingId: string, peer: string, text: string): { nick: string } | null {
   const binding = ownerDmBinding(bindingId);
   const nick = binding && ownerDmPeer(binding, peer);
@@ -60,16 +42,13 @@ export function draftOwnerDm(bindingId: string, peer: string, text: string): { n
   return { nick };
 }
 
-// Recent messages, oldest first, from the owner's DM with `peer`. `before` is `*`, `msgid=…` or
-// `timestamp=…`. Null when access is gone or the DM isn't the owner's; "unavailable" when Ergo
-// didn't answer in full.
 export async function readOwnerDm(bindingId: string, peer: string, before: string, limit: number): Promise<OwnerDmMessage[] | null | "unavailable"> {
   const binding = ownerDmBinding(bindingId);
   const channel = binding && ownerDmChannel(binding, peer);
   if (!binding || !channel) return null;
   const size = Math.max(1, Math.min(OWNER_DM_LIMIT, Math.floor(limit) || 50));
   const items = await reader(channel, before, size);
-  // The owner may have turned the setting off, or left the DM, while Ergo answered.
+
   const still = ownerDmBinding(bindingId);
   if (!still || ownerDmChannel(still, peer) !== channel) return null;
   if (!items) return "unavailable";

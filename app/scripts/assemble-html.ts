@@ -1,11 +1,3 @@
-// Assembles the delivered client shell from feature-sized HTML partials at build time. Source is
-// app/partials/index.html with `<!-- include: name -->` markers; each marker is replaced verbatim
-// with app/partials/<name>.html. A marker may pass arguments, `<!-- include: name key=value -->`, which
-// fill `{{key}}` in that partial. A value is bare, "double quoted" or 'single quoted', so one row
-// partial serves every list. No runtime HTML injection: the browser still receives one document.
-// The stylesheet is built the same way: app/styles/*.css, in filename order, are concatenated verbatim
-// into public/style.css. The first file holds the boot:start/boot:end block, which must stay whole.
-// Run via `bun run assemble` (also chained by `bun run version`) after editing any partial.
 const ROOT = new URL("../", import.meta.url);
 
 const INCLUDE = /<!--\s*include:\s*([\w.-]+)((?:\s+[\w-]+=(?:"[^"]*"|'[^']*'|[^\s"']+))*)\s*-->/g;
@@ -16,7 +8,6 @@ function args(text: string): Record<string, string> {
   return out;
 }
 
-// Pure include resolver so the recursion and cycle guard are testable without touching the tree.
 export async function assemble(
   shell: string,
   read: (name: string) => Promise<string>,
@@ -41,7 +32,6 @@ export async function assemble(
   return { html: await resolve(shell, ["index"]), used };
 }
 
-// Pure so the order and the boot-block guard are testable without touching the tree.
 export function assembleStyles(files: { name: string; text: string }[]): string {
   const sorted = [...files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const css = sorted.map((file) => file.text).join("");

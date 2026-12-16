@@ -1,4 +1,3 @@
-// Invite many: reading pasted lists and CSVs, and sending the checked rows in batches. No browser.
 import { expect, test } from "bun:test";
 import { bulkCounts, createBulkInvite, parseInviteList } from "@client/bulk-invite.ts";
 

@@ -1,6 +1,3 @@
-// Removing a member: any admin, never yourself or another admin. The person is signed out
-// everywhere, leaves every channel, is suspended on IRC, and cannot come back by email, join link,
-// invitation or admission. Their account row and profile stay so past messages keep their name.
 import "./fixture.ts";
 
 process.env.APP_ORIGIN = "https://guild.example.test";
@@ -102,20 +99,20 @@ test("an admin removes a person: signed out everywhere, out of every channel, su
   expect(closedClientSocket).toBe(true);
   expect(db.query("SELECT 1 FROM channel_members WHERE nick = 'igor'").get()).toBeNull();
   expect(db.query("SELECT 1 FROM subscriptions WHERE nick = 'igor'").get()).toBeNull();
-  // IRC clients lose their password and certificates.
+
   expect((db.query("SELECT irc_password_gen FROM accounts WHERE nick = 'igor'").get() as { irc_password_gen: number }).irc_password_gen).toBe(1);
   expect(certificatesRemoved).toEqual([`igor:${"aa".repeat(32)}`]);
   expect(db.query("SELECT 1 FROM irc_devices WHERE account = 'igor'").get()).toBeNull();
   expect(db.query("SELECT 1 FROM irc_certificates WHERE account = 'igor'").get()).toBeNull();
   const me = await (await app.request("/auth/me", { headers: cookie("igor-phone") })).json();
   expect(me.authenticated).toBe(false);
-  // The row and profile stay so their name still shows on past messages; the flag is the undo handle.
+
   const row = db.query("SELECT removed_at, verified_at FROM accounts WHERE nick = 'igor'").get() as { removed_at: number | null; verified_at: number | null };
   expect(row.removed_at).toBeGreaterThan(0);
   expect(row.verified_at).toBeNull();
   expect((db.query("SELECT full_name FROM profiles WHERE account = 'igor'").get() as { full_name: string }).full_name).toBe("Igor Test");
   expect(accounts.accountByNick("igor")).toBeNull();
-  // Repeating it retries the IRC half without failing.
+
   expect((await remove("admin-token", "igor")).status).toBe(204);
 });
 
@@ -125,13 +122,13 @@ test("any admin can remove a member, but never themselves, another admin or an a
   expect((await remove("admin-token", "igorbot")).status).toBe(404);
   addHuman("ada", "admin");
   addSession("ada", "ada-token");
-  // Admins can't remove each other, in either direction, so the last admin always stays.
+
   const refused = await remove("ada-token", "bitbonsai");
   expect(refused.status).toBe(403);
   expect((await refused.json()).error).toBe("You can't remove another admin.");
   expect((await remove("admin-token", "ada")).status).toBe(403);
   expect((await remove("ada-token", "ada")).status).toBe(400);
-  // A second admin, not the instance owner, removes a member the same way.
+
   db.query("DELETE FROM accounts WHERE nick = 'igorbot'").run();
   expect((await remove("ada-token", "igor")).status).toBe(204);
   expect(ircRemovals.map((call) => call.nick)).toEqual(["igor"]);
@@ -139,21 +136,21 @@ test("any admin can remove a member, but never themselves, another admin or an a
 
 test("a removed person can't sign in or come back by join link, invitation or new signup", async () => {
   expect((await remove("admin-token", "igor")).status).toBe(204);
-  // Email sign-in: same quiet answer as an unknown address, and no link is minted.
+
   expect((await app.request("/auth/request", { method: "POST", headers: json(), body: JSON.stringify({ email: "IGOR@example.com" }) })).status).toBe(204);
   expect(db.query("SELECT 1 FROM magic_links WHERE nick = 'igor'").get()).toBeNull();
   expect(mailed).toEqual([]);
-  // A code typed against the old address is rejected.
+
   expect((await app.request("/auth/code", { method: "POST", headers: json({ "X-Slirc-Sign-In": "1" }), body: JSON.stringify({ email: "igor@example.com", code: "123456" }) })).status).toBe(400);
-  // A new signup with the same email is refused and does not replace the row.
+
   await expect(accounts.provisionAccount("Igor Again", "igor@example.com")).rejects.toThrow("can't join");
   expect((db.query("SELECT COUNT(*) AS n FROM accounts WHERE email = 'igor@example.com'").get() as { n: number }).n).toBe(1);
-  // Join link: the request answers like any other, but sends nothing.
+
   const { link, token } = createJoinLink({ owner: "bitbonsai", ownerAccountId: ownerId, channel: "#guild" });
   const asked = await app.request(`/api/join-links/${token}/request`, { method: "POST", headers: json({ "X-Slirc-Join": "1" }), body: JSON.stringify({ email: "igor@example.com" }) });
   expect(asked.status).toBe(202);
   expect(mailed).toEqual([]);
-  // An invitation sent before the removal can't make the account again.
+
   const invite = createEmailInvite({ inviter: "bitbonsai", inviterAccountId: ownerId, email: "igor@example.com", destination: { type: "channel", channel: "#guild" } });
   markInviteFromLink(invite.id, link.id);
   db.query("UPDATE invites SET delivery_state = 'sent' WHERE invitation_id = ?").run(invite.id);
@@ -162,13 +159,13 @@ test("a removed person can't sign in or come back by join link, invitation or ne
   expect(accepted.headers.get("set-cookie") || "").not.toContain("slirc_session=");
   expect(db.query("SELECT 1 FROM sessions WHERE nick = 'igor'").get()).toBeNull();
   expect(db.query("SELECT 1 FROM channel_members WHERE nick = 'igor'").get()).toBeNull();
-  // Nothing re-verifies the row behind the flag's back.
+
   accounts.markVerified("igor");
   expect(accounts.accountByNick("igor")).toBeNull();
 });
 
 test("an IRC failure after the app half comes back as a JSON error the dialog can show", async () => {
-  // Not 502: Cloudflare replaces an origin 502 body with its own page, so the message never arrives.
+
   addHuman("zoe");
   const response = await remove("admin-token", "zoe");
   expect(response.status).toBe(500);

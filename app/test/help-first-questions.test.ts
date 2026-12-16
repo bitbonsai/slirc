@@ -1,5 +1,3 @@
-// The questions a new member or a tester sends help first, and what each one gets.
-// Fixed replies cost nothing; real questions cite the guide section they came from.
 import "./fixture.ts";
 
 import { existsSync, readFileSync } from "node:fs";
@@ -33,7 +31,7 @@ test("greetings, questions about help, first steps and vague follow-ups get fixe
     const answer = await offline(question);
     expect({ question, kind: answer.kind, text: answer.text, source: answer.source }).toEqual({ question, kind, text, source: "" });
   }
-  // A longer real question is not swallowed by a fixed reply.
+
   expect(fixedReply("who are you and how do I invite someone?")).toBeNull();
   expect(fixedReply("and now how do I add my phone?")).toBeNull();
 });
@@ -92,7 +90,7 @@ test("model questions say there is no model", async () => {
     expect({ question, kind: answer.kind, text: answer.text }).toEqual({ question, kind: "answer", text: modelReply() });
   }
   expect(modelReply()).toBe("I answer by matching words in the Slirc guides, without a model. I only read the Slirc guides.");
-  // A device question is a Slirc question, not a model question.
+
   expect(fixedReply("what model of iPhone gets notifications?")).toBeNull();
   expect(fixedReply("can I use agents?")).toBeNull();
   expect(fixedReply("can I use an AI agent here?")).toBeNull();

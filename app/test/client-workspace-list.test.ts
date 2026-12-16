@@ -1,4 +1,3 @@
-// The browser's workspace list: carried between origins in the fragment, merged, and filtered.
 import { expect, test } from "bun:test";
 import { MAX_WORKSPACES, RAIL_EXPANDED_KEY, WORKSPACE_LIST_KEY, WORKSPACE_ORDER_KEY, decodeWorkspaceOrder, decodeWorkspaces, encodeWorkspaces, readWorkspaceOrder, writeWorkspaceOrder, mergeWorkspaces, readRailExpanded, readWorkspaceList, savedWorkspaces, takeCarriedWorkspaces, workspaceLink, writeRailExpanded } from "../client/workspace-list.ts";
 
@@ -39,7 +38,7 @@ test("a carried list can't plant a foreign host, but keeps one this browser alre
   const store = memory();
   takeCarriedWorkspaces(page("https://calango.slirc.app", `#workspaces=slirc-login.example:${NOW - 1},a.slirc.app:${NOW - 2}`), hist(), store, NOW);
   expect(savedWorkspaces("https://calango.slirc.app", store, NOW)).toEqual(["https://a.slirc.app"]);
-  // A self-hosted origin does not accept hosted origins carried in a fragment either.
+
   const selfHosted = memory();
   takeCarriedWorkspaces(page("https://chat.example.org", `#workspaces=a.slirc.app:${NOW - 1},app.slirc.org:${NOW - 2}`), hist(), selfHosted, NOW);
   expect(savedWorkspaces("https://chat.example.org", selfHosted, NOW)).toEqual([]);
@@ -48,7 +47,7 @@ test("a carried list can't plant a foreign host, but keeps one this browser alre
 test("switching carries the list to the other origin, which merges it and strips the fragment", () => {
   const calango = memory(), xmiro = memory();
   takeCarriedWorkspaces(page("https://calango.slirc.app"), hist(), calango, NOW - 1000);
-  // ai-guild was saved on calango earlier.
+
   calango.setItem(WORKSPACE_LIST_KEY, JSON.stringify({ saved: { ...JSON.parse(calango.getItem(WORKSPACE_LIST_KEY)!).saved, "https://ai-guild.slirc.app": NOW - 5000 }, removed: {} }));
   const link = workspaceLink("https://xmiro.slirc.app", "https://calango.slirc.app", calango, NOW);
   expect(link).toBe(`https://xmiro.slirc.app/#workspaces=calango.slirc.app:${NOW},ai-guild.slirc.app:${NOW - 5000}`);
@@ -57,7 +56,7 @@ test("switching carries the list to the other origin, which merges it and strips
   takeCarriedWorkspaces(page("https://xmiro.slirc.app", link.slice(link.indexOf("#"))), h, xmiro, NOW + 10);
   expect(h.urls).toEqual(["/"]);
   expect(savedWorkspaces("https://xmiro.slirc.app", xmiro, NOW + 10)).toEqual(["https://calango.slirc.app", "https://ai-guild.slirc.app"]);
-  // And back: calango knows xmiro too.
+
   expect(savedWorkspaces("https://calango.slirc.app", calango, NOW + 20)).toEqual(["https://xmiro.slirc.app", "https://ai-guild.slirc.app"]);
 });
 

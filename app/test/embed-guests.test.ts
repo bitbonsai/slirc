@@ -4,7 +4,6 @@ process.env.OPEN_CHANNELS = "#open-chat";
 
 import { describe, expect, test } from "bun:test";
 
-// serveStatic resolves "./public" from the cwd; `bun test app` from the repo root would otherwise 404.
 process.chdir(new URL("..", import.meta.url).pathname);
 
 const { db } = await import("../src/db.ts");
@@ -24,7 +23,7 @@ function storeUpload(id: string, channel: string) {
 }
 
 describe("link previews without a session", () => {
-  // Would return title/description if the handler fetched the page itself.
+
   test("returns no metadata instead of fetching the page or leaking cached embeds", async () => {
     embedCache.set("https://example.com/private-secret", { title: "Private Doc" });
     try {

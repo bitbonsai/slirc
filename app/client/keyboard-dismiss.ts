@@ -1,6 +1,3 @@
-// Phone: dragging a message list down, or tapping it, puts the keyboard away. It covers the
-// channel and an open reply thread. A drag counts only when it starts inside a list while one of
-// the composers has focus, so scrolling with the keyboard closed and taps on controls do nothing.
 const LISTS = "#chat, #reply-thread-stream";
 const FIELDS = "#input, #reply-thread-input";
 const CONTROLS = "button, a, input, textarea, summary, [contenteditable], .composer";

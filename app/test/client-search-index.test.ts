@@ -1,5 +1,3 @@
-// The device's own search index: words written by the message pipeline, the queries over them, and
-// the background backfill that fills them newest-first.
 import { afterEach, expect, test } from "bun:test";
 import "fake-indexeddb/auto";
 
@@ -74,7 +72,7 @@ test("live messages land in the word index and queries narrow by word, in:, from
 
   const deploy = await searchIndexed(db, targets(), parseGlobalSearchQuery("deploying"));
   expect(deploy.total).toBe(3);
-  // Newest first: the DM message was stored last, so it leads.
+
   expect(deploy.rows.map((row) => row.channel)).toEqual(["#dm-ada-alice", "#tea", "#general"]);
   expect(deploy.rows[0]).toMatchObject({ isDirect: true, directNick: "Ada", channelLabel: "@Ada", authorNick: "Ada" });
 
@@ -87,7 +85,6 @@ test("live messages land in the word index and queries narrow by word, in:, from
   const written = await searchIndexed(db, targets(), parseGlobalSearchQuery("deploying from:@bob"));
   expect(written.rows.map((row) => row.authorNick)).toEqual(["Bob"]);
 
-  // Two words must both match, so the OR of the multiEntry index is narrowed by hand.
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("deploying release"))).rows.map((row) => row.text)).toEqual(["deploying the release today"]);
 
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("", { }), { kind: "images" })).rows.map((row) => row.text)).toEqual(["the screenshot https://example.com/a.png"]);
@@ -103,11 +100,9 @@ test("a blocked conversation and a dropped authorization are not searched", asyn
   const blocked = await searchIndexed(db, targets([{ conversationId: DM_ADA, blocked: true }]), parseGlobalSearchQuery("secret"));
   expect(blocked.rows.map((row) => row.channel)).toEqual(["#general"]);
 
-  // The DM grant is gone from the authorized set entirely.
   const withoutDm = targets().filter((target) => target.conversationId !== DM_ADA);
   expect((await searchIndexed(db, withoutDm, parseGlobalSearchQuery("secret"))).total).toBe(1);
 
-  // A query with no words and no filter is not a dump of the whole cache.
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("   "))).total).toBe(0);
 });
 
@@ -178,13 +173,12 @@ test("indexHistory asks CHATHISTORY BEFORE and stores docs without message rows"
     "BATCH -i1\r\n",
   );
   const page = await slice;
-  // Two lines for a 200-line request is the end of the conversation's history.
+
   expect(page).toMatchObject({ loaded: 2, hasMore: false, oldest: { msgid: "old1", time: "2026-10-01T09:00:00.000Z" } });
-  // Docs only: the transcript window is untouched.
+
   expect(await db.messages.count()).toBe(0);
   expect((await searchIndexed(db, targets(), parseGlobalSearchQuery("older"))).total).toBe(2);
 
-  // A conversation with a page in flight rejects a second request instead of racing the first.
   sent.length = 0;
   void engine.indexHistory(GENERAL, "2026-10-01T09:00:00.000Z", 500);
   await Bun.sleep(10);
@@ -288,9 +282,8 @@ test("the indexer walks newest-first in waves, persists cursors, caps, and more(
   indexer.start();
   await settle(indexer);
 
-  // Threads are not backfilled: they duplicate their parent's history.
   expect(calls.map((call) => call.conversationId)).toEqual([GENERAL, TEA, GENERAL, GENERAL]);
-  // The newest page is the smaller first page; the rest are full waves anchored just before the oldest.
+
   expect(calls.map((call) => call.limit)).toEqual([200, 200, 500, 500]);
   expect(calls[2]!.anchor).toBe("2026-09-30T23:59:59.999Z");
 
@@ -301,7 +294,6 @@ test("the indexer walks newest-first in waves, persists cursors, caps, and more(
   expect(stored.find((cursor) => cursor.conversationId === TEA)).toMatchObject({ exhausted: true });
   expect(seen.at(-1)?.running).toBe(false);
 
-  // Past the cap: ask again, and the room pages once more.
   pages.set(GENERAL, [slice(10, "2026-07-01T00:00:00.000Z", false)]);
   calls.length = 0;
   indexer.more();
@@ -331,10 +323,10 @@ test("the backfill holds off while the person is sending", async () => {
 
   pages.set(GENERAL, [slice(20, "2026-08-01T00:00:00.000Z", false)]);
   calls.length = 0;
-  // The person is typing: the backfill must wait out the quiet window before it starts again.
+
   noteUserActivity();
   indexer.more();
-  // Inside the quiet window nothing is asked for.
+
   await Bun.sleep(80);
   expect(calls.length).toBe(0);
   await Bun.sleep(220);

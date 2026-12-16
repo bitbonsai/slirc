@@ -3,18 +3,15 @@ import { type ClientState } from "@client/client-state.ts";
 
 type ReportTarget = { nick: string; name: string; message: Message | null; channel: string };
 
-// Report and block, for the person on the receiving end. Blocks live on the server per account;
-// this keeps the list /auth/me sent, folds a blocked person's messages for this member only, and
-// drops their DM from the list. A report goes to the workspace admins.
 export function createSafety(reactive: <T extends object>(value: T) => T, { core, channelFor = () => "" }: {
   core: Pick<ClientState, "account" | "directs">;
-  // The wire name of the conversation a message belongs to, so the report says where it was.
+
   channelFor?: (message: Message) => string;
 }) {
   const local = reactive({
     blocked: [] as string[],
     contactEmail: "",
-    // Message ids this member chose to see anyway. Per page load, on purpose.
+
     revealed: {} as Record<string, boolean>,
     blockBusy: false,
     blockError: "",
@@ -64,7 +61,7 @@ export function createSafety(reactive: <T extends object>(value: T) => T, { core
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Could not save that. Try again.");
       apply({ blocked: body.blocked, contactEmail: local.contactEmail });
-      // Their DM leaves the list now; the next /auth/me keeps it out.
+
       if (blocked) core.directs = core.directs.filter((item) => foldIdentifier(item.nick) !== foldIdentifier(nick));
     } catch (error) {
       local.blockError = error instanceof Error ? error.message : "Could not save that. Try again.";

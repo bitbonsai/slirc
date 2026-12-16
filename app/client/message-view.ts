@@ -1,18 +1,10 @@
-// What a message row needs beyond its text: the avatar colour, and the labels and cards its media
-// and link previews draw. The transcript row and the thread panel read all of it from here, so
-// the markup in partials/message-body.html, message-media.html and message-embeds.html stays
-// declarative.
-
 import { WORKSPACE_PALETTE } from "@client/workspace-mark.ts";
 import type { Message } from "@client/model.ts";
 import { UPDATES_NICK } from "../shared/service-bots.ts";
 
-// The workspace palette without its red, so a person's avatar never looks like an error. Every
-// avatar colour was one of these before the palette was shared, so nobody's colour moved.
 const AVATAR_RED = "#f38ba8";
 export const AVATAR_PALETTE = WORKSPACE_PALETTE.filter((color) => color !== AVATAR_RED);
 
-// The account (or nick, for a row without one) picks the colour, the same on every screen.
 export function avatarColor(key: string | undefined): string {
   const hash = [...(key || "").toLowerCase()].reduce((value, char) => Math.imul(31, value) + char.charCodeAt(0) | 0, 0) >>> 0;
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length]!;
@@ -61,13 +53,11 @@ export function createMessageView({ embeds, linkSegments, messageText, isGiphyUr
     replyCountLabel,
     isPending: (message: Message) => PENDING.includes(message.state as string),
 
-    // The aria label of the toggle above a photo, GIF or video, and of the photo button itself.
     toggleLabel: (media: Media) => media.kind === "giphy" ? "Toggle GIF" : media.kind === "video" ? "Toggle video" : "Toggle image",
     openLabel: (media: Media) => media.kind === "giphy" ? "Open GIF" : "Open photo",
-    // The address stays hidden unless the proxied image failed to load.
+
     showsFallback: (media: Media) => media.kind === "image" && !!media.url && isMediaError(media.href),
 
-    // Cards for links with a stored preview that is neither a photo nor a player.
     previewCards(message: Message): PreviewCard[] {
       const stored = embeds();
       const cards: PreviewCard[] = [];
@@ -76,14 +66,13 @@ export function createMessageView({ embeds, linkSegments, messageText, isGiphyUr
         if (!href || isGiphyUrl(href) || embed?.kind === "image" || playerCard(href)) continue;
         if (!embed || !(embed.title || embed.description || embed.image || embed.site)) continue;
         let host = "";
-        try { host = new URL(href).hostname; } catch { /* keep the card without a host */ }
+        try { host = new URL(href).hostname; } catch { }
         cards.push({ href, title: embed.title || href, description: embed.description || "", site: embed.site || host, image: embed.image ? embedImageUrl(embed.image) : "" });
       }
       return cards;
     },
     showsCardImage: (card: PreviewCard) => !!card.image && !isMediaError(card.image),
 
-    // Cards for links that open in the player (YouTube, audio and video hosts).
     playerCards(message: Message): PlayerCard[] {
       const cards: PlayerCard[] = [];
       for (const href of hrefs(message)) {

@@ -4,9 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionClient, saveState, type Adapter } from "../src/adapter-core.ts";
 
-// Parallel slirc_send and slirc_reply calls of one request reach Slirc one at a time, in call
-// order: the real SessionClient against a fake Slirc that answers earlier messages slower.
-
 const pause = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check: () => boolean): Promise<void> {
   for (let i = 0; i < 300 && !check(); i++) await pause(10);

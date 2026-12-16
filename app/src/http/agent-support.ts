@@ -7,11 +7,6 @@ import { publish, channelsChanged } from "../live.ts";
 import { channelInfo } from "../rooms.ts";
 import { revokeChannelAccess } from "../grants.ts";
 
-// Session-bound pairing for the harnesses in the agent package's registry. Pi is proved end to end
-// in test/agent-session-pi-proof.test.ts. The legacy connect protocol shares identities and exposes
-// raw IRC credentials, so /api/agent/connect stays closed whatever this says.
-// SLIRC_AGENTS_ENABLED=false turns pairing off for the instance: no requests are taken and the
-// connect route refuses, so hiding the Agents page is not what enforces it.
 const agentsEnabled = process.env.SLIRC_AGENTS_ENABLED !== "false";
 
 export const agentSessionCapabilities = {
@@ -30,7 +25,6 @@ export const leaseForRequest = (c: any, binding: Binding) => {
   return validLease(binding, lease) ? lease : null;
 };
 
-// Revoke first, so the session stops at once even if the IRC teardown below fails and is retried.
 function revokeAgentBindings(where: string, value: string): void {
   const rows = db.query(`SELECT id FROM agent_session_bindings WHERE ${where} AND status <> 'revoked'`).all(value) as { id: string }[];
   for (const binding of rows) {
@@ -39,13 +33,11 @@ function revokeAgentBindings(where: string, value: string): void {
   }
 }
 
-// Owner Remove, admin Remove and removing the owner all end here: binding revoked, transport
-// closed, Ergo account and DM gone.
 export async function removeAgent(nick: string): Promise<void> {
   const agent = db.query("SELECT nick, account_id, irc_password_gen, owner FROM accounts WHERE nick = ? COLLATE NOCASE AND kind = 'agent'").get(nick) as
     { nick: string; account_id: string; irc_password_gen: number | null; owner: string | null } | null;
   if (!agent) return;
-  // Taken before the account and its rooms go, so every open page that showed it drops it live.
+
   const audience = agentAudience(agent.nick, agent.owner ?? "");
   revokeAgentBindings("nick = ? COLLATE NOCASE", agent.nick);
   const channels = (db.query("SELECT channel FROM channel_members WHERE nick = ?").all(agent.nick) as { channel: string }[]).map((row) => row.channel);
@@ -59,10 +51,8 @@ export async function removeAgentsOwnedBy(owner: string, ownerAccountId: string 
   for (const agent of agents) await removeAgent(agent.nick);
 }
 
-// The owner left or was removed from a channel: their agents leave it too. The agent's access
-// depends on the owner's, so it never stays behind in a room the owner can't read.
 export async function removeOwnerAgentsFromChannel(owner: string, channel: string): Promise<void> {
-  // A DM is between the owner and the agent; closing it is not leaving a channel.
+
   if (channelInfo(channel)?.visibility === "direct") return;
   const agents = db.query("SELECT nick FROM accounts WHERE kind = 'agent' AND owner = ? COLLATE NOCASE").all(owner) as { nick: string }[];
   for (const { nick } of agents) {

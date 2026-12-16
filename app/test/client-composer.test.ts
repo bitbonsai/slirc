@@ -1,5 +1,3 @@
-// Pure composer logic: slash catalog, photo picker rules, inline-media recognition, and the
-// embed/player sanitizer. Plus one Dexie round-trip for the media-draft bytes.
 import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { hiddenCommands, kickNotice, parseKick, parseSlash, slashCommand, slashSelection, slashSuggestions, unknownCommandMessage, SLASH_COMMANDS } from "@client/commands.ts";
@@ -11,9 +9,6 @@ import type { AccountScope } from "@client/model.ts";
 const { bytesToBase64 } = await import("@client/protocol.ts");
 const { ClientDatabase } = await import("@client/db.ts");
 
-// The slash panel (shared with the Giphy tray placement) advertises only the supported catalog.
-// `/giphy` filters the same way every time; an unknown name parses (so it can error) but is never
-// resolved to a command or forwarded as a message.
 test("slash suggestions are case-insensitive prefixes; help lists the catalog; unknown names stay unresolved", () => {
   expect(slashSuggestions("/g").map((command) => command.name)).toEqual(["giphy"]);
   expect(slashSuggestions("/G").map((command) => command.name)).toEqual(["giphy"]);
@@ -59,7 +54,7 @@ test("attachment picker takes photos and videos, refuses GIFs, HEIC, and oversiz
   expect(pickAttachment({ type: "image/gif" })).toMatchObject({ ok: false });
   expect(pickAttachment({ type: "video/x-matroska" })).toMatchObject({ ok: false });
   expect(pickAttachment({ type: "video/mp4", size: MAX_VIDEO_BYTES + 1 })).toMatchObject({ ok: false, error: "Videos must be under 30 MB." });
-  // A browser that compresses first takes the bigger clip; the compressed result must still fit.
+
   expect(pickAttachment({ type: "video/quicktime", size: MAX_VIDEO_BYTES + 1 }, { compressible: true })).toMatchObject({ ok: true, kind: "video" });
   expect(pickAttachment({ type: "video/quicktime", size: 501 * 1024 * 1024 }, { compressible: true })).toMatchObject({ ok: false, error: "Videos must be under 500 MB." });
   expect(pickAttachment({ type: "image/heic" })).toMatchObject({ ok: false });
@@ -82,12 +77,12 @@ test("message media recognises our uploads and Giphy lines only", () => {
   const giphy = inlineMedia(giphyWireText("cats", "https://media.giphy.com/x.gif"), origin);
   expect(giphy).toEqual([{ kind: "giphy", href: "https://media.giphy.com/x.gif", alt: "cats", label: "[Giphy: cats]", url: "https://media.giphy.com/x.gif" }]);
   expect(parseGiphyText("[Giphy: dogs] https://media.giphy.com/d.gif")).toEqual({ query: "dogs", url: "https://media.giphy.com/d.gif" });
-  // Only https Giphy hosts count as inline GIFs; anything else stays text.
+
   expect(parseGiphyText("[Giphy: dogs] https://evil.test/d.gif")).toBeNull();
   expect(parseGiphyText("[Giphy: dogs] http://media.giphy.com/d.gif")).toBeNull();
   expect(parseGiphyText("[Giphy: dogs] https://media.giphy.com@evil.test/d.gif")).toBeNull();
   expect(inlineMedia("[Giphy: dogs] https://evil.test/d.gif", origin)).toEqual([]);
-  // Cross-origin "uploads" and ordinary links stay text.
+
   expect(inlineMedia("https://evil.test/uploads/abc123", origin)).toEqual([]);
   expect(inlineMedia("https://example.test/page", origin)).toEqual([]);
 });
@@ -98,9 +93,9 @@ test("a Giphy line carries its size in the URL fragment and reserves the box fro
   const wire = giphyWireText("cats", base, "480", 270);
   expect(wire).toBe(`[Giphy: cats] ${base}#w=480&h=270`);
   expect(parseGiphyText(wire)).toEqual({ query: "cats", url: base, width: 480, height: 270 });
-  // The fragment never reaches what the browser loads or links.
+
   expect(inlineMedia(wire, origin)).toEqual([{ kind: "giphy", href: base, alt: "cats", label: "[Giphy: cats]", url: base, width: 480, height: 270 }]);
-  // Unknown or out-of-range sizes are left off the wire, and a bad fragment falls back to the default box.
+
   expect(giphyWireText("cats", base, 0, 270)).toBe(`[Giphy: cats] ${base}`);
   expect(giphyWireText("cats", base, 8193, 270)).toBe(`[Giphy: cats] ${base}`);
   expect(giphyWireText("cats", base)).toBe(`[Giphy: cats] ${base}`);
@@ -110,7 +105,7 @@ test("a Giphy line carries its size in the URL fragment and reserves the box fro
     expect(inlineMedia(`[Giphy: cats] ${base}#${fragment}`, origin)[0]).not.toHaveProperty("width");
   }
   expect(parseGiphyText(`[Giphy: cats] ${base}#w=8192&h=1`)).toEqual({ query: "cats", url: base, width: 8192, height: 1 });
-  // A sized line is still one attachment, removable by the href it renders.
+
   expect(removeInlineMedia(`${wire}\ncaption`, base, origin)).toBe("caption");
 });
 

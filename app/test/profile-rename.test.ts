@@ -1,4 +1,3 @@
-// Display name edits on the You tab: PATCH /profile checks a changed name and leaves the nick alone.
 import "./fixture.ts";
 import { afterAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";

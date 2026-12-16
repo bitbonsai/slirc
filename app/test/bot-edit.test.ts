@@ -1,7 +1,3 @@
-// Admin edits of bot messages: POST /api/messages/bot-edit over a fake IRC server. The edit must go
-// out from the bot's own account as a normal +draft/edit replacement plus REDACT, and never for a
-// person's or an agent's message.
-
 import "./fixture.ts";
 
 import { createHash } from "node:crypto";
@@ -19,7 +15,6 @@ const { canAdminEditBotMessage } = await import("@client/presentation.ts");
 
 const CAPS = "sasl message-tags batch draft/multiline echo-message draft/chathistory server-time account-tag draft/message-redaction";
 
-// `author` is who Ergo's history says wrote each msgid. `lines` records commands after the handshake.
 function startFakeIrc(author: Record<string, string>) {
   const lines: string[] = [];
   const saslUsers: string[] = [];
@@ -44,7 +39,7 @@ function startFakeIrc(author: Record<string, string>) {
             saslUsers.push(Buffer.from(line.slice(13), "base64").toString().split("\0")[1] || "");
             socket.write(":test 903 * :Authentication successful\r\n");
           } else if (line === "CAP END") socket.write(`:test 001 ${nick} :Welcome\r\n`);
-          else if (line.startsWith("USER ") || line.startsWith("QUIT ")) { /* ignore */ }
+          else if (line.startsWith("USER ") || line.startsWith("QUIT ")) { }
           else {
             lines.push(line);
             const join = line.match(/^JOIN (\S+)/);

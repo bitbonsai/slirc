@@ -24,9 +24,7 @@ profile.get("/profiles/:account", async (c) => {
   const channel = c.req.query("channel") || "";
   const target = accountByNick(account);
   const self = asciiFold(account) === asciiFold(requester);
-  // Unknown, or not someone this requester may see: one null answer, before any gravatar or network
-  // work. Other humans use the shared discovery policy; an implicit open-channel membership is not
-  // proof. Personal agents are owner-scoped; admin-managed helpers keep the existing shared-channel check.
+
   if (!self && target) {
     if (target.kind === "human") {
       if (!discoverableHuman(requester, target.id)) return c.json(null);
@@ -42,7 +40,6 @@ profile.get("/profiles/:account", async (c) => {
   return c.json(admin ? { ...profileJson(account), email: accountByNick(account)?.email || "" } : profileJson(account));
 });
 
-// The client sends a 640px still, about 100 KB. 4 MB of bytes is 5.4 MB as base64, plus JSON.
 const MAX_AVATAR_REQUEST_BYTES = 6 * 1024 * 1024;
 
 profile.use("/profile/avatar", bodyLimit({ maxSize: MAX_AVATAR_REQUEST_BYTES, onError: (c) => c.json({ error: "image must be under 4 MB" }, 413) }));
@@ -50,14 +47,12 @@ profile.use("/profile/avatar", bodyLimit({ maxSize: MAX_AVATAR_REQUEST_BYTES, on
 profile.post("/profile/avatar", async (c) => {
   const account = currentUser(c);
   if (!account) return c.json({ error: "not signed in" }, 401);
-  // Same path as message photos: one upload slot, a bounded body, and a pixel cap checked from
-  // the header before any decode, so a tiny decompression bomb cannot exhaust memory.
+
   return withUploadSlot(async (signal) => {
     const read = await readBoundedJson(c, MAX_AVATAR_REQUEST_BYTES, signal);
     if (!read.ok) return c.json({ error: read.error }, read.status);
     const { mime, data, accountId } = read.value as { mime?: unknown; data?: unknown; accountId?: unknown };
-    // A photo may finish decoding after another tab changes the session cookie. Never write it to
-    // that new account. Legacy clients omit this guard; the client sends its immutable account ID.
+
     if (accountId !== undefined && accountId !== accountByNick(account)?.id) return c.json({ error: "Account changed. Reload before uploading a photo." }, 409);
     if (typeof mime !== "string" || !/^image\/(jpeg|png|webp|gif)$/i.test(mime) || typeof data !== "string") return c.json({ error: "choose an image" }, 400);
     let bytes: Uint8Array;
@@ -89,7 +84,7 @@ profile.patch("/profile", async (c) => {
   if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "invalid profile" }, 400);
   if (body.badge !== undefined && (typeof body.badge !== "string" || normalizeProfileBadge(body.badge) !== body.badge)) return c.json({ error: "invalid status badge" }, 400);
   if (body.accountId !== undefined && body.accountId !== accountByNick(account)?.id) return c.json({ error: "Your account changed. Reload and try again." }, 409);
-  // Only a changed name is checked, so a name kept from before these rules never blocks saving the rest.
+
   const previous = profileJson(account);
   if (body.fullName !== undefined && typeof body.fullName !== "string") return c.json({ error: "invalid display name" }, 400);
   const fullName = body.fullName === undefined ? previous.fullName : cleanDisplayName(body.fullName);
@@ -101,7 +96,7 @@ profile.patch("/profile", async (c) => {
     if (!id || body.accountId !== id) return c.json({ error: "Your account changed. Reload and try again." }, 409);
     db.query("UPDATE accounts SET theme = ? WHERE account_id = ?").run(body.theme, id);
   }
-  // Badge autosave and legacy clients send different subsets; omitted fields stay unchanged.
+
   const badge = body.badge === undefined ? previous.badge : normalizeProfileBadge(body.badge);
   const about = body.about === undefined ? previous.about : typeof body.about === "string" ? body.about.trim().slice(0, 280) : "";
   const availability = body.availability === undefined ? previous.availability : typeof body.availability === "string" ? body.availability.trim().slice(0, 80) : "";
@@ -110,8 +105,6 @@ profile.patch("/profile", async (c) => {
   return c.json(profileJson(account));
 });
 
-// Delete your own account (App Store 5.1.1(v)). People only: agents and bots are removed by their
-// owner or an admin. Messages already sent stay in history under the nick.
 profile.delete("/api/me", async (c) => {
   c.header("Cache-Control", "no-store");
   const account = verifiedHuman(c);
@@ -121,7 +114,7 @@ profile.delete("/api/me", async (c) => {
   try {
     await deleteAccount(account.nick, account.id);
   } catch (error) {
-    // 500, not 502: Cloudflare swaps an origin 502 for its own page, and the message never arrives.
+
     return c.json({ error: error instanceof Error ? error.message : "Could not delete your account. Try again." }, 500);
   }
   deleteCookie(c, "slirc_session", { path: "/" });
@@ -136,11 +129,9 @@ profile.get("/avatars/:account", async (c) => {
   const known = knownAccount(requested);
   const account = known || requested.replace(/[^a-z0-9_-]/gi, "").slice(0, 32);
   if (!account) return c.body(null, 404);
-  // A versioned URL names one photo, so it never needs revalidating. Bare URLs stay short-lived so
-  // a new photo replaces the initial within minutes even for clients that do not know the version.
+
   const cache = c.req.query("v") ? "private, max-age=31536000, immutable" : "private, max-age=300";
-  // Signed-in callers only see stored photos for accounts they may discover; anyone else gets the
-  // same generated initial SVG as an unknown nick, so this route never leaks photos or existence.
+
   let canSeePhoto = !requester;
   if (requester && known) {
     const target = accountByNick(known);
@@ -154,7 +145,7 @@ profile.get("/avatars/:account", async (c) => {
     ? db.query("SELECT avatar_path, avatar_mime FROM profiles WHERE account = ?").get(account) as { avatar_path: string | null; avatar_mime: string | null } | null
     : null;
   if (!row?.avatar_path) {
-    // Same Catppuccin palette and hash as nick colors in the PWA, so a person's color matches everywhere.
+
     const colors = ["#f5c2e7", "#cba6f7", "#eba0ac", "#fab387", "#f9e2af", "#a6e3a1", "#94e2d5", "#89dceb", "#74c7ec", "#89b4fa", "#b4befe"];
     const key = account.toLowerCase();
     const hashValue = [...key].reduce((value, char) => Math.imul(31, value) + char.charCodeAt(0) | 0, 0);

@@ -1,6 +1,3 @@
-// Phone layout logic: the tab bar shows on the tab roots and More pages and steps aside in a
-// conversation, where the composer takes its place. The More workspace row counts saved
-// workspaces. Browser APIs are shims; nothing connects.
 import "fake-indexeddb/auto";
 import { expect, test } from "bun:test";
 import { installBrowserShims } from "./support/browser-shims.ts";
@@ -33,7 +30,7 @@ test("phoneTabBar is on for tab roots and More pages, off in a conversation", as
 test("the saved workspace count ignores the hosted default and duplicates", () => {
   expect(savedWorkspaceCount(workspaceChoices("https://chat.example.com", []))).toBe(1);
   expect(savedWorkspaceCount(workspaceChoices("https://chat.example.com", ["https://two.example.com", "https://three.example.com", "https://two.example.com"]))).toBe(3);
-  // A hosted workspace offers app.slirc.org in the dialog; nobody saved it, so it isn't counted.
+
   const hosted = workspaceChoices("https://team.slirc.app", []);
   expect(hosted.length).toBeGreaterThan(1);
   expect(savedWorkspaceCount(hosted)).toBe(1);

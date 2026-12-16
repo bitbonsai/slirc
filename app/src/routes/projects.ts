@@ -16,9 +16,6 @@ import { Hono } from "hono";
 
 export const projects = new Hono();
 
-// OSS project channels: bind one GitHub repository to one Slirc channel. The creator becomes the
-// maintainer, the channel is provisioned like any workspace channel, and the webhook secret is
-// returned once here and never by the listing below.
 const projectCreateLimit = createLimiter({ limit: 20, windowMs: 60_000 });
 
 projects.post("/api/projects", bodyLimit({ maxSize: 8_192 }), async (c) => {
@@ -38,7 +35,7 @@ projects.post("/api/projects", bodyLimit({ maxSize: 8_192 }), async (c) => {
   try {
     for (const candidate of candidates) {
       const info = channelInfo(candidate);
-      // A room the caller already owns is adopted; anyone else's room is never taken over.
+
       if (info && info.owner === account.nick && info.visibility === "workspace") { channel = candidate; break; }
       if (info || await ircChannelExists(candidate)) continue;
       await createChannel(candidate, account.nick, "workspace");
@@ -76,8 +73,6 @@ projects.get("/api/projects", (c) => {
   });
 });
 
-// GitHub deliveries are signed with the binding's secret, so this route needs no session. Raw bytes
-// are read before any JSON parse: the signature covers the exact bytes, not a re-serialized payload.
 const githubWebhookIpLimit = createLimiter({ limit: 60, windowMs: 60_000 });
 
 const githubWebhookRepoLimit = createLimiter({ limit: 30, windowMs: 60_000 });
@@ -127,11 +122,6 @@ projects.post("/api/webhooks/github/:owner/:repo", async (c) => {
   }
 });
 
-// The GitHub App's webhook: one URL for every repository a group was connected for, signed with
-// the App's own secret. Off (404) until GITHUB_APP_WEBHOOK_SECRET is set. Each event goes to its
-// channel in the repository's group: issues, pull requests, discussions and releases each go to
-// their own channel. A repository without an active group, or a group without that channel, is
-// ignored.
 const APP_EVENT_CHANNEL: Record<string, string> = { issues: "issues", pull_request: "prs", discussion: "discussions", release: "releases" };
 
 projects.use("/api/github/app-webhook", bodyLimit({ maxSize: 2 * 1024 * 1024 }));
@@ -148,7 +138,7 @@ projects.post("/api/github/app-webhook", async (c) => {
   const repo = parseRepo(payload?.repository?.full_name);
   const group = repo ? groupByRepo(repoLabel(repo)) : null;
   const name = Object.hasOwn(APP_EVENT_CHANNEL, event) ? APP_EVENT_CHANNEL[event] : "";
-  // Groups made before #releases existed have no such channel; their release news lands in #general.
+
   const channel = group?.status === "active" && name
     ? group.channels.find((item) => item.name === name)?.channel ?? (name === "releases" ? group.channels.find((item) => item.name === "general")?.channel : undefined)
     : undefined;

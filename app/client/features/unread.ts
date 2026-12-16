@@ -22,18 +22,14 @@ export function createUnread(deps: UnreadDeps) {
 
   const baseTitle = document.title;
 
-  let appBadge = -1; // unknown until the first apply, so a stale OS badge from last session clears
+  let appBadge = -1;
 
-  // --- Unread counts ------------------------------------------------------------------------------
-  // The unread projection counts rows after each local read marker. This tab moves the marker only
-  // when the reader can see the newest message, then tells Ergo with MARKREAD so other sessions
-  // follow. Without the cap, or when Ergo keeps no marker, counts stay per device.
   function mutedConversation(id: string): boolean {
     const item = rs.directories.get(id);
     if (!item) return false;
     if (item.kind === "dm") return ui.mutedRooms.includes(`dm:${id}`);
     if (item.kind === "thread") {
-      // Threads have no mute of their own; they follow their channel or DM.
+
       const parent = ui.threads.find((entry: ThreadGrant) => entry.conversationId === id)?.parent;
       const owner = parent ? rs.authorized.find((entry) => entry.kind !== "thread" && foldIdentifier(entry.wireTarget) === foldIdentifier(parent)) : undefined;
       return owner ? mutedConversation(owner.conversationId) : false;
@@ -57,12 +53,10 @@ export function createUnread(deps: UnreadDeps) {
     return unreadWhere((item) => item.kind === "thread" || (item.kind === "room" && !isGroupRoom(item.wireTarget)));
   }
 
-  // Unread in threads, for the Threads header while the section is collapsed.
   function threadsUnread(): number {
     return (ui.threads as ThreadGrant[]).reduce((sum, thread) => sum + unreadCount(thread.conversationId), 0);
   }
 
-  // Unread across a channel group's rows, for its header while the group is collapsed.
   function unreadSum(rows: readonly { conversationId: string }[]): number {
     return rows.reduce((sum, row) => sum + unreadCount(row.conversationId), 0);
   }
@@ -91,8 +85,6 @@ export function createUnread(deps: UnreadDeps) {
     wireSend(buildMarkReadCommand(target, time));
   }
 
-  // Every trigger (new rows, selection, scroll to bottom, focus, readiness) funnels here; one check
-  // runs a second after the first trigger, so a busy room sends at most one MARKREAD a second.
   function scheduleMarkRead(): void {
     if (markReadTimer !== null || rs.stopped || !rs.db) return;
     markReadTimer = setTimeout(() => { markReadTimer = null; void markRead(); }, 1_000);
@@ -116,12 +108,9 @@ export function createUnread(deps: UnreadDeps) {
         ready: rs.sync?.isReady(id) ?? false, pinned: transcript().isPinned(), newest, marker: marker?.time,
       })) return;
       if (await targetDb.advanceReadMarker(id, newest!) && rs.db === targetDb) sendMarkRead(item.wireTarget, newest!);
-    } catch { /* counts stay; the next trigger retries */ }
+    } catch { }
   }
 
-  // Newer server marker: another session read further. Older: this device read further, so catch
-  // the server up. `*` keeps the local marker; Ergo without always-on forgets markers between
-  // connections, and wiping local state then would reset every count on this device.
   async function applyServerMarker(conversation: AuthorizedConversation, time: string): Promise<void> {
     const targetDb = rs.db;
     if (!targetDb || !time) return;
@@ -129,12 +118,9 @@ export function createUnread(deps: UnreadDeps) {
       if (await targetDb.advanceReadMarker(conversation.conversationId, time)) return;
       const local = await targetDb.readMarkers.get(conversation.conversationId);
       if (rs.db === targetDb && !rs.stopped && local && Date.parse(local.time) > Date.parse(time)) sendMarkRead(conversation.wireTarget, local.time);
-    } catch { /* a malformed marker changes nothing */ }
+    } catch { }
   }
 
-  // First sync with no marker anywhere: start counting from the newest message, so a new device does
-  // not light up with all of history. An empty conversation starts at the epoch, locally only. Help's
-  // unread welcome DM is the exception (firstReadMarker).
   async function seedReadMarker(conversation: AuthorizedConversation): Promise<void> {
     const targetDb = rs.db;
     const id = conversation.conversationId;
@@ -144,11 +130,11 @@ export function createUnread(deps: UnreadDeps) {
       const newest = await newestServerTime(targetDb, id);
       if (rs.db !== targetDb || rs.stopped || rs.serverMarkers.get(id)) return;
       const peer = conversation.kind === "dm" ? ui.directs.find((item: any) => foldIdentifier(item.channel) === foldIdentifier(conversation.wireTarget))?.nick : undefined;
-      // Only tell Ergo when it said it has none; a silent rejoin gave no answer either way.
+
       const first = firstReadMarker({ newest, peer, serverSaidNone: rs.serverMarkers.get(id) === "" });
       if (!await targetDb.advanceReadMarker(id, first.time)) return;
       if (first.tellServer && newest) sendMarkRead(conversation.wireTarget, newest);
-    } catch { /* no marker means no count, never a wrong one */ }
+    } catch { }
   }
 
   return { unreadCount, unreadSum, homeDot, threadsUnread, dmsDot, applyUnreadChrome, conversationOnScreen, scheduleMarkRead, cancelMarkRead, applyServerMarker, seedReadMarker };

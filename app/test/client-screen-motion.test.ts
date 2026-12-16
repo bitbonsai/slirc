@@ -20,7 +20,7 @@ test("the horizontal fade is held at frame zero before display, avoiding an opaq
   } } as unknown as HTMLElement;
   animatePhoneScreen(screen, false, 1);
   animatePhoneScreen(screen, false, -1);
-  // Each run starts invisible, so nothing paints at full opacity before the first frame.
+
   expect(calls.map((args) => (args[0] as Keyframe[])[0]!.opacity)).toEqual([0, 0]);
   expect(animations.every((animation) => animation.paused && animation.currentTime === 0)).toBe(true);
   expect(animatePhoneScreen(screen, true)).toBeNull();

@@ -1,5 +1,3 @@
-// Cmd+Option+O (Ctrl+Alt+O off Apple) opens the Workspaces dialog on the web. The Mac app's menu
-// owns the same key, so the page stays out of it there.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { isWorkspacesShortcut } from "@client/jump.ts";
