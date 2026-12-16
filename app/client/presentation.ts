@@ -318,7 +318,7 @@ export function reactionChips(reactions: ReactionMap, messageServerId: string | 
   const rows = reactions[messageServerId];
   if (!rows || rows.length === 0) return EMPTY_CHIPS;
   const cached = chipCache.get(rows);
-  if (cached && cached.length === rows.length) return cached;
+  if (cached && cached.length === rows.length && cached.every((c, i) => c.emoji === rows[i]!.emoji && c.count === rows[i]!.count && c.mine === rows[i]!.mine)) return cached;
   const chips = rows.map(({ emoji, count, mine }) => ({ emoji, count, mine }));
   chipCache.set(rows, chips);
   return chips;
