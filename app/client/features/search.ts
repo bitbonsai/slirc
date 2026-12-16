@@ -14,7 +14,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SearchDeps {
   state: Pick<RuntimeState, "authorized" | "db" | "directories" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "pendingDm" | "pendingThread" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "account" | "agentProfiles" | "authenticated" | "channel" | "channels" | "composer" | "directs" | "editingMessageId" | "embeds" | "isDesktop" | "messages" | "mobileNav" | "pendingDm" | "roomLabel" | "searchIndexMore" | "threads"> & { nick?: string; view: ReturnType<typeof createView> };
   openPopup: ReturnType<typeof createPopupOpener>;
   polls: () => ReturnType<typeof createPolls>;
   isGroupRoom: (wireTarget: string) => boolean;
@@ -150,7 +150,7 @@ export function createSearch(deps: SearchDeps) {
   let recall: (Recall & { conversationId: string; text: string }) | null = null;
 
   function recallSent(direction: -1 | 1): boolean {
-    if (!rs.roomId || ui.editingMessageId || ui.pendingThread || activeChannelArchived()) return false;
+    if (!rs.roomId || ui.editingMessageId || activeChannelArchived()) return false;
     const current = String(ui.composer ?? "");
     const live = recall && recall.conversationId === rs.roomId && recall.text === current ? recall : null;
     const step = recallStep(sentTexts(ui.messages, String(ui.account ?? "")), live, direction, current);

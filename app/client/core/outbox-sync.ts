@@ -17,7 +17,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface OutboxSyncDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "composer" | "currentScope" | "db" | "directories" | "outbox" | "roomId" | "scope" | "serverMarkers" | "signingOut" | "socket" | "stopped" | "suspended" | "sync">;
-  ui: Pick<ClientState, "composer" | "error" | "note" | "pendingThread" | "phase" | "readyVersion" | "sendEnabled" | "sendOwner" | "sendReason" | "threads">;
+  ui: Pick<ClientState, "composer" | "error" | "note" | "phase" | "readyVersion" | "sendEnabled" | "sendOwner" | "sendReason" | "threads">;
   instance: string;
   connectionNotice: () => ReturnType<typeof createConnectionNotice>;
   autoRefresh: () => ReturnType<typeof createAutoRefresh>;
@@ -108,7 +108,7 @@ export function createOutboxSync(deps: OutboxSyncDeps) {
 
   async function handBackPeekDraft(conversation: AuthorizedConversation, text: string, reason: string): Promise<void> {
     let kept = false;
-    if (rs.roomId === conversation.conversationId && rs.composer && !ui.pendingThread) {
+    if (rs.roomId === conversation.conversationId && rs.composer) {
       rs.composer.edit(text);
       ui.composer = text;
       kept = true;

@@ -37,7 +37,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export interface RoutingDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "composerTextByConversation" | "connecting" | "db" | "navIntent" | "pendingDms" | "projection" | "roomId" | "stopped" | "sync">;
-  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "pendingThread" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen" | "transcriptLoading">;
+  ui: Pick<ClientState, "account" | "activeThread" | "adminRoute" | "admissionRoute" | "admissionSignIn" | "admissionToken" | "agentsRoute" | "authenticated" | "booting" | "channel" | "channelsRoute" | "collapsedThreadParents" | "composer" | "currentConversationId" | "defaultChannel" | "direct" | "directs" | "draftNote" | "editingMessageId" | "invitationsRoute" | "ircRoute" | "isDesktop" | "isFounder" | "joinRoute" | "joinToken" | "me" | "media" | "mentionOpen" | "messages" | "mobileNav" | "navIndex" | "navLength" | "pendingDm" | "pendingDmError" | "pendingDmState" | "preferencesRoute" | "profileRoute" | "roomLabel" | "roomsOpen" | "sendError" | "settingsRoute" | "slashOpen" | "threadError" | "threadParentOpen" | "threads" | "threadsOpen" | "transcriptLoading">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   mediaView: () => ReturnType<typeof createMediaView>;
@@ -56,7 +56,6 @@ export interface RoutingDeps {
   pendingIdForNick: (nick: string) => string | null;
   openReplyThread: (target: Message | string | null | undefined) => void;
   clearDraftFocus: (except?: string | null) => void;
-  abandonPendingThread: () => void;
   closeReplyThread: () => void;
   cancelEdit: () => void;
   focusLoadedDraft: (id: string) => void;
@@ -72,7 +71,7 @@ export interface RoutingDeps {
 }
 
 export function createRouting(deps: RoutingDeps) {
-  const { state: rs, ui, nav, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, abandonPendingThread, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
+  const { state: rs, ui, nav, transcript, mediaView, typing, actions, menus, links, reminderNotice, giphy, editor, openPopup, welcome, nextTick, hint, dmPeerNick, pendingIdForNick, openReplyThread, clearDraftFocus, closeReplyThread, cancelEdit, focusLoadedDraft, draftWriter, loadRoomMembers, restoreMediaDraft, revokeMedia, maybeFocusComposer, scheduleMarkRead, connect, applyChrome, pages } = deps;
 
   // /profile leaves no back entry, so its fallback Home tab lands on an authorized room or DM.
   function defaultConversationId(): string | null {
@@ -185,7 +184,7 @@ export function createRouting(deps: RoutingDeps) {
     linkRun += 1;
     clearDraftFocus(id);
 
-    if (rs.roomId !== id) { typing().stopTyping(); abandonPendingThread(); closeReplyThread(); }
+    if (rs.roomId !== id) { typing().stopTyping(); closeReplyThread(); }
     ui.currentConversationId = id;
     transcript().cancelConversationTransition();
     actions().closeActions();

@@ -34,7 +34,7 @@
       <div class="composer-waiting" x-cloak x-show="threadCommandBusy" role="status" aria-live="polite">Starting thread <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
     </div>
     <input x-ref="mediaInput" name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden x-on:change="pickMedia($event)" />
-    <button type="button" class="composer-plus" x-ref="plus" :class="mediaBusy && 'busy'" :disabled="threadCommandBusy || pendingDm || pendingThread" x-show="!pendingDm && !pendingThread" :aria-label="polls.canCreate() ? 'Add' : 'Add photo or video'" :aria-haspopup="polls.canCreate() ? 'menu' : null" :aria-expanded="polls.canCreate() ? (polls.plusOpen ? 'true' : 'false') : null" x-tooltip x-on:mousedown.prevent x-on:click="if (!polls.canCreate()) { $refs.mediaInput.click(); return; } polls.plusOpen = !polls.plusOpen; polls.plusOpen && $event.detail === 0 && $nextTick(() => $refs.plusMenu.querySelector('button')?.focus())">
+    <button type="button" class="composer-plus" x-ref="plus" :class="mediaBusy && 'busy'" :disabled="threadCommandBusy || pendingDm" x-show="!pendingDm" :aria-label="polls.canCreate() ? 'Add' : 'Add photo or video'" :aria-haspopup="polls.canCreate() ? 'menu' : null" :aria-expanded="polls.canCreate() ? (polls.plusOpen ? 'true' : 'false') : null" x-tooltip x-on:mousedown.prevent x-on:click="if (!polls.canCreate()) { $refs.mediaInput.click(); return; } polls.plusOpen = !polls.plusOpen; polls.plusOpen && $event.detail === 0 && $nextTick(() => $refs.plusMenu.querySelector('button')?.focus())">
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/lucide/sprite.svg#plus"></use></svg>
     </button>
 

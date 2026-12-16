@@ -1,5 +1,5 @@
 import { foldIdentifier } from "@client/model.ts";
-import { matchRank } from "@client/match.ts";
+import { matchRank } from "../shared/match.ts";
 import { channelCandidates, channelToken, inviteAtOnly, inviteCandidates, inviteToken, mentionCandidates, mentionToken, type ChannelCandidate } from "@client/mentions.ts";
 import { agentInviteMatches, agentLabel, mentionableNick, ownAgentNicks } from "@client/agent-roster.ts";
 import { companionCommands, hiddenCommands, slashSuggestions, type SlashCommand } from "@client/commands.ts";

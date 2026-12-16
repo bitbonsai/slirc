@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { beforeEach, expect, mock, test } from "bun:test";
 
 const mailed: { to: string; key: string }[] = [];
-mock.module("resend", () => ({ Resend: class { emails = { send: async (payload: any, options?: any) => {
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: async (payload: any, options?: any) => {
   if (String(payload.to).startsWith("bounce")) return { data: null, error: { message: "rejected" } };
   mailed.push({ to: payload.to, key: options?.idempotencyKey }); return { data: { id: "m" }, error: null };
 } }; } }));

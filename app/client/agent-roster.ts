@@ -1,6 +1,6 @@
 import { foldIdentifier } from "@client/model.ts";
 import { agentAvatarUrl } from "@client/presentation.ts";
-import { rankMatches } from "@client/match.ts";
+import { rankMatches } from "../shared/match.ts";
 
 export interface AgentProfile {
   nick: string;

@@ -11,7 +11,7 @@ import { beforeEach, expect, mock, test } from "bun:test";
 const mailed: string[] = [];
 const ircRemovals: { nick: string; channels: string[] }[] = [];
 const certificatesRemoved: string[] = [];
-mock.module("resend", () => ({ Resend: class { emails = { send: async (payload: any) => { mailed.push(String(payload.to)); return { data: { id: "m" }, error: null }; } }; } }));
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: async (payload: any) => { mailed.push(String(payload.to)); return { data: { id: "m" }, error: null }; } }; } }));
 mock.module("../src/grants.ts", () => {
   const noop = async () => {};
   return {

@@ -35,7 +35,7 @@ cd app && bun test test/<file>.test.ts
 
 Tests that need Ergo, Podman or a coding agent skip themselves unless an environment variable turns them on. You do not need those to send a change.
 
-CI also runs a typecheck. Run it with `cd app && bun run typecheck:ci`. It fails on errors that are not in `app/typecheck-baseline.txt`, so new code must not add any.
+CI also runs a typecheck (`cd app && bun run typecheck:ci`), which must pass with zero errors.
 
 Scripts that import `app/src` open `/data/chat.sqlite` by default. Set `DB_PATH=/tmp/x.sqlite` when you run one outside the container.
 

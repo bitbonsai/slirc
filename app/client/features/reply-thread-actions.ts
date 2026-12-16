@@ -2,7 +2,6 @@ import { emojiText } from "@client/emoji.ts";
 import { conversationId, foldIdentifier, type Message } from "@client/model.ts";
 import type { ReplyThreadItem, createReplyThreadList } from "@client/reply-thread-list.ts";
 import { bytesToBase64, randomId, validateMultiline, validateText } from "@client/protocol.ts";
-import { pendingThreadFallbackText } from "@client/threads.ts";
 import { broadcastParent, buildReplyIndex, replyThreadReplies, replyThreadRoot, replyThreadSummary, type ReplyThreadSummary } from "@client/reply-threads.ts";
 import { MAX_PHOTOS, pastedImages, photoMessages, type StagedMedia, type StagedPhoto } from "@client/media-send.ts";
 import { isVideoMime, pickAttachment } from "@client/media.ts";
@@ -18,7 +17,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface ReplyThreadActionsDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "mentionOpen" | "messages" | "pendingThread" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDragActive" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadMedia" | "replyThreadMediaBusy" | "replyThreadRootId" | "roomLabel" | "sendEnabled">;
+  ui: Pick<ClientState, "activeThread" | "composer" | "currentConversationId" | "mentionOpen" | "messages" | "replyThreadBroadcast" | "replyThreadCaret" | "replyThreadDragActive" | "replyThreadDraft" | "replyThreadError" | "replyThreadFaded" | "replyThreadFocused" | "replyThreadMedia" | "replyThreadMediaBusy" | "replyThreadRootId" | "roomLabel" | "sendEnabled">;
   nextTick: (callback?: () => void) => unknown;
   actions: () => ReturnType<typeof createMessageActions>;
   members: () => ReturnType<typeof createMembersPanel>;
@@ -285,18 +284,5 @@ export function createReplyThreadActions(deps: ReplyThreadActionsDeps) {
     }
   }
 
-  function abandonPendingThread(): void {
-    const pending = ui.pendingThread;
-    if (!pending) return;
-    ui.pendingThread = null;
-    if (rs.roomId !== pending.conversationId) return;
-    ui.roomLabel = pending.roomLabel;
-    const text = pendingThreadFallbackText(pending.savedText, String(ui.composer ?? ""));
-    ui.composer = text;
-    if (text !== pending.savedText) rs.composer?.edit(text);
-    rs.composerTextByConversation.set(pending.conversationId, text);
-    editor().resizeComposer();
-  }
-
-  return { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, abandonPendingThread, pickReplyThreadMedia, pasteReplyThreadMedia, removeReplyThreadMedia, onReplyThreadDragOver, onReplyThreadDragLeave, onReplyThreadDrop, canSendReplyThread };
+  return { replyThreadSummaryFor, replyThreadBroadcastParent, openReplyThread, showReplyThread, closeReplyThread, backFromReplyThread, activeReplyThreadRoot, activeReplyThreadReplies, replyThreadKeydown, sendReplyThread, pickReplyThreadMedia, pasteReplyThreadMedia, removeReplyThreadMedia, onReplyThreadDragOver, onReplyThreadDragLeave, onReplyThreadDrop, canSendReplyThread };
 }

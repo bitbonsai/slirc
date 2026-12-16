@@ -290,7 +290,7 @@ app.get("/g/:slug", (c) => {
 });
 app.get("/admission", serveShell);
 // /new is where a maintainer starts a project: the Channels page, with Connect a GitHub repo.
-for (const route of ["/profile", "/preferences", "/settings", "/channels", "/new", "/invitations", "/prelaunch", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
+for (const route of ["/profile", "/preferences", "/settings", "/channels", "/new", "/invitations", "/clients", "/agents", "/admin"]) app.get(route, clientShell);
 
 app.get("/dm/:nick", async (c) => {
   const nick = currentUser(c);

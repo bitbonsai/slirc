@@ -4,7 +4,6 @@ import { type ReactionMap } from "@client/store.ts";
 import { type EmbedMeta } from "@client/embed.ts";
 import { type StagedMedia } from "@client/media-send.ts";
 import { type ThreadGrant } from "@client/access.ts";
-import { type PendingThread } from "@client/threads.ts";
 import { DEV_CHANNEL } from "@client/protocol.ts";
 import { type StickyNote } from "@client/reminder-notice.ts";
 import { type AgentProfiles } from "@client/agent-roster.ts";
@@ -156,7 +155,6 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     unread: {} as Record<string, number>,
     redactions: {} as Record<string, { state: string; operationId: string }>,
     threadBusy: "",
-    pendingThread: null as PendingThread | null,
     threadCommandBusy: false,
     threadError: "",
 

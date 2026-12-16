@@ -128,7 +128,7 @@ test("a peek draft the room refuses, or that fails to save, goes back to the com
   const edits: string[] = [];
   const enqueued: string[] = [];
   let enqueueFails = false;
-  const ui = { composer: "", error: "", note: "", pendingThread: null, phase: "", readyVersion: 0, sendEnabled: true, sendOwner: false, sendReason: "", threads: [] };
+  const ui = { composer: "", error: "", note: "", phase: "", readyVersion: 0, sendEnabled: true, sendOwner: false, sendReason: "", threads: [] };
   const state = {
     authorized: [conversation], bridge: { enabled: new Set(["draft/multiline"]) }, capsOk: true,
     composer: { edit: (text: string) => { edits.push(text); } },
@@ -177,7 +177,7 @@ test("overlapping readiness events enqueue a peek draft once, and a failing draf
   const enqueued: string[] = [];
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  const ui = { composer: "", error: "", note: "", pendingThread: null, phase: "", readyVersion: 0, sendEnabled: true, sendOwner: false, sendReason: "", threads: [] };
+  const ui = { composer: "", error: "", note: "", phase: "", readyVersion: 0, sendEnabled: true, sendOwner: false, sendReason: "", threads: [] };
   const state = {
     authorized: [conversation], bridge: { enabled: new Set(["draft/multiline"]) }, capsOk: true,
     composer: null, currentScope: "scope",

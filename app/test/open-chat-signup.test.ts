@@ -50,7 +50,7 @@ function fakeReader() {
 
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({ ...grants, operClient: async () => fakeReader(), createDirectChannel: async () => {}, readDirectChannelReady: async () => false }));
-mock.module("resend", () => ({ Resend: class { emails = { send: async (message: any) => { mail.push(message); return { data: { id: "test" }, error: null }; } }; } }));
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: async (message: any) => { mail.push(message); return { data: { id: "test" }, error: null }; } }; } }));
 
 const { db } = await import("../src/db.ts");
 const { app, settleSignIns } = await import("../src/server.ts");

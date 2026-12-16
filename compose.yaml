@@ -29,7 +29,6 @@ services:
     build: ./app
     depends_on:
       - ergo
-    # ponytail: alpha uses CNI without container DNS, so app targets Ergo's fixed private address.
     environment:
       DB_PATH: /data/chat.sqlite
       ERGO_HOST: 10.89.0.2

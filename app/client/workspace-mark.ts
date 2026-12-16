@@ -1,4 +1,4 @@
-import { rankMatches } from "./match.ts";
+import { rankMatches } from "../shared/match.ts";
 
 export type WorkspaceMark = { name: string; letter: string; color: string; logo: string; icon: string; iconReady: boolean };
 

@@ -1,5 +1,5 @@
 import { countedMail } from "../mail-count.ts";
-import { Resend } from "resend";
+import { Resend } from "./resend.ts";
 import { hash, devLinks, appOrigin } from "./session.ts";
 import { accountByNick } from "../accounts.ts";
 import { db } from "../db.ts";

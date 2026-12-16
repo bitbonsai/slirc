@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { afterEach, expect, test } from "bun:test";
 import { conversationId, reactionEventWins } from "@client/model.ts";
 
-const { adminDeletesOverIrc, toggleCollapsedParent, threadAnnouncementDisplayText, threadForRoot, threadsUnderParent, nestedThreads, expandedThreadParent, threadTitleFromText, threadRootTextDiffers, threadGrantFromResponse, threadSourceUrl, threadAnnouncementText, threadRootContextText, threadOperationId, isHiddenThreadAnnouncement, enqueueThreadContext, isDuplicateQueueError } = await import("@client/threads.ts");
+const { adminDeletesOverIrc, toggleCollapsedParent, threadAnnouncementDisplayText, threadForRoot, threadsUnderParent, nestedThreads, expandedThreadParent, threadRootTextDiffers, threadSourceUrl, threadOperationId, isHiddenThreadAnnouncement } = await import("@client/threads.ts");
 const { queuedTextFor } = await import("@client/drafts.ts");
 const { displaySegments, textSegments } = await import("@client/render.ts");
 const { messageLinkLabel } = await import("@client/navigation.ts");
@@ -97,11 +97,6 @@ test("opening a message with an existing thread targets that thread", () => {
   expect(threadForRoot(threads, "#dev-test", undefined)).toBeUndefined();
 });
 
-test("a thread title is one whitespace-collapsed line, clamped like the shipped client", () => {
-  expect(threadTitleFromText("  hello   world  ")).toBe("hello world");
-  expect(threadTitleFromText("x".repeat(120))).toHaveLength(60);
-});
-
 test("the intro root copy is hidden only when it duplicates the title after normalization", () => {
   expect(threadRootTextDiffers("hello world", "  hello\n  world ")).toBe(false);
   expect(threadRootTextDiffers("hello", "hello world")).toBe(true);
@@ -109,20 +104,6 @@ test("the intro root copy is hidden only when it duplicates the title after norm
   expect(threadRootTextDiffers("title", "")).toBe(true);
 
   expect(threadRootTextDiffers("x".repeat(60), "x".repeat(200))).toBe(true);
-});
-
-test("a thread response is adopted only when it is well formed for the requested parent", () => {
-  const body = { channel: "#t-abc123", parent: "#dev-test", root: "root-1", title: "T", rootNick: "alice", rootText: "text", rootTime: "2026-09-28T00:00:00.000Z", lastActivity: 7 };
-  const adopted = threadGrantFromResponse(body, "#dev-test", "dev-test");
-  expect(adopted?.channel).toBe("#t-abc123");
-  expect(adopted?.parent).toBe("#dev-test");
-  expect(adopted?.parentLabel).toBe("dev-test");
-  expect(adopted?.lastActivity).toBe(7);
-
-  expect(threadGrantFromResponse({ ...body, channel: "#not-a-thread" }, "#dev-test", "dev-test")).toBeNull();
-  expect(threadGrantFromResponse({ ...body, channel: "#t-abc123", parent: "#other" }, "#dev-test", "dev-test")).toBeNull();
-  expect(threadGrantFromResponse({ ...body, root: "" }, "#dev-test", "dev-test")).toBeNull();
-  expect(threadGrantFromResponse(null, "#dev-test", "dev-test")).toBeNull();
 });
 
 test("the projection renders committed reaction counts and only the reader's own selection", async () => {
@@ -191,21 +172,6 @@ test("the thread source link is same-origin, keeps the msgid, and leaks no auth 
   expect(dm).not.toContain("token");
 });
 
-test("thread context text matches the ordinary IRC shape", () => {
-  expect(threadAnnouncementText("#t-abc123", "/?room=%23dev-test&msg=m1", "https://chat.example")).toBe("↳ thread #t-abc123 — https://chat.example/?room=%23dev-test&msg=m1");
-  expect(threadAnnouncementText("#t-abc123", "/dm/eve?msg=m2", "https://chat.example")).toBe("↳ thread #t-abc123 — https://chat.example/dm/eve?msg=m2");
-  expect(threadRootContextText("alice", "#dev-test", "root text")).toBe("↳ alice in #dev-test\nroot text");
-  expect(threadRootContextText("alice", "@eve", "root text")).toBe("↳ alice in @eve\nroot text");
-  expect(threadOperationId("announce", "#t-abc123")).toBe("thread-announce:#t-abc123");
-  expect(threadOperationId("root", "#t-abc123")).toBe("thread-root:#t-abc123");
-});
-
-test("a thread grant keeps who created it", () => {
-  const grant = threadGrantFromResponse({ channel: "#t-abc123", parent: "#dev-test", root: "m1", createdBy: "ahmed" }, "#dev-test", "dev-test");
-  expect(grant?.createdBy).toBe("ahmed");
-  expect(threadGrantFromResponse({ channel: "#t-abc123", parent: "#dev-test", root: "m1" }, "#dev-test", "dev-test")?.createdBy).toBe("");
-});
-
 test("an admin deletes over IRC in channels and their threads, and through the server elsewhere", () => {
   const threads = [
     { conversationId: "t-chan", parent: "#ai-guild" },
@@ -233,33 +199,6 @@ test("an announcement posted with a bare path shows as a link to the root messag
   for (const text of ["↳ thread #t-abc123 — //evil.example/x", "↳ thread #t-abc123 — /\\evil.example", "↳ thread #t-abc123 — /profile", "hello /?room=%23ai-guild&msg=m1", "↳ thread #t-abc123 — https://chat.example/?room=%23a&msg=m1"]) {
     expect(threadAnnouncementDisplayText(text, origin)).toBe(text);
   }
-});
-
-test("thread context is queued once per stable operation id, and failures are reported", async () => {
-  const messages = new Map<string, unknown>();
-  const operations = new Map<string, unknown>();
-  const enqueued: string[] = [];
-  const replies: (string | undefined)[] = [];
-  const db = { messages: { get: async (id: string) => messages.get(id) }, operations: { get: async (id: string) => operations.get(id) } };
-  const enqueue = async (send: { operation: { id: string } }) => {
-    if (messages.has(send.operation.id)) throw Object.assign(new Error("Key already exists"), { name: "ConstraintError" });
-    messages.set(send.operation.id, true);
-    operations.set(send.operation.id, true);
-    enqueued.push(send.operation.id);
-    replies.push(send.operation.replyTo);
-  };
-  const common = { account: "alice", parentConversationId: "room-conv", parentDisplay: "#dev-test", channel: "#t-abc123", rootConversationId: "thread-conv", rootNick: "alice", rootText: "root text", rootServerId: "m1", sourceUrl: "/?room=%23dev-test&msg=m1", origin: "https://chat.example" };
-  expect(await enqueueThreadContext({ db, enqueue, ...common })).toEqual({});
-  expect(enqueued).toEqual(["thread-announce:#t-abc123", "thread-root:#t-abc123"]);
-  expect(replies).toEqual(["m1", undefined]);
-
-  expect(await enqueueThreadContext({ db, enqueue, ...common })).toEqual({});
-  expect(enqueued).toHaveLength(2);
-
-  const failing = await enqueueThreadContext({ db: { messages: { get: async () => undefined }, operations: { get: async () => undefined } }, enqueue: async () => { throw new Error("quota exceeded"); }, ...common });
-  expect(failing.error).toContain("could not be queued");
-  expect(isDuplicateQueueError(Object.assign(new Error("Key already exists"), { name: "ConstraintError" }))).toBe(true);
-  expect(isDuplicateQueueError(new Error("quota exceeded"))).toBe(false);
 });
 
 test("thread announcement carries a persisted +reply tag alongside correlation", () => {

@@ -13,7 +13,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface MediaUploadDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "composer" | "composerTextByConversation" | "currentScope" | "db" | "directories" | "outbox" | "roomId" | "scope" | "stopped">;
-  ui: Pick<ClientState, "composer" | "draftNote" | "dragActive" | "editingMessageId" | "media" | "mediaBusy" | "mediaCompress" | "mediaError" | "pendingDm" | "pendingThread">;
+  ui: Pick<ClientState, "composer" | "draftNote" | "dragActive" | "editingMessageId" | "media" | "mediaBusy" | "mediaCompress" | "mediaError" | "pendingDm">;
   emoji: () => ReturnType<typeof createEmojiPicker>;
   editor: () => ReturnType<typeof createComposerEditor>;
   transcript: () => ReturnType<typeof createTranscript>;
@@ -153,7 +153,7 @@ export function createMediaUpload(deps: MediaUploadDeps) {
   }
 
   function addFiles(files: File[]): void {
-    if (!files.length || ui.pendingDm || ui.pendingThread || ui.editingMessageId) return;
+    if (!files.length || ui.pendingDm || ui.editingMessageId) return;
     void mediaSender.stage(files);
 
     if (!matchMedia("(pointer: coarse)").matches) editor().focusComposer();

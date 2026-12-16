@@ -12,7 +12,7 @@ process.env.WAITLIST_API_URL = "https://waitlist.example.test";
 
 const sent: any[] = [];
 let nextMail: "failed" | "uncertain" | null = null;
-mock.module("resend", () => ({ Resend: class { emails = { send: async (message: any, options?: any) => {
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: async (message: any, options?: any) => {
   sent.push({ ...message, idempotencyKey: options?.idempotencyKey });
   const outcome = nextMail;
   nextMail = null;

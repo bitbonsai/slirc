@@ -16,13 +16,6 @@
         <h2 x-text="roomLabel || channel"></h2>
         <p class="channel-intro-topic muted loading"><span class="status-spinner" aria-hidden="true"></span><span x-text="phase !== 'live' ? 'Connecting…' : 'Syncing messages…'"></span></p>
       </section>
-      <section class="channel-intro thread-intro" x-cloak x-show="pendingThread" role="status">
-        <span class="channel-intro-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span>
-        <h2 x-text="pendingThread?.title"></h2>
-        <p class="channel-intro-meta" x-text="'Thread in ' + (pendingThread?.parentLabel || '')"></p>
-        <p class="channel-intro-topic muted" x-show="pendingThread?.rootText && threadRootTextDiffers(pendingThread?.title, pendingThread?.rootText)" x-text="pendingThread?.rootText"></p>
-        <p class="channel-intro-topic muted" x-text="pendingThread?.sendOnReady ? 'Starting thread… your reply sends when it is ready.' : 'Starting thread…'"></p>
-      </section>
       <section class="channel-intro thread-intro" x-cloak x-show="activeThread">
         <span class="channel-intro-mark" aria-hidden="true"><svg viewBox="0 0 24 24" style="width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg></span>
         <h2 x-text="activeThread?.title"></h2>
@@ -31,7 +24,7 @@
         <p class="channel-intro-topic muted" x-show="!activeThread?.rootText">This is the start of the thread. Replies stay here, out of the channel.</p>
       </section>
       <template x-for="(message, index) in transcript.displayedMessages()" :key="message.id">
-        <div class="message-entry" x-show="!pendingThread">
+        <div class="message-entry">
           <div class="date-divider" x-show="transcript.dateDivider(message, index)" x-text="transcript.dateDivider(message, index)"></div>
           <template x-if="polls.card(message)">
             <section class="poll-card" :class="{ 'is-loading': polls.card(message) === 'loading', 'is-closed': !!polls.card(message)?.closedAt }" :aria-label="polls.card(message) === 'loading' ? 'Poll' : 'Poll: ' + polls.card(message).question" :data-message-id="message.id" :data-poll-id="message.poll?.id">

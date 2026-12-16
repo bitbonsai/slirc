@@ -70,8 +70,6 @@ describe("route parsing matches the shipped URL format and stays inside the app"
     expect(routeUrl({ kind: "profile" })).toBe("/profile");
     expect(parseRoute("/profile", ORIGIN)).toEqual({ kind: "profile" });
     expect(parseRoute("/channels", ORIGIN)).toEqual({ kind: "channels" });
-    expect(parseRoute("/prelaunch", ORIGIN)).toEqual({ kind: "invitations" });
-    expect(parseRoute("/prelaunch/extra", ORIGIN)).toBeNull();
     expect(routeUrl({ kind: "channels" })).toBe("/channels");
     expect(parseRoute("/clients", ORIGIN)).toEqual({ kind: "irc" });
     expect(routeUrl({ kind: "irc" })).toBe("/clients");

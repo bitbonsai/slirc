@@ -60,5 +60,5 @@ jobs:
       - name: Install
         run: cd app && bun install --frozen-lockfile
 
-      - name: Typecheck (fails on errors not in typecheck-baseline.txt)
+      - name: Typecheck
         run: cd app && bun run typecheck:ci

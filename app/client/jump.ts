@@ -1,5 +1,5 @@
 export type JumpKind = "channel" | "group" | "dm" | "person";
-import { matchRank } from "./match.ts";
+import { matchRank } from "../shared/match.ts";
 
 export interface JumpRow { id: string; kind: JumpKind; label: string; alias?: string; hint: string; target: string; unread: number }
 

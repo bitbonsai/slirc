@@ -13,7 +13,7 @@ const mail: unknown[] = [];
 let readerOpened = false;
 const grants = await import("../src/grants.ts");
 mock.module("../src/grants.ts", () => ({ ...grants, operClient: async () => { readerOpened = true; throw new Error("no reader in private mode"); } }));
-mock.module("resend", () => ({ Resend: class { emails = { send: async (message: unknown) => { mail.push(message); return { data: { id: "test" }, error: null }; } }; } }));
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: async (message: unknown) => { mail.push(message); return { data: { id: "test" }, error: null }; } }; } }));
 
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");

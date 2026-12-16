@@ -1,4 +1,4 @@
-import { atom, type ReadableAtom } from "nanostores";
+import { atom, type ReadableAtom } from "./store.ts";
 import { conversationId, type ScrollAnchor } from "./model.ts";
 
 export type Tab = "home" | "dms" | "more";
@@ -144,8 +144,6 @@ export function parseRoute(raw: string, origin: string, publicRooms?: Iterable<s
     if (hash || focus !== null || roomParam !== null) return null;
     return { kind: "tab", tab: path.slice(1) as Tab };
   }
-
-  if (path === "/prelaunch") return { kind: "invitations" };
 
   if (path === "/new") return hash || focus !== null || roomParam !== null ? null : { kind: "channels" };
   if (path === "/profile" || path === "/preferences" || path === "/settings" || path === "/channels" || path === "/invitations" || path === "/clients" || path === "/agents" || path === "/admin") {

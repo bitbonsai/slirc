@@ -1,7 +1,31 @@
 import Dexie, { liveQuery, type Subscription } from "dexie";
-import { atom, type ReadableAtom } from "nanostores";
 import type { ClientDatabase } from "./db.ts";
 import { foldIdentifier, type CaseMapping, type Message } from "./model.ts";
+
+export interface ReadableAtom<T> {
+  get(): T;
+  subscribe(listener: (value: T) => void): () => void;
+}
+export interface WritableAtom<T> extends ReadableAtom<T> {
+  set(value: T): void;
+}
+export function atom<T>(initial: T): WritableAtom<T> {
+  let value = initial;
+  const listeners = new Set<(value: T) => void>();
+  return {
+    get: () => value,
+    set(next: T) {
+      if (Object.is(value, next)) return;
+      value = next;
+      for (const listener of [...listeners]) listener(value);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      listener(value);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}
 
 export const CONFIRMED_LIMIT = 200;
 

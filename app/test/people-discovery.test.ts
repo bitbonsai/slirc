@@ -21,7 +21,7 @@ mock.module("../src/grants.ts", () => {
     unregisterChannel: noop, purgeChannelHistory: noop, renameChannel: noop, removeMemberFromIrc: async () => ({ suspended: true }),
   };
 });
-mock.module("resend", () => ({ Resend: class { emails = { send: async () => ({ data: { id: "test" }, error: null }) }; } }));
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: async () => ({ data: { id: "test" }, error: null }) }; } }));
 
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");

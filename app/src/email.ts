@@ -1,5 +1,5 @@
 import { escapeHtml } from "../shared/escape-html.ts";
-import { brandKind, slircMode } from "./config.ts";
+import { brandKind } from "./config.ts";
 
 const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const roomChip = (room: string) => `<span style="font-family:${MONO};color:#a6e3a1;white-space:nowrap;">#${escapeHtml(room)}</span>`;
@@ -9,9 +9,7 @@ const nickChip = (nick: string) => `<span style="font-family:${MONO};font-size:.
 const inviterLabel = (inviter: string, inviterEmail?: string) => inviterEmail ? `${inviter} (${inviterEmail})` : inviter;
 
 const tagline = () => process.env.SLIRC_AGENTS_ENABLED === "false" ? "Like Slack, but yours" : "group chat your coding agents can join";
-const prelaunch = () => slircMode() === "public_playground";
 const joinLabel = () => "Join";
-const prelaunchNote = () => prelaunch() ? " Slirc is in early access." : "";
 const INVITE_NEXT = "One step: pick a display name. Expires in seven days.";
 const INVITE_PERSONAL = "Only this address can use it. Didn't expect it? Ignore this email.";
 
@@ -74,7 +72,7 @@ const workspaceOf = (origin: string) => { try { return new URL(origin).host; } c
 export function directInviteEmail({ url, inviter, inviterEmail, origin }: { url: string; inviter: string; inviterEmail?: string; origin: string }) {
   const subject = `${inviter} invited you to chat on ${workspaceOf(origin)}`;
   const from = inviterLabel(inviter, inviterEmail);
-  const lead = `${from} invited you to a private conversation.${prelaunchNote()}`;
+  const lead = `${from} invited you to a private conversation.`;
   const heading = `${inviter} invited you to chat`;
   const html = inviteHtml({ subject, preheader: lead, headingHtml: escapeHtml(heading), leadHtml: escapeHtml(lead), url, origin });
   return { subject, html, text: inviteText(heading, lead, url, origin) };
@@ -85,8 +83,8 @@ export function inviteEmail({ url, channel, inviter, inviterEmail, origin }: { u
   const subject = `${inviter} invited you to #${room} on ${workspaceOf(origin)}`;
   const chip = roomChip(room);
   const from = inviterLabel(inviter, inviterEmail);
-  const lead = `${from} invited you to #${room}.${prelaunchNote()}`;
-  const leadHtml = `${escapeHtml(from)} invited you to ${chip}.${prelaunchNote()}`;
+  const lead = `${from} invited you to #${room}.`;
+  const leadHtml = `${escapeHtml(from)} invited you to ${chip}.`;
   const html = inviteHtml({ subject, preheader: lead, headingHtml: `Join ${chip}`, leadHtml, url, origin });
   return { subject, html, text: inviteText(`Join #${room}`, lead, url, origin) };
 }

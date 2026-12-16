@@ -26,7 +26,7 @@ import type { ClientState } from "@client/client-state.ts";
 
 export interface SlashCommandsDeps {
   state: Pick<RuntimeState, "authorized" | "composer" | "navIntent" | "outbox" | "roomId" | "scope">;
-  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "note" | "openRooms" | "pendingThread" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
+  ui: Pick<ClientState, "account" | "authenticated" | "agentProfiles" | "calls" | "companions" | "composer" | "contacts" | "currentConversationId" | "directs" | "helpers" | "isAdmin" | "note" | "openRooms" | "replyThreadRootId" | "sendError" | "threadCommandBusy" | "threadError" | "threads">;
   nav: ReturnType<typeof createNavigation>;
   transcript: () => ReturnType<typeof createTranscript>;
   editor: () => ReturnType<typeof createComposerEditor>;
@@ -58,7 +58,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
 
   function replaceComposerText(text: string): void {
     ui.composer = text;
-    if (!ui.pendingThread) rs.composer?.edit(text);
+    rs.composer?.edit(text);
     editor().syncComposerEditor();
     editor().resizeComposer();
     const input = document.querySelector<HTMLElement>("#input");
@@ -67,7 +67,7 @@ export function createSlashCommands(deps: SlashCommandsDeps) {
   }
 
   function chooseCommand(command: SlashCommand): void {
-    if (command.argument || ui.pendingThread) {
+    if (command.argument) {
       replaceComposerText(slashSelection(command));
       return;
     }

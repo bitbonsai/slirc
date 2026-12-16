@@ -1,5 +1,5 @@
 import { foldIdentifier } from "./model.ts";
-import { matchRank } from "./match.ts";
+import { matchRank } from "../shared/match.ts";
 
 const MENTION_TOKEN_RE = /(?:^|\s)@([^\s@]*)$/;
 const CHANNEL_TOKEN_RE = /(?:^|\s)#([a-z0-9_-]*)$/i;

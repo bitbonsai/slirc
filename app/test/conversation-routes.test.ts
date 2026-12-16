@@ -33,7 +33,7 @@ mock.module("../src/grants.ts", () => {
     unregisterChannel: noop, purgeChannelHistory: noop, renameChannel: noop, removeMemberFromIrc: async () => ({ suspended: true }),
   };
 });
-mock.module("resend", () => ({ Resend: class { emails = { send: emailSend }; } }));
+mock.module("../src/http/resend.ts", () => ({ Resend: class { emails = { send: emailSend }; } }));
 
 const { db } = await import("../src/db.ts");
 const accounts = await import("../src/accounts.ts");
