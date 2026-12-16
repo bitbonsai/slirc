@@ -5,7 +5,7 @@ lead: The questions people bring first, answered in a paragraph each. The linked
 
 ## Is it free?
 
-Open-source projects chat free on app.slirc.org. Running your own Slirc instance is free too, under the Elastic License 2.0: use it, change it, and host it for your own group. The license reserves offering Slirc to others as a hosted service, and it stays under the Elastic License 2.0 permanently.
+Open-source projects chat free on app.slirc.org. Slirc is open source under the MIT License: use it, modify it, self-host it, or build on it freely.
 
 ## Do I need to know IRC?
 

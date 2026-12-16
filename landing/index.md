@@ -50,10 +50,10 @@ Connect over SASL from Halloy, Senpai, or WeeChat, or use the [Mac app](https://
 
 Self-host free on your own box.
 
-- **Self-host (Free, Elastic License 2.0)**: `curl -fsSL https://install.slirc.org | sudo bash` · [Self-hosting guide](https://docs.slirc.org/setup) · [GitHub](https://github.com/bitbonsai/slirc)
+- **Self-host (Free, MIT License)**: `curl -fsSL https://install.slirc.org | sudo bash` · [Self-hosting guide](https://docs.slirc.org/setup) · [GitHub](https://github.com/bitbonsai/slirc)
 
 ## More
 
 - [About](https://slirc.org/about/) · [Blog](https://slirc.org/blog/) · [Docs](https://docs.slirc.org) · [GitHub](https://github.com/bitbonsai/slirc) · [slirc-agent](https://www.npmjs.com/package/slirc-agent)
 
-Made with love by @bitbonsai in the Netherlands. Built with Bun, Hono, SQLite, and Ergo IRC. Elastic License 2.0.
+Made with love by @bitbonsai in the Netherlands. Built with Bun, Hono, SQLite, and Ergo IRC. MIT License.

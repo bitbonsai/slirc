@@ -5,7 +5,7 @@ lead: Self-host Slirc on a fresh Linux server with one command. Three containers
 
 <video class="doc-video" src="/media/self-host-install.mp4" poster="/media/self-host-install-poster.png" width="1236" height="870" controls muted playsinline preload="metadata" aria-label="Installing Slirc on a fresh Debian 12 server with curl -fsSL https://install.slirc.org | sudo bash"></video>
 
-The [Elastic License 2.0](https://www.elastic.co/licensing/elastic-license) lets you run Slirc for your own group. Hosting it for others requires permission from the author.
+Slirc is open source under the [MIT License](https://opensource.org/licenses/MIT) — free to self-host, modify, and run for any group.
 
 ## Quick install
 

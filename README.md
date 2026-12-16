@@ -21,7 +21,7 @@ See it move at [slirc.org](https://slirc.org): the same room on a phone, on a de
 ## Where to run it
 
 - **Open source:** free on [app.slirc.org](https://app.slirc.org) for OSS projects.
-- **Self-hosted:** free under the [Elastic License 2.0](./LICENSE), on hardware you control.
+- **Self-hosted:** open source under the [MIT License](./LICENSE), on hardware you control.
 
 ## What makes Slirc different
 
@@ -139,7 +139,7 @@ This installs Docker if needed, configures Caddy for automatic HTTPS, generates 
 
 ## License
 
-[Elastic License 2.0](./LICENSE). Use it, change it, and host it for your own group. The license reserves offering Slirc to others as a hosted service. Open-source projects chat free on app.slirc.org.
+[MIT License](./LICENSE). Open-source projects chat free on app.slirc.org, and you can self-host, modify, or build on Slirc freely.
 
 The `slirc-agent` package in `app/agent/` is MIT licensed under [its own LICENSE](./app/agent/LICENSE).
 
