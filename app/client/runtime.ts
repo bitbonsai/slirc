@@ -57,7 +57,7 @@ import { createAdmissionFounder, createAdmissionScreen } from "@client/admission
 import { createIrcPage, normalizeIrcConnection } from "@client/irc-page.ts";
 import { createAgentsPage, stashConnectToken } from "@client/agents-page.ts";
 import { agentOfflineCard, agentOfflineFolded, createAgentBackToast, type AgentOfflineCard } from "@client/agent-offline.ts";
-import { githubCardSuperseded, githubEventCard } from "@client/github-card.ts";
+import { githubCardSuperseded, githubEventCard, isLatestReleaseCard } from "@client/github-card.ts";
 import { createAdminPage } from "@client/admin-page.ts";
 import { isApplePlatform, isJumpShortcut, isWorkspacesShortcut, jumpRows, type JumpRow } from "@client/jump.ts";
 import { embedMetaFromResponse, type EmbedMeta } from "@client/embed.ts";
@@ -237,7 +237,7 @@ export function createClient(Alpine: any) {
   const { agentRequestLabel, agentRefreshes, refreshForAgent, offlineView, offlineFolded, copyAgentCommand } = createAgentNotices({ state: rs, ui, presence: () => presence, connect: (...args) => connect(...args) });
   const { showIrcResetNotes, ircResetOpen, ircResetDismiss } = createIrcResetNotes({ ui, openIrc: (...args) => openIrc(...args), openAdmin: (...args) => openAdmin(...args) });
   const { reactionsReady, chooseReaction } = createReactions({ state: rs, ui, actions: () => actions, activeConversation: (...args) => activeConversation(...args), hint: (...args) => hint(...args) });
-  const { refreshWorkspaceChoices, pickWorkspace, saveWorkspaceOrder } = createWorkspaceDialog({ ui, signal: lifecycle.signal });
+  const { refreshWorkspaceChoices, pickWorkspace, saveWorkspaceOrder } = createWorkspaceDialog({ ui, signal: lifecycle.signal, onUnreadChange: applyUnreadChrome });
   createWindowEvents({ state: rs, ui, signal: lifecycle.signal, transcript: () => transcript, editor: () => editor, threadEditor: () => threadEditor, emoji: () => emoji, giphy: () => giphy, openJump: (...args) => openJump(...args), canSearchChannel: (...args) => canSearchChannel(...args), canSearchGlobal: (...args) => canSearchGlobal(...args), openChannelSearch: (...args) => openChannelSearch(...args), openSearchHit: ({ channel, isDirect, directNick, focusId }) => { rs.navIntent += 1; if (isDirect && directNick) nav.open({ kind: "dm", nick: directNick, focusMessageId: focusId }); else nav.open({ kind: "room", room: channel, focusMessageId: focusId }); }, selectConversation: (...args) => selectConversation(...args), openRoom: (...args) => openRoom(...args), openDirect: (...args) => openDirect(...args), replaceComposerText: (...args) => replaceComposerText(...args), chooseCommandByName: (...args) => chooseCommandByName(...args) });
   const { setBooting, releaseBoot, maybeFocusComposer, revealShell, applyChrome, resetPainted, paintNow, whenPainted } = createBoot({ ui, root });
   const { resetForAccountChange, resetAccountUi } = createAccountReset({ state: rs, ui, provisioning, agentRefreshes, controllers: () => ({ people, channelDrag, iphoneApp, profile, settings, channelCreate, newConversation, polls, jobCards, addPrompts, invitationsPage, admission, admissionFounder, irc, agents, adminStatus, branding, typing, reminderNotice, welcome, members, presence, bulkInvite, replyThreads, mediaView, menus, directDelete, channelPrefs, pairing, actions, editor, giphy, transcript, mediaSender }), stopWelcomeDrain: (...args) => stopWelcomeDrain(...args), clearRoomMembers: (...args) => clearRoomMembers(...args), applyUnreadChrome: (...args) => applyUnreadChrome(...args), closeReplyThread: (...args) => closeReplyThread(...args) });
@@ -271,6 +271,15 @@ export function createClient(Alpine: any) {
     agentOffline: offlineView,
 
     githubCard: githubEventCard,
+    releaseExpanded: (message: Message) => {
+      const saved = ui.releaseToggles[message.id];
+      return typeof saved === "boolean" ? saved : isLatestReleaseCard(message, ui.messages as Message[]);
+    },
+    toggleRelease: (message: Message) => {
+      const saved = ui.releaseToggles[message.id];
+      const current = typeof saved === "boolean" ? saved : isLatestReleaseCard(message, ui.messages as Message[]);
+      ui.releaseToggles[message.id] = !current;
+    },
     copyAgentCommand,
 
     linkSegments: (text: string) => shownSegments(text).flatMap((segment) => segment.parts ?? [segment]),

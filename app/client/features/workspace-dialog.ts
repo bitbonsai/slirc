@@ -7,6 +7,7 @@ import type { ClientState } from "@client/client-state.ts";
 export interface WorkspaceDialogDeps {
   ui: Pick<ClientState, "authenticated" | "workspace" | "workspaceBusy" | "workspaceChoices" | "workspaceDialog" | "workspaceUnread"> & { openWorkspaces: () => void };
   signal: AbortSignal;
+  onUnreadChange?: () => void;
 }
 
 export function createWorkspaceDialog(deps: WorkspaceDialogDeps) {
@@ -34,7 +35,7 @@ export function createWorkspaceDialog(deps: WorkspaceDialogDeps) {
 
   signal.addEventListener("abort", hideWorkspaceDialog, { once: true });
 
-  const stopUnread = watchWorkspaceUnread((counts) => { ui.workspaceUnread = counts; });
+  const stopUnread = watchWorkspaceUnread((counts) => { ui.workspaceUnread = counts; deps.onUnreadChange?.(); });
   signal.addEventListener("abort", stopUnread, { once: true });
 
   const stopShellList = watchShellWorkspaces(refreshWorkspaceChoices);

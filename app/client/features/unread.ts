@@ -8,7 +8,7 @@ import { type createView } from "@client/view.ts";
 
 export interface UnreadDeps {
   state: Pick<RuntimeState, "authorized" | "bridge" | "capsOk" | "db" | "directories" | "roomId" | "serverMarkers" | "signingOut" | "stopped" | "sync">;
-  ui: Pick<ClientState, "directs" | "isDesktop" | "mobileNav" | "mutedRooms" | "unread"> & { view: ReturnType<typeof createView> };
+  ui: Pick<ClientState, "directs" | "isDesktop" | "mobileNav" | "mutedRooms" | "unread" | "workspaceUnread"> & { view: ReturnType<typeof createView> };
   isGroupRoom: (wireTarget: string) => boolean;
   wireSend: (line: string) => boolean;
   transcript: () => { isPinned(): boolean };
@@ -21,6 +21,7 @@ export function createUnread(deps: UnreadDeps) {
 
   const baseTitle = document.title;
 
+  let reportedTotal = -1;
   let appBadge = -1;
 
   function mutedConversation(id: string): boolean {
@@ -57,11 +58,18 @@ export function createUnread(deps: UnreadDeps) {
   function applyUnreadChrome(): void {
     const total = sidebarUnreadTotal(ui.unread, (id) => rs.directories.has(id), unreadCount);
     document.title = total ? `(${badgeText(total)}) ${baseTitle}` : baseTitle;
-    if (total === appBadge) return;
-    appBadge = total;
-    reportUnread(total);
+    if (total !== reportedTotal) {
+      reportedTotal = total;
+      reportUnread(total);
+    }
+    let dockTotal = total;
+    for (const [origin, count] of Object.entries(ui.workspaceUnread)) {
+      if (origin !== location.origin && count > 0) dockTotal += count;
+    }
+    if (dockTotal === appBadge) return;
+    appBadge = dockTotal;
     const app = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-    (total ? app.setAppBadge?.(total) : app.clearAppBadge?.())?.catch(() => {});
+    (dockTotal ? app.setAppBadge?.(dockTotal) : app.clearAppBadge?.())?.catch(() => {});
   }
 
   function conversationOnScreen(): boolean {

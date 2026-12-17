@@ -204,9 +204,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for page in pages.values where page.url != nil { refreshWorkspaces(page) }
     }
 
+    private func updateDockBadge() {
+        let total = unread.values.reduce(0, +)
+        NSApp.dockTile.badgeLabel = total > 0 ? (total > 99 ? "99+" : "\(total)") : nil
+    }
+
     private func setUnread(_ origin: URL, _ count: Int) {
         guard pages[origin] != nil else { return }
         if count > 0 { unread[origin] = count } else { unread.removeValue(forKey: origin) }
+        updateDockBadge()
         for page in pages.values { pushUnread(to: page) }
     }
 
@@ -243,7 +249,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Takes a page out of the pool. Its web view goes with it, since nothing shows it again.
     private func drop(_ origin: URL) {
         pages.removeValue(forKey: origin)?.removeFromSuperview()
-        if unread.removeValue(forKey: origin) != nil { for page in pages.values { pushUnread(to: page) } }
+        if unread.removeValue(forKey: origin) != nil {
+            updateDockBadge()
+            for page in pages.values { pushUnread(to: page) }
+        }
         notices.removeValue(forKey: origin)?.removeFromSuperview()
         order.removeAll { $0 == origin }
         guard current == origin else { return }

@@ -136,3 +136,16 @@ export function githubCardSuperseded(
   }
   return false;
 }
+
+export function isLatestReleaseCard(
+  message: { id: string; authorNick: string; text: string },
+  messages: readonly { id: string; authorNick: string; text: string; deleted?: boolean }[],
+): boolean {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const entry = messages[index]!;
+    if (entry.deleted) continue;
+    const card = githubEventCard(entry);
+    if (card?.kind === "release") return entry.id === message.id;
+  }
+  return false;
+}

@@ -20,7 +20,7 @@ process.env.IRC_CHANNEL = "#lobby";
 const { db } = await import("../src/db.ts");
 const { app } = await import("../src/server.ts");
 const projects = await import("../src/github-projects.ts");
-const { githubEventCard } = await import("../client/github-card.ts");
+const { githubEventCard, isLatestReleaseCard } = await import("../client/github-card.ts");
 const { UPDATES_NICK } = await import("../shared/service-bots.ts");
 
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -305,6 +305,16 @@ describe("formatGithubEvent", () => {
     const bulletLine = text.split("\n")[1]!;
     expect(bulletLine.endsWith("word…")).toBe(true);
     expect(bulletLine.length).toBeLessThanOrEqual(242);
+  });
+
+  test("isLatestReleaseCard expands only the most recent non-deleted release card", () => {
+    const older = { id: "m1", authorNick: UPDATES_NICK, text: "Release v1.0.0 published by ada in acme/rocket\n- First\nhttps://github.com/acme/rocket/releases/tag/v1.0.0" };
+    const latest = { id: "m2", authorNick: UPDATES_NICK, text: "Release v1.1.0 published by ada in acme/rocket\n- Second\nhttps://github.com/acme/rocket/releases/tag/v1.1.0" };
+    const chatAfter = { id: "m3", authorNick: "ada", text: "nice release!" };
+    const deletedLater = { id: "m4", authorNick: UPDATES_NICK, deleted: true, text: "Release v1.2.0 published by ada in acme/rocket\nhttps://github.com/acme/rocket/releases/tag/v1.2.0" };
+    const list = [older, latest, chatAfter, deletedLater];
+    expect(isLatestReleaseCard(older, list)).toBe(false);
+    expect(isLatestReleaseCard(latest, list)).toBe(true);
   });
 });
 

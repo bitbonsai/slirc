@@ -88,7 +88,6 @@
 html.mac-shell { --header-h: 3.5rem; }
 html.mac-shell .header-logo { display: none; }
 html.mac-shell header { padding-top: .5rem; padding-bottom: .5rem; }
-html.mac-shell .instance-rail { padding-top: 3rem; }
 
 html.mac-shell .workspace-mark { left: 5.125rem; }
 html.mac-shell .rooms-toggle, html.mac-shell .workspace-mark { top: 1.25rem; flex: 0 0 1.75rem; width: 1.75rem; height: 1.75rem; }

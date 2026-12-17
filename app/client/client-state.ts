@@ -40,6 +40,7 @@ export function createClientState(isDesktop: boolean, coarse: boolean) {
     phase: "loading",
 
     copiedAgentCommand: "",
+    releaseToggles: {} as Record<string, boolean>,
     authenticated: false,
     booting: true,
     isDesktop,

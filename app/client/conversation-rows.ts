@@ -11,12 +11,18 @@ export type RowsScope = {
   avatarStatusLabel(nick: string): string;
   openDirect(nick: string): void;
   openRoom(target: string): void;
+  unreadCount(id: string): number;
 };
 
 const roomActive = (s: RowsScope, target: string): boolean => !s.direct && s.channel === target;
 const directActive = (s: RowsScope, nick: string): boolean => s.direct && s.channel === nick;
 const dmId = (s: RowsScope, item: Item): string => s.conversationIdForDm(item.channel!);
 const dmMuted = (s: RowsScope, item: Item): boolean => s.isMuted("dm:" + dmId(s, item));
+const sectionUnread = (s: RowsScope, items: readonly Item[]): number =>
+  items.reduce((sum, item) => {
+    const id = item.conversationId || (item.channel ? dmId(s, item) : "");
+    return sum + (id ? s.unreadCount(id) : 0);
+  }, 0);
 
 export function conversationRowsComponent() {
   return {
@@ -28,6 +34,13 @@ export function conversationRowsComponent() {
 
     dmId(this: RowsScope, item: Item): string {
       return dmId(this, item);
+    },
+    sectionUnread(this: RowsScope, items: readonly Item[]): number {
+      return sectionUnread(this, items);
+    },
+    sectionBadge(this: RowsScope, items: readonly Item[]): string {
+      const count = sectionUnread(this, items);
+      return count > 99 ? "99+" : count ? String(count) : "";
     },
     rowTip(this: RowsScope, nick: string): string {
       return nick + " · " + this.avatarStatusLabel(nick);

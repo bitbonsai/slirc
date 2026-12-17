@@ -37,6 +37,17 @@
 .gh-mark svg { width: 1.15rem; height: 1.15rem; }
 .gh-main { flex: 1; min-width: 0; }
 .gh-head { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .55rem; margin: .1rem 0 .2rem; }
+.gh-head.collapsible { cursor: pointer; }
+.gh-toggle { flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: -.15rem -.25rem -.15rem 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer; transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
+.gh-toggle:hover, .gh-toggle:focus-visible { color: var(--text); background: color-mix(in srgb, var(--panel-hi) 65%, transparent); }
+.gh-toggle svg { width: .95rem; height: .95rem; transition: transform var(--dur-fast) var(--ease-standard); }
+.gh-card:not(.collapsed) .gh-toggle svg { transform: rotate(180deg); }
+.gh-card.collapsed { margin: .32rem 0 .42rem; }
+.gh-card.collapsed .gh-surface { --gh-pill-top: 50%; --gh-pill-h: 1.35rem; align-items: center; gap: .65rem; padding: .55rem .85rem .55rem .95rem; cursor: pointer; }
+.gh-card.collapsed .gh-surface:hover { background: color-mix(in srgb, var(--panel-hi) 70%, transparent); }
+.gh-card.collapsed .gh-mark { width: 1.9rem; height: 1.9rem; }
+.gh-card.collapsed .gh-mark svg { width: .95rem; height: .95rem; }
+.gh-card.collapsed .gh-head { margin: 0; }
 .gh-title { min-width: 0; color: var(--text); font: 750 var(--text-base)/1.28 var(--ui); letter-spacing: -.01em; text-decoration: none; }
 .gh-title:hover { text-decoration: underline; }
 .gh-num { margin-right: .3rem; color: var(--muted); font: 600 .88em/1 var(--mono); }
